@@ -118,6 +118,13 @@
 #ech .wtp-prev{display:block;height:130px;overflow:hidden;pointer-events:none;border-radius:10px;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}#ech .wtp-prev .wdg{transform:scale(.85);transform-origin:top left;width:117%}
 #ech .wg-adv summary{cursor:pointer;color:var(--sub);font-size:13px;margin-top:6px}
 #ech .wdg.dragging{opacity:.5}#ech .wdg.drop-on{outline:2px solid var(--acc)!important}#ech .wgrid.editing .wdg[data-blk]{cursor:grab}
+#ech .ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+#ech .gcard{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-top:4px solid var(--c);border-radius:12px;padding:12px;background:var(--panel)}
+#ech .gcard .gt{font-weight:700;font-size:15px;text-align:left}#ech .gcard .gd{font-size:13px;min-height:2.6em}
+#ech .gq{padding:6px 0;border-bottom:1px solid var(--line)}#ech .gq:last-child{border-bottom:0}#ech .gadd{margin-bottom:8px}
+#ech .nbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
+#ech .side-grp summary{cursor:pointer}#ech .side-grp[open] summary{margin-bottom:6px}#ech .chip.t-purple{background:#ede9fe;color:#5b21b6}
+#ech .prow.ocrow{display:flex;grid-template-columns:none;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line)}#ech .prow .dot{flex:none}#ech .prow .pct{font-size:11px;min-width:34px;text-align:right;flex:none}#ech .prow .chip{flex:none;white-space:nowrap}
 #ech .efoot{text-align:center;font-size:12px;color:var(--sub);padding:18px 0 4px}#ech .efoot .lnk{font-size:12px}
 #ech .tscroll{overflow-x:auto}#ech .wtab{width:100%;border-collapse:collapse;font-size:13.5px}#ech .wtab th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sub);padding:6px 8px;border-bottom:1px solid var(--line)}#ech .wtab td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 #ech .lvl-Critical{background:var(--red);color:var(--redInk)}#ech .lvl-High{background:var(--amb);color:var(--ambInk)}#ech .lvl-Medium{background:var(--accT);color:var(--accInk)}
@@ -318,7 +325,8 @@
   if (!root || root.dataset.started) return;
   root.dataset.started = '1';
 
-  const LANES = ['Mission', 'Readiness', 'Training', 'Equipment', 'Admin'];
+  // Lanes: what kind of work it is. Used for focus, filters and the board.
+  const LANES = ['Mission', 'Customer support', 'Readiness', 'Training', 'Equipment', 'Facilities', 'Safety', 'Security', 'Personnel', 'Admin', 'Morale'];
   const PRIOS = ['Urgent', 'High', 'Normal', 'Low'];
   const EFFORTS = [1, 2, 3, 5, 8, 13];
   const CATS = ['Mission', 'Leadership', 'Training', 'Innovation', 'Admin'];
@@ -327,7 +335,7 @@
     units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
     tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
     marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
-    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability'
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers'
   };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -435,7 +443,7 @@
   };
 
   /* Dark mode and full screen: remembered per browser */
-  const ECH_VERSION = 'v0.0.9'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.10'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -627,6 +635,8 @@
   // Personal requirements: training, CBTs, PME, PT. Each person has to do their own, so they are never moved to someone else
   // and a lead never gets credit for "leading" someone through them.
   const SELF_REQ = /\b(CBTs?|SABC|PME|ALS|PT test|PT assessment|ancillary|cyber awareness|annual training|refresher|ADLS|CDCs?|upgrade training)\b/i;
+  // Answering a question (RFI) or signing something everyone signs (Mass) is not an accomplishment.
+  const notWork = (t) => !!t && (t.Kind === 'RFI' || t.Kind === 'Mass');
   const isSelfReq = (t) => !!t && (t.Lane === 'Training' || t.LogCategory === 'Training' || SELF_REQ.test(String(t.Title || '')));
   // Suggested moves: take work off people over 85% and give it to people under 50%, same team first.
   const suggestMoves = (wl) => {
@@ -670,7 +680,7 @@
       // Admin = can manage the site (site owners). ManageWeb is permission bit 30 (Low word, 0x20000000).
       try { const pr = await fetch(`${siteUrl}/_api/web/effectiveBasePermissions`, { headers: H, credentials: 'same-origin' }); if (pr.ok) { const pj = await pr.json(); const low = num((pj.Low ?? (pj.d && pj.d.EffectiveBasePermissions && pj.d.EffectiveBasePermissions.Low)) || 0); S.admin = (low & 0x20000000) !== 0; } } catch (e) { S.admin = false; }
       const keys = Object.keys(L);
-      const res = await Promise.all(keys.map(k => spGet(L[k], ['watch', 'dash', 'notes', 'absences', 'acct'].includes(k))));
+      const res = await Promise.all(keys.map(k => spGet(L[k], ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem'].includes(k))));
       keys.forEach((k, i) => { S[k] = res[i]; });
       S.settings = S.settings[0] || null;
       // People marked departed stay in the list for history but drop out of the app.
@@ -732,6 +742,7 @@
     const out = [], d = daysLeft(it.DueDate);
     if (num(it.PriorityRank)) out.push(rankChip(it));
     if (it.IsCUI) out.push(`<span class="chip t-cui">CUI</span>`);
+    if (num(it.GroupId)) out.push(`<span class="chip t-purple">${esc(grpName(it.GroupId))}</span>`);
     if (d !== null && d < 0) out.push(`<span class="chip t-red">Overdue (${esc(fmtDay(it.DueDate))})</span>`);
     else if (d === 0) out.push(`<span class="chip t-amb">Due today</span>`);
     else if (d === 1) out.push(`<span class="chip">Due tomorrow</span>`);
@@ -820,10 +831,10 @@
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${snoozedCard(snoozed || [])}
       ${blocked.length ? `<div class="card"><h3>Waiting on someone (${blocked.length})</h3>${blocked.map(b => `<div class="ch"><span>${esc(b.Title)}</span><button type="button" class="btn sm" data-act="prog" data-type="${b._type}" data-id="${b.id}">Unblock</button></div>`).join('')}</div>` : ''}
-      ${calm ? '<details class="card"><summary><b>Quick log</b></summary>' : '<div class="card"><div class="ch"><h3>Quick log</h3><span class="muted">Saved to My log for EPB &amp; awards</span></div>'}
+      ${calm ? '<details class="card"><summary><b>Quick log</b></summary>' : '<div class="card"><div class="ch"><h3>Quick log</h3><span class="muted">Saved to My log</span></div>'}
         <div class="row"><input id="ech-qlog" class="inp grow" maxlength="250" placeholder="Log a win or completed action..." /><button type="button" id="ech-qlog-btn" class="btn pri">Save</button></div>
       ${calm ? '</details>' : '</div>'}
-      </div><aside class="qside" aria-label="Your calendar and team">${myDayWidget()}${teamSide()}</aside></div>
+      </div><aside class="qside" aria-label="Your calendar and team">${myDayWidget()}${groupsSide()}${teamSide()}</aside></div>
     </div></div>`;
   };
 
@@ -1238,10 +1249,11 @@
     const prow = (m, sub) => {
       const p = wl.people.find(x => num(x.m.Id) === num(m.Id)), r = roleOf(m);
       const q = `${m.Title} ${m.Email} ${r} ${sub || ''}`.toLowerCase();
-      return `<button type="button" class="prow ${isCivOrCtr(m) ? 'civ' : ''}" draggable="true" data-act="person" data-id="${m.Id}" data-q="${esc(q)}" aria-label="Edit ${esc(m.Title)}">
+      return `<button type="button" class="prow ocrow ${isCivOrCtr(m) ? 'civ' : ''}" draggable="true" data-act="person" data-id="${m.Id}" data-q="${esc(q)}" aria-label="Edit ${esc(m.Title)}">
+        <span class="dot" style="background:${p ? p.band.color : 'transparent'}" ${p ? `title="${p.band.label} ${p.util}%"` : 'aria-hidden="true"'}></span>
         <span class="grow">${esc(m.Title)}${sub ? `<span class="muted" style="display:block;font-size:11px">${esc(sub)}</span>` : ''}</span>
         ${r !== 'Member' && !sub ? `<span class="chip t-blue">${esc(roleName(m))}</span>` : ''}
-        ${p ? `<span class="dot" style="background:${p.band.color}" title="${p.band.label} ${p.util}%"></span><span class="muted" style="font-size:11px">${p.util}%</span>` : ''}</button>`;
+        ${p ? `<span class="muted pct">${p.util}%</span>` : ''}</button>`;
     };
     // Wider boxes for teams with more teams under them, so a lead of 4 teams gets more room than a lead of 1.
     const leaves = (id) => { const k = kidsOf(id); return k.length ? k.reduce((n, x) => n + leaves(x.Id), 0) : 1; };
@@ -1704,9 +1716,9 @@ Here is the roster:
     </div></div>`;
   };
 
-  /* ===== My Log & Report Builder ===== */
+  /* ===== My Log: accomplishments ===== */
   const myLog = () => S.tasks.filter(t => {
-    if (num(t.OwnerMemberId) !== num(S.me.Id) || (t.Status !== 'Done' && t.Kind !== 'Personal')) return false;
+    if (num(t.OwnerMemberId) !== num(S.me.Id) || (t.Status !== 'Done' && t.Kind !== 'Personal') || notWork(t)) return false;
     const d = localDay(t.CompletedAt || t.DueDate || '');
     if (S.logFrom && d < S.logFrom) return false;
     if (S.logTo && d > S.logTo) return false;
@@ -1742,7 +1754,7 @@ Here is the roster:
       </div>
       <div class="card">
         <div class="ch">
-          <h3>My Log &amp; EPB Report Builder (${done.length})</h3>
+          <div><h3>Accomplishments (${done.length})</h3><div class="muted" style="font-size:13px">Everything you finished in these dates, with its impact. Use it for awards, feedback and evaluations.</div></div>
           <div class="row"><button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy Text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
@@ -1772,6 +1784,7 @@ Here is the roster:
     if (S.modal.type === 'outlook') return renderOutlook();
     if (S.modal.type === 'kudos') return renderKudos();
     if (S.modal.type === 'tset') return renderTset();
+    if (S.modal.type === 'grp') return renderGrpModal();
     if (S.modal.type === 'move') return renderMove();
     if (S.modal.type === 'prof') return renderProfile();
     if (S.modal.type === 'blk') return renderBlkModal();
@@ -2438,7 +2451,7 @@ Here is the roster:
     const picks = ['Nice work on this.', 'Above and beyond. Thank you.', 'Thanks for the quick turn.', 'Great attention to detail.'];
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Kudos">
       <div class="ch"><h3>Kudos to ${esc(t.OwnerName)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      <div class="muted">For "${esc(t.Title)}". It shows on their queue and in their log, ready for their EPB.</div>
+      <div class="muted">For "${esc(t.Title)}". It shows on their queue and in their log.</div>
       <div class="row">${picks.map(p => `<button type="button" class="btn sm" data-kq="${esc(p)}">${esc(p)}</button>`).join('')}</div>
       <textarea id="kd-text" maxlength="400" placeholder="Say what they did well"></textarea>
       <div><button type="button" class="btn pri" id="kd-go" data-id="${t.Id}">Send kudos</button></div>
@@ -2448,7 +2461,7 @@ Here is the roster:
 
   /* ===================== Work you led (stays with you if people change teams) ===================== */
   const inLogRange = (t) => { const d = localDay(t.CompletedAt || t.DueDate || ''); return (!S.logFrom || d >= S.logFrom) && (!S.logTo || d <= S.logTo); };
-  const ledLog = (m) => { m = m || S.me; return S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && inLogRange(t)).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
+  const ledLog = (m) => { m = m || S.me; return S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inLogRange(t)).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
   const ledLine = (t) => `Led ${t.OwnerName} to complete ${t.Title}`;
 
   /* ===================== Team settings (Ech_Units.Settings) ===================== */
@@ -2466,7 +2479,7 @@ Here is the roster:
       <div class="ch"><h3>Team settings: ${esc(unitTitle(uid))}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       ${col ? '' : '<div class="focus" style="font-size:13px">The Settings column is missing from Ech_Units. A site owner can add it from Admin, then the list checker.</div>'}
       <h4>Weekly wins recap</h4>
-      <div class="muted">On this day everyone on this team (and teams under it) sees a short recap of their week on their queue, ready to copy for their EPB.</div>
+      <div class="muted">On this day everyone on this team (and teams under it) sees a short recap of their week on their queue, with a nudge to add impacts to what they finished.</div>
       <div class="f"><label for="ts-recap">Recap day</label><select id="ts-recap" class="sel"><option value="" ${rv === '' ? 'selected' : ''}>Same as the team above (${esc(inhName)})</option>${DAYS.map((d, i) => `<option value="${i}" ${rv === String(i) ? 'selected' : ''}>${d}</option>`).join('')}<option value="-1" ${rv === '-1' ? 'selected' : ''}>Off</option></select></div>
       <h4>Accountability</h4>
       <label class="row" style="font-size:13px"><input type="checkbox" id="ts-acct" ${a.on ? 'checked' : ''} /> Take accountability at this level. It covers this team and every team under it. The lead of this team, or anyone above, can take it.</label>
@@ -2480,9 +2493,9 @@ Here is the roster:
   /* ===================== Weekly wins recap ===================== */
   const weekOf = (m) => {
     const from = addDays(-6), inWk = (t) => localDay(t.CompletedAt || '') >= from;
-    const all = S.tasks.filter(t => num(t.OwnerMemberId) === num(m.Id) && (t.Status === 'Done' || t.Kind === 'Personal') && inWk(t));
+    const all = S.tasks.filter(t => num(t.OwnerMemberId) === num(m.Id) && (t.Status === 'Done' || t.Kind === 'Personal') && !notWork(t) && inWk(t));
     const done = all.filter(t => !isSelfReq(t)), training = all.filter(isSelfReq);
-    const led = S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && inWk(t));
+    const led = S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inWk(t));
     const kudos = S.updates.filter(u => u.Title === KUDOS && localDay(u.CreatedAt || '') >= from && S.tasks.some(t => num(t.Id) === num(u.TaskId) && num(t.OwnerMemberId) === num(m.Id)));
     // Group what I did by category, and what I led by the task it came from ("Led 3 people to finish Q1 inventory").
     const byCat = {}; done.forEach(t => { const c = t.LogCategory || t.Lane || 'Other'; (byCat[c] = byCat[c] || []).push(t); });
@@ -2516,7 +2529,7 @@ Here is the roster:
   /* ===================== First-run tips ===================== */
   const TIPS_M = [['Your queue', 'The top card is the one thing to do next. Your leads\' priorities come first. Use the arrows to put the rest in your own order, or Later to snooze something.'],
     ['From your team', 'The cards on the right come from your leads: news, goals, countdowns. Your own calendar for the day is there too.'],
-    ['Calendar and log', 'Put leave and appointments on the Calendar so your supervisor can plan around them. Finished work lands in My log for your EPB. Customize makes this page yours.']];
+    ['Calendar and log', 'Put leave and appointments on the Calendar so your supervisor can plan around them. Finished work lands in My log, ready for awards and evaluations. Customize makes this page yours.']];
   const TIPS_L = [['Team tasks', 'See who is doing what across your people, hand out what came down to you, and follow everything you handed out until it is done.'],
     ['Team status', 'Overview, workload, status board and coverage are under Team status. Priorities (in Team tasks) sets what your people work on first.'],
     ['Accountability', 'Turn it on in a team\'s settings, take it each day, and see trends and who is out over the next two weeks.']];
@@ -2882,6 +2895,82 @@ Here is the roster:
     </div></div>`;
   };
 
+  /* ===================== Groups =====================
+     Groups sit outside the chain of command: booster club, UCC, a holiday party committee, a short project.
+     Public: anyone can join. Private: anyone can see it and ask to join; an owner approves. */
+  const grpLive = (g) => !!g && String(g.Active) !== 'false' && g.Active !== false && !(g.EndDate && String(g.EndDate).slice(0, 10) < todayStr());
+  const gmOf = (gid) => (S.gmem || []).filter(x => num(x.GroupId) === num(gid));
+  const myGm = (gid) => gmOf(gid).filter(x => num(x.MemberId) === num(S.me.Id)).sort((a, b) => num(b.Id) - num(a.Id))[0];
+  const inGrp = (gid) => (myGm(gid) || {}).Status === 'Member';
+  const grpMembers = (gid) => { const last = {}; gmOf(gid).forEach(x => { if (!last[num(x.MemberId)] || num(x.Id) > num(last[num(x.MemberId)].Id)) last[num(x.MemberId)] = x; }); return Object.values(last); };
+  const grpIn = (gid) => grpMembers(gid).filter(x => x.Status === 'Member');
+  const ownsGrp = (gid) => adminView() || (inGrp(gid) && (myGm(gid) || {}).Role === 'Owner');
+  const grpTasks = (gid) => S.tasks.filter(t => num(t.GroupId) === num(gid));
+  const myGroups = () => (S.groups || []).filter(g => grpLive(g) && inGrp(g.Id)).sort(byTitle);
+  const grpRequests = () => (S.groups || []).filter(g => grpLive(g) && ownsGrp(g.Id)).flatMap(g => grpMembers(g.Id).filter(x => x.Status === 'Requested').map(x => ({ g, x })));
+  const grpName = (gid) => ((S.groups || []).find(g => num(g.Id) === num(gid)) || {}).Title || 'Group';
+  const privChip = (g) => g.Privacy === 'Private' ? '<span class="chip">Private</span>' : '<span class="chip t-grn">Public</span>';
+  const grpCard = (g, extra) => { const n = grpIn(g.Id).length, open = grpTasks(g.Id).filter(t => isOpen(t.Status)).length;
+    return `<div class="gcard" style="--c:${COLOR_HEX[g.Color || ''] || COLOR_HEX['']}"><div class="ch"><button type="button" class="lnk gt" data-gopen="${g.Id}">${esc(g.Title)}</button>${privChip(g)}</div>
+      <div class="muted gd">${esc(g.Description || '')}</div>
+      <div class="row" style="font-size:12.5px"><span class="muted">${n} ${n === 1 ? 'member' : 'members'}${inGrp(g.Id) && open ? ` · ${open} open ${open === 1 ? 'task' : 'tasks'}` : ''}${g.EndDate ? ` · ends ${esc(fmtDay(g.EndDate))}` : ''}</span><span class="grow"></span>${extra || ''}</div></div>`; };
+  const joinBtn = (g) => { const r = myGm(g.Id);
+    if (r && r.Status === 'Member') return '<span class="chip t-grn">Member</span>';
+    if (r && r.Status === 'Requested') return `<span class="chip t-amb">Requested</span><button type="button" class="btn sm" data-gact="cancel" data-gid="${g.Id}">Cancel</button>`;
+    return g.Privacy === 'Private' ? `<button type="button" class="btn sm" data-gact="ask" data-gid="${g.Id}">Ask to join</button>` : `<button type="button" class="btn sm pri" data-gact="join" data-gid="${g.Id}">Join</button>`; };
+  const reqRow = ({ g, x }, showGroup) => `<div class="ch gq"><span><b>${esc(x.MemberName)}</b> ${esc(teamOfName(x.MemberId))} wants to join${showGroup ? ` <b>${esc(g.Title)}</b>` : ''}</span><span class="row"><button type="button" class="btn sm pri" data-gact="approve" data-gid="${g.Id}" data-rid="${x.Id}">Approve</button><button type="button" class="btn sm" data-gact="decline" data-gid="${g.Id}" data-rid="${x.Id}">Decline</button></span></div>`;
+  const teamOfName = (mid) => { const m = S.members.find(y => num(y.Id) === num(mid)); return m && m.TeamName ? `(${m.TeamName})` : ''; };
+  const renderGroups = () => {
+    if (S.missingLists.has(L.groups) || S.missingLists.has(L.gmem)) return `<div class="solo"><div class="card"><h3>Groups</h3><div class="focus" style="font-size:13px">The Ech_Groups and Ech_GroupMembers lists are not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add them with the list checker.'}</div></div></div>`;
+    const sel = (S.groups || []).find(g => num(g.Id) === num(S.grp));
+    if (sel) return renderGrpPage(sel);
+    const mine = myGroups(), reqs = grpRequests(), q = String(S.gq || '').toLowerCase().trim();
+    const others = (S.groups || []).filter(g => grpLive(g) && !inGrp(g.Id) && (!q || `${g.Title} ${g.Description || ''}`.toLowerCase().includes(q))).sort((a, b) => grpIn(b.Id).length - grpIn(a.Id).length || byTitle(a, b));
+    return `<div class="ch"><div><h2 style="font-size:21px">Groups</h2><div class="muted">Clubs, councils, committees and short projects that cross teams. Public groups anyone can join. Private groups you ask to join.</div></div><button type="button" class="btn pri" data-gact="new">Start a group</button></div>
+      ${reqs.length ? `<div class="card"><h3>Waiting for you (${reqs.length})</h3>${reqs.map(r => reqRow(r, true)).join('')}</div>` : ''}
+      <div class="card"><h3>My groups (${mine.length})</h3>${mine.length ? `<div class="ggrid">${mine.map(g => grpCard(g, (myGm(g.Id) || {}).Role === 'Owner' ? '<span class="chip">Owner</span>' : '')).join('')}</div>` : '<div class="muted">You are not in any groups yet. Find one below, or start one.</div>'}</div>
+      <div class="card"><div class="ch"><h3>Find a group</h3><input id="g-q" class="inp" style="max-width:260px" placeholder="Search groups" value="${esc(S.gq || '')}" aria-label="Search groups" /></div>
+        ${others.length ? `<div class="ggrid">${others.map(g => grpCard(g, joinBtn(g))).join('')}</div>` : `<div class="muted">${q ? 'No groups match that.' : 'You are in every group there is.'}</div>`}</div>`;
+  };
+  const renderGrpPage = (g) => {
+    const me = inGrp(g.Id), own = ownsGrp(g.Id), mem = grpIn(g.Id).sort((a, b) => (a.Role === 'Owner' ? 0 : 1) - (b.Role === 'Owner' ? 0 : 1) || String(a.MemberName).localeCompare(String(b.MemberName)));
+    const reqs = grpMembers(g.Id).filter(x => x.Status === 'Requested').map(x => ({ g, x })), tasks = grpTasks(g.Id), open = tasks.filter(t => isOpen(t.Status)).sort((a, b) => String(a.DueDate || '9').localeCompare(String(b.DueDate || '9'))), doneN = tasks.length - open.length;
+    const canSee = me || own || g.Privacy !== 'Private';
+    const owners = mem.filter(x => x.Role === 'Owner').map(x => x.MemberName);
+    const notIn = S.members.filter(m => !mem.some(x => num(x.MemberId) === num(m.Id))).sort(byRank);
+    return `<div class="ch"><div><button type="button" class="lnk" data-gopen="0">‹ All groups</button><h2 style="font-size:21px;margin-top:4px">${esc(g.Title)} ${privChip(g)}</h2>
+        <div class="muted">${esc(g.Description || '')}</div><div class="muted" style="font-size:12.5px">Run by ${esc(owners.join(', ') || g.OwnerName || 'nobody yet')}${g.EndDate ? ` · ends ${esc(fmtDay(g.EndDate))}` : ''}</div></div>
+      <div class="row">${me ? '' : joinBtn(g)}${own ? `<button type="button" class="btn" data-gact="edit" data-gid="${g.Id}">Edit</button>` : ''}${me ? `<button type="button" class="btn" data-gact="leave" data-gid="${g.Id}">Leave</button>` : ''}</div></div>
+      ${own && reqs.length ? `<div class="card"><h3>Asking to join (${reqs.length})</h3>${reqs.map(r => reqRow(r, false)).join('')}</div>` : ''}
+      ${!canSee ? `<div class="card"><div class="muted">This group is private. Ask to join and an owner will let you in. ${mem.length} ${mem.length === 1 ? 'person is' : 'people are'} in it.</div></div>` : `<div class="cols2"><div class="stk">
+        <div class="card"><div class="ch"><h3>Tasks (${open.length} open${doneN ? `, ${doneN} done` : ''})</h3></div>
+          ${me || own ? `<div class="row gadd"><input id="gt-title" class="inp grow" maxlength="200" placeholder="New task for the group" /><select id="gt-who" class="sel" aria-label="Who">${mem.map(x => `<option value="${x.MemberId}" ${num(x.MemberId) === num(S.me.Id) ? 'selected' : ''}>${esc(x.MemberName)}</option>`).join('')}</select><input id="gt-due" type="date" class="inp" style="width:150px" aria-label="Due" /><button type="button" class="btn pri" data-gact="task" data-gid="${g.Id}">Add</button></div>` : ''}
+          ${open.map(t => `<div class="ch gq"><span><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> <span class="muted">${esc(t.OwnerName || '')}</span></span>${t.DueDate ? `<span class="chip ${daysLeft(t.DueDate) < 0 ? 't-red' : ''}">${esc(fmtDay(t.DueDate))}</span>` : ''}</div>`).join('') || '<div class="muted">No open tasks.</div>'}
+          ${me && !hasCol(S.tasks, 'GroupId') && S.tasks.length ? '<div class="focus" style="font-size:12.5px">Group tasks need the GroupId column on Ech_Tasks. A site owner can add it from Admin, then the list checker.</div>' : ''}</div>
+      </div><div class="stk">
+        <div class="card"><h3>Members (${mem.length})</h3>${mem.map(x => `<div class="ch gq"><span>${esc(x.MemberName)} <span class="muted">${esc(teamOfName(x.MemberId))}</span>${x.Role === 'Owner' ? ' <span class="chip">Owner</span>' : ''}</span>${own && num(x.MemberId) !== num(S.me.Id) ? `<span class="row">${x.Role === 'Owner' ? '' : `<button type="button" class="btn sm" data-gact="own" data-gid="${g.Id}" data-rid="${x.Id}">Make owner</button>`}<button type="button" class="btn sm" data-gact="rm" data-gid="${g.Id}" data-rid="${x.Id}">Remove</button></span>` : ''}</div>`).join('')}
+          ${own ? `<div class="row" style="margin-top:8px"><select id="ga-who" class="sel grow" aria-label="Add someone"><option value="">Add someone...</option>${notIn.map(m => `<option value="${m.Id}">${esc(m.Title)}${m.TeamName ? ` (${esc(m.TeamName)})` : ''}</option>`).join('')}</select><button type="button" class="btn" data-gact="add" data-gid="${g.Id}">Add</button></div>` : ''}</div>
+      </div></div>`}`;
+  };
+  const renderGrpModal = () => {
+    const g = S.modal.id ? (S.groups || []).find(x => num(x.Id) === num(S.modal.id)) : null, c0 = g ? g.Color || '' : 'blue';
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Group">
+      <div class="ch"><h3>${g ? 'Edit group' : 'Start a group'}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="f"><label for="gr-title">Name</label><input id="gr-title" class="inp" maxlength="120" value="${esc(g ? g.Title : '')}" placeholder="e.g. Booster Club" /></div>
+      <div class="f"><label for="gr-desc">What it is for</label><textarea id="gr-desc" class="inp" rows="3" maxlength="500">${esc(g ? g.Description || '' : '')}</textarea></div>
+      <div class="f"><label>Who can join</label>
+        <label class="qsw"><input type="radio" name="gr-priv" value="Public" ${!g || g.Privacy !== 'Private' ? 'checked' : ''} /><span><b>Public</b><span class="muted">Anyone can find it and join.</span></span></label>
+        <label class="qsw"><input type="radio" name="gr-priv" value="Private" ${g && g.Privacy === 'Private' ? 'checked' : ''} /><span><b>Private</b><span class="muted">Anyone can find it and ask to join. An owner approves.</span></span></label></div>
+      <div class="fg"><div class="f"><label for="gr-end">Ends (optional)</label><input id="gr-end" type="date" class="inp" value="${esc(g ? String(g.EndDate || '').slice(0, 10) : '')}" /></div>
+        <div class="f"><label>Color</label><div class="sws">${COLORS.map(c => `<button type="button" class="sw ${c0 === c ? 'on' : ''}" data-grc="${c}" style="--c:${COLOR_HEX[c]}" aria-label="${c || 'Plain'}"></button>`).join('')}</div><input type="hidden" id="gr-color" value="${esc(c0)}" /></div></div>
+      <div class="row"><button type="button" class="btn pri" id="gr-save" data-id="${g ? g.Id : ''}">${g ? 'Save' : 'Start the group'}</button>${g ? `<button type="button" class="btn" data-gact="close" data-gid="${g.Id}">Close the group</button>` : ''}</div>
+    </div></div>`;
+  };
+  const groupsSide = () => { const mine = myGroups(), reqs = grpRequests(); if (!mine.length && !reqs.length) return '';
+    return `<details class="card side-grp" ${ui.grpOpen ? 'open' : ''}><summary><b>Your groups</b> <span class="muted">${mine.length}${reqs.length ? ` · ${reqs.length} waiting` : ''}</span></summary>
+      ${reqs.length ? `<button type="button" class="lnk" data-nav="groups">${reqs.length} ${reqs.length === 1 ? 'person wants' : 'people want'} to join</button>` : ''}
+      ${mine.map(g => { const mineOpen = grpTasks(g.Id).filter(t => isOpen(t.Status) && num(t.OwnerMemberId) === num(S.me.Id)).length; return `<div class="ch"><button type="button" class="lnk" data-gopen="${g.Id}">${esc(g.Title)}</button>${mineOpen ? `<span class="chip">${mineOpen} for you</span>` : ''}</div>`; }).join('')}</details>`; };
+
   /* ===== Render Shell ===== */
   const navFor = () => {
     const n = [['queue', 'My queue']];
@@ -2889,6 +2978,7 @@ Here is the roster:
     n.push(['team', 'Team']);
     if (isLead()) n.push(['status', 'Team status'], ['new', 'New']);
     n.push(['schedule', 'Calendar']);
+    { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
     if (isLead()) n.push(['acct', 'Accountability']);
     if (canOrg()) n.push(['org', 'Work center']);
     if (adminView()) n.push(['admin', 'Admin']);
@@ -2900,7 +2990,7 @@ Here is the roster:
     const nav = navFor();
     const subOk = nav.some(([k]) => k === 'status') && STATUS_SUBS.some(([k]) => k === S.view);
     if (!subOk && !nav.some(([k]) => k === S.view)) S.view = 'queue';
-    const body = S.q.trim() ? renderSearch() : { schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, org: renderOrg, log: renderLog }[S.view]();
+    const body = S.q.trim() ? renderSearch() : { groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, org: renderOrg, log: renderLog }[S.view]();
     const hats = myAssignments();
     const hatSel = hats.length > 1 ? `<select id="ech-hat" class="e-hat" aria-label="Switch hat"><option value="all" ${S.hat==='all'?'selected':''}>All hats (${hats.length})</option>${hats.map(a => `<option value="${a.PositionId}" ${String(S.hat)===String(a.PositionId)?'selected':''}>${esc(a.PositionName)}</option>`).join('')}</select>` : '';
     const testing = testOn();
@@ -3822,6 +3912,45 @@ Here is the roster:
     on('us-send', async () => mailto(`Echelon stats ${ECH_VERSION}`, statsText()));
     on('bg-go', async () => { if (!$('bg-what').value.trim()) return toast('Say what happened'); mailto(`Echelon ${ECH_VERSION}: ${$('bg-kind').value}`, `${$('bg-what').value.trim()}\n\nSteps:\n${$('bg-steps').value.trim() || '(none)'}\n\nVersion: ${ECH_VERSION}\nPage: ${S.view}\nBrowser: ${navigator.userAgent}`); S.modal = null; render(); });
     on('rg-go', async () => { mailto(`Echelon setup registered: ${$('rg-org').value.trim() || 'unit not given'}`, `Unit or office: ${$('rg-org').value.trim()}\nPoint of contact: ${$('rg-poc').value.trim()}\n${$('rg-note').value.trim()}\n\n${statsText()}`); S.modal = null; render(); });
+    /* ----- Groups ----- */
+    root.querySelectorAll('[data-gopen]').forEach(b => b.onclick = () => { S.grp = num(b.dataset.gopen); S.view = 'groups'; S.q = ''; render(); });
+    if ($('g-q')) $('g-q').oninput = (e) => { S.gq = e.target.value; const pos = e.target.selectionStart; render(); const el = $('g-q'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } };
+    root.querySelectorAll('[data-grc]').forEach(b => b.onclick = () => { $('gr-color').value = b.dataset.grc; root.querySelectorAll('[data-grc]').forEach(x => x.classList.toggle('on', x === b)); });
+    const gmRec = (g, m, o) => Object.assign({ Title: `${m.Title} in ${g.Title}`.slice(0, 250), GroupId: num(g.Id), MemberId: num(m.Id), MemberName: m.Title, Role: 'Member', Status: 'Member', CreatedAt: new Date().toISOString() }, o);
+    const gmSet = async (g, m, o) => { const cur = grpMembers(g.Id).find(x => num(x.MemberId) === num(m.Id)); if (cur) await spUpdate(L.gmem, cur.Id, o); else await spCreate(L.gmem, gmRec(g, m, o)); };
+    root.querySelectorAll('[data-gact]').forEach(b => b.onclick = () => run(async () => {
+      const act = b.dataset.gact, g = (S.groups || []).find(x => num(x.Id) === num(b.dataset.gid)), rid = num(b.dataset.rid), rec = rid ? (S.gmem || []).find(x => num(x.Id) === rid) : null;
+      if (act === 'new') { S.modal = { type: 'grp' }; return render(); }
+      if (act === 'edit') { S.modal = { type: 'grp', id: g.Id }; return render(); }
+      if (act === 'join') { await gmSet(g, S.me, { Status: 'Member', Role: 'Member' }); toast(`You joined ${g.Title}`); }
+      else if (act === 'ask') { await gmSet(g, S.me, { Status: 'Requested', Role: 'Member' }); toast('Asked. An owner will let you in.'); }
+      else if (act === 'cancel') { await gmSet(g, S.me, { Status: 'Withdrawn' }); toast('Request canceled'); }
+      else if (act === 'leave') { const owners = grpIn(g.Id).filter(x => x.Role === 'Owner'); if ((myGm(g.Id) || {}).Role === 'Owner' && owners.length < 2 && grpIn(g.Id).length > 1) return toast('Make someone else an owner first'); if (!window.confirm(`Leave ${g.Title}?`)) return; await gmSet(g, S.me, { Status: 'Left', Role: 'Member' }); S.grp = 0; toast(`You left ${g.Title}`); }
+      else if (act === 'approve') { await spUpdate(L.gmem, rid, { Status: 'Member' }); toast(`${rec.MemberName} is in`); }
+      else if (act === 'decline') { await spUpdate(L.gmem, rid, { Status: 'Declined' }); toast('Declined'); }
+      else if (act === 'rm') { if (!window.confirm(`Remove ${rec.MemberName} from ${g.Title}?`)) return; await spUpdate(L.gmem, rid, { Status: 'Removed', Role: 'Member' }); }
+      else if (act === 'own') { await spUpdate(L.gmem, rid, { Role: 'Owner' }); toast(`${rec.MemberName} is now an owner`); }
+      else if (act === 'add') { const m = S.members.find(x => num(x.Id) === num($('ga-who').value)); if (!m) return toast('Pick someone'); await gmSet(g, m, { Status: 'Member', Role: 'Member' }); toast(`Added ${m.Title}`); }
+      else if (act === 'close') { if (!window.confirm(`Close ${g.Title}? It drops out of everyone's list. Its tasks stay.`)) return; await spUpdate(L.groups, g.Id, { Active: false }); S.modal = null; S.grp = 0; toast('Group closed'); }
+      else if (act === 'task') {
+        const title = $('gt-title').value.trim(), m = S.members.find(x => num(x.Id) === num($('gt-who').value));
+        if (!title) return toast('Name the task'); if (!m) return toast('Pick who');
+        if (S.tasks.length && !hasCol(S.tasks, 'GroupId')) return toast('Add the GroupId column first (Admin, list checker)');
+        const t = await spCreate(L.tasks, Object.assign({ Title: title.slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: 'Normal', Status: 'Open', DueDate: $('gt-due').value, Effort: 1, OwnerMemberId: num(m.Id), OwnerName: m.Title, UnitId: num(m.UnitId), TeamName: m.TeamName || '', AssignedSeatId: 0, ParentTaskId: 0, Details: '', CompletedAt: '', GroupId: num(g.Id) }, num(m.Id) === num(S.me.Id) ? {} : dlgCols()));
+        if (t && t.Id) await logUpdate(t.Id, 'Created', `in ${g.Title} by ${asWho()}`);
+        toast('Added');
+      }
+      await loadAll();
+    }, b));
+    on('gr-save', async (btn) => {
+      const id = num(btn.dataset.id), title = $('gr-title').value.trim(); if (!title) return toast('Name the group');
+      const priv = (root.querySelector('[name=gr-priv]:checked') || {}).value || 'Public';
+      const rec = { Title: title.slice(0, 120), Description: $('gr-desc').value.trim(), Privacy: priv, EndDate: $('gr-end').value, Color: $('gr-color').value };
+      if (id) await spUpdate(L.groups, id, rec);
+      else { const g = await spCreate(L.groups, Object.assign(rec, { OwnerId: num(S.me.Id), OwnerName: S.me.Title, Active: true })); if (g && g.Id) { await spCreate(L.gmem, gmRec(g, S.me, { Role: 'Owner' })); S.grp = num(g.Id); S.view = 'groups'; } }
+      S.modal = null; await loadAll(); toast(id ? 'Saved' : 'Group started');
+    });
+    root.querySelectorAll('.side-grp').forEach(d => d.ontoggle = () => { if (!!ui.grpOpen !== d.open) { ui.grpOpen = d.open; saveUi(); } });
     root.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => { ui.depth = b.dataset.depth; saveUi(); render(); });
     /* ----- Widgets ----- */
     root.querySelectorAll('[data-bsize]').forEach(b => b.onclick = () => run(async () => {

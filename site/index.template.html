@@ -19,6 +19,9 @@ body{margin:0;background:#faf9f8;font-family:"Segoe UI",system-ui,sans-serif;col
   .site,.suite{display:none}
 }
 /* Keep the demo bar visible above Echelon's full screen mode */
+body #ech .e-ban{font-size:0!important;background:#7f1d1d!important;color:#fff!important}
+body #ech .e-ban::after{content:"PUBLIC DEMO // NOT APPROVED FOR CUI // DO NOT ENTER CUI, PII OR REAL INFORMATION";font-size:11px;letter-spacing:.06em;font-weight:700}
+.demo .nocui{color:#991b1b}
 body #ech .veil{top:var(--demo-h,40px)!important}
 body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!important;max-height:calc(100dvh - var(--demo-h,40px))}.demo #d-quick{display:inline-flex;gap:4px;flex-wrap:wrap}.demo .q{padding:2px 8px;font-size:12px}.demo .q.on{background:#0b1f4b;color:#fff;border-color:#0b1f4b}
 .suite{height:48px;background:#1f1f1f;color:#fff;display:flex;align-items:center;padding:0 16px;font-weight:600;font-size:15px;gap:16px}
@@ -28,7 +31,7 @@ body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!i
 .site h1{font-size:22px;font-weight:600;margin:0}.site nav{font-size:14px;color:#605e5c;margin-top:4px}
 .canvas{max-width:1240px;margin:0 auto;padding:16px 24px 40px}
 </style></head><body>
-<div class="demo"><b>DEMO {{VERSION}}</b><button type="button" id="d-more" class="mob" aria-expanded="false">Switch person</button><span class="dsk">Sample data, saved only in this browser. Nothing is sent anywhere.</span>
+<div class="demo"><b>DEMO {{VERSION}}</b><button type="button" id="d-more" class="mob" aria-expanded="false">Switch person</button><span class="dsk">Sample data, saved only in this browser. <b class="nocui">Public site: it cannot hold CUI. Never enter CUI, PII or real unit information.</b></span>
 <label><b>See it as</b> <select id="d-as" aria-label="Switch person"></select></label><span id="d-quick"></span>
 <button type="button" id="d-reset">Reset demo</button><span class="sp"></span>
 <a class="b go" href="setup.html">How to set this up</a><a class="b" href="https://github.com/ZomBeatz/Project-ECHELON">Code</a></div>

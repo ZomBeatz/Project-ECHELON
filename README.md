@@ -4,6 +4,8 @@ A tasking board for a work center that runs inside a SharePoint Online page. No 
 
 **Try the demo:** https://zombeatz.github.io/Project-ECHELON/ (sample data, kept only in your browser; use "View as" to see it as a lead or an Airman)
 
+The demo is a public website with made-up data. It cannot hold CUI: never type CUI, PII or real unit information into it. The real app runs inside your own SharePoint site.
+
 ## What it does
 
 - **My queue**: the one task to do next, then the rest in order. Beside it, your calendar for the day and what your leads pinned for your team.

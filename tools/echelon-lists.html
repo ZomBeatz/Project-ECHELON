@@ -36,7 +36,7 @@
     Ech_Assignments: { PositionId: 'N', PositionName: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', AssignType: 'T', EndDate: 'T' },
     Ech_Tasks: { Kind: 'T', Lane: 'T', Priority: 'T', Status: 'T', DueDate: 'T', OwnerMemberId: 'N', OwnerName: 'T', UnitId: 'N', TeamName: 'T', Details: 'M', IsCCPriority: 'B', CompletedAt: 'T',
       AssignedSeatId: 'N', ParentTaskId: 'N', AnswerOptions: 'T', IsCUI: 'B', Effort: 'N', IsPinned: 'B', LogCategory: 'T',
-      DelegatedById: 'N', DelegatedByName: 'T', PriorityRank: 'N', RankedBy: 'T', OnWar: 'B', Customer: 'T', Importance: 'T' },
+      DelegatedById: 'N', DelegatedByName: 'T', PriorityRank: 'N', RankedBy: 'T', OnWar: 'B', Customer: 'T', Importance: 'T', GroupId: 'N' },
     Ech_TaskUpdates: { TaskId: 'N', AuthorName: 'T', Note: 'M', CreatedAt: 'T' },
     Ech_Checklists: { UnitId: 'N', Lane: 'T', DueDate: 'T', Audience: 'T', Active: 'B' },
     Ech_ChecklistItems: { ChecklistId: 'N', SortOrder: 'N' },
@@ -46,7 +46,9 @@
     Ech_DashBlocks: { UnitId: 'N', Kind: 'T', Body: 'M', SortOrder: 'N', Width: 'T', Color: 'T', Pinned: 'B', DueDate: 'T', UpdatedBy: 'T' },
     Ech_ProfileNotes: { MemberId: 'N', UnitId: 'N', Kind: 'T', Field: 'T', Value: 'M', AuthorName: 'T', AuthorEmail: 'T', CreatedAt: 'T' },
     Ech_Absences: { MemberId: 'N', MemberName: 'T', Kind: 'T', StartDate: 'T', EndDate: 'T', StartTime: 'T', EndTime: 'T', Note: 'T', AddedBy: 'T', Source: 'T', ExtId: 'T' },
-    Ech_Accountability: { Day: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', Status: 'T', ArrivedAt: 'T', CheckTime: 'T', TakenBy: 'T', Note: 'T', ReportedAt: 'T', LateTaskId: 'N' }
+    Ech_Accountability: { Day: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', Status: 'T', ArrivedAt: 'T', CheckTime: 'T', TakenBy: 'T', Note: 'T', ReportedAt: 'T', LateTaskId: 'N' },
+    Ech_Groups: { Description: 'M', Privacy: 'T', OwnerId: 'N', OwnerName: 'T', EndDate: 'T', Color: 'T', Active: 'B' },
+    Ech_GroupMembers: { GroupId: 'N', MemberId: 'N', MemberName: 'T', Role: 'T', Status: 'T', CreatedAt: 'T' }
   };
   const TYPE_NAME = { T: 'Text', N: 'Number', B: 'Yes/No', M: 'Multi-line' };
 

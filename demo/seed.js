@@ -8,7 +8,7 @@ const SCHEMA = {
   Ech_Assignments: ['PositionId', 'PositionName', 'UnitId', 'MemberId', 'MemberName', 'AssignType', 'EndDate'],
   Ech_Tasks: ['Kind', 'Lane', 'Priority', 'Status', 'DueDate', 'OwnerMemberId', 'OwnerName', 'UnitId', 'TeamName', 'Details', 'IsCCPriority', 'CompletedAt',
     'AssignedSeatId', 'ParentTaskId', 'AnswerOptions', 'IsCUI', 'Effort', 'IsPinned', 'LogCategory',
-    'DelegatedById', 'DelegatedByName', 'PriorityRank', 'RankedBy', 'OnWar', 'Customer', 'Importance'],
+    'DelegatedById', 'DelegatedByName', 'PriorityRank', 'RankedBy', 'OnWar', 'Customer', 'Importance', 'GroupId'],
   Ech_TaskUpdates: ['TaskId', 'AuthorName', 'Note', 'CreatedAt'],
   Ech_Checklists: ['UnitId', 'Lane', 'DueDate', 'Audience', 'Active'],
   Ech_ChecklistItems: ['ChecklistId', 'SortOrder'],
@@ -18,7 +18,9 @@ const SCHEMA = {
   Ech_DashBlocks: ['UnitId', 'Kind', 'Body', 'SortOrder', 'Width', 'Color', 'Pinned', 'DueDate', 'UpdatedBy'],
   Ech_ProfileNotes: ['MemberId', 'UnitId', 'Kind', 'Field', 'Value', 'AuthorName', 'AuthorEmail', 'CreatedAt'],
   Ech_Absences: ['MemberId', 'MemberName', 'Kind', 'StartDate', 'EndDate', 'StartTime', 'EndTime', 'Note', 'AddedBy', 'Source', 'ExtId'],
-  Ech_Accountability: ['Day', 'UnitId', 'MemberId', 'MemberName', 'Status', 'ArrivedAt', 'CheckTime', 'TakenBy', 'Note', 'ReportedAt', 'LateTaskId']
+  Ech_Accountability: ['Day', 'UnitId', 'MemberId', 'MemberName', 'Status', 'ArrivedAt', 'CheckTime', 'TakenBy', 'Note', 'ReportedAt', 'LateTaskId'],
+  Ech_Groups: ['Description', 'Privacy', 'OwnerId', 'OwnerName', 'EndDate', 'Color', 'Active'],
+  Ech_GroupMembers: ['GroupId', 'MemberId', 'MemberName', 'Role', 'Status', 'CreatedAt']
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -235,6 +237,40 @@ function seedDemo(mock) {
   // Weekly report entries and who has opened Echelon lately
   const CUST = ['Squadron CC', 'Base hospital', 'Wing staff', 'MPF', 'Security Forces', 'Flight CC', 'Maintenance Group'], IMP = ['Restored service for 40 users', 'Saved 6 hours a week', 'Cleared a 2-week backlog', 'Passed inspection with no findings', 'Kept the mission network up during the exercise'];
   mock.lists.Ech_Tasks.items.filter(t => t.Status === 'Done' && t.OwnerMemberId).forEach((t, i) => { if (i % 2 === 0) Object.assign(t, { OnWar: true, Customer: CUST[i % CUST.length], Importance: ['Low', 'Medium', 'Medium', 'High', 'Critical'][i % 5], Details: t.Details || IMP[i % IMP.length] }); });
+  // ----- Groups: outside the chain of command -----
+  const G = (title, desc, privacy, color, owner, members, o) => {
+    const g = P('Ech_Groups', Object.assign({ Title: title, Description: desc, Privacy: privacy, OwnerId: owner.Id, OwnerName: owner.Title, EndDate: '', Color: color, Active: true }, o || {}));
+    const gm = (m, role, status, ago) => P('Ech_GroupMembers', { Title: `${m.Title} in ${title}`, GroupId: g.Id, MemberId: m.Id, MemberName: m.Title, Role: role, Status: status, CreatedAt: stamp(-(ago || 20)) });
+    gm(owner, 'Owner', 'Member', 60); members.forEach((m, i) => gm(m, 'Member', 'Member', 50 - i));
+    g.ask = (m, ago) => gm(m, 'Member', 'Requested', ago || 1);
+    g.T = (m, o2) => T(m, Object.assign({ Lane: 'Admin', Effort: 1, GroupId: g.Id }, m === owner ? {} : by(owner), o2));
+    return g;
+  };
+  const booster = G('Booster Club', 'Raises money for squadron morale events. Bake sales, coin drives, the holiday party fund.', 'Public', 'green', p.kessler, [p.ota, p.birch, p.calloway, p.dalton, p.langley, p.whitlock, p.galloway, p.everly]);
+  booster.T(p.ota, { Title: 'Run the bake sale table Friday', DueDate: day(wd(3)) });
+  booster.T(p.birch, { Title: 'Count the coin drive jars', DueDate: day(2), Status: 'In Progress' });
+  booster.T(p.kessler, { Title: 'Post the fund balance', DueDate: day(-3), Status: 'Done', CompletedAt: stamp(-3) });
+  const party = G('Holiday Party Committee', 'Planning the flight holiday party: venue, food, gifts, music.', 'Public', 'red', p.yates, [p.ashby, p.lindqvist, p.dalton, p.holloway, p.kessler], { EndDate: day(16) });
+  party.T(p.yates, { Title: 'Book the venue', DueDate: day(-6), Status: 'Done', CompletedAt: stamp(-6) });
+  party.T(p.ashby, { Title: 'Collect RSVPs and food choices', DueDate: day(5), Status: 'In Progress' });
+  party.T(p.dalton, { Title: 'Buy decorations', DueDate: day(8) });
+  party.T(p.lindqvist, { Title: 'Line up music', DueDate: day(9) });
+  party.T(p.holloway, { Title: 'White elephant rules and sign-up', DueDate: day(6) });
+  const ucc = G('Unit Climate Council', 'Hears concerns from across the flight and brings them to leadership. Private so people can speak freely.', 'Private', 'purple', p.hollis, [p.tolliver, p.morgan, p.prescott, p.vickers]);
+  ucc.T(p.tolliver, { Title: 'Draft the climate survey questions', DueDate: day(10) });
+  ucc.T(p.prescott, { Title: 'Summarize last quarter feedback', DueDate: day(4), Status: 'In Progress' });
+  ucc.ask(p.zeller, 2);
+  const mentor = G('Mentorship Circle', 'Monthly sessions for Airmen working toward their next stripe: EPBs, PME, board prep.', 'Private', 'navy', p.morgan, [p.calloway, p.brandt, p.quarles, p.galloway]);
+  mentor.T(p.morgan, { Title: 'Set the January session topic', DueDate: day(7) });
+  mentor.T(p.brandt, { Title: 'Bring two practice board questions', DueDate: day(7) });
+  mentor.ask(p.eberly, 1); mentor.ask(p.ashby, 0);
+  const run5k = G('Running Club', 'Group runs Tuesday and Thursday at 1600 from the fitness center. All paces.', 'Public', 'blue', p.ulrich, [p.ashby, p.kaplan, p.finch, p.mercer, p.radford, p.hargrove, p.sutter]);
+  run5k.T(p.ulrich, { Title: 'Sign the club up for the Turkey Trot 5K', DueDate: day(12) });
+  G('Network+ Study Group', 'Working through Security+ and Network+ together before the January exam window.', 'Public', 'amber', p.northcott, [p.ingram, p.rowe, p.sutter, p.nash], { EndDate: day(45) })
+    .T(p.northcott, { Title: 'Book the training room for Wednesdays', DueDate: day(3) });
+  G('Facility Managers', 'Building custodians for the flight. Work orders, keys, fire drills.', 'Private', '', p.abernathy, [p.fairbanks, p.kaplan, p.yates]);
+  G('Safety Reps', 'One rep per team. Monthly spot checks and the safety briefing before every long weekend.', 'Public', 'amber', p.kaplan, [p.albright, p.prescott, p.dunmore]);
+  G('Fall Cleanup Day', 'Done for the year.', 'Public', 'green', p.corwin, [p.dalton], { EndDate: day(-10) });
   mock.lists.Ech_Members.items.forEach((m, i) => { m.LastSeen = i % 7 === 6 ? day(-20) : day(-(i % 4)); });
   return r;
 }

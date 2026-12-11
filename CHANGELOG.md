@@ -3,6 +3,14 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.10 (2026-12-11)
+- Groups: clubs, councils, committees and short projects that cross teams. Public groups anyone can join; private groups anyone can find and ask to join, and an owner approves. Group tasks land on members' queues with the group name. Owners add and remove people, make other owners, and close the group. A badge on Groups shows waiting requests. New lists: Ech_Groups, Ech_GroupMembers; new column Ech_Tasks.GroupId (add them with the list checker).
+- More lanes: Customer support, Facilities, Safety, Security, Personnel, Morale.
+- Questions (RFIs) and sign-for-everyone tasks no longer show in the weekly recap, the "led" lines or My log.
+- My log: "My Log & EPB Report Builder" is now "Accomplishments".
+- Org chart: the workload dot sits in front of the name, and leader tags no longer stretch across the row.
+- Demo: the banner says plainly that the public demo cannot hold CUI. Groups added to the demo.
+
 ## v0.0.9 (2026-12-11)
 - Team board: "Add a widget" starts with ready-made examples (news, countdown, goal, award race, links, checklist, PT schedule, shout-outs), then blank widgets grouped into Share information and Track progress. Custom HTML is under Advanced.
 - Widget editor: live preview beside the form, checklist items and links as rows (no more special syntax), Small / Medium / Large buttons, color swatches, a clear "Show on My queue" switch. Drag widgets to reorder while editing.
