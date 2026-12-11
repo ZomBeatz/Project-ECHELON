@@ -123,6 +123,7 @@
 #ech .gcard .gt{font-weight:700;font-size:15px;text-align:left}#ech .gcard .gd{font-size:13px;min-height:2.6em}
 #ech .gq{padding:6px 0;border-bottom:1px solid var(--line)}#ech .gq:last-child{border-bottom:0}#ech .gadd{margin-bottom:8px}
 #ech .nbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
+#ech .gpost{border-top:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:3px}#ech .gpost.urg{border-left:3px solid #dc2626;padding-left:8px}#ech .gpost.sm{padding:5px 0;font-size:13px}#ech .gp-clip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#ech .gpost-new{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}#ech .gchip{border:0;border-left:3px solid var(--c);cursor:pointer}
 #ech .side-grp summary{cursor:pointer}#ech .side-grp[open] summary{margin-bottom:6px}#ech .chip.t-purple{background:#ede9fe;color:#5b21b6}
 #ech .prow.ocrow{display:flex;grid-template-columns:none;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line)}#ech .prow .dot{flex:none}#ech .prow .pct{font-size:11px;min-width:34px;text-align:right;flex:none}#ech .prow .chip{flex:none;white-space:nowrap}
 #ech .efoot{text-align:center;font-size:12px;color:var(--sub);padding:18px 0 4px}#ech .efoot .lnk{font-size:12px}
@@ -335,7 +336,7 @@
     units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
     tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
     marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
-    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers'
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts'
   };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -443,7 +444,7 @@
   };
 
   /* Dark mode and full screen: remembered per browser */
-  const ECH_VERSION = 'v0.0.10'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.11'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -680,7 +681,7 @@
       // Admin = can manage the site (site owners). ManageWeb is permission bit 30 (Low word, 0x20000000).
       try { const pr = await fetch(`${siteUrl}/_api/web/effectiveBasePermissions`, { headers: H, credentials: 'same-origin' }); if (pr.ok) { const pj = await pr.json(); const low = num((pj.Low ?? (pj.d && pj.d.EffectiveBasePermissions && pj.d.EffectiveBasePermissions.Low)) || 0); S.admin = (low & 0x20000000) !== 0; } } catch (e) { S.admin = false; }
       const keys = Object.keys(L);
-      const res = await Promise.all(keys.map(k => spGet(L[k], ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem'].includes(k))));
+      const res = await Promise.all(keys.map(k => spGet(L[k], ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts'].includes(k))));
       keys.forEach((k, i) => { S[k] = res[i]; });
       S.settings = S.settings[0] || null;
       // People marked departed stay in the list for history but drop out of the app.
@@ -718,7 +719,7 @@
   const myItems = () => {
     const myId = num(S.me.Id), seats = mySeatIds();
     const tasks = S.tasks.filter(t => {
-      if (!isOpen(t.Status) || t.Kind === 'Personal') return false;
+      if (!isOpen(t.Status) || t.Kind === 'Personal' || num(t.GroupId)) return false; // group tasks live in the groups panel beside the queue
       const bySeat = num(t.AssignedSeatId) && seats.has(num(t.AssignedSeatId));
       const byMe = S.hat === 'all' && num(t.OwnerMemberId) === myId && !num(t.AssignedSeatId);
       return bySeat || byMe;
@@ -742,6 +743,7 @@
     const out = [], d = daysLeft(it.DueDate);
     if (num(it.PriorityRank)) out.push(rankChip(it));
     if (it.IsCUI) out.push(`<span class="chip t-cui">CUI</span>`);
+    { const st = it.Id || it.id ? stepsOf(it.Id || it.id) : []; if (st.length) out.push(`<span class="chip">${st.filter(x => x.done).length}/${st.length} steps</span>`); }
     if (num(it.GroupId)) out.push(`<span class="chip t-purple">${esc(grpName(it.GroupId))}</span>`);
     if (d !== null && d < 0) out.push(`<span class="chip t-red">Overdue (${esc(fmtDay(it.DueDate))})</span>`);
     else if (d === 0) out.push(`<span class="chip t-amb">Due today</span>`);
@@ -754,14 +756,26 @@
     if (num(it.AssignedSeatId)) out.push(`<span class="chip">Seat: ${esc(seatTitle(it.AssignedSeatId))}</span>`);
     if (num(it.Effort)) out.push(`<span class="chip">${num(it.Effort)} pts</span>`);
     if (it.Kind === 'RFI') out.push(`<span class="chip t-blue">Question</span>`);
-    if (it.Status === 'Blocked') out.push(`<span class="chip t-red">Blocked</span>`);
+    if (it.Status === 'Blocked') { const bn = blockNote(S.tasks.find(x => num(x.Id) === num(it.Id || it.id))); out.push(`<span class="chip t-red" title="${esc(bn || 'No reason given')}">Blocked${bn ? '' : ' (no reason)'}</span>`); }
     // Calm view keeps only what changes what you do: priority, CUI, due, urgent, blocked.
     if (P().calm) return out.filter(h => /t-pri|t-cui|t-red|Due |Due today|Due tomorrow|>High</.test(h)).join(' ');
     return out.join(' ');
   };
 
-  // Anyone who owns a task (or leads its team) can break it down for the people they can assign to.
-  const canBreak = (t) => !!t && t.Kind !== 'RFI' && t.Kind !== 'Personal' && isOpen(t.Status) && (num(t.OwnerMemberId) === num(S.me.Id) || mySeatIds().has(num(t.AssignedSeatId)) || (isLead() && inScope(t.TeamName)) || testOn());
+  // Only people with someone under them (supervisors, team leads) can break a task into more tasks or change its points.
+  // Everyone else can keep a personal checklist on their own tasks.
+  const hasCrew = () => testOn() || isAdmin() || nextTier().length > 0;
+  const canBreak = (t) => !!t && t.Kind !== 'RFI' && t.Kind !== 'Personal' && isOpen(t.Status) && hasCrew() && (num(t.OwnerMemberId) === num(S.me.Id) || mySeatIds().has(num(t.AssignedSeatId)) || (isLead() && inScope(t.TeamName)) || testOn());
+  // Personal checklist on a task: steps for yourself, not new tasks. Saved as a task update so no new columns are needed.
+  // Why a task is blocked: the note from the update that blocked it.
+  const blockNote = (t) => { if (!t || t.Status !== 'Blocked') return ''; const u = S.updates.filter(x => num(x.TaskId) === num(t.Id) && /Blocked/.test(x.Title || '') && x.Note).sort((a, b) => num(b.Id) - num(a.Id))[0];
+    if (!u) return ''; const m = String(u.Note).match(/Note: ([\s\S]*)$/); return (m ? m[1] : u.Note).trim(); };
+  const CHECK = 'Checklist';
+  const stepsOf = (tid) => { const u = S.updates.filter(x => num(x.TaskId) === num(tid) && x.Title === CHECK).sort((a, b) => num(b.Id) - num(a.Id))[0]; try { return u ? JSON.parse(u.Note || '[]') : []; } catch (e) { return []; } };
+  const stepsBox = (t) => { const st = stepsOf(t.Id), d = st.filter(x => x.done).length;
+    return `<div class="f"><label>Checklist${st.length ? ` (${d} of ${st.length})` : ''} <span class="muted" style="font-weight:400">Your own steps. They don't make new tasks.</span></label>
+      ${st.map((x, i) => `<div class="red"><input type="checkbox" data-step="${i}" data-tid="${t.Id}" ${x.done ? 'checked' : ''} aria-label="Done" /><span class="grow" style="${x.done ? 'text-decoration:line-through;color:var(--sub)' : ''}">${esc(x.t)}</span><button type="button" class="wt" data-stepx="${i}" data-tid="${t.Id}" aria-label="Remove step">✕</button></div>`).join('')}
+      <div class="row"><input id="st-new" class="inp grow" maxlength="200" placeholder="Add a step" /><button type="button" class="btn sm" id="st-add" data-tid="${t.Id}">Add step</button></div></div>`; };
   const actionBtns = (it, big) => {
     const c = big ? 'btn' : 'btn sm';
     if (it._type === 'task' && it.Kind === 'RFI') {
@@ -830,7 +844,7 @@
       ${focus}${hero}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${snoozedCard(snoozed || [])}
-      ${blocked.length ? `<div class="card"><h3>Waiting on someone (${blocked.length})</h3>${blocked.map(b => `<div class="ch"><span>${esc(b.Title)}</span><button type="button" class="btn sm" data-act="prog" data-type="${b._type}" data-id="${b.id}">Unblock</button></div>`).join('')}</div>` : ''}
+      ${blocked.length ? `<div class="card"><h3>Waiting on someone (${blocked.length})</h3>${blocked.map(b => { const bn = blockNote(S.tasks.find(x => num(x.Id) === num(b.id))); return `<div class="ch"><span>${esc(b.Title)}<span class="muted" style="display:block;font-size:12.5px">${bn ? esc(bn) : 'No reason given yet. Open it and say what you are waiting on.'}</span></span><button type="button" class="btn sm" data-act="prog" data-type="${b._type}" data-id="${b.id}">Unblock</button></div>`; }).join('')}</div>` : ''}
       ${calm ? '<details class="card"><summary><b>Quick log</b></summary>' : '<div class="card"><div class="ch"><h3>Quick log</h3><span class="muted">Saved to My log</span></div>'}
         <div class="row"><input id="ech-qlog" class="inp grow" maxlength="250" placeholder="Log a win or completed action..." /><button type="button" id="ech-qlog-btn" class="btn pri">Save</button></div>
       ${calm ? '</details>' : '</div>'}
@@ -1811,7 +1825,7 @@ Here is the roster:
     const wl = boss ? workload() : null;
     const memOpts = (sel) => assignable().slice().sort(byRank).map(m => `<option value="${m.Id}" ${num(m.Id) === num(sel) ? 'selected' : ''}>${esc(m.Title)}${wl ? esc(loadLabel(wl, m.Id)) : ''}</option>`).join('');
     const seatOpts = `<option value="0">(Person-owned)</option>` + S.positions.map(p => `<option value="${p.Id}" ${num(p.Id) === num(t.AssignedSeatId) ? 'selected' : ''}>Seat: ${esc(p.Title)}</option>`).join('');
-    const hist = S.updates.filter(u => num(u.TaskId) === num(t.Id)).slice().reverse()
+    const hist = S.updates.filter(u => num(u.TaskId) === num(t.Id) && u.Title !== CHECK).slice().reverse()
       .map(u => `<div class="ev"><strong>${esc(u.Title)}</strong>, ${esc(u.AuthorName)} <span class="muted">${u.CreatedAt ? esc(new Date(u.CreatedAt).toLocaleString()) : ''}</span>${u.Note ? `<div>${esc(u.Note)}</div>` : ''}</div>`).join('') || '<div class="muted">No history yet.</div>';
     const isQ = t.Kind === 'RFI';
     const ro = boss ? '' : 'disabled title="Only the task\'s leads can change this"';
@@ -1824,6 +1838,7 @@ Here is the roster:
       <div class="ch"><h3>${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       ${parent ? `<div class="muted">Part of: <button type="button" class="lnk" data-act="openModal" data-id="${parent.Id}">${esc(parent.Title)}</button></div>` : ''}
       <div class="row">${chipFor(t)}<span class="chip">${esc(t.Status)}</span><span class="muted">${ownerOf(t)}</span></div>
+      ${t.Status === 'Blocked' ? `<div class="focus" style="font-size:13px"><b>Blocked:</b> ${blockNote(t) ? esc(blockNote(t)) : 'No reason given. Add a note below saying what it is waiting on.'}</div>` : ''}
       ${roll ? `<div class="lr"><strong>Rollup</strong><div class="bar"><i style="width:${roll.pct}%"></i></div><span>${roll.done}/${roll.total} (${roll.pct}%)</span></div>` : ''}
       ${isQ && mine && isOpen(t.Status) ? `
         <div class="f"><label>Your answer</label><input id="md-ans" class="inp" maxlength="250" placeholder="Type answer..." /></div>
@@ -1835,7 +1850,7 @@ Here is the roster:
           <div class="f"><label for="md-stat">Status</label><select id="md-stat" class="sel">${stats.map(st => `<option ${t.Status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
           <div class="f"><label for="md-lane">Lane</label><select id="md-lane" class="sel ${boss ? '' : 'ro'}" ${ro}>${laneOpts(t.Lane)}</select></div>
           <div class="f"><label for="md-prio">Priority</label><select id="md-prio" class="sel ${boss ? '' : 'ro'}" ${ro}>${PRIOS.map(p => `<option ${t.Priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-          <div class="f"><label for="md-eff">Effort (pts)</label><select id="md-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${effortOf(t) === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
+          <div class="f"><label for="md-eff">Effort (pts)</label><select id="md-eff" class="sel ${boss || hasCrew() ? '' : 'ro'}" ${boss || hasCrew() ? '' : 'disabled title="Your supervisor sets the points"'}>${EFFORTS.map(e => `<option value="${e}" ${effortOf(t) === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
           <div class="f"><label for="md-due">Due${pDue ? ` (by ${esc(fmtDay(pDue))})` : ''}</label><input id="md-due" type="date" class="inp" value="${esc(String(t.DueDate || '').slice(0, 10))}" ${pDue ? `max="${pDue}"` : ''} /></div>
           ${boss ? `<div class="f"><label for="md-owner">Assign to person</label><select id="md-owner" class="sel">${memOpts(t.OwnerMemberId)}</select></div><div class="f"><label for="md-seat">Or seat</label><select id="md-seat" class="sel">${seatOpts}</select></div>` : ''}
         </div>
@@ -1845,6 +1860,7 @@ Here is the roster:
           ${boss ? `<label style="font-size:13px;"><input type="checkbox" id="md-pin" ${yes(t.IsPinned) ? 'checked' : ''} /> Pin to Board</label>` : ''}
           ${boss && openKids.length ? `<label style="font-size:13px;"><input type="checkbox" id="md-casc" /> Apply due date, lane, and CUI changes to ${openKids.length} open subtask${openKids.length > 1 ? 's' : ''}</label>` : ''}
         </div>
+        ${stepsBox(t)}
         <div class="f"><label for="md-note">Update note</label><input id="md-note" class="inp" maxlength="250" placeholder="Required for Blocked or Cancelled" /></div>
         <div class="row"><button type="button" class="btn pri" id="md-save" data-id="${t.Id}">Save changes</button><span class="muted">Every change is written to History.</span></div>` : ''}
       ${testOn() ? `<div class="row" style="border-top:1px dashed var(--ambL);padding-top:8px"><span class="chip t-amb">Test mode</span><button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Remove task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span></div>` : ''}
@@ -2906,12 +2922,19 @@ Here is the roster:
   const grpIn = (gid) => grpMembers(gid).filter(x => x.Status === 'Member');
   const ownsGrp = (gid) => adminView() || (inGrp(gid) && (myGm(gid) || {}).Role === 'Owner');
   const grpTasks = (gid) => S.tasks.filter(t => num(t.GroupId) === num(gid));
+  // Who can find a group: everyone, people under one team (Reach = 'unit:ID'), or nobody but its members (Reach = 'hidden').
+  const grpVisible = (g) => { const r = String(g.Reach || 'all'); if (r === 'all' || adminView() || myGm(g.Id)) return true; if (r === 'hidden') return false;
+    const uid = num(r.replace('unit:', '')); return !!uid && subtreeIds(uid).includes(num(S.me.UnitId)); };
+  const reachLabel = (g) => { const r = String(g.Reach || 'all'); return r === 'all' ? '' : r === 'hidden' ? 'Invite only' : `Only ${unitTitle(num(r.replace('unit:', '')))}`; };
+  const isAnnounce = (g) => g.Posting === 'Owners';
+  const canPost = (g) => isAnnounce(g) ? ownsGrp(g.Id) : (inGrp(g.Id) || adminView());
+  const postsOf = (gid) => (S.gposts || []).filter(x => num(x.GroupId) === num(gid)).sort((a, b) => String(b.CreatedAt).localeCompare(String(a.CreatedAt)));
   const myGroups = () => (S.groups || []).filter(g => grpLive(g) && inGrp(g.Id)).sort(byTitle);
   const grpRequests = () => (S.groups || []).filter(g => grpLive(g) && ownsGrp(g.Id)).flatMap(g => grpMembers(g.Id).filter(x => x.Status === 'Requested').map(x => ({ g, x })));
   const grpName = (gid) => ((S.groups || []).find(g => num(g.Id) === num(gid)) || {}).Title || 'Group';
-  const privChip = (g) => g.Privacy === 'Private' ? '<span class="chip">Private</span>' : '<span class="chip t-grn">Public</span>';
+  const privChip = (g) => (isAnnounce(g) ? '<span class="chip t-blue">Announcements</span>' : '') + (g.Privacy === 'Private' ? '<span class="chip">Private</span>' : '<span class="chip t-grn">Public</span>') + (reachLabel(g) ? `<span class="chip">${esc(reachLabel(g))}</span>` : '');
   const grpCard = (g, extra) => { const n = grpIn(g.Id).length, open = grpTasks(g.Id).filter(t => isOpen(t.Status)).length;
-    return `<div class="gcard" style="--c:${COLOR_HEX[g.Color || ''] || COLOR_HEX['']}"><div class="ch"><button type="button" class="lnk gt" data-gopen="${g.Id}">${esc(g.Title)}</button>${privChip(g)}</div>
+    return `<div class="gcard" style="--c:${COLOR_HEX[g.Color || ''] || COLOR_HEX['']}"><div class="ch"><button type="button" class="lnk gt" data-gopen="${g.Id}">${esc(g.Title)}</button><span class="row" style="gap:4px">${privChip(g)}</span></div>
       <div class="muted gd">${esc(g.Description || '')}</div>
       <div class="row" style="font-size:12.5px"><span class="muted">${n} ${n === 1 ? 'member' : 'members'}${inGrp(g.Id) && open ? ` · ${open} open ${open === 1 ? 'task' : 'tasks'}` : ''}${g.EndDate ? ` · ends ${esc(fmtDay(g.EndDate))}` : ''}</span><span class="grow"></span>${extra || ''}</div></div>`; };
   const joinBtn = (g) => { const r = myGm(g.Id);
@@ -2925,7 +2948,7 @@ Here is the roster:
     const sel = (S.groups || []).find(g => num(g.Id) === num(S.grp));
     if (sel) return renderGrpPage(sel);
     const mine = myGroups(), reqs = grpRequests(), q = String(S.gq || '').toLowerCase().trim();
-    const others = (S.groups || []).filter(g => grpLive(g) && !inGrp(g.Id) && (!q || `${g.Title} ${g.Description || ''}`.toLowerCase().includes(q))).sort((a, b) => grpIn(b.Id).length - grpIn(a.Id).length || byTitle(a, b));
+    const others = (S.groups || []).filter(g => grpLive(g) && !inGrp(g.Id) && grpVisible(g) && (!q || `${g.Title} ${g.Description || ''}`.toLowerCase().includes(q))).sort((a, b) => grpIn(b.Id).length - grpIn(a.Id).length || byTitle(a, b));
     return `<div class="ch"><div><h2 style="font-size:21px">Groups</h2><div class="muted">Clubs, councils, committees and short projects that cross teams. Public groups anyone can join. Private groups you ask to join.</div></div><button type="button" class="btn pri" data-gact="new">Start a group</button></div>
       ${reqs.length ? `<div class="card"><h3>Waiting for you (${reqs.length})</h3>${reqs.map(r => reqRow(r, true)).join('')}</div>` : ''}
       <div class="card"><h3>My groups (${mine.length})</h3>${mine.length ? `<div class="ggrid">${mine.map(g => grpCard(g, (myGm(g.Id) || {}).Role === 'Owner' ? '<span class="chip">Owner</span>' : '')).join('')}</div>` : '<div class="muted">You are not in any groups yet. Find one below, or start one.</div>'}</div>
@@ -2942,6 +2965,9 @@ Here is the roster:
         <div class="muted">${esc(g.Description || '')}</div><div class="muted" style="font-size:12.5px">Run by ${esc(owners.join(', ') || g.OwnerName || 'nobody yet')}${g.EndDate ? ` · ends ${esc(fmtDay(g.EndDate))}` : ''}</div></div>
       <div class="row">${me ? '' : joinBtn(g)}${own ? `<button type="button" class="btn" data-gact="edit" data-gid="${g.Id}">Edit</button>` : ''}${me ? `<button type="button" class="btn" data-gact="leave" data-gid="${g.Id}">Leave</button>` : ''}</div></div>
       ${own && reqs.length ? `<div class="card"><h3>Asking to join (${reqs.length})</h3>${reqs.map(r => reqRow(r, false)).join('')}</div>` : ''}
+      ${canSee && (canPost(g) || postsOf(g.Id).length) ? `<div class="card"><div class="ch"><h3>${isAnnounce(g) ? 'Announcements' : 'Posts'}</h3>${isAnnounce(g) ? '<span class="muted">Only owners post here. Everyone in the group sees it beside their queue.</span>' : ''}</div>
+        ${canPost(g) ? `<div class="gpost-new"><textarea id="gp-body" class="inp" rows="2" maxlength="1000" placeholder="${isAnnounce(g) ? 'Share an announcement or a volunteer opportunity' : 'Post to the group'}"></textarea><div class="row"><label class="row" style="font-size:13px"><input type="checkbox" id="gp-urgent" /> Urgent (needs help today)</label><span class="grow"></span><button type="button" class="btn pri" data-gact="post" data-gid="${g.Id}">Post</button></div></div>` : ''}
+        ${postsOf(g.Id).slice(0, 15).map(x => `<div class="gpost ${yes(x.Urgent) ? 'urg' : ''}"><div class="ch"><b>${esc(x.AuthorName)}</b><span class="muted" style="font-size:12px">${yes(x.Urgent) ? '<span class="chip t-red">Urgent</span> ' : ''}${esc(new Date(x.CreatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${num(x.AuthorId) === num(S.me.Id) || ownsGrp(g.Id) ? ` <button type="button" class="lnk" data-gact="unpost" data-gid="${g.Id}" data-rid="${x.Id}">Remove</button>` : ''}</span></div><div style="white-space:pre-wrap">${esc(x.Body)}</div></div>`).join('') || '<div class="muted">Nothing posted yet.</div>'}</div>` : ''}
       ${!canSee ? `<div class="card"><div class="muted">This group is private. Ask to join and an owner will let you in. ${mem.length} ${mem.length === 1 ? 'person is' : 'people are'} in it.</div></div>` : `<div class="cols2"><div class="stk">
         <div class="card"><div class="ch"><h3>Tasks (${open.length} open${doneN ? `, ${doneN} done` : ''})</h3></div>
           ${me || own ? `<div class="row gadd"><input id="gt-title" class="inp grow" maxlength="200" placeholder="New task for the group" /><select id="gt-who" class="sel" aria-label="Who">${mem.map(x => `<option value="${x.MemberId}" ${num(x.MemberId) === num(S.me.Id) ? 'selected' : ''}>${esc(x.MemberName)}</option>`).join('')}</select><input id="gt-due" type="date" class="inp" style="width:150px" aria-label="Due" /><button type="button" class="btn pri" data-gact="task" data-gid="${g.Id}">Add</button></div>` : ''}
@@ -2952,6 +2978,9 @@ Here is the roster:
           ${own ? `<div class="row" style="margin-top:8px"><select id="ga-who" class="sel grow" aria-label="Add someone"><option value="">Add someone...</option>${notIn.map(m => `<option value="${m.Id}">${esc(m.Title)}${m.TeamName ? ` (${esc(m.TeamName)})` : ''}</option>`).join('')}</select><button type="button" class="btn" data-gact="add" data-gid="${g.Id}">Add</button></div>` : ''}</div>
       </div></div>`}`;
   };
+  const reachOpts = (g) => { const ids = []; let u = num(S.me.UnitId); for (let i = 0; i < 40 && u; i++) { ids.push(u); u = parentOf(u); }
+    const cur = g ? String(g.Reach || '') : ''; if (cur.startsWith('unit:') && !ids.includes(num(cur.slice(5)))) ids.push(num(cur.slice(5)));
+    return ids.map(id => `<option value="unit:${id}" ${cur === 'unit:' + id ? 'selected' : ''}>Only people in ${esc(unitTitle(id))}</option>`).join(''); };
   const renderGrpModal = () => {
     const g = S.modal.id ? (S.groups || []).find(x => num(x.Id) === num(S.modal.id)) : null, c0 = g ? g.Color || '' : 'blue';
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Group">
@@ -2961,15 +2990,26 @@ Here is the roster:
       <div class="f"><label>Who can join</label>
         <label class="qsw"><input type="radio" name="gr-priv" value="Public" ${!g || g.Privacy !== 'Private' ? 'checked' : ''} /><span><b>Public</b><span class="muted">Anyone can find it and join.</span></span></label>
         <label class="qsw"><input type="radio" name="gr-priv" value="Private" ${g && g.Privacy === 'Private' ? 'checked' : ''} /><span><b>Private</b><span class="muted">Anyone can find it and ask to join. An owner approves.</span></span></label></div>
+      <div class="f"><label>Who can post</label>
+        <label class="qsw"><input type="radio" name="gr-post" value="All" ${!g || g.Posting !== 'Owners' ? 'checked' : ''} /><span><b>Everyone in the group</b><span class="muted">A club, a project team, a help bulletin.</span></span></label>
+        <label class="qsw"><input type="radio" name="gr-post" value="Owners" ${g && g.Posting === 'Owners' ? 'checked' : ''} /><span><b>Only owners (announcements)</b><span class="muted">Members read; owners broadcast. Volunteer opportunities, shirt's notes.</span></span></label></div>
+      <div class="f"><label for="gr-reach">Who can find it</label><select id="gr-reach" class="sel"><option value="all">Everyone on Echelon</option>${reachOpts(g)}<option value="hidden" ${g && g.Reach === 'hidden' ? 'selected' : ''}>Nobody. Invite only (owners add people)</option></select></div>
       <div class="fg"><div class="f"><label for="gr-end">Ends (optional)</label><input id="gr-end" type="date" class="inp" value="${esc(g ? String(g.EndDate || '').slice(0, 10) : '')}" /></div>
         <div class="f"><label>Color</label><div class="sws">${COLORS.map(c => `<button type="button" class="sw ${c0 === c ? 'on' : ''}" data-grc="${c}" style="--c:${COLOR_HEX[c]}" aria-label="${c || 'Plain'}"></button>`).join('')}</div><input type="hidden" id="gr-color" value="${esc(c0)}" /></div></div>
       <div class="row"><button type="button" class="btn pri" id="gr-save" data-id="${g ? g.Id : ''}">${g ? 'Save' : 'Start the group'}</button>${g ? `<button type="button" class="btn" data-gact="close" data-gid="${g.Id}">Close the group</button>` : ''}</div>
     </div></div>`;
   };
+  // Beside the queue: what my groups need from me, kept apart from mission work.
   const groupsSide = () => { const mine = myGroups(), reqs = grpRequests(); if (!mine.length && !reqs.length) return '';
-    return `<details class="card side-grp" ${ui.grpOpen ? 'open' : ''}><summary><b>Your groups</b> <span class="muted">${mine.length}${reqs.length ? ` · ${reqs.length} waiting` : ''}</span></summary>
+    const ids = new Set(mine.map(g => num(g.Id))), since = addDays(-7);
+    const tasks = S.tasks.filter(t => ids.has(num(t.GroupId)) && isOpen(t.Status) && num(t.OwnerMemberId) === num(S.me.Id)).sort((a, b) => String(a.DueDate || '9').localeCompare(String(b.DueDate || '9')));
+    const posts = (S.gposts || []).filter(x => ids.has(num(x.GroupId)) && localDay(x.CreatedAt || '') >= since).sort((a, b) => (yes(b.Urgent) - yes(a.Urgent)) || String(b.CreatedAt).localeCompare(String(a.CreatedAt))).slice(0, 4);
+    const open = ui.grpOpen !== false;
+    return `<details class="card side-grp" ${open ? 'open' : ''}><summary><b>Your groups</b> <span class="muted">${tasks.length ? `${tasks.length} for you` : `${mine.length} ${mine.length === 1 ? 'group' : 'groups'}`}${reqs.length ? ` · ${reqs.length} waiting` : ''}</span></summary>
       ${reqs.length ? `<button type="button" class="lnk" data-nav="groups">${reqs.length} ${reqs.length === 1 ? 'person wants' : 'people want'} to join</button>` : ''}
-      ${mine.map(g => { const mineOpen = grpTasks(g.Id).filter(t => isOpen(t.Status) && num(t.OwnerMemberId) === num(S.me.Id)).length; return `<div class="ch"><button type="button" class="lnk" data-gopen="${g.Id}">${esc(g.Title)}</button>${mineOpen ? `<span class="chip">${mineOpen} for you</span>` : ''}</div>`; }).join('')}</details>`; };
+      ${posts.map(x => `<div class="gpost sm ${yes(x.Urgent) ? 'urg' : ''}"><div class="muted" style="font-size:11.5px">${yes(x.Urgent) ? '<b style="color:#b91c1c">Urgent</b> · ' : ''}<button type="button" class="lnk" data-gopen="${x.GroupId}">${esc(grpName(x.GroupId))}</button> · ${esc(x.AuthorName)}</div><div class="gp-clip">${esc(x.Body)}</div></div>`).join('')}
+      ${tasks.length ? `<div class="wg-sub">Your group tasks</div>${tasks.map(t => `<div class="ch gq"><span><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button><span class="muted" style="display:block;font-size:11.5px">${esc(grpName(t.GroupId))}${t.DueDate ? ` · ${esc(fmtDay(t.DueDate))}` : ''}</span></span><button type="button" class="btn sm" data-act="done" data-type="task" data-id="${t.Id}">Done</button></div>`).join('')}` : ''}
+      <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:4px">${mine.map(g => `<button type="button" class="chip gchip" data-gopen="${g.Id}" style="--c:${COLOR_HEX[g.Color || ''] || COLOR_HEX['']}">${esc(g.Title)}</button>`).join('')}</div></details>`; };
 
   /* ===== Render Shell ===== */
   const navFor = () => {
@@ -3197,6 +3237,7 @@ Here is the roster:
     if ($('md-pin')) want.IsPinned = !!$('md-pin').checked;
     if (!want.Title) return toast('Enter a title');
     if ((want.Status === 'Blocked' || want.Status === 'Cancelled') && want.Status !== t.Status && !note) return toast(`Enter a note saying why it is ${want.Status.toLowerCase()}`);
+    if (want.Status === 'Blocked' && t.Status === 'Blocked' && !note && !blockNote(t)) return toast('Say what it is waiting on in the update note');
     const par = num(t.ParentTaskId) ? S.tasks.find(x => num(x.Id) === num(t.ParentTaskId)) : null;
     if (par && par.DueDate && want.DueDate && want.DueDate > String(par.DueDate).slice(0, 10)) return toast(`Due date can't be after the parent task's (${fmtDay(par.DueDate)})`);
     if (yes(t.IsCUI) && !want.IsCUI && par && yes(par.IsCUI)) return toast('The parent task is CUI, so this one stays CUI');
@@ -3727,6 +3768,11 @@ Here is the roster:
       S.modal = null; await loadAll(); toast(`Removed ${all.length} task${all.length > 1 ? 's' : ''} to the recycle bin`);
     });
 
+    const saveSteps = async (tid, list) => { await spCreate(L.updates, { Title: CHECK, TaskId: num(tid), AuthorName: asWho(), Note: JSON.stringify(list), CreatedAt: new Date().toISOString() }); await loadAll(); };
+    on('st-add', async (btn) => { const v = $('st-new').value.trim(); if (!v) return; await saveSteps(btn.dataset.tid, stepsOf(btn.dataset.tid).concat([{ t: v.slice(0, 200), done: false }])); const n = $('st-new'); if (n) n.focus(); });
+    if ($('st-new')) $('st-new').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('st-add').click(); } };
+    root.querySelectorAll('[data-step]').forEach(c => c.onchange = () => run(async () => { const l = stepsOf(c.dataset.tid); l[num(c.dataset.step)].done = c.checked; await saveSteps(c.dataset.tid, l); }));
+    root.querySelectorAll('[data-stepx]').forEach(b => b.onclick = () => run(async () => { const l = stepsOf(b.dataset.tid); l.splice(num(b.dataset.stepx), 1); await saveSteps(b.dataset.tid, l); }, b));
     on('sub-add', async (btn) => {
       const pid = num(btn.dataset.pid), title = $('sub-title').value.trim(); if (!title) return;
       const p = S.tasks.find(x => num(x.Id) === pid), m = S.members.find(x => num(x.Id) === num($('sub-owner').value));
@@ -3931,6 +3977,9 @@ Here is the roster:
       else if (act === 'rm') { if (!window.confirm(`Remove ${rec.MemberName} from ${g.Title}?`)) return; await spUpdate(L.gmem, rid, { Status: 'Removed', Role: 'Member' }); }
       else if (act === 'own') { await spUpdate(L.gmem, rid, { Role: 'Owner' }); toast(`${rec.MemberName} is now an owner`); }
       else if (act === 'add') { const m = S.members.find(x => num(x.Id) === num($('ga-who').value)); if (!m) return toast('Pick someone'); await gmSet(g, m, { Status: 'Member', Role: 'Member' }); toast(`Added ${m.Title}`); }
+      else if (act === 'post') { const body = $('gp-body').value.trim(); if (!body) return toast('Write something first'); if (S.missingLists.has(L.gposts)) return toast('Add the Ech_GroupPosts list first (Admin, list checker)');
+        await spCreate(L.gposts, { Title: `${g.Title}: ${body}`.slice(0, 250), GroupId: num(g.Id), AuthorId: num(S.me.Id), AuthorName: S.me.Title, Body: body, Urgent: !!$('gp-urgent').checked, CreatedAt: new Date().toISOString() }); toast('Posted'); }
+      else if (act === 'unpost') { if (!window.confirm('Remove this post?')) return; await write(`${siteUrl}/_api/web/lists/getByTitle('${L.gposts}')/items(${rid})/recycle()`, {}, null, 'Remove post'); }
       else if (act === 'close') { if (!window.confirm(`Close ${g.Title}? It drops out of everyone's list. Its tasks stay.`)) return; await spUpdate(L.groups, g.Id, { Active: false }); S.modal = null; S.grp = 0; toast('Group closed'); }
       else if (act === 'task') {
         const title = $('gt-title').value.trim(), m = S.members.find(x => num(x.Id) === num($('gt-who').value));
@@ -3946,11 +3995,12 @@ Here is the roster:
       const id = num(btn.dataset.id), title = $('gr-title').value.trim(); if (!title) return toast('Name the group');
       const priv = (root.querySelector('[name=gr-priv]:checked') || {}).value || 'Public';
       const rec = { Title: title.slice(0, 120), Description: $('gr-desc').value.trim(), Privacy: priv, EndDate: $('gr-end').value, Color: $('gr-color').value };
+      if (hasCol(S.groups || [], 'Posting') || !(S.groups || []).length) Object.assign(rec, { Posting: (root.querySelector('[name=gr-post]:checked') || {}).value || 'All', Reach: $('gr-reach').value || 'all' });
       if (id) await spUpdate(L.groups, id, rec);
       else { const g = await spCreate(L.groups, Object.assign(rec, { OwnerId: num(S.me.Id), OwnerName: S.me.Title, Active: true })); if (g && g.Id) { await spCreate(L.gmem, gmRec(g, S.me, { Role: 'Owner' })); S.grp = num(g.Id); S.view = 'groups'; } }
       S.modal = null; await loadAll(); toast(id ? 'Saved' : 'Group started');
     });
-    root.querySelectorAll('.side-grp').forEach(d => d.ontoggle = () => { if (!!ui.grpOpen !== d.open) { ui.grpOpen = d.open; saveUi(); } });
+    root.querySelectorAll('.side-grp').forEach(d => d.ontoggle = () => { if ((ui.grpOpen !== false) !== d.open) { ui.grpOpen = d.open; saveUi(); } });
     root.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => { ui.depth = b.dataset.depth; saveUi(); render(); });
     /* ----- Widgets ----- */
     root.querySelectorAll('[data-bsize]').forEach(b => b.onclick = () => run(async () => {

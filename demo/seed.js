@@ -19,7 +19,8 @@ const SCHEMA = {
   Ech_ProfileNotes: ['MemberId', 'UnitId', 'Kind', 'Field', 'Value', 'AuthorName', 'AuthorEmail', 'CreatedAt'],
   Ech_Absences: ['MemberId', 'MemberName', 'Kind', 'StartDate', 'EndDate', 'StartTime', 'EndTime', 'Note', 'AddedBy', 'Source', 'ExtId'],
   Ech_Accountability: ['Day', 'UnitId', 'MemberId', 'MemberName', 'Status', 'ArrivedAt', 'CheckTime', 'TakenBy', 'Note', 'ReportedAt', 'LateTaskId'],
-  Ech_Groups: ['Description', 'Privacy', 'OwnerId', 'OwnerName', 'EndDate', 'Color', 'Active'],
+  Ech_Groups: ['Description', 'Privacy', 'OwnerId', 'OwnerName', 'EndDate', 'Color', 'Active', 'Posting', 'Reach'],
+  Ech_GroupPosts: ['GroupId', 'AuthorId', 'AuthorName', 'Body', 'Urgent', 'CreatedAt'],
   Ech_GroupMembers: ['GroupId', 'MemberId', 'MemberName', 'Role', 'Status', 'CreatedAt']
 };
 
@@ -237,6 +238,9 @@ function seedDemo(mock) {
   // Weekly report entries and who has opened Echelon lately
   const CUST = ['Squadron CC', 'Base hospital', 'Wing staff', 'MPF', 'Security Forces', 'Flight CC', 'Maintenance Group'], IMP = ['Restored service for 40 users', 'Saved 6 hours a week', 'Cleared a 2-week backlog', 'Passed inspection with no findings', 'Kept the mission network up during the exercise'];
   mock.lists.Ech_Tasks.items.filter(t => t.Status === 'Done' && t.OwnerMemberId).forEach((t, i) => { if (i % 2 === 0) Object.assign(t, { OnWar: true, Customer: CUST[i % CUST.length], Importance: ['Low', 'Medium', 'Medium', 'High', 'Critical'][i % 5], Details: t.Details || IMP[i % IMP.length] }); });
+  // Every blocked task says what it is waiting on
+  const WHY = ['Waiting on the part from supply (ETA Friday)', 'Need the customer to pick a time for the outage', 'Waiting on the contractor to finish the room', 'Account request stuck at the help desk', 'Need the supervisor to sign the form', 'Vendor has not shipped the license key'];
+  mock.lists.Ech_Tasks.items.filter(t => t.Status === 'Blocked' && !mock.lists.Ech_TaskUpdates.items.some(u => u.TaskId === t.Id && /Blocked/.test(u.Title))).forEach((t, i) => P('Ech_TaskUpdates', { Title: 'Status: Blocked', TaskId: t.Id, AuthorName: t.OwnerName, Note: `Status: In Progress to Blocked. Note: ${WHY[i % WHY.length]}`, CreatedAt: stamp(-1) }));
   // ----- Groups: outside the chain of command -----
   const G = (title, desc, privacy, color, owner, members, o) => {
     const g = P('Ech_Groups', Object.assign({ Title: title, Description: desc, Privacy: privacy, OwnerId: owner.Id, OwnerName: owner.Title, EndDate: '', Color: color, Active: true }, o || {}));
@@ -256,9 +260,9 @@ function seedDemo(mock) {
   party.T(p.dalton, { Title: 'Buy decorations', DueDate: day(8) });
   party.T(p.lindqvist, { Title: 'Line up music', DueDate: day(9) });
   party.T(p.holloway, { Title: 'White elephant rules and sign-up', DueDate: day(6) });
-  const ucc = G('Unit Climate Council', 'Hears concerns from across the flight and brings them to leadership. Private so people can speak freely.', 'Private', 'purple', p.hollis, [p.tolliver, p.morgan, p.prescott, p.vickers]);
-  ucc.T(p.tolliver, { Title: 'Draft the climate survey questions', DueDate: day(10) });
-  ucc.T(p.prescott, { Title: 'Summarize last quarter feedback', DueDate: day(4), Status: 'In Progress' });
+  const ucc = G('Unit Control Center (UCC)', 'Staffs the control center for exercises and real-world events: recalls, checklists, the shift roster.', 'Private', 'purple', p.hollis, [p.tolliver, p.morgan, p.prescott, p.vickers]);
+  ucc.T(p.tolliver, { Title: 'Update the UCC recall roster', DueDate: day(10) });
+  ucc.T(p.prescott, { Title: 'Check the UCC checklists before the exercise', DueDate: day(4), Status: 'In Progress' });
   ucc.ask(p.zeller, 2);
   const mentor = G('Mentorship Circle', 'Monthly sessions for Airmen working toward their next stripe: EPBs, PME, board prep.', 'Private', 'navy', p.morgan, [p.calloway, p.brandt, p.quarles, p.galloway]);
   mentor.T(p.morgan, { Title: 'Set the January session topic', DueDate: day(7) });
@@ -269,7 +273,32 @@ function seedDemo(mock) {
   G('Network+ Study Group', 'Working through Security+ and Network+ together before the January exam window.', 'Public', 'amber', p.northcott, [p.ingram, p.rowe, p.sutter, p.nash], { EndDate: day(45) })
     .T(p.northcott, { Title: 'Book the training room for Wednesdays', DueDate: day(3) });
   G('Facility Managers', 'Building custodians for the flight. Work orders, keys, fire drills.', 'Private', '', p.abernathy, [p.fairbanks, p.kaplan, p.yates]);
-  G('Safety Reps', 'One rep per team. Monthly spot checks and the safety briefing before every long weekend.', 'Public', 'amber', p.kaplan, [p.albright, p.prescott, p.dunmore]);
+  G('Safety Reps', 'One rep per team. Monthly spot checks and the safety briefing before every long weekend.', 'Private', 'amber', p.kaplan, [p.albright, p.prescott, p.dunmore]);
+  const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const post = (g, m, body, h, urgent) => P('Ech_GroupPosts', { Title: `${g.Title}: ${body}`.slice(0, 250), GroupId: g.Id, AuthorId: m.Id, AuthorName: m.Title, Body: body, Urgent: !!urgent, CreatedAt: ago(h) });
+  const everyone = Object.values(p).filter(m => m !== p.kessler && m !== p.hollis);
+  const vol = G('Volunteer Opportunities', 'Volunteer chances from the shirt and flight leadership: base events, school visits, honor guard details. Owners post, everyone reads.', 'Public', 'navy', p.kessler, everyone.filter((m, i) => i % 3 !== 2), { Posting: 'Owners' });
+  P('Ech_GroupMembers', { Title: `${p.hollis.Title} in ${vol.Title}`, GroupId: vol.Id, MemberId: p.hollis.Id, MemberName: p.hollis.Title, Role: 'Owner', Status: 'Member', CreatedAt: ago(900) });
+  post(vol, p.kessler, 'Base 5K needs 10 course marshals Saturday 0700 to 1000. Reply here or tell your supervisor.', 5);
+  post(vol, p.hollis, 'Elementary school career day, Jan 8. Two Airmen to talk about cyber jobs. Counts toward your volunteer hours.', 30);
+  post(vol, p.kessler, 'Honor guard is short for the Friday retirement ceremony. Need 2 people with a clean service dress.', 52);
+  const help = G('Emergency Help Bulletin', 'Last-minute help: a ride, a shift swap, hands for a move, a vehicle jump. Anyone in the group can post. Mark it urgent if it is for today.', 'Public', 'red', p.diaz, everyone.filter((m, i) => i % 2 === 0));
+  post(help, p.wexler, 'Car will not start in the Bldg 402 lot. Anyone have jumper cables? I am by the back door.', 1, true);
+  post(help, p.ota, 'Need one person to swap the Sunday CQ shift. I can take any weekday next week.', 20);
+  const r5 = G('Rising 5', 'Junior enlisted council: Amn to SrA. Meets the first Thursday of the month. Community service and a voice to leadership.', 'Private', 'green', p.langley, [p.birch, p.ota, p.vickers, p.wexler, p.mercer], { Reach: 'unit:' + flt.Id });
+  r5.T(p.langley, { Title: 'Plan the January food bank volunteer day', DueDate: day(18) });
+  post(r5, p.langley, 'Meeting moved to the training room this month. Bring ideas for the spring fundraiser.', 26);
+  r5.ask(p.ashby, 3);
+  const dnd = G('D&D Night', 'Tabletop games every other Friday at 1800, rec center room B. New players welcome; we have spare dice and character sheets.', 'Public', 'purple', p.rowe, [p.everly, p.iwata, p.sutter, p.pruitt]);
+  post(dnd, p.rowe, 'Session 7 this Friday. Level up your characters before we start!', 40);
+  const ev = G('Flight Events', 'Everything social: holiday party, sports day, promotion parties, farewells. Join to hear about them first.', 'Public', 'amber', p.kessler, everyone.filter((m, i) => i % 4 !== 3), { Posting: 'Owners' });
+  post(ev, p.kessler, 'Promotion party for SrA Langley, Friday 1500 in the break room. Cake provided.', 8);
+  post(ev, p.kessler, 'Sports day is Feb 14. Teams of 6. Sign-up sheet goes out next week.', 74);
+  G('Client Systems Coffee Fund', '$5 a month keeps the coffee pot going. Only shows for people in Client Systems.', 'Public', 'amber', p.calloway, [p.brandt, p.zeller, p.dunmore], { Reach: 'unit:' + units.wc.Id });
+  const lead = G('Flight Leadership', 'Commander, chief and NCOICs. Hidden: only members see it.', 'Private', 'navy', p.hollis, [p.kessler, p.morgan, p.abernathy, p.tolliver], { Reach: 'hidden', Posting: 'Owners' });
+  post(lead, p.hollis, 'Readiness review slides due to me by Thursday COB. One slide per work center.', 18);
+  post(party, p.yates, 'Venue is booked: rec center ballroom, Dec 19 at 1800. RSVPs to A1C Ashby by Wednesday.', 28);
+  post(booster, p.kessler, 'Bake sale raised $412 last week. Thank you to everyone who baked!', 60);
   G('Fall Cleanup Day', 'Done for the year.', 'Public', 'green', p.corwin, [p.dalton], { EndDate: day(-10) });
   mock.lists.Ech_Members.items.forEach((m, i) => { m.LastSeen = i % 7 === 6 ? day(-20) : day(-(i % 4)); });
   return r;

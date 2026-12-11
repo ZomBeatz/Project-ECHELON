@@ -47,7 +47,8 @@
     Ech_ProfileNotes: { MemberId: 'N', UnitId: 'N', Kind: 'T', Field: 'T', Value: 'M', AuthorName: 'T', AuthorEmail: 'T', CreatedAt: 'T' },
     Ech_Absences: { MemberId: 'N', MemberName: 'T', Kind: 'T', StartDate: 'T', EndDate: 'T', StartTime: 'T', EndTime: 'T', Note: 'T', AddedBy: 'T', Source: 'T', ExtId: 'T' },
     Ech_Accountability: { Day: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', Status: 'T', ArrivedAt: 'T', CheckTime: 'T', TakenBy: 'T', Note: 'T', ReportedAt: 'T', LateTaskId: 'N' },
-    Ech_Groups: { Description: 'M', Privacy: 'T', OwnerId: 'N', OwnerName: 'T', EndDate: 'T', Color: 'T', Active: 'B' },
+    Ech_Groups: { Description: 'M', Privacy: 'T', OwnerId: 'N', OwnerName: 'T', EndDate: 'T', Color: 'T', Active: 'B', Posting: 'T', Reach: 'T' },
+    Ech_GroupPosts: { GroupId: 'N', AuthorId: 'N', AuthorName: 'T', Body: 'M', Urgent: 'B', CreatedAt: 'T' },
     Ech_GroupMembers: { GroupId: 'N', MemberId: 'N', MemberName: 'T', Role: 'T', Status: 'T', CreatedAt: 'T' }
   };
   const TYPE_NAME = { T: 'Text', N: 'Number', B: 'Yes/No', M: 'Multi-line' };

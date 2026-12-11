@@ -3,6 +3,14 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.11 (2026-12-11)
+- Groups: announcement groups where only owners post (volunteer opportunities, the shirt's notes), and posts in any group, marked urgent when help is needed today. "Who can find it": everyone, only people in one of your teams, or invite only.
+- Group tasks moved out of the main queue into the "Your groups" panel beside it, with urgent and recent posts and a Done button.
+- Only people with someone under them (supervisors, team leads) can break a task into more tasks, change its points or reassign it. Everyone can keep a personal checklist of steps on their own tasks.
+- Blocked tasks show what they are waiting on (queue, task window, chip tooltip). Saving a blocked task with no reason asks for one.
+- Demo: Unit Control Center, Volunteer Opportunities, Emergency Help Bulletin, Rising 5, D&D Night, Flight Events, a team-only coffee fund and a hidden leadership group, with posts. Every blocked task has a reason.
+- New list Ech_GroupPosts and new columns Ech_Groups.Posting and Reach (add them with the list checker).
+
 ## v0.0.10 (2026-12-11)
 - Groups: clubs, councils, committees and short projects that cross teams. Public groups anyone can join; private groups anyone can find and ask to join, and an owner approves. Group tasks land on members' queues with the group name. Owners add and remove people, make other owners, and close the group. A badge on Groups shows waiting requests. New lists: Ech_Groups, Ech_GroupMembers; new column Ech_Tasks.GroupId (add them with the list checker).
 - More lanes: Customer support, Facilities, Safety, Security, Personnel, Morale.
