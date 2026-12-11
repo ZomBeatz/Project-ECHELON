@@ -1,0 +1,13 @@
+{
+  "name": "echelon",
+  "private": true,
+  "scripts": {
+    "test": "node test/run.js",
+    "demo": "node demo/server.js",
+    "build:site": "node scripts/build-site.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  },
+  "version": "0.0.8"
+}

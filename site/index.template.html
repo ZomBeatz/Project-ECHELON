@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Echelon demo</title>
+<style>
+body{margin:0;background:#faf9f8;font-family:"Segoe UI",system-ui,sans-serif;color:#323130}
+.demo{position:sticky;top:0;z-index:2147483600;background:#fff4ce;border-bottom:1px solid #e0c36a;padding:7px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px}
+.demo b{color:#6b4105}.demo select,.demo button,.demo a{font:inherit;font-size:13px}
+.demo button,.demo a.b{border:1px solid #c8a740;background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;color:#323130;text-decoration:none}
+.demo a.go{background:#0b1f4b;color:#fff;border-color:#0b1f4b;font-weight:600}
+.demo .sp{flex:1}
+#d-more{display:none}
+/* Phones: one slim line; tap Switch person to open the rest */
+@media (max-width:760px){
+  .demo{padding:5px 10px;gap:6px;font-size:12px}
+  .demo .dsk,.demo .sp{display:none}
+  #d-more{display:inline-block;margin-left:auto}
+  .demo:not(.open)>label,.demo:not(.open)>#d-quick,.demo:not(.open)>#d-reset,.demo:not(.open)>a{display:none}
+  .demo.open>label,.demo.open>#d-quick{width:100%}
+  .demo select{max-width:100%}
+  .site,.suite{display:none}
+}
+/* Keep the demo bar visible above Echelon's full screen mode */
+body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!important;max-height:calc(100dvh - var(--demo-h,40px))}.demo #d-quick{display:inline-flex;gap:4px;flex-wrap:wrap}.demo .q{padding:2px 8px;font-size:12px}.demo .q.on{background:#0b1f4b;color:#fff;border-color:#0b1f4b}
+.suite{height:48px;background:#1f1f1f;color:#fff;display:flex;align-items:center;padding:0 16px;font-weight:600;font-size:15px;gap:16px}
+.suite .dots{display:grid;grid-template-columns:repeat(3,4px);gap:3px}.suite .dots i{width:4px;height:4px;background:#fff;border-radius:50%;display:block}
+.site{background:#fff;border-bottom:1px solid #edebe9;padding:18px 32px;display:flex;align-items:center;gap:14px}
+.site .logo{width:48px;height:48px;border-radius:6px;background:#0b1f4b;color:#f5b942;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+.site h1{font-size:22px;font-weight:600;margin:0}.site nav{font-size:14px;color:#605e5c;margin-top:4px}
+.canvas{max-width:1240px;margin:0 auto;padding:16px 24px 40px}
+</style></head><body>
+<div class="demo"><b>DEMO {{VERSION}}</b><button type="button" id="d-more" class="mob" aria-expanded="false">Switch person</button><span class="dsk">Sample data, saved only in this browser. Nothing is sent anywhere.</span>
+<label><b>See it as</b> <select id="d-as" aria-label="Switch person"></select></label><span id="d-quick"></span>
+<button type="button" id="d-reset">Reset demo</button><span class="sp"></span>
+<a class="b go" href="setup.html">How to set this up</a><a class="b" href="https://github.com/ZomBeatz/Project-ECHELON">Code</a></div>
+<div class="suite"><span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>SharePoint</span></div>
+<div class="site"><div class="logo">E</div><div><h1>Demo Squadron</h1><nav>Home &nbsp; Documents &nbsp; Pages &nbsp; Site contents</nav></div></div>
+<div class="canvas">
+<script>window.ECH_DEMO_VERSION = '{{VERSION}}'; window.ECH_APPS = { 'Echelon': 'app/echelon.html?v={{VERSION}}', 'Echelon-Lists': 'app/echelon-lists.html?v={{VERSION}}' }; var module = { exports: {} };</script>
+<script src="demo/mock.js?v={{VERSION}}"></script><script>window.makeMock = module.exports; module = { exports: {} };</script>
+<script src="demo/seed.js?v={{VERSION}}"></script><script>window.seedDemo = module.exports.seedDemo;</script>
+<script src="demo-boot.js?v={{VERSION}}"></script>
+{{LOADER}}
+</div>
+<script>
+(function () {
+  var bar = document.querySelector('.demo'), fit = function () { document.documentElement.style.setProperty('--demo-h', bar.offsetHeight + 'px'); }; fit(); addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(bar);
+  var more = document.getElementById('d-more'); more.onclick = function () { var o = bar.classList.toggle('open'); more.setAttribute('aria-expanded', o); more.textContent = o ? 'Close' : 'Switch person'; };
+  var d = window.__echDemo, as = document.getElementById('d-as');
+  var by = {}; d.people().forEach(function (m) { (by[m.TeamName || 'Other'] = by[m.TeamName || 'Other'] || []).push(m); });
+  as.innerHTML = Object.keys(by).map(function (t) { return '<optgroup label="' + t + '">' + by[t].map(function (m) { return '<option value="' + m.Email + '">' + m.Title + '</option>'; }).join('') + '</optgroup>'; }).join('') + '<optgroup label="Not on the roster"><option value="visitor@us.af.mil">Someone not on any team</option></optgroup>';
+  as.value = d.me; as.onchange = function () { d.viewAs(as.value); };
+  var Q = [['Flight Commander', 'hollis@us.af.mil'], ['Work center NCOIC', 'alex.morgan@us.af.mil'], ['Supervisor', 'calloway@us.af.mil'], ['Team lead', 'gentry@us.af.mil'], ['Airman', 'ashby@us.af.mil'], ['App admin', 'diaz@us.af.mil'], ['Not on the roster', 'visitor@us.af.mil']];
+  document.getElementById('d-quick').innerHTML = Q.map(function (q) { return '<button type="button" class="q' + (q[1] === d.me ? ' on' : '') + '" data-as="' + q[1] + '">' + q[0] + '</button>'; }).join('');
+  [].forEach.call(document.querySelectorAll('[data-as]'), function (b) { b.onclick = function () { d.viewAs(b.getAttribute('data-as')); }; });
+  document.getElementById('d-reset').onclick = function () { if (confirm('Put all demo data back to the starting sample?')) { d.reset(); location.reload(); } };
+})();
+</script></body></html>

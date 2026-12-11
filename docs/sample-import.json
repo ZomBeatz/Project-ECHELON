@@ -1,0 +1,21 @@
+{
+  "echelon": 1,
+  "teams": [
+    {
+      "name": "Client Operations",
+      "seats": [ { "title": "NCOIC, Client Operations", "holder": { "name": "MSgt Lorna Ten Eyck-Barlow" } } ],
+      "people": [],
+      "teams": [
+        {
+          "name": "IT Systems",
+          "seats": [ { "title": "NCOIC, IT Systems", "holder": { "name": "TSgt Tessa Lindqvist" } } ],
+          "people": [],
+          "teams": [
+            { "name": "Systems", "seats": [ { "title": "Supervisor, Systems", "holder": { "name": "SrA Declan O'Rourke" } } ], "people": [ { "name": "A1C Mateo Okafor" }, { "name": "Dev Quarles (CTR)" } ], "teams": [] },
+            { "name": "Imaging", "seats": [ { "title": "Supervisor, Imaging", "holder": { "name": "2d Lt Paige McAllister" } } ], "people": [ { "name": "Colette Pemberton (CIV)" }, { "name": "SSgt Zed Unknown", "check": true } ], "teams": [] }
+          ]
+        }
+      ]
+    }
+  ]
+}

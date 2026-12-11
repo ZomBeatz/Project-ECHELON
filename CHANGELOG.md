@@ -1,0 +1,42 @@
+# Changelog
+
+Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
+The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
+
+## v0.0.8 (2026-12-11)
+- Demo: switch to "Not on the roster" to see what someone who is not on any team gets (they are kept out).
+
+## v0.0.7 (2026-12-11)
+- Demo: files load fresh for each version, and saved demo data is thrown out if it is missing anyone from the current sample, so old names cannot stick around.
+
+## v0.0.6 (2026-12-11)
+- NCOICs can edit their own work center: Work center tab shows only the teams they lead and everything under them. They can add people and teams, set leads, rename, move and delete teams inside their area. Only a site owner can move or delete the top of their area, import rosters or use the table editor.
+- People show by their position name (Flight Commander, Flight Chief, NCOIC, Supervisor, Team lead). An officer at the top tier with no named seat shows as OIC.
+- App admin (site owner) is shown separately from leadership ("App admin" in the header).
+- Demo: SSgt Diaz, Knowledge Manager, is the app admin; SSgt Morgan is the Client Systems NCOIC without admin rights.
+- Demo and test names all replaced with new made-up names.
+- Phones: slim header (one-line banner, tabs scroll sideways), slim demo bar with a Switch person button, and nothing hidden at the bottom of the screen.
+
+## v0.0.5 (2026-12-11)
+- Usage numbers, stats email, Register this setup and Report a problem are hidden for now.
+
+## v0.0.4 (2026-12-11)
+- Weekly report (WAR): customer, what was done, impact and importance on any log entry or finished task. Team status has a Weekly report view with Copy for OneNote and Excel (CSV).
+- Team lead seat that is not a supervisor (for example a SrA without ALS): hands out work, but their people's supervisor stays the next lead up.
+- Admin: Rank check against the address book (promotions), Usage numbers, email stats to the developer, Register this setup.
+- "Report a problem or idea" at the bottom of every page.
+- New columns: Ech_Tasks OnWar, Customer, Importance; Ech_Members LastSeen (list checker, Add what's missing).
+- Demo: a whole flight (Flight Commander and Chief, 3 work centers, 14 teams, 48 people), generic names, quick buttons to switch person.
+
+## v0.0.3 (2026-12-11)
+- Test mode is turned on from the Admin tab. The header only shows Exit test while it is on.
+- Demo appointments land on work days.
+
+## v0.0.2 (2026-12-11)
+- First version on GitHub, with a demo anyone can try in the browser.
+- My queue: two columns. Your tasks on the left; your calendar for the day and your team's pinned widgets on the right.
+- Team board rebuilt as widgets: add from a gallery, resize, reorder, and one tap to show a widget on everyone's queue.
+- Calendar rebuilt: Day, Work week and List views, a Me / My team switch, "Busy" entries, and Outlook import and export (.ics).
+- Banner text stays readable on every banner style, in light and dark mode. Pictures get a dark wash.
+- Cleaner look: the page background recedes, cards and buttons stand out.
+- New columns on Ech_Absences: Source, ExtId (run Echelon-Lists, Add what's missing).

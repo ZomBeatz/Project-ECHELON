@@ -1,0 +1,212 @@
+<style>
+#echl{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:#111827;background:#f3f5f8;border:1px solid #e2e6ec;border-radius:12px;max-width:1000px;margin:10px auto;overflow:hidden}
+#echl *{box-sizing:border-box}
+#echl .top{background:#0b1f4b;color:#fff;padding:12px 18px;font-weight:800;letter-spacing:.05em}
+#echl main{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+#echl .card{background:#fff;border:1px solid #e2e6ec;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+#echl .muted{color:#4b5563;font-size:13px}
+#echl table{width:100%;border-collapse:collapse}
+#echl th,#echl td{padding:7px 9px;border-bottom:1px solid #e2e6ec;font-size:13px;text-align:left;vertical-align:top}
+#echl th{background:#f6f8fa;color:#4b5563;font-size:12px}
+#echl .chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#f6f8fa;border:1px solid #e2e6ec;color:#4b5563;margin:1px 2px}
+#echl .ok{background:#e4f4e8;color:#166534;border-color:transparent}
+#echl .bad{background:#fdecea;color:#9b1c1c;border-color:transparent}
+#echl .btn{min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;font-weight:600;cursor:pointer;font:inherit}
+#echl .btn.sec{background:#fff;color:#111827;border-color:#cbd2dc}
+#echl .btn[disabled]{opacity:.5;cursor:default}
+#echl .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#echl pre{background:#f6f8fa;border:1px solid #e2e6ec;border-radius:8px;padding:8px;font-size:12px;max-height:200px;overflow:auto;margin:0;white-space:pre-wrap}
+</style>
+
+<div id="echl"><div class="top">ECHELON LISTS</div><main><div class="card">Checking lists...</div></main></div>
+
+<script>
+(() => {
+  const root = document.getElementById('echl');
+  if (!root || root.dataset.started) return;
+  root.dataset.started = '1';
+  const main = root.querySelector('main');
+
+  /* What Echelon v2 needs. Add a column here, publish this item, open ?app=Echelon-Lists, click Add.
+     T = single line text, N = number, B = yes/no, M = multiple lines plain text. Title and Id always exist. */
+  const SCHEMA = {
+    Ech_Units: { ParentUnitId: 'N', SortOrder: 'N', Settings: 'M' },
+    Ech_Positions: { UnitId: 'N', SeatType: 'T', IsLead: 'B' },
+    Ech_Members: { Email: 'T', UnitId: 'N', TeamName: 'T', RoleLevel: 'T', Capacity: 'N', DepartedOn: 'T', Prefs: 'M', LastSeen: 'T' },
+    Ech_Assignments: { PositionId: 'N', PositionName: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', AssignType: 'T', EndDate: 'T' },
+    Ech_Tasks: { Kind: 'T', Lane: 'T', Priority: 'T', Status: 'T', DueDate: 'T', OwnerMemberId: 'N', OwnerName: 'T', UnitId: 'N', TeamName: 'T', Details: 'M', IsCCPriority: 'B', CompletedAt: 'T',
+      AssignedSeatId: 'N', ParentTaskId: 'N', AnswerOptions: 'T', IsCUI: 'B', Effort: 'N', IsPinned: 'B', LogCategory: 'T',
+      DelegatedById: 'N', DelegatedByName: 'T', PriorityRank: 'N', RankedBy: 'T', OnWar: 'B', Customer: 'T', Importance: 'T' },
+    Ech_TaskUpdates: { TaskId: 'N', AuthorName: 'T', Note: 'M', CreatedAt: 'T' },
+    Ech_Checklists: { UnitId: 'N', Lane: 'T', DueDate: 'T', Audience: 'T', Active: 'B' },
+    Ech_ChecklistItems: { ChecklistId: 'N', SortOrder: 'N' },
+    Ech_ChecklistMarks: { ChecklistId: 'N', ChecklistTitle: 'T', ItemId: 'N', ItemName: 'T', MemberId: 'N', MemberName: 'T', UnitId: 'N', TeamName: 'T', Lane: 'T', DueDate: 'T', Status: 'T', Note: 'T' },
+    Ech_Settings: { FocusLane: 'T', FocusNote: 'T', FocusUntil: 'T', TestMode: 'B', DefaultCapacity: 'N' },
+    Ech_WatchItems: { OwnerName: 'T', TeamName: 'T', Severity: 'T', Note: 'M', NextCheck: 'T', ChainOnly: 'B', Active: 'B' },
+    Ech_DashBlocks: { UnitId: 'N', Kind: 'T', Body: 'M', SortOrder: 'N', Width: 'T', Color: 'T', Pinned: 'B', DueDate: 'T', UpdatedBy: 'T' },
+    Ech_ProfileNotes: { MemberId: 'N', UnitId: 'N', Kind: 'T', Field: 'T', Value: 'M', AuthorName: 'T', AuthorEmail: 'T', CreatedAt: 'T' },
+    Ech_Absences: { MemberId: 'N', MemberName: 'T', Kind: 'T', StartDate: 'T', EndDate: 'T', StartTime: 'T', EndTime: 'T', Note: 'T', AddedBy: 'T', Source: 'T', ExtId: 'T' },
+    Ech_Accountability: { Day: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', Status: 'T', ArrivedAt: 'T', CheckTime: 'T', TakenBy: 'T', Note: 'T', ReportedAt: 'T', LateTaskId: 'N' }
+  };
+  const TYPE_NAME = { T: 'Text', N: 'Number', B: 'Yes/No', M: 'Multi-line' };
+
+  const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
+    ((location.href.match(/(https:\/\/[^\/]+\/(?:sites|teams)\/[^\/?#]+)/i) || [])[1]) || location.origin;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const NOMETA = { Accept: 'application/json;odata=nometadata' };
+  const VERBOSE = { Accept: 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose' };
+  const listUrl = (l) => `${siteUrl}/_api/web/lists/getByTitle('${l}')`;
+
+  let digest = null;
+  const getDigest = async () => {
+    if (digest) return digest;
+    const r = await fetch(`${siteUrl}/_api/contextinfo`, { method: 'POST', headers: NOMETA, credentials: 'same-origin' });
+    if (!r.ok) throw new Error(`Could not get a save token (${r.status})`);
+    const d = await r.json();
+    return (digest = d.FormDigestValue || (d.d && d.d.GetContextWebInformation.FormDigestValue));
+  };
+  const post = async (url, body, what) => {
+    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body), headers: Object.assign({ 'X-RequestDigest': await getDigest() }, VERBOSE) });
+    if (!r.ok) {
+      let msg = '';
+      try { const j = await r.json(); msg = (j.error && j.error.message && (j.error.message.value || j.error.message)) || ''; } catch (e) {}
+      if (r.status === 403) msg = 'You need Manage Lists (Owner) rights on this site.';
+      throw new Error(`${what} (${r.status}) ${msg}`.trim());
+    }
+  };
+
+  /* Permissions: an "Echelon Users" group that can read the site and edit only the Ech_ lists.
+     AppRegistry (the app code), pages, and other lists stay read-only for them. Owners keep full control. */
+  const GROUP = 'Echelon Users';
+  const getJ = async (url) => { const r = await fetch(url, { headers: NOMETA, credentials: 'same-origin' }); return r.ok ? r.json() : null; };
+  const perm = { group: null, open: [], members: [] };
+  const checkPerms = async () => {
+    perm.group = await getJ(`${siteUrl}/_api/web/sitegroups/getbyname('${GROUP}')`);
+    perm.open = [];
+    for (const list of Object.keys(SCHEMA)) { const l = await getJ(`${listUrl(list)}?$select=HasUniqueRoleAssignments`); if (l && !l.HasUniqueRoleAssignments) perm.open.push(list); }
+    const mg = await getJ(`${siteUrl}/_api/web/associatedmembergroup/users`);
+    perm.members = ((mg && mg.value) || []).filter(u => u.Email);
+  };
+  const applyPerms = async () => {
+    const btn = root.querySelector('#echl-perm'); btn.disabled = true;
+    const log = [];
+    try {
+      let gid = perm.group && perm.group.Id;
+      if (!gid) {
+        btn.textContent = `Creating ${GROUP}...`;
+        const r = await fetch(`${siteUrl}/_api/web/sitegroups`, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'X-RequestDigest': await getDigest() }, VERBOSE), body: JSON.stringify({ __metadata: { type: 'SP.Group' }, Title: GROUP, Description: 'People on the Echelon roster. Read the site, edit the Echelon lists.' }) });
+        if (!r.ok) throw new Error(`Create group (${r.status})${r.status === 403 ? ' You need to be a site owner.' : ''}`);
+        const j = await r.json(); gid = (j.d || j).Id; log.push(`Created group ${GROUP}`);
+      }
+      const read = (await getJ(`${siteUrl}/_api/web/roledefinitions/getbytype(2)`)).Id, edit = (await getJ(`${siteUrl}/_api/web/roledefinitions/getbytype(3)`)).Id;
+      await post(`${siteUrl}/_api/web/roleassignments/addroleassignment(principalid=${gid},roledefid=${read})`, {}, 'Give the group Read on the site');
+      log.push(`${GROUP}: Read on the site`);
+      for (const list of Object.keys(SCHEMA)) {
+        btn.textContent = `Setting ${list}...`;
+        const l = await getJ(`${listUrl(list)}?$select=HasUniqueRoleAssignments`); if (!l) continue;
+        if (!l.HasUniqueRoleAssignments) await post(`${listUrl(list)}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, `Separate permissions on ${list}`);
+        await post(`${listUrl(list)}/roleassignments/addroleassignment(principalid=${gid},roledefid=${edit})`, {}, `Give the group Contribute on ${list}`);
+        log.push(`${GROUP}: Contribute on ${list}`);
+        if (PRIVATE.includes(list)) { await makePrivate(list); log.push(`${list}: each person only sees the items they wrote`); }
+      }
+      log.push('Done. Next: move people out of the site Members group (see the list below), so Echelon Users is how they get in.');
+    } catch (e) { console.error(e); log.push('STOPPED: ' + e.message); }
+    await start(log.join('\n'));
+  };
+  const permCard = () => `<div class="card"><b>Permissions (who can touch what)</b>
+      <div class="muted">Echelon adds people to the <b>${GROUP}</b> group when you add them to the roster. That group can read the site and add, edit and delete items in the Ech_ lists only. It cannot change pages, AppRegistry (the app code), site settings, or other lists. Site owners keep full control and are the Echelon admins.</div>
+      <table><tbody>
+        <tr><td>${GROUP} group</td><td>${perm.group ? '<span class="chip ok">Exists</span>' : '<span class="chip bad">Missing</span>'}</td></tr>
+        <tr><td>Ech_ lists with their own permissions</td><td>${perm.open.length ? `<span class="chip bad">${perm.open.length} still inherit the site</span>` : '<span class="chip ok">All set</span>'}</td></tr>
+        <tr><td>People in the site Members group</td><td>${perm.members.length ? `<span class="chip bad">${perm.members.length}</span> <span class="muted">Members can edit everything on the site. Move them to ${GROUP} in Site settings > People and groups: ${perm.members.slice(0, 8).map(u => esc(u.Email)).join(', ')}${perm.members.length > 8 ? '...' : ''}</span>` : '<span class="chip ok">None</span>'}</td></tr>
+      </tbody></table>
+      <div class="row"><button type="button" class="btn" id="echl-perm" ${perm.group && !perm.open.length ? 'disabled' : ''}>Set up ${GROUP} access</button></div>
+    </div>`;
+
+  // Profile notes: people can only read and edit the items they wrote (site owners see all).
+  const PRIVATE = ['Ech_ProfileNotes'];
+  const makePrivate = async (list) => {
+    const r = await fetch(listUrl(list), { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'X-RequestDigest': await getDigest(), 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, VERBOSE), body: JSON.stringify({ __metadata: { type: 'SP.List' }, ReadSecurity: 2, WriteSecurity: 2 }) });
+    if (!r.ok) throw new Error(`Make ${list} private (${r.status})`);
+  };
+
+  const fieldXml = (name, t) => {
+    const base = `Name="${name}" StaticName="${name}" DisplayName="${name}"`;
+    if (t === 'N') return `<Field Type="Number" ${base} Decimals="0" />`;
+    if (t === 'B') return `<Field Type="Boolean" ${base}><Default>0</Default></Field>`;
+    if (t === 'M') return `<Field Type="Note" ${base} RichText="FALSE" NumLines="6" />`;
+    return `<Field Type="Text" ${base} MaxLength="255" />`;
+  };
+
+  let plan = [];
+  const check = async () => {
+    plan = [];
+    for (const [list, cols] of Object.entries(SCHEMA)) {
+      const r = await fetch(`${listUrl(list)}?$select=Title`, { headers: NOMETA, credentials: 'same-origin' });
+      if (r.status === 404) { plan.push({ list, exists: false, missing: Object.keys(cols), extra: [] }); continue; }
+      if (!r.ok) throw new Error(`Could not read ${list} (${r.status})`);
+      const f = await fetch(`${listUrl(list)}/fields?$select=InternalName`, { headers: NOMETA, credentials: 'same-origin' });
+      if (!f.ok) throw new Error(`Could not read columns of ${list} (${f.status})`);
+      const have = new Set(((await f.json()).value || []).map(x => x.InternalName));
+      plan.push({ list, exists: true, missing: Object.keys(cols).filter(c => !have.has(c)), extra: [] });
+    }
+  };
+
+  const render = (log) => {
+    const newLists = plan.filter(p => !p.exists).length;
+    const newCols = plan.reduce((n, p) => n + p.missing.length, 0);
+    const rows = plan.map(p => `<tr>
+      <td><b>${esc(p.list)}</b></td>
+      <td>${!p.exists ? '<span class="chip bad">Missing list</span>' : p.missing.length ? '<span class="chip bad">Missing columns</span>' : '<span class="chip ok">OK</span>'}</td>
+      <td>${p.missing.map(c => `<span class="chip">${esc(c)} (${TYPE_NAME[SCHEMA[p.list][c]]})</span>`).join('') || '<span class="muted">None</span>'}</td>
+    </tr>`).join('');
+    main.innerHTML = `
+      <div class="card">
+        <div class="muted">Compares this site's lists to what Echelon needs. It only adds lists and columns. It never deletes, renames, or changes data.</div>
+        <div class="row">
+          <button type="button" class="btn" id="echl-go" ${newLists + newCols ? '' : 'disabled'}>Add what's missing (${newLists} lists, ${newCols} columns)</button>
+          <button type="button" class="btn sec" id="echl-re">Check again</button>
+          <a class="btn sec" id="echl-back" href="${esc(location.pathname)}" style="text-decoration:none">Back to Echelon</a>
+        </div>
+        ${log ? `<pre>${esc(log)}</pre>` : ''}
+      </div>
+      <div class="card"><table><thead><tr><th>List</th><th>State</th><th>Columns to add</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${plan.every(p => p.exists) ? permCard() : ''}`;
+    root.querySelector('#echl-re').onclick = () => start('');
+    root.querySelector('#echl-go').onclick = apply;
+    const pb = root.querySelector('#echl-perm'); if (pb) pb.onclick = applyPerms;
+  };
+
+  const apply = async () => {
+    const btn = root.querySelector('#echl-go');
+    btn.disabled = true;
+    const log = [];
+    try {
+      for (const p of plan) {
+        if (!p.exists) {
+          btn.textContent = `Creating ${p.list}...`;
+          await post(`${siteUrl}/_api/web/lists`, { __metadata: { type: 'SP.List' }, Title: p.list, BaseTemplate: 100, Description: 'Echelon data. Do not rename.' }, `Create ${p.list}`);
+          log.push(`Created list ${p.list}`);
+          if (PRIVATE.includes(p.list)) { await makePrivate(p.list); log.push(`${p.list}: each person only sees the items they wrote`); }
+        }
+        for (const c of p.missing) {
+          btn.textContent = `Adding ${p.list}.${c}...`;
+          await post(`${listUrl(p.list)}/fields/createfieldasxml`, { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: fieldXml(c, SCHEMA[p.list][c]), Options: 24 } }, `Add ${p.list}.${c}`);
+          log.push(`Added ${p.list}.${c}`);
+        }
+      }
+      log.push('Done.');
+    } catch (e) {
+      console.error(e);
+      log.push('STOPPED: ' + e.message);
+    }
+    await start(log.join('\n'));
+  };
+
+  const start = async (log) => {
+    try { await check(); if (plan.every(p => p.exists)) await checkPerms(); render(log); }
+    catch (e) { main.innerHTML = `<div class="card" style="color:#9b1c1c"><b>Echelon Lists could not run:</b> ${esc(e.message)}</div><div class="card"><a href="${esc(location.pathname)}">Back to Echelon</a></div>`; }
+  };
+  start('');
+})();
+</script>

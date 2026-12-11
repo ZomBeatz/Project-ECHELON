@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up Echelon on your SharePoint site</title>
+<style>
+body{margin:0;background:#f3f5f8;font:15px/1.6 "Segoe UI",system-ui,sans-serif;color:#1f2937}
+header{background:#0b1f4b;color:#fff;padding:22px 24px}header .in,main{max-width:860px;margin:0 auto}
+header h1{margin:0;font-size:26px}header p{margin:4px 0 0;color:#c7d2fe}header a{color:#fde68a}
+main{padding:20px 24px 60px}section{background:#fff;border:1px solid #e1e6ed;border-radius:12px;padding:18px 22px;margin:14px 0;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+h2{font-size:19px;margin:0 0 8px}h3{font-size:16px;margin:16px 0 6px}code{background:#eef2f7;border-radius:4px;padding:1px 5px;font-size:13.5px}
+ol li,ul li{margin:4px 0}.dl{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.dl a{display:inline-block;padding:8px 14px;border-radius:8px;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:600}.dl a.sec{background:#fff;color:#1d4ed8;border:1px solid #c7d2fe}
+.note{background:#fff8e1;border-left:4px solid #d97706;padding:10px 14px;border-radius:6px;font-size:14px}
+table{border-collapse:collapse;font-size:14px}td,th{border:1px solid #e1e6ed;padding:5px 10px;text-align:left}
+</style></head><body>
+<header><div class="in"><h1>Set up Echelon</h1><p>Version {{VERSION}} &middot; <a href="./">Back to the demo</a></p></div></header>
+<main>
+<section><h2>What it is</h2>
+<p>Echelon is a tasking board for a work center that runs inside a SharePoint Online page. Leads hand out work down the chain, everyone gets one clean "My queue", and finished work lands in a log people can use for EPBs and awards. It also has team boards, a calendar for leave and appointments, accountability and a weekly recap.</p>
+<p>Everything lives in SharePoint lists on your own site. There is no server, no outside hosting and nothing to install on anyone's computer.</p></section>
+
+<section><h2>What you need</h2>
+<ul><li>A SharePoint Online site you own (a Teams site works). You must be a <b>site owner</b>.</li>
+<li>The <b>Modern Script Editor</b> web part available on your tenant. Ask your SharePoint admins if you do not see it when you add a web part.</li>
+<li>About 20 minutes.</li></ul>
+<div class="note">Check your local rules before putting work data in it. Echelon keeps data in your site's lists, readable by the people you give access to.</div></section>
+
+<section><h2>Get the code (this exact version)</h2>
+<p>These are the same files the demo is running right now. Open one, select all, copy.</p>
+<div class="dl"><a href="download/loader.html.txt" target="_blank">loader.html</a><a href="download/echelon.html.txt" target="_blank">echelon.html</a><a href="download/echelon-lists.html.txt" target="_blank">echelon-lists.html</a><a class="sec" href="https://github.com/ZomBeatz/Project-ECHELON">All code on GitHub</a></div></section>
+
+<section><h2>Set it up</h2>
+<h3>1. Make the AppRegistry list</h3>
+<ol><li>On your site: <b>New, List, Blank list</b>. Name it exactly <code>AppRegistry</code>.</li>
+<li>Add a column: <b>Multiple lines of text</b>, named <code>Payload</code>. In its settings pick <b>Plain text</b> (not rich text).</li></ol>
+<h3>2. Add the two apps</h3>
+<table><tr><th>Title</th><th>Payload (paste the whole file)</th></tr><tr><td><code>Echelon</code></td><td>echelon.html</td></tr><tr><td><code>Echelon-Lists</code></td><td>echelon-lists.html</td></tr></table>
+<h3>3. Make the page</h3>
+<ol><li><b>New, Page</b>. Name it Echelon. Pick a full-width section if you can.</li>
+<li>Add the <b>Modern Script Editor</b> web part, open <b>Edit markup</b>, paste all of <code>loader.html</code>, save, then <b>Publish</b>.</li>
+<li>The page now shows Echelon. You never need to touch the page again; updates go in AppRegistry.</li></ol>
+<h3>4. Create the lists</h3>
+<ol><li>Open the page with <code>?app=Echelon-Lists</code> on the end of the address.</li>
+<li>Press <b>Add what's missing</b>. It makes every Ech_ list and column.</li>
+<li>Still on that page, use <b>Set up Echelon Users access</b>. This creates the Echelon Users group so people can use Echelon without being able to edit the rest of your site.</li></ol>
+<h3>5. Add your people</h3>
+<ol><li>Open Echelon (the page without <code>?app=</code>). As site owner you get the <b>Admin</b> and <b>Work center</b> tabs.</li>
+<li>In Work center, build your teams and add people (search the address book, or import a roster). Make each team's lead the lead of that team.</li>
+<li>In Admin, press <b>Give everyone on the roster access</b>.</li>
+<li>Send people the page link. That's it.</li></ol></section>
+
+<section><h2>Updating to a new version</h2>
+<ol><li>Copy the new <code>echelon.html</code> (and <code>echelon-lists.html</code> if it changed) from this page.</li>
+<li>Paste it into the matching AppRegistry item's Payload and save. Refresh the page.</li>
+<li>If Admin warns about missing columns, open <code>?app=Echelon-Lists</code> and press Add what's missing.</li></ol>
+<p>To try a version first, make a new AppRegistry item such as <code>Echelon-Test</code> and open <code>?app=Echelon-Test</code>. Lists and columns are only ever added, never renamed or removed, so older versions keep working.</p></section>
+
+<section><h2>How it works, in short</h2>
+<ul><li><b>My queue</b>: your next task on top, then the rest. Next to it, your calendar for the day and what your leads pinned for your team.</li>
+<li><b>Team tasks</b> (leads): what came down to you that still needs handing out, and who has what, by person or by task.</li>
+<li><b>Team board</b>: widgets your lead keeps up to date: news, goals, checklists, countdowns, links.</li>
+<li><b>Calendar</b>: leave, appointments, TDY. Day, work week and list views. Bring in an Outlook .ics file, or send entries to Outlook.</li>
+<li><b>My log</b>: everything you finished, ready for EPB bullets. Tick "weekly report" and it shows up on your lead's WAR.</li>
+<li><b>Team status, Weekly report</b> (leads): the week's accomplishments for your area, copied into OneNote in one click.</li></ul></section>
+
+<section><h2>Help and feedback</h2><p>Email <a href="mailto:info@zombeatzmedia.com">info@zombeatzmedia.com</a>.</p></section>
+</main></body></html>
