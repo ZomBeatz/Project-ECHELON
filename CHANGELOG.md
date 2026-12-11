@@ -3,6 +3,12 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.16 (2026-12-11)
+- Groups: reply to any post, announcements included (for example "On my way, I have jumper cables"). Replies show under the post; the queue panel shows how many.
+- Groups: a post can be an open task. Tick "People can take it on", set how many people and by when. Members press Take it on and it becomes a group task they can track and finish; the post shows spots left and who took it, and Drop it opens the spot again. Open spots stay in the queue panel until filled or past due.
+- New columns: Ech_GroupPosts.Slots and DueDate, Ech_Tasks.FromPostId (the list checker adds them).
+- Demo: accomplishments now match the work (customer and impact follow from the task). Questions, sign-offs and read-and-acknowledge items are no longer on the weekly report. Car-trouble post has replies, volunteer posts have spots people took, and the Bldg 600 watch item has a comment trail.
+
 ## v0.0.15 (2026-12-11)
 - Big lists: after the first load, Echelon asks SharePoint only for items changed since the last read and merges them in. A full read still runs on open, every 10 minutes, and with the refresh button. Tested with 60,000 updates, 46,000 roll call records and 12,000 tasks. Pages of 5000 follow SharePoint's next-page links.
 - List checker: indexes Modified on the lists that grow (tasks, updates, roll call, checklist marks, calendar, group posts and members, profile notes). Past 5000 items SharePoint needs that index for the quick check; without it, that list just loads in full and Admin says so.

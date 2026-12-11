@@ -8,7 +8,7 @@ const SCHEMA = {
   Ech_Assignments: ['PositionId', 'PositionName', 'UnitId', 'MemberId', 'MemberName', 'AssignType', 'EndDate'],
   Ech_Tasks: ['Kind', 'Lane', 'Priority', 'Status', 'DueDate', 'OwnerMemberId', 'OwnerName', 'UnitId', 'TeamName', 'Details', 'IsCCPriority', 'CompletedAt',
     'AssignedSeatId', 'ParentTaskId', 'AnswerOptions', 'IsCUI', 'Effort', 'IsPinned', 'LogCategory',
-    'DelegatedById', 'DelegatedByName', 'PriorityRank', 'RankedBy', 'OnWar', 'Customer', 'Importance', 'GroupId'],
+    'DelegatedById', 'DelegatedByName', 'PriorityRank', 'RankedBy', 'OnWar', 'Customer', 'Importance', 'GroupId', 'FromPostId'],
   Ech_TaskUpdates: ['TaskId', 'AuthorName', 'Note', 'CreatedAt', 'WatchId'],
   Ech_Checklists: ['UnitId', 'Lane', 'DueDate', 'Audience', 'Active'],
   Ech_ChecklistItems: ['ChecklistId', 'SortOrder'],
@@ -20,7 +20,7 @@ const SCHEMA = {
   Ech_Absences: ['MemberId', 'MemberName', 'Kind', 'StartDate', 'EndDate', 'StartTime', 'EndTime', 'Note', 'AddedBy', 'Source', 'ExtId'],
   Ech_Accountability: ['Day', 'UnitId', 'MemberId', 'MemberName', 'Status', 'ArrivedAt', 'CheckTime', 'TakenBy', 'Note', 'ReportedAt', 'LateTaskId'],
   Ech_Groups: ['Description', 'Privacy', 'OwnerId', 'OwnerName', 'EndDate', 'Color', 'Active', 'Posting', 'Reach'],
-  Ech_GroupPosts: ['GroupId', 'AuthorId', 'AuthorName', 'Body', 'Urgent', 'CreatedAt', 'ReplyTo'],
+  Ech_GroupPosts: ['GroupId', 'AuthorId', 'AuthorName', 'Body', 'Urgent', 'CreatedAt', 'ReplyTo', 'Slots', 'DueDate'],
   Ech_GroupMembers: ['GroupId', 'MemberId', 'MemberName', 'Role', 'Status', 'CreatedAt'],
   Ech_Archive: ['ListName', 'Period', 'UnitId', 'Count', 'Summary', 'ArchivedBy']
 };
@@ -243,8 +243,33 @@ function seedDemo(mock) {
    ['Comment', p.calloway, 'Replacement switch shipped. Tracking says Monday. Install window requested for Tuesday 0600.', -1]]
     .forEach(([t, who, note, d]) => P('Ech_TaskUpdates', { Title: t, TaskId: 0, WatchId: w600.Id, AuthorName: who.Title, Note: note, CreatedAt: stamp(d) }));
   // Weekly report entries and who has opened Echelon lately
-  const CUST = ['Squadron CC', 'Base hospital', 'Wing staff', 'MPF', 'Security Forces', 'Flight CC', 'Maintenance Group'], IMP = ['Restored service for 40 users', 'Saved 6 hours a week', 'Cleared a 2-week backlog', 'Passed inspection with no findings', 'Kept the mission network up during the exercise'];
-  mock.lists.Ech_Tasks.items.filter(t => t.Status === 'Done' && t.OwnerMemberId).forEach((t, i) => { if (i % 2 === 0) Object.assign(t, { OnWar: true, Customer: CUST[i % CUST.length], Importance: ['Low', 'Medium', 'Medium', 'High', 'Critical'][i % 5], Details: t.Details || IMP[i % IMP.length] }); });
+  // Weekly report entries: the customer and impact follow from what the task was. Questions, sign-offs and
+  // read-and-acknowledge items are not accomplishments, so they never go on the WAR.
+  const WAR = [
+    [/outage after-action/i, 'Squadron CC', ['Root cause and fixes briefed to the commander. Two repeat-outage risks closed.', 'After-action turned into three SOP changes so the same outage cannot happen twice.', 'Timeline and lessons learned sent to the wing within 48 hours.'], 'High'],
+    [/trouble tickets/i, 'Base users', ['Cleared the ticket backlog. Average wait dropped from 3 days to same day.', 'Closed 37 tickets this week, oldest one 9 days old.', 'Closed out every ticket older than a week before the holiday block.'], 'Medium'],
+    [/account audit/i, 'Wing Cybersecurity Office', ['Removed stale accounts ahead of the quarterly audit. Zero findings.', 'Disabled 22 accounts of people who PCSed, closing an open audit item.'], 'High'],
+    [/shadow the help desk/i, 'Help desk', 'Can now run the front counter alone, adding a second person to the rotation.', 'Low'],
+    [/network diagram/i, 'Flight leadership', 'Diagram matches the floor again, so outage calls get routed in minutes, not hours.', 'Medium'],
+    [/readiness review/i, 'Flight CC', 'Readiness slides delivered on time. Every work center reported green or with a plan.', 'High'],
+    [/COMSEC binder/i, 'COMSEC account manager', 'Binder current for the inspection. No discrepancies at the pre-check.', 'Critical'],
+    [/fiber spools/i, 'Infrastructure work center', 'Spool count matches the property book, so the backbone job can be ordered.', 'Low'],
+    [/loaners/i, 'Help desk', 'Every loaner laptop accounted for and back on the hand receipt.', 'Medium'],
+    [/radio shop/i, 'Equipment custodian', ['Annual inventory signed with no missing items.', 'Found and tagged 6 radios missing from the hand receipt.'], 'Medium'],
+    [/hard drives/i, 'Base IT asset manager', 'Old drives turned in for destruction, closing out a year of demilitarization paperwork.', 'Medium'],
+    [/UPS batteries/i, 'Building custodian', 'Fresh batteries in the comm room UPS. Keeps the network up through short power cuts.', 'High'],
+    [/pull fiber/i, 'Mission support group', 'New run is live, giving the office its own uplink instead of a daisy-chained switch.', 'High'],
+    [/re-image/i, 'Base users', 'Returned laptops are ready to reissue, saving a new purchase for incoming Airmen.', 'Medium'],
+    [/printer/i, '2nd floor staff', 'Printing works again for 40 people.', 'Low'],
+    [/cutover plan/i, 'Plans and Ops', 'Cutover can roll back in 15 minutes if anything breaks.', 'High'],
+    [/move shares/i, 'Plans and Ops', 'Shared drives moved to the new SAN with no lost files.', 'High']
+  ];
+  const notAcc = (t) => t.Kind === 'RFI' || t.Kind === 'Mass' || /^(sign|read|attending)\b/i.test(t.Title || '');
+  mock.lists.Ech_Tasks.items.filter(t => t.Status === 'Done' && t.OwnerMemberId).forEach(t => {
+    if (notAcc(t)) { t.OnWar = false; return; }
+    const w = WAR.find(([re]) => re.test(t.Title || ''));
+    if (w) Object.assign(t, { OnWar: true, Customer: w[1], Importance: w[3], Details: Array.isArray(w[2]) ? w[2][t.Id % w[2].length] : w[2] });
+  });
   // Every blocked task says what it is waiting on
   const WHY = ['Waiting on the part from supply (ETA Friday)', 'Need the customer to pick a time for the outage', 'Waiting on the contractor to finish the room', 'Account request stuck at the help desk', 'Need the supervisor to sign the form', 'Vendor has not shipped the license key'];
   mock.lists.Ech_Tasks.items.filter(t => t.Status === 'Blocked' && !mock.lists.Ech_TaskUpdates.items.some(u => u.TaskId === t.Id && /Blocked/.test(u.Title))).forEach((t, i) => P('Ech_TaskUpdates', { Title: 'Status: Blocked', TaskId: t.Id, AuthorName: t.OwnerName, Note: `Status: In Progress to Blocked. Note: ${WHY[i % WHY.length]}`, CreatedAt: stamp(-1) }));
@@ -286,12 +311,18 @@ function seedDemo(mock) {
   const everyone = Object.values(p).filter(m => m !== p.kessler && m !== p.hollis);
   const vol = G('Volunteer Opportunities', 'Volunteer chances from the shirt and flight leadership: base events, school visits, honor guard details. Owners post, everyone reads.', 'Public', 'navy', p.kessler, everyone.filter((m, i) => i % 3 !== 2), { Posting: 'Owners' });
   P('Ech_GroupMembers', { Title: `${p.hollis.Title} in ${vol.Title}`, GroupId: vol.Id, MemberId: p.hollis.Id, MemberName: p.hollis.Title, Role: 'Owner', Status: 'Member', CreatedAt: ago(900) });
-  post(vol, p.kessler, 'Base 5K needs 10 course marshals Saturday 0700 to 1000. Reply here or tell your supervisor.', 5);
-  post(vol, p.hollis, 'Elementary school career day, Jan 8. Two Airmen to talk about cyber jobs. Counts toward your volunteer hours.', 30);
-  post(vol, p.kessler, 'Honor guard is short for the Friday retirement ceremony. Need 2 people with a clean service dress.', 52);
+  const v5k = post(vol, p.kessler, 'Base 5K needs 10 course marshals Saturday 0700 to 1000. Press Take it on and it lands in your group tasks.', 5); Object.assign(v5k, { Slots: 10, DueDate: day(1) });
+  const vcd = post(vol, p.hollis, 'Elementary school career day, Jan 8. Two Airmen to talk about cyber jobs. Counts toward your volunteer hours.', 30); Object.assign(vcd, { Slots: 2, DueDate: day(28) });
+  const vhg = post(vol, p.kessler, 'Honor guard is short for the Friday retirement ceremony. Need 2 people with a clean service dress.', 52); Object.assign(vhg, { Slots: 2, DueDate: day(0) });
   const help = G('Emergency Help Bulletin', 'Last-minute help: a ride, a shift swap, hands for a move, a vehicle jump. Anyone in the group can post. Mark it urgent if it is for today.', 'Public', 'red', p.diaz, everyone.filter((m, i) => i % 2 === 0));
-  post(help, p.wexler, 'Car will not start in the Bldg 402 lot. Anyone have jumper cables? I am by the back door.', 1, true);
+  const car = post(help, p.wexler, 'Car will not start in the Bldg 402 lot. Anyone have jumper cables? I am by the back door.', 1, true);
+  const reply = (to, m, body, h) => P('Ech_GroupPosts', { Title: `Re: ${body}`.slice(0, 250), GroupId: to.GroupId, AuthorId: m.Id, AuthorName: m.Title, Body: body, Urgent: false, ReplyTo: to.Id, CreatedAt: ago(h) });
+  reply(car, p.ota, 'I have cables in my truck. Walking over now.', 0.8); reply(car, p.wexler, 'Thank you! Silver Corolla by the dumpster.', 0.7); reply(car, p.ota, 'Running. Let it idle 15 minutes before you shut it off.', 0.3);
   post(help, p.ota, 'Need one person to swap the Sunday CQ shift. I can take any weekday next week.', 20);
+  const took = (x, g, m, st) => P('Ech_Tasks', { Title: String(x.Body).split('.')[0].slice(0, 120) + '...', Kind: 'Task', Lane: 'Morale', Priority: 'Normal', Status: st || 'Open', DueDate: x.DueDate || '', Effort: 1, OwnerMemberId: m.Id, OwnerName: m.Title, UnitId: m.UnitId, TeamName: m.TeamName || '', AssignedSeatId: 0, ParentTaskId: 0, Details: `${g.Title}, posted by ${x.AuthorName}:\n${x.Body}`, IsCUI: false, CompletedAt: '', GroupId: g.Id, FromPostId: x.Id });
+  [p.morgan, p.brandt, p.eberly, p.langley, p.rowe, p.northcott].forEach(m => { took(v5k, vol, m); reply(v5k, m, "I'll take this on.", 4); });
+  took(vhg, vol, p.yates); took(vhg, vol, p.albright); took(vcd, vol, p.ota);
+  reply(vhg, p.yates, "I'll take this on.", 40); reply(vhg, p.albright, "I'll take this on. Service dress is at the cleaners, back Thursday.", 30); reply(v5k, p.kessler, 'Marshal brief is 0645 at the start line. Reflective belts provided.', 2);
   const r5 = G('Rising 5', 'Junior enlisted council: Amn to SrA. Meets the first Thursday of the month. Community service and a voice to leadership.', 'Private', 'green', p.langley, [p.birch, p.ota, p.vickers, p.wexler, p.mercer], { Reach: 'unit:' + flt.Id });
   r5.T(p.langley, { Title: 'Plan the January food bank volunteer day', DueDate: day(18) });
   post(r5, p.langley, 'Meeting moved to the training room this month. Bring ideas for the spring fundraiser.', 26);
@@ -397,7 +428,7 @@ function seedDemo(mock) {
   P('Ech_WatchItems', { Title: 'Network Ops losing SSgt Kaplan in 7 months', OwnerName: p.abernathy.Title, TeamName: 'Infrastructure', Severity: 'Green', Note: 'Grooming SrA Langley as backup', NextCheck: day(30), ChainOnly: true, Active: true });
   const TK = mock.lists.Ech_Tasks.items;
   [[TK.find(t => t.Title === 'Pull fiber: Bldg 401 to 405'), p.corwin, 'Two days ahead of schedule. Great work.'], [TK.find(t => t.Title === 'Write the cutover plan and rollback steps'), p.kaplan, 'Clear and complete. This plan is the model.'], [TK.find(t => t.Title === 'Move shares: Ops and Plans'), p.prescott, 'Zero tickets the next morning.']]
-    .forEach(([t, who, note]) => { if (!t) return; P('Ech_TaskUpdates', { Title: 'Kudos', TaskId: t.Id, AuthorName: who.Title, Note: note, CreatedAt: stamp(0) }); Object.assign(t, { OnWar: true, Customer: 'Squadron CC', Importance: 'High', Details: t.Details || 'Kept the project on schedule' }); });
+    .forEach(([t, who, note]) => { if (!t) return; P('Ech_TaskUpdates', { Title: 'Kudos', TaskId: t.Id, AuthorName: who.Title, Note: note, CreatedAt: stamp(0) }); const w = WAR.find(([re]) => re.test(t.Title)); Object.assign(t, { OnWar: true, Customer: w ? w[1] : 'Flight leadership', Importance: 'High', Details: w ? (Array.isArray(w[2]) ? w[2][0] : w[2]) : 'Finished ahead of schedule.' }); });
   // ----- Everyone makes Echelon their own -----
   const LOOK = { morgan: { bg: 'navy', accent: '#2563eb', title: 'Client Systems HQ', motto: 'Take care of people, get the mission done' }, hollis: { bg: 'steel', accent: '#1e3a8a', title: 'Ops Flight', motto: 'Ready, relevant, resilient' },
     kessler: { bg: 'sand', accent: '#92400e', title: 'Chief\'s desk', motto: 'People first' }, calloway: { bg: 'ocean', accent: '#0e7490', title: 'Help desk', motto: 'Close it today' }, ashby: { bg: 'dusk', accent: '#7c3aed', title: 'My day', motto: 'One ticket at a time' },

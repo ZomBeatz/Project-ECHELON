@@ -277,6 +277,7 @@
 #ech .ccard{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:4px;background:var(--panel);margin-top:6px}
 #ech .plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}#ech .plist li{display:flex;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
 #ech .t-pri{background:#fde68a;color:#78350f;border-color:transparent}
+#ech .greps{margin:4px 0 0 14px;border-left:2px solid var(--line);padding-left:10px;display:flex;flex-direction:column;gap:6px;font-size:13px}#ech .grep-new{margin:4px 0 0 14px}#ech .grep-new .inp{padding:5px 8px;font-size:13px}#ech .gtake{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;margin-top:2px}#ech .gp-takeo{display:none}#ech .gpost-new:has(#gp-take:checked) .gp-takeo{display:flex}
 #ech .sidelist{display:flex;flex-direction:column;gap:4px}#ech .sl{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}#ech .sl.off{opacity:.55}#ech .sl-n{width:20px;text-align:center;font-weight:700;color:var(--sub)}
 #ech .wdg.wlinked{cursor:pointer}#ech .wdg.wlinked:hover{box-shadow:0 0 0 2px var(--acc)}#ech .wlinkf{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:12px}
 #ech .trail{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--line);margin-left:6px}#ech .tl{position:relative;padding:6px 0 8px 14px}#ech .tl::before{content:'';position:absolute;left:-6px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--sub)}#ech .tl.cmt::before{background:var(--acc);border-color:var(--acc)}#ech .tl-h{font-size:12px}#ech .tl-b{font-size:13px;margin-top:2px;white-space:pre-wrap}#ech .tl.cmt .tl-b{background:var(--soft);border-radius:8px;padding:6px 9px}#ech .tl-k{font-weight:600}#ech .tl-on{font-size:12px}#ech .drill{border-color:var(--acc)}
@@ -453,7 +454,7 @@
   };
 
   /* Dark mode and full screen: remembered per browser */
-  const ECH_VERSION = 'v0.0.15'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.16'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -3226,7 +3227,26 @@ Here is the roster:
   const reachLabel = (g) => { const r = String(g.Reach || 'all'); return r === 'all' ? '' : r === 'hidden' ? 'Invite only' : `Only ${unitTitle(num(r.replace('unit:', '')))}`; };
   const isAnnounce = (g) => g.Posting === 'Owners';
   const canPost = (g) => isAnnounce(g) ? ownsGrp(g.Id) : (inGrp(g.Id) || adminView());
-  const postsOf = (gid) => (S.gposts || []).filter(x => num(x.GroupId) === num(gid)).sort((a, b) => String(b.CreatedAt).localeCompare(String(a.CreatedAt)));
+  const postsOf = (gid) => (S.gposts || []).filter(x => num(x.GroupId) === num(gid) && !num(x.ReplyTo)).sort((a, b) => String(b.CreatedAt).localeCompare(String(a.CreatedAt)));
+  const repliesOf = (pid) => (S.gposts || []).filter(x => num(x.ReplyTo) === num(pid)).sort((a, b) => num(a.Id) - num(b.Id));
+  // A post can be a task people take on ("Need 2 people Saturday"). Taking it makes a group task for you, linked by FromPostId.
+  const takersOf = (pid) => S.tasks.filter(t => num(t.FromPostId) === num(pid) && t.Status !== 'Cancelled');
+  const myTake = (pid) => takersOf(pid).find(t => num(t.OwnerMemberId) === num(S.me.Id));
+  const canReply = (g) => inGrp(g.Id) || ownsGrp(g.Id);
+  const takeHtml = (x, g, small) => {
+    if (!num(x.Slots)) return '';
+    const tk = takersOf(x.Id), left = Math.max(0, num(x.Slots) - tk.length), mine = myTake(x.Id), past = x.DueDate && daysLeft(x.DueDate) < 0;
+    return `<div class="gtake"><span class="chip ${left ? 't-blue' : 't-grn'}">${left ? `${left} of ${num(x.Slots)} spot${num(x.Slots) === 1 ? '' : 's'} open` : 'Covered'}</span>${x.DueDate ? ` <span class="muted">by ${esc(fmtDay(x.DueDate))}</span>` : ''}
+      ${tk.length && !small ? ` <span class="muted">Taken by ${tk.map(t => esc(t.OwnerName) + (t.Status === 'Done' ? ' (done)' : '')).join(', ')}</span>` : ''}
+      ${mine ? ` <button type="button" class="lnk" data-act="openModal" data-id="${mine.Id}">You took this</button>${!small && isOpen(mine.Status) ? ` <button type="button" class="btn sm" data-gact="drop" data-gid="${g.Id}" data-rid="${mine.Id}">Drop it</button>` : ''}` : left && !past && canReply(g) ? ` <button type="button" class="btn sm pri" data-gact="take" data-gid="${g.Id}" data-rid="${x.Id}">Take it on</button>` : ''}</div>`;
+  };
+  const postHtml = (x, g) => {
+    const reps = repliesOf(x.Id);
+    return `<div class="gpost ${yes(x.Urgent) ? 'urg' : ''}"><div class="ch"><b>${esc(x.AuthorName)}</b><span class="muted" style="font-size:12px">${yes(x.Urgent) ? '<span class="chip t-red">Urgent</span> ' : ''}${num(x.Slots) ? '<span class="chip t-blue">Open task</span> ' : ''}${whenTxt(x.CreatedAt)}${num(x.AuthorId) === num(S.me.Id) || ownsGrp(g.Id) ? ` <button type="button" class="lnk" data-gact="unpost" data-gid="${g.Id}" data-rid="${x.Id}">Remove</button>` : ''}</span></div>
+      <div style="white-space:pre-wrap">${esc(x.Body)}</div>${takeHtml(x, g)}
+      ${reps.length ? `<div class="greps">${reps.map(r => `<div class="grep"><b>${esc(r.AuthorName)}</b> <span class="muted" style="font-size:11.5px">${whenTxt(r.CreatedAt)}</span>${num(r.AuthorId) === num(S.me.Id) || ownsGrp(g.Id) ? ` <button type="button" class="lnk" style="font-size:11.5px" data-gact="unpost" data-gid="${g.Id}" data-rid="${r.Id}">Remove</button>` : ''}<div style="white-space:pre-wrap">${esc(r.Body)}</div></div>`).join('')}</div>` : ''}
+      ${canReply(g) ? `<div class="row grep-new"><input id="grr-${x.Id}" class="inp grow" maxlength="1000" placeholder="Reply${yes(x.Urgent) ? ' (e.g. On my way, I have jumper cables)' : ''}..." /><button type="button" class="btn sm" data-gact="reply" data-gid="${g.Id}" data-rid="${x.Id}">Reply</button></div>` : ''}</div>`;
+  };
   const myGroups = () => (S.groups || []).filter(g => grpLive(g) && inGrp(g.Id)).sort(byTitle);
   const grpRequests = () => (S.groups || []).filter(g => grpLive(g) && ownsGrp(g.Id)).flatMap(g => grpMembers(g.Id).filter(x => x.Status === 'Requested').map(x => ({ g, x })));
   const grpName = (gid) => ((S.groups || []).find(g => num(g.Id) === num(gid)) || {}).Title || 'Group';
@@ -3264,8 +3284,8 @@ Here is the roster:
       <div class="row">${me ? '' : joinBtn(g)}${own ? `<button type="button" class="btn" data-gact="edit" data-gid="${g.Id}">Edit</button>` : ''}${me ? `<button type="button" class="btn" data-gact="leave" data-gid="${g.Id}">Leave</button>` : ''}</div></div>
       ${own && reqs.length ? `<div class="card"><h3>Asking to join (${reqs.length})</h3>${reqs.map(r => reqRow(r, false)).join('')}</div>` : ''}
       ${canSee && (canPost(g) || postsOf(g.Id).length) ? `<div class="card"><div class="ch"><h3>${isAnnounce(g) ? 'Announcements' : 'Posts'}</h3>${isAnnounce(g) ? '<span class="muted">Only owners post here. Everyone in the group sees it beside their queue.</span>' : ''}</div>
-        ${canPost(g) ? `<div class="gpost-new"><textarea id="gp-body" class="inp" rows="2" maxlength="1000" placeholder="${isAnnounce(g) ? 'Share an announcement or a volunteer opportunity' : 'Post to the group'}"></textarea><div class="row"><label class="row" style="font-size:13px"><input type="checkbox" id="gp-urgent" /> Urgent (needs help today)</label><span class="grow"></span><button type="button" class="btn pri" data-gact="post" data-gid="${g.Id}">Post</button></div></div>` : ''}
-        ${postsOf(g.Id).slice(0, 15).map(x => `<div class="gpost ${yes(x.Urgent) ? 'urg' : ''}"><div class="ch"><b>${esc(x.AuthorName)}</b><span class="muted" style="font-size:12px">${yes(x.Urgent) ? '<span class="chip t-red">Urgent</span> ' : ''}${esc(new Date(x.CreatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${num(x.AuthorId) === num(S.me.Id) || ownsGrp(g.Id) ? ` <button type="button" class="lnk" data-gact="unpost" data-gid="${g.Id}" data-rid="${x.Id}">Remove</button>` : ''}</span></div><div style="white-space:pre-wrap">${esc(x.Body)}</div></div>`).join('') || '<div class="muted">Nothing posted yet.</div>'}</div>` : ''}
+        ${canPost(g) ? `<div class="gpost-new"><textarea id="gp-body" class="inp" rows="2" maxlength="1000" placeholder="${isAnnounce(g) ? 'Share an announcement or a volunteer opportunity' : 'Post to the group'}"></textarea><div class="row"><label class="row" style="font-size:13px"><input type="checkbox" id="gp-urgent" /> Urgent (needs help today)</label><label class="row" style="font-size:13px" title="People can press Take it on. It then shows in their group tasks so they can keep track of it."><input type="checkbox" id="gp-take" /> People can take it on</label><span class="row gp-takeo"><input id="gp-slots" type="number" min="1" max="99" value="1" class="inp" style="width:64px" aria-label="How many people" title="How many people" /><input id="gp-due" type="date" class="inp" style="width:150px" aria-label="By when" /></span><span class="grow"></span><button type="button" class="btn pri" data-gact="post" data-gid="${g.Id}">Post</button></div></div>` : ''}
+        ${postsOf(g.Id).slice(0, 15).map(x => postHtml(x, g)).join('') || '<div class="muted">Nothing posted yet.</div>'}</div>` : ''}
       ${!canSee ? `<div class="card"><div class="muted">This group is private. Ask to join and an owner will let you in. ${mem.length} ${mem.length === 1 ? 'person is' : 'people are'} in it.</div></div>` : `<div class="cols2"><div class="stk">
         <div class="card"><div class="ch"><h3>Tasks (${open.length} open${doneN ? `, ${doneN} done` : ''})</h3></div>
           ${me || own ? `<div class="row gadd"><input id="gt-title" class="inp grow" maxlength="200" placeholder="New task for the group" /><select id="gt-who" class="sel" aria-label="Who">${mem.map(x => `<option value="${x.MemberId}" ${num(x.MemberId) === num(S.me.Id) ? 'selected' : ''}>${esc(x.MemberName)}</option>`).join('')}</select><input id="gt-due" type="date" class="inp" style="width:150px" aria-label="Due" /><button type="button" class="btn pri" data-gact="task" data-gid="${g.Id}">Add</button></div>` : ''}
@@ -3301,11 +3321,11 @@ Here is the roster:
   const groupsSide = () => { const mine = myGroups(), reqs = grpRequests(); if (!mine.length && !reqs.length) return '';
     const ids = new Set(mine.map(g => num(g.Id))), since = addDays(-7);
     const tasks = S.tasks.filter(t => ids.has(num(t.GroupId)) && isOpen(t.Status) && num(t.OwnerMemberId) === num(S.me.Id)).sort((a, b) => String(a.DueDate || '9').localeCompare(String(b.DueDate || '9')));
-    const posts = (S.gposts || []).filter(x => ids.has(num(x.GroupId)) && localDay(x.CreatedAt || '') >= since).sort((a, b) => (yes(b.Urgent) - yes(a.Urgent)) || String(b.CreatedAt).localeCompare(String(a.CreatedAt))).slice(0, 4);
+    const posts = (S.gposts || []).filter(x => ids.has(num(x.GroupId)) && !num(x.ReplyTo) && (localDay(x.CreatedAt || '') >= since || (num(x.Slots) > takersOf(x.Id).length && !(x.DueDate && daysLeft(x.DueDate) < 0)))).sort((a, b) => (yes(b.Urgent) - yes(a.Urgent)) || String(b.CreatedAt).localeCompare(String(a.CreatedAt))).slice(0, 4);
     const open = ui.grpOpen !== false;
     return `<details class="card side-grp" ${open ? 'open' : ''}><summary><b>Your groups</b> <span class="muted">${tasks.length ? `${tasks.length} for you` : `${mine.length} ${mine.length === 1 ? 'group' : 'groups'}`}${reqs.length ? ` · ${reqs.length} waiting` : ''}</span></summary>
       ${reqs.length ? `<button type="button" class="lnk" data-nav="groups">${reqs.length} ${reqs.length === 1 ? 'person wants' : 'people want'} to join</button>` : ''}
-      ${posts.map(x => `<div class="gpost sm ${yes(x.Urgent) ? 'urg' : ''}"><div class="muted" style="font-size:11.5px">${yes(x.Urgent) ? '<b style="color:#b91c1c">Urgent</b> · ' : ''}<button type="button" class="lnk" data-gopen="${x.GroupId}">${esc(grpName(x.GroupId))}</button> · ${esc(x.AuthorName)}</div><div class="gp-clip">${esc(x.Body)}</div></div>`).join('')}
+      ${posts.map(x => `<div class="gpost sm ${yes(x.Urgent) ? 'urg' : ''}"><div class="muted" style="font-size:11.5px">${yes(x.Urgent) ? '<b style="color:#b91c1c">Urgent</b> · ' : ''}<button type="button" class="lnk" data-gopen="${x.GroupId}">${esc(grpName(x.GroupId))}</button> · ${esc(x.AuthorName)}</div><div class="gp-clip">${esc(x.Body)}</div>${takeHtml(x, (S.groups || []).find(g => num(g.Id) === num(x.GroupId)) || { Id: x.GroupId }, true)}${repliesOf(x.Id).length ? `<button type="button" class="lnk" style="font-size:11.5px" data-gopen="${x.GroupId}">${repliesOf(x.Id).length} repl${repliesOf(x.Id).length === 1 ? 'y' : 'ies'}</button>` : ''}</div>`).join('')}
       ${tasks.length ? `<div class="wg-sub">Your group tasks</div>${tasks.map(t => `<div class="ch gq"><span><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button><span class="muted" style="display:block;font-size:11.5px">${esc(grpName(t.GroupId))}${t.DueDate ? ` · ${esc(fmtDay(t.DueDate))}` : ''}</span></span><button type="button" class="btn sm" data-act="done" data-type="task" data-id="${t.Id}">Done</button></div>`).join('')}` : ''}
       <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:4px">${mine.map(g => `<button type="button" class="chip gchip" data-gopen="${g.Id}" style="--c:${COLOR_HEX[g.Color || ''] || COLOR_HEX['']}">${esc(g.Title)}</button>`).join('')}</div></details>`; };
 
@@ -4321,7 +4341,18 @@ Here is the roster:
       else if (act === 'own') { await spUpdate(L.gmem, rid, { Role: 'Owner' }); toast(`${rec.MemberName} is now an owner`); }
       else if (act === 'add') { const m = S.members.find(x => num(x.Id) === num($('ga-who').value)); if (!m) return toast('Pick someone'); await gmSet(g, m, { Status: 'Member', Role: 'Member' }); toast(`Added ${m.Title}`); }
       else if (act === 'post') { const body = $('gp-body').value.trim(); if (!body) return toast('Write something first'); if (S.missingLists.has(L.gposts)) return toast('Add the Ech_GroupPosts list first (Admin, list checker)');
-        await spCreate(L.gposts, { Title: `${g.Title}: ${body}`.slice(0, 250), GroupId: num(g.Id), AuthorId: num(S.me.Id), AuthorName: S.me.Title, Body: body, Urgent: !!$('gp-urgent').checked, CreatedAt: new Date().toISOString() }); toast('Posted'); }
+        const take = $('gp-take') && $('gp-take').checked, extra = take ? { Slots: Math.max(1, num($('gp-slots').value) || 1), DueDate: $('gp-due').value || '' } : {};
+        if (take && S.gposts.length && !hasCol(S.gposts, 'Slots')) return toast('Open tasks need the Slots column on Ech_GroupPosts (Admin, list checker)');
+        await spCreate(L.gposts, Object.assign({ Title: `${g.Title}: ${body}`.slice(0, 250), GroupId: num(g.Id), AuthorId: num(S.me.Id), AuthorName: S.me.Title, Body: body, Urgent: !!$('gp-urgent').checked, CreatedAt: new Date().toISOString() }, extra)); toast('Posted'); }
+      else if (act === 'reply') { const inp = $('grr-' + rid), body = inp ? inp.value.trim() : ''; if (!body) return toast('Write a reply first'); if (S.gposts.length && !hasCol(S.gposts, 'ReplyTo')) return toast('Replies need the ReplyTo column on Ech_GroupPosts (Admin, list checker)');
+        await spCreate(L.gposts, { Title: `Re: ${body}`.slice(0, 250), GroupId: num(g.Id), AuthorId: num(S.me.Id), AuthorName: S.me.Title, Body: body, Urgent: false, ReplyTo: rid, CreatedAt: new Date().toISOString() }); toast('Replied'); }
+      else if (act === 'take') { const x = (S.gposts || []).find(p => num(p.Id) === rid); if (!x) return; if (S.tasks.length && !hasCol(S.tasks, 'FromPostId')) return toast('Taking posts on needs the FromPostId column on Ech_Tasks (Admin, list checker)');
+        if (myTake(rid)) return toast('You already took this'); if (takersOf(rid).length >= num(x.Slots)) return toast('All spots are taken');
+        const first = String(x.Body || '').split('\n')[0].slice(0, 120);
+        await spCreate(L.tasks, { Title: first.length < String(x.Body || '').length ? first + '...' : first, Kind: 'Task', Lane: 'Morale', Priority: yes(x.Urgent) ? 'High' : 'Normal', Status: 'Open', DueDate: x.DueDate || '', Effort: 1, OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, UnitId: num(S.me.UnitId), TeamName: S.me.TeamName || '', AssignedSeatId: 0, ParentTaskId: 0, Details: `${g.Title}, posted by ${x.AuthorName}:\n${x.Body}`, CompletedAt: '', GroupId: num(g.Id), FromPostId: rid });
+        await spCreate(L.gposts, { Title: 'Re: taking it on', GroupId: num(g.Id), AuthorId: num(S.me.Id), AuthorName: S.me.Title, Body: "I'll take this on.", Urgent: false, ReplyTo: rid, CreatedAt: new Date().toISOString() }).catch(() => {});
+        toast('It is in your group tasks'); }
+      else if (act === 'drop') { await spUpdate(L.tasks, rid, { Status: 'Cancelled' }); await logUpdate(rid, 'Status: Cancelled', 'Dropped from the group post'); toast('Dropped. The spot is open again.'); }
       else if (act === 'unpost') { if (!window.confirm('Remove this post?')) return; await spRecycle(L.gposts, rid, 'Remove post'); }
       else if (act === 'close') { if (!window.confirm(`Close ${g.Title}? It drops out of everyone's list. Its tasks stay.`)) return; await spUpdate(L.groups, g.Id, { Active: false }); S.modal = null; S.grp = 0; toast('Group closed'); }
       else if (act === 'task') {
