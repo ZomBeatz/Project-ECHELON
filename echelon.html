@@ -124,6 +124,7 @@
 #ech .gq{padding:6px 0;border-bottom:1px solid var(--line)}#ech .gq:last-child{border-bottom:0}#ech .gadd{margin-bottom:8px}
 #ech .nbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
 #ech .gpost{border-top:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:3px}#ech .gpost.urg{border-left:3px solid #dc2626;padding-left:8px}#ech .gpost.sm{padding:5px 0;font-size:13px}#ech .gp-clip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#ech .gpost-new{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}#ech .gchip{border:0;border-left:3px solid var(--c);cursor:pointer}
+#ech .qwait{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:13px}#ech .qpos{white-space:nowrap}
 #ech .side-grp summary{cursor:pointer}#ech .side-grp[open] summary{margin-bottom:6px}#ech .chip.t-purple{background:#ede9fe;color:#5b21b6}
 #ech .prow.ocrow{display:flex;grid-template-columns:none;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line)}#ech .prow .dot{flex:none}#ech .prow .pct{font-size:11px;min-width:34px;text-align:right;flex:none}#ech .prow .chip{flex:none;white-space:nowrap}
 #ech .efoot{text-align:center;font-size:12px;color:var(--sub);padding:18px 0 4px}#ech .efoot .lnk{font-size:12px}
@@ -444,7 +445,7 @@
   };
 
   /* Dark mode and full screen: remembered per browser */
-  const ECH_VERSION = 'v0.0.11'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.12'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -839,7 +840,7 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${tourCard()}${kudosCard()}${recapCard()}${awayAhead()}
+      ${tourCard()}${bumpCard()}${kudosCard()}${recapCard()}${awayAhead()}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
       ${focus}${hero}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
@@ -957,6 +958,20 @@
       <div class="row"><input id="sb-additem" class="inp grow" maxlength="250" placeholder="Add an item for everyone on this checklist" /><button type="button" id="sb-additem-btn" class="btn" data-id="${tr.c.Id}">Add item</button></div>`;
   };
 
+  /* Where a task sits in someone else's queue, and moving it up.
+     Their direct supervisor can move it to the top. Anyone higher in the chain asks that supervisor to agree. */
+  const queuePos = (m, tid) => { const keep = S.me, hat = S.hat; try { S.me = m; S.hat = 'all'; const q = myItems().q; const i = q.findIndex(x => x._type === 'task' && num(x.id) === num(tid)); return i < 0 ? 0 : i + 1; } catch (e) { return 0; } finally { S.me = keep; S.hat = hat; } };
+  const directOver = (m) => !!m && num((supOf(m) || {}).Id) === num(S.me.Id);
+  const BUMP = 'Move up request', BUMP_DONE = /^Move up (agreed|declined)/;
+  const bumpOpen = (t) => { const ups = S.updates.filter(u => num(u.TaskId) === num(t.Id) && (u.Title === BUMP || BUMP_DONE.test(u.Title))).sort((a, b) => num(a.Id) - num(b.Id)); const last = ups[ups.length - 1]; return last && last.Title === BUMP ? last : null; };
+  const bumpsForMe = () => S.tasks.filter(t => isOpen(t.Status) && bumpOpen(t)).filter(t => { const m = ownerMember(t); return m && num((supOf(m) || {}).Id) === num(S.me.Id); });
+  const bumpCard = () => { const list = bumpsForMe(); if (!list.length || testPerson()) return '';
+    return `<div class="card"><h3>Asked to move work up (${list.length})</h3>${list.map(t => { const u = bumpOpen(t), m = ownerMember(t), pos = queuePos(m, t.Id);
+      return `<div class="ch gq"><span><b>${esc(u.AuthorName)}</b> asks to move <button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> to the top of ${esc(m.Title)}'s queue${pos ? ` (now #${pos})` : ''}.${u.Note ? `<span class="muted" style="display:block;font-size:12.5px">${esc(u.Note)}</span>` : ''}</span>
+        <span class="row"><button type="button" class="btn sm pri" data-bump="yes" data-id="${t.Id}">Agree</button><button type="button" class="btn sm" data-bump="no" data-id="${t.Id}">Not now</button></span></div>`; }).join('')}</div>`; };
+  const posLine = (t) => { const m = ownerMember(t); if (!m) return esc(t.OwnerName || ''); const pos = queuePos(m, t.Id), pend = bumpOpen(t);
+    const can = num(m.Id) !== num(S.me.Id) && (directOver(m) || everyoneBelow().some(x => num(x.Id) === num(m.Id)));
+    return `<span class="qpos"><b>${esc(m.Title)}</b> <span class="muted">${num(t.PriorityRank) === 1 ? 'top of their queue' : pos ? `#${pos} in their queue` : t.Status === 'Blocked' ? 'blocked' : ''}</span>${!can || num(t.PriorityRank) === 1 ? '' : pend ? ' <span class="chip t-amb">Asked their supervisor</span>' : directOver(m) ? ` <button type="button" class="lnk" data-bumpgo="${t.Id}">Move to top</button>` : ` <button type="button" class="lnk" data-bumpask="${t.Id}" title="Their supervisor ${esc((supOf(m) || {}).Title || '')} decides">Ask to move up</button>`}</span>`; };
   const renderGroup = (tr) => {
     const waiting = tr.ts.filter(t => isOpen(t.Status));
     let answers = '';
@@ -969,8 +984,7 @@
       });
       answers = Object.keys(tally).length ? `<div class="row">${Object.entries(tally).map(([a, n]) => `<span class="chip t-blue">${esc(a)}: ${n}</span>`).join('')}</div>` : '';
     }
-    const nudgeBtn = waiting.length ? `<button type="button" class="btn sm" data-act="nudge" data-key="${esc(tr.key)}">Copy Nudge (${waiting.length})</button>` : '';
-    return `${answers}<div class="ch"><span class="muted">${waiting.length ? 'Waiting on: ' + waiting.map(t => esc(t.OwnerName)).join(', ') : 'Everyone is done.'}</span>${nudgeBtn}</div>
+    return `${answers}<div class="qwait">${waiting.length ? `<span class="muted">Waiting on ${waiting.length}:</span> ${waiting.map(posLine).join('')}` : '<span class="muted">Everyone is done.</span>'}</div>
       ${tr.kind === 'Question' ? `<div class="scroll"><table><thead><tr><th>Name</th><th>Team</th><th>Answer</th></tr></thead><tbody>${tr.ts.map(t => { const u = S.updates.filter(x => num(x.TaskId) === num(t.Id) && /^Answer/.test(x.Title)).pop(); return `<tr><td>${esc(t.OwnerName)}</td><td>${esc(t.TeamName)}</td><td>${t.Status === 'Done' ? esc(u ? u.Note : 'Answered') : '<span class="muted">Waiting</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
   };
 
@@ -3354,14 +3368,6 @@ Here is the roster:
       if (act === 'wlOpen') { S.wlOpen = S.wlOpen === id ? 0 : id; render(); return; }
       if (act === 'markModal') { S.modal = { type: 'mark', id }; render(); return; }
       if (act === 'board') { S.boardKey = b.dataset.key; render(); return; }
-      if (act === 'nudge') {
-        const tr = trackers().find(x => x.key === b.dataset.key);
-        if (!tr) return;
-        const names = tr.ts.filter(t => isOpen(t.Status)).map(t => t.OwnerName).join(', ');
-        const lbl = tr.isCUI ? 'a CUI action item in Echelon' : `"${tr.title}"`;
-        navigator.clipboard?.writeText(`Friendly reminder — still waiting on ${lbl} (due ${fmtDay(tr.due)}): ${names}`);
-        return toast('Nudge message copied for Teams');
-      }
       run(async () => {
         if (act === 'done' || act === 'prog' || act === 'reopen') {
           const st = act === 'done' ? 'Done' : act === 'reopen' ? 'Open' : 'In Progress';
@@ -3958,6 +3964,15 @@ Here is the roster:
     on('us-send', async () => mailto(`Echelon stats ${ECH_VERSION}`, statsText()));
     on('bg-go', async () => { if (!$('bg-what').value.trim()) return toast('Say what happened'); mailto(`Echelon ${ECH_VERSION}: ${$('bg-kind').value}`, `${$('bg-what').value.trim()}\n\nSteps:\n${$('bg-steps').value.trim() || '(none)'}\n\nVersion: ${ECH_VERSION}\nPage: ${S.view}\nBrowser: ${navigator.userAgent}`); S.modal = null; render(); });
     on('rg-go', async () => { mailto(`Echelon setup registered: ${$('rg-org').value.trim() || 'unit not given'}`, `Unit or office: ${$('rg-org').value.trim()}\nPoint of contact: ${$('rg-poc').value.trim()}\n${$('rg-note').value.trim()}\n\n${statsText()}`); S.modal = null; render(); });
+    /* ----- Moving work up in someone's queue ----- */
+    const toTop = async (t, why) => { await spUpdate(L.tasks, t.Id, { PriorityRank: 1, RankedBy: asWho() }); await logUpdate(t.Id, 'Priority', `Moved to the top of ${t.OwnerName}'s queue by ${asWho()}${why ? ` (${why})` : ''}`); };
+    root.querySelectorAll('[data-bumpgo]').forEach(b => b.onclick = () => run(async () => { const t = S.tasks.find(x => num(x.Id) === num(b.dataset.bumpgo)); await toTop(t); await loadAll(); toast(`Top of ${t.OwnerName}'s queue`); }, b));
+    root.querySelectorAll('[data-bumpask]').forEach(b => b.onclick = () => run(async () => { const t = S.tasks.find(x => num(x.Id) === num(b.dataset.bumpask)), sup = supOf(ownerMember(t)); const why = window.prompt(`Ask ${sup ? sup.Title : 'their supervisor'} to move this to the top of ${t.OwnerName}'s queue. Why? (optional)`, ''); if (why === null) return;
+      await logUpdate(t.Id, BUMP, why.trim()); await loadAll(); toast(`Asked ${sup ? sup.Title : 'their supervisor'}`); }, b));
+    root.querySelectorAll('[data-bump]').forEach(b => b.onclick = () => run(async () => { const t = S.tasks.find(x => num(x.Id) === num(b.dataset.id)), u = bumpOpen(t);
+      if (b.dataset.bump === 'yes') { await toTop(t, `asked by ${u ? u.AuthorName : 'a lead'}`); await logUpdate(t.Id, 'Move up agreed', `by ${asWho()}`); toast('Moved to the top'); }
+      else { await logUpdate(t.Id, 'Move up declined', `by ${asWho()}`); toast('Left where it is'); }
+      await loadAll(); }, b));
     /* ----- Groups ----- */
     root.querySelectorAll('[data-gopen]').forEach(b => b.onclick = () => { S.grp = num(b.dataset.gopen); S.view = 'groups'; S.q = ''; render(); });
     if ($('g-q')) $('g-q').oninput = (e) => { S.gq = e.target.value; const pos = e.target.selectionStart; render(); const el = $('g-q'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } };

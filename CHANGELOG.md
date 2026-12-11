@@ -3,6 +3,10 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.12 (2026-12-11)
+- Sent-out tasks and questions: "Copy Nudge" is gone. Each person still working on it shows where it sits in their queue. Their direct supervisor can move it to the top. Anyone higher in the chain asks that supervisor, who sees the request on their queue and agrees or says not now. Every step is in the task's history.
+- Demo: "Attending the holiday party?" goes to the whole flight, the SOP sign-off goes to all of Team B, and a holiday safety brief goes to everyone.
+
 ## v0.0.11 (2026-12-11)
 - Groups: announcement groups where only owners post (volunteer opportunities, the shirt's notes), and posts in any group, marked urgent when help is needed today. "Who can find it": everyone, only people in one of your teams, or invite only.
 - Group tasks moved out of the main queue into the "Your groups" panel beside it, with urgent and recent posts and a Done button.

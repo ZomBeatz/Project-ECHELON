@@ -181,11 +181,13 @@ function seedDemo(mock) {
   T(p.brandt, { Title: 'Image two spare workstations', DueDate: day(1), Effort: 3 });
   T(p.fairbanks, { Title: 'Schedule vehicle inspection', Lane: 'Equipment', DueDate: day(8), Effort: 1, UnitId: units.tb.Id });
 
-  [p.calloway, p.ashby, p.brandt].forEach(m => {
-    const q = T(m, { Title: 'Attending the holiday party?', Kind: 'RFI', Lane: 'Admin', DueDate: day(5), AnswerOptions: 'Yes, No, Maybe', Effort: 1 });
-    if (m === p.ashby) { q.Status = 'Done'; q.CompletedAt = stamp(0); U(q, 'Answer', m, 'Yes', 0); }
+  // Questions and sign-offs go to everyone they apply to
+  Object.values(p).filter(m => m !== p.kessler).forEach((m, i) => {
+    const q = T(m, Object.assign({ Title: 'Attending the holiday party?', Kind: 'RFI', Lane: 'Morale', DueDate: day(5), AnswerOptions: 'Yes, No, Maybe', Effort: 1 }, by(p.kessler)));
+    if (m !== p.ashby && i % 5 < 3) { const ans = ['Yes', 'Yes', 'Maybe', 'No', 'Yes'][i % 5]; q.Status = 'Done'; q.CompletedAt = stamp(-(i % 3)); U(q, 'Answer', m, ans, -(i % 3)); }
   });
-  [p.fairbanks, p.eberly].forEach(m => T(m, { Title: 'Sign the updated SOP', Kind: 'Mass', Lane: 'Admin', DueDate: day(2), UnitId: units.tb.Id, Status: m === p.fairbanks ? 'Done' : 'Open', CompletedAt: m === p.fairbanks ? stamp(0) : '' }));
+  mock.lists.Ech_Members.items.filter(m => [units.tb.Id, units.cc.Id].includes(m.UnitId)).forEach((m, i) => T(m, Object.assign({ Title: 'Sign the updated SOP', Kind: 'Mass', Lane: 'Admin', DueDate: day(5), Status: i % 2 ? 'Done' : 'Open', CompletedAt: i % 2 ? stamp(0) : '' }, m === p.fairbanks ? {} : by(p.fairbanks))));
+  mock.lists.Ech_Members.items.filter(m => m.UnitId !== flt.Id).forEach((m, i) => T(m, Object.assign({ Title: 'Read the holiday safety brief', Kind: 'Mass', Lane: 'Safety', DueDate: day(8), Status: i % 3 ? 'Open' : 'Done', CompletedAt: i % 3 ? '' : stamp(-1) }, by(p.kessler))));
 
   T(p.ashby, { Title: 'Fixed the 2nd floor printer queue', Kind: 'Personal', Lane: 'Admin', LogCategory: 'Mission', Status: 'Done', DueDate: day(-2), CompletedAt: stamp(-2), Details: 'Restored printing for 40 users in under an hour.' });
   T(p.morgan, { Title: 'Mentored two Airmen on EPB bullets', Kind: 'Personal', Lane: 'Admin', LogCategory: 'Leadership', Status: 'Done', DueDate: day(-5), CompletedAt: stamp(-5) });

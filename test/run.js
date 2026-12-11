@@ -799,6 +799,25 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   mock.lists.Ech_TaskUpdates.items.push({ Id: 99990, Title: 'Status: Blocked', TaskId: blk.Id, AuthorName: 'x', Note: 'Status: Open to Blocked. Note: Waiting on supply', CreatedAt: new Date().toISOString() });
   await as(people.eberly.Email); await pg.click('[data-nav=queue]');
   ok(/Waiting on supply/.test(await pg.textContent('main')), 'blocked tasks show what they are waiting on');
+  const num = (v) => Number(v) || 0;
+  // ----- queue position and moving work up (replaces Copy Nudge) -----
+  const ashT = addTask(Object.assign({ Title: 'Read the new policy', Kind: 'Mass', DueDate: day(3), DelegatedById: people.morgan.Id, DelegatedByName: people.morgan.Title }, own(people.eberly)));
+  const lqM = mock.lists.Ech_Members.items.find(m => m.Title === 'SrA Lindqvist') || people.brandt;
+  addTask(Object.assign({ Title: 'Read the new policy', Kind: 'Mass', DueDate: day(3), DelegatedById: people.morgan.Id, DelegatedByName: people.morgan.Title }, own(lqM)));
+  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.click('[data-act=board]:has-text("Read the new policy")');
+  const wtxt = await pg.textContent('.qwait');
+  ok(/in their queue/.test(wtxt) && !/Copy Nudge/.test(await pg.textContent('main')), 'tracker: shows where the task sits in each person\'s queue (no Copy Nudge)');
+  const supA = (() => { const rk = { 'Temp Fill': 0, Acting: 1, Primary: 2 }; return mock.lists.Ech_Assignments.items.filter(a => a.UnitId === people.eberly.UnitId && /Supervisor|Lead/.test(a.PositionName) && (!a.EndDate || a.EndDate >= day(0))).sort((x, y) => (rk[x.AssignType] ?? 3) - (rk[y.AssignType] ?? 3))[0]; })();
+  const askBtn = await pg.$(`[data-bumpask="${ashT.Id}"]`), goBtn = await pg.$(`[data-bumpgo="${ashT.Id}"]`);
+  if (askBtn) {
+    pg.once('dialog', d => d.accept('Inspection is Monday')); await askBtn.click(); await idle();
+    ok(upd(ashT.Id).some(u => u.Title === 'Move up request' && /Inspection/.test(u.Note)), 'higher in the chain: asks the supervisor to move it up');
+    const sup = mock.lists.Ech_Members.items.find(m => m.Id === supA.MemberId);
+    await as(sup.Email); await pg.click('[data-nav=queue]');
+    ok(/Asked to move work up/.test(await pg.textContent('main')), 'supervisor sees the request on their queue');
+    await pg.click(`[data-bump=yes][data-id="${ashT.Id}"]`); await idle();
+    ok(num(ashT.PriorityRank) === 1 && upd(ashT.Id).some(u => u.Title === 'Move up agreed'), 'supervisor agrees and it goes to the top of their queue');
+  } else ok(false, 'expected the ask path for someone two levels down');
   ok(errs.length === 0, 'no page errors ' + errs.join('; '));
   const dash = ['loader.html', 'tools/echelon-lists.html', 'demo/server.js'].filter(f => read(f).includes('—'));
   ok(!dash.length, 'no em dashes in loader, lists tool, demo ' + dash.join(', '));
