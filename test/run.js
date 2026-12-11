@@ -922,6 +922,28 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   if (hb) { await hb.click(); await idle(); const ta = mock.lists.Ech_Units.items.find(u => u.Id === units.ta.Id); ok((JSON.parse(ta.Settings || '{}').qHide || []).includes(topW.Id), 'team: a lead can hide a widget from above for their team');
     const ash = mock.lists.Ech_Members.items.find(m => m.UnitId === units.ta.Id && m.Id !== taLead.Id && !m.DepartedOn); await as(ash.Email); await pg.click('[data-nav=queue]');
     ok(!(await pg.$(`.qside [data-blk="${topW.Id}"], aside [data-blk="${topW.Id}"]`)), 'team: hidden widgets leave that team\'s queue'); }
+  // ----- v0.0.17: look studio -----
+  await as(people.ashby.Email); await pg.click('[data-nav=queue]'); await pg.click('#lk-open'); await pg.click('[data-lktab=themes]');
+  await pg.click('[data-lkth="2"]'); await pg.waitForTimeout(200);
+  ok(await pg.$eval('#ech', e => e.classList.contains('ubg-all') && /gradient/.test(e.style.getPropertyValue('--userbg'))), 'look: a theme puts a layered background behind every page');
+  await pg.click('[data-lktab=bg]'); await pg.click('[data-lkadd=pattern]'); await pg.waitForTimeout(150);
+  await pg.selectOption('[data-lkp="layers.0.pat"]', 'checker'); await pg.waitForTimeout(150);
+  ok(/conic-gradient/.test(await pg.$eval('#ech', e => e.style.getPropertyValue('--userbg'))), 'look: add a pattern layer and pick the pattern');
+  await pg.click('[data-lktab=colors]'); await pg.fill('[data-lkhex="col.ink"]', '#123456'); await pg.waitForTimeout(100);
+  ok(await pg.$eval('#ech', e => e.style.getPropertyValue('--ink') === '#123456'), 'look: hex codes set colors');
+  await pg.click('[data-lktab=css]'); await pg.fill('#lk-css', '#ech .e-ban{display:none} #ech h2{letter-spacing:3px} @import url(https://evil.example/x.css); #ech .card{background:url(http://evil.example/a.png)}'); await pg.click('#lk-css-try'); await pg.waitForTimeout(150);
+  const ucss = await pg.$eval('#ech-usercss', e => e.textContent);
+  ok(/letter-spacing:3px/.test(ucss) && !/@import/.test(ucss) && !/evil\.example\/a/.test(ucss), 'look: your own CSS applies, without @import or outside links');
+  ok(await pg.$eval('.e-ban', e => getComputedStyle(e).display !== 'none'), 'look: the classification banner stays visible whatever the CSS says');
+  await pg.click('[data-lktab=share]'); const code = await pg.$eval('#lk-code', e => e.value);
+  ok(/^ECH1:/.test(code), 'look: the Share tab gives a theme code');
+  await pg.click('#lk-save'); await idle();
+  const ashP = JSON.parse(mock.lists.Ech_Members.items.find(m => m.Id === people.ashby.Id).Prefs || '{}');
+  ok(ashP.layers && ashP.layers.length >= 2 && ashP.col.ink === '#123456' && /letter-spacing/.test(ashP.css), 'look: the whole look saves to your roster item');
+  await as(people.eberly.Email); await pg.click('[data-nav=queue]'); await pg.click('#lk-open'); await pg.click('[data-lktab=share]');
+  await pg.fill('#lk-paste', code); await pg.click('#lk-import'); await pg.waitForTimeout(150);
+  ok(await pg.$eval('#ech', e => e.style.getPropertyValue('--ink') === '#123456'), 'look: pasting someone\'s theme code loads their look');
+  await pg.click('#lk-cancel');
   ok(errs.length === 0, 'no page errors ' + errs.join('; '));
   const dash = ['loader.html', 'tools/echelon-lists.html', 'demo/server.js'].filter(f => read(f).includes('—'));
   ok(!dash.length, 'no em dashes in loader, lists tool, demo ' + dash.join(', '));

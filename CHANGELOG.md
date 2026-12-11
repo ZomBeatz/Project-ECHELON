@@ -3,6 +3,16 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.17 (2026-12-11)
+- Look studio (Customize on My queue), with new tabs:
+  - Themes: ten full looks to start from (Paper notebook, Green terminal, Arcade night, Field camo, Ocean glass, Sunset, Blueprint, Candy shop, Carbon, Starfield).
+  - Colors: page, cards, text, quiet text, borders, soft fills, top bar, top bar text, links and accent, from a color wheel or a hex code. Dark card colors switch tags and warnings to the dark palette on their own.
+  - Background: up to six stacked layers. Solid, straight, circle and sweep gradients (up to 3 colors, angle, center), 14 patterns (dots, grid, stripes, lines, pinstripes, checkerboard, diamonds, zigzag, plaid, scales, rings, stars, carbon fiber, grain) with color, strength and size, and pictures (link or upload) that fill, stretch, fit, tile or center, with darken or lighten. Behind My queue or behind every page, and it can stay put when you scroll.
+  - Cards and text: see-through, frosted glass, corner round, border width and color, six shadow styles. Body font and headings font from 28 Windows and Office fonts, or any installed font by name. Letter spacing and line height.
+  - Your own CSS: for your screen only, up to 20,000 characters. No @import, scripts or outside links; https and uploaded pictures work. The classification banner always stays visible.
+  - Share: your look as a theme code (ECH1:...) to send someone, and paste one to load theirs. Greeting and motto stay out of it.
+- Demo: A1C Ashby, TSgt Tolliver and SSgt Prescott use studio looks (see them with "See it as").
+
 ## v0.0.16 (2026-12-11)
 - Groups: reply to any post, announcements included (for example "On my way, I have jumper cables"). Replies show under the post; the queue panel shows how many.
 - Groups: a post can be an open task. Tick "People can take it on", set how many people and by when. Members press Take it on and it becomes a group task they can track and finish; the post shows spots left and who took it, and Drop it opens the spot again. Open spots stay in the queue panel until filled or past due.
