@@ -104,6 +104,20 @@
 #ech .modal.wide{max-width:980px}
 #ech a.btn{text-decoration:none;display:inline-flex;align-items:center}
 #ech .statseg{margin-bottom:2px;align-self:flex-start}
+#ech .rc-sec{display:flex;flex-direction:column;gap:3px}#ech .rc-h{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--sub)}#ech .rc-i{font-size:13.5px}#ech .rc-add{font-size:12px;margin-left:6px}
+#ech .modal.bkm{max-width:980px}
+#ech .bk-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}#ech .bk-form{display:flex;flex-direction:column;gap:11px;min-width:0}
+#ech .bk-side{position:sticky;top:0;display:flex;flex-direction:column;gap:6px;background:var(--bg);border-radius:12px;padding:12px}
+@media (max-width:760px){#ech .bk-cols{grid-template-columns:1fr}#ech .bk-side{position:static}}
+#ech .red{display:flex;gap:6px;align-items:center;margin-bottom:6px}#ech .red .inp{flex:1;min-width:0}
+#ech .sws{display:flex;gap:6px;flex-wrap:wrap}#ech .sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--panel);background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer}#ech .sw.on{box-shadow:0 0 0 2px var(--acc)}
+#ech .qsw{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}#ech .qsw input{margin-top:4px}#ech .qsw>span{display:flex;flex-direction:column;font-size:13px}
+#ech .wg-h{font-weight:700;font-size:15px;margin-top:4px}#ech .wg-h .muted{font-weight:400;font-size:13px;margin-left:6px}#ech .wg-sub{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--sub);margin-top:6px}
+#ech .wtpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+#ech .wtp{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;font:inherit;color:var(--ink)}#ech .wtp:hover{border-color:var(--acc)}
+#ech .wtp-prev{display:block;height:130px;overflow:hidden;pointer-events:none;border-radius:10px;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}#ech .wtp-prev .wdg{transform:scale(.85);transform-origin:top left;width:117%}
+#ech .wg-adv summary{cursor:pointer;color:var(--sub);font-size:13px;margin-top:6px}
+#ech .wdg.dragging{opacity:.5}#ech .wdg.drop-on{outline:2px solid var(--acc)!important}#ech .wgrid.editing .wdg[data-blk]{cursor:grab}
 #ech .efoot{text-align:center;font-size:12px;color:var(--sub);padding:18px 0 4px}#ech .efoot .lnk{font-size:12px}
 #ech .tscroll{overflow-x:auto}#ech .wtab{width:100%;border-collapse:collapse;font-size:13.5px}#ech .wtab th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sub);padding:6px 8px;border-bottom:1px solid var(--line)}#ech .wtab td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 #ech .lvl-Critical{background:var(--red);color:var(--redInk)}#ech .lvl-High{background:var(--amb);color:var(--ambInk)}#ech .lvl-Medium{background:var(--accT);color:var(--accInk)}
@@ -421,7 +435,7 @@
   };
 
   /* Dark mode and full screen: remembered per browser */
-  const ECH_VERSION = 'v0.0.8'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.9'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -610,13 +624,17 @@
   const loadLabel = (wl, id) => { const p = wl.people.find(x => num(x.m.Id) === num(id)); return p ? ` (${p.band.label}, ${p.util}%)` : ''; };
   const bar = (u, color) => `<div class="bar"><i style="width:${Math.min(100, u)}%;background:${color}"></i></div>`;
 
+  // Personal requirements: training, CBTs, PME, PT. Each person has to do their own, so they are never moved to someone else
+  // and a lead never gets credit for "leading" someone through them.
+  const SELF_REQ = /\b(CBTs?|SABC|PME|ALS|PT test|PT assessment|ancillary|cyber awareness|annual training|refresher|ADLS|CDCs?|upgrade training)\b/i;
+  const isSelfReq = (t) => !!t && (t.Lane === 'Training' || t.LogCategory === 'Training' || SELF_REQ.test(String(t.Title || '')));
   // Suggested moves: take work off people over 85% and give it to people under 50%, same team first.
   const suggestMoves = (wl) => {
     const sim = new Map(wl.people.map(p => [num(p.m.Id), p.pts]));
     const utilOf = (p) => pct(sim.get(num(p.m.Id)), p.cap);
     const out = [];
     wl.people.filter(p => p.util > 85).sort((a, b) => b.util - a.util).forEach(from => {
-      const movable = from.tasks.filter(t => !num(t.AssignedSeatId) && t.Kind !== 'Mass' && t.Kind !== 'RFI' && t.Status !== 'In Progress').sort((a, b) => effortOf(a) - effortOf(b));
+      const movable = from.tasks.filter(t => !num(t.AssignedSeatId) && t.Kind !== 'Mass' && t.Kind !== 'RFI' && t.Kind !== 'Personal' && t.Status !== 'In Progress' && !isSelfReq(t)).sort((a, b) => effortOf(a) - effortOf(b));
       for (const t of movable) {
         if (utilOf(from) <= 85 || out.length >= 6) break;
         const e = effortOf(t);
@@ -1076,7 +1094,8 @@
 
   /* ===== Workload balance ===== */
   const renderWorkload = () => {
-    const wl = workload();
+    const wl0 = workload(), care = isAdmin() && !isLead() ? null : new Set(careBelow().concat([S.me]).map(m => num(m.Id)));
+    const wl = care ? Object.assign({}, wl0, { people: wl0.people.filter(p => care.has(num(p.m.Id))) }) : wl0;
     const ppl = wl.people.slice().sort((a, b) => b.util - a.util || String(a.m.Title).localeCompare(b.m.Title));
     const sugg = suggestMoves(wl);
     const moveOpts = (exceptId) => wl.people.filter(p => num(p.m.Id) !== num(exceptId)).sort((a, b) => a.util - b.util)
@@ -1094,9 +1113,9 @@
     }).join('') || '<tr><td colspan="6" class="muted">No people in scope.</td></tr>';
 
     return `
-      <div class="ch"><div><h2 style="font-size:21px">Workload balance</h2><div class="muted">${esc(scopeLabel())}. Only tasks with no subtasks count, so nothing is counted twice.</div></div>${winSel()}</div>
+      <div class="ch"><div><h2 style="font-size:21px">Workload balance</h2><div class="muted">${esc(scopeLabel())}. Only tasks with no subtasks count, so nothing is counted twice.${care && !deep() ? ' Showing your team and the leads right under you.' : ''}</div></div><div class="row">${care ? depthSeg() : ''}${winSel()}</div></div>
       <div class="card"><h3>Teams</h3>${wl.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} pts <span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span></span></div>`).join('')}</div>
-      <div class="card"><div class="ch"><h3>Suggested moves (${sugg.length})</h3><span class="muted">From people over 85% to people under 50%, same team first</span></div>
+      <div class="card"><div class="ch"><h3>Suggested moves (${sugg.length})</h3><span class="muted">From people over 85% to people under 50%, same team first. Training and CBTs are never moved.</span></div>
         ${sugg.map(s => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>Move <strong>${esc(s.t.Title)}</strong> (${s.e} pts) from ${esc(s.from.m.Title)} (${s.from.util}%) to ${esc(s.to.m.Title)} (${s.to.util}%)</span><button type="button" class="btn sm pri" data-act="wlSuggest" data-id="${s.t.Id}" data-to="${s.to.m.Id}">Move it</button></div>`).join('') || '<div class="muted">Nothing to suggest. No one is over 85% while someone else is under 50%.</div>'}</div>
       ${wl.orphanSeat.length ? `<div class="focus">Seat tasks with no one in the seat: ${wl.orphanSeat.map(t => `<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> (${esc(seatTitle(t.AssignedSeatId))})`).join(', ')}. Fill the seat on the Work center tab.</div>` : ''}
       <div class="card"><h3>People (${ppl.length})</h3>
@@ -1853,6 +1872,11 @@ Here is the roster:
     });
     return [...out.values()].sort((a, b) => byRank(a.m, b.m));
   };
+  // How far down a lead looks. "My level" (default): my own team and the leads of the teams right under me,
+  // plus anything I handed out. "Everyone below": the whole area.
+  const deep = () => ui.depth === 'all';
+  const careBelow = () => deep() ? everyoneBelow() : nextTier().map(x => x.m);
+  const depthSeg = () => everyoneBelow().length > nextTier().length ? `<div class="seg" role="group" aria-label="How far down to look"><button type="button" data-depth="mine" aria-selected="${!deep()}" title="Your team and the leads right under you">My level</button><button type="button" data-depth="all" aria-selected="${deep()}" title="Every team under you">Everyone below</button></div>` : '';
   const teamsUnder = (m) => { m = m || S.me; const out = []; leadUnitsOf(m, num(m.Id) === num(S.me.Id) ? S.hat : 'all').forEach(uid => kidUnits(uid).forEach(k => { if (!out.some(x => num(x.Id) === num(k.Id))) out.push(k); })); return out; };
   const everyoneBelow = (m) => { m = m || S.me; const a = areaOf(m, num(m.Id) === num(S.me.Id) ? S.hat : 'all'); return S.members.filter(x => num(x.Id) !== num(m.Id) && a.has(num(x.UnitId))).sort(byRank); };
   const openOwned = (m) => S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && num(t.OwnerMemberId) === num(m.Id) && !num(t.AssignedSeatId));
@@ -1972,7 +1996,7 @@ Here is the roster:
   // Teams in my area, top-down, each with the people in it (not me).
   const areaTeams = () => {
     const roots = leadUnitsOf(S.me, S.hat).filter(u => !leadUnitsOf(S.me, S.hat).includes(parentOf(u))), out = [], seen = new Set();
-    const walk = (uid, depth) => { if (seen.has(num(uid))) return; seen.add(num(uid)); const ppl = S.members.filter(m => num(m.UnitId) === num(uid) && num(m.Id) !== num(S.me.Id)).sort(byRank); out.push({ uid: num(uid), depth, ppl, lead: unitLead(uid) }); kidUnits(uid).slice().sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b)).forEach(k => walk(k.Id, depth + 1)); };
+    const walk = (uid, depth) => { if (seen.has(num(uid))) return; seen.add(num(uid)); if (!deep() && depth > 1) return; let ppl = S.members.filter(m => num(m.UnitId) === num(uid) && num(m.Id) !== num(S.me.Id)).sort(byRank); if (!deep() && depth === 1 && unitLead(uid)) ppl = [unitLead(uid)]; out.push({ uid: num(uid), depth, ppl, lead: unitLead(uid) }); kidUnits(uid).slice().sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b)).forEach(k => walk(k.Id, depth + 1)); };
     roots.forEach(u => walk(u, 0));
     return out;
   };
@@ -2039,16 +2063,16 @@ Here is the roster:
         ${byDay[d].map(t => `<div class="dline"><i class="sd sd-done"></i><b>${esc(t.OwnerName)}</b><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button>${parentT(t) ? `<span class="muted">part of ${esc(parentT(t))}</span>` : ''}<span class="grow"></span>${kudosBtn(t)}</div>`).join('')}</div>`).join('') || '<div class="muted">Nothing finished in the last two weeks.</div>'}</div>`;
   };
   const renderDelegate = () => {
-    const view = S.dlgView || 'people', below = everyoneBelow(), ids = new Set(below.map(m => num(m.Id)));
-    const theirs = S.tasks.filter(t => t.Kind !== 'Personal' && ids.has(num((ownerMember(t) || {}).Id)));
+    const view = S.dlgView || 'people', below = careBelow(), ids = new Set(below.map(m => num(m.Id)));
+    const theirs = S.tasks.filter(t => t.Kind !== 'Personal' && (ids.has(num((ownerMember(t) || {}).Id)) || (!deep() && num(t.DelegatedById) === num(S.me.Id) && num(t.OwnerMemberId) !== num(S.me.Id))));
     const inc = myIncoming(), openN = theirs.filter(t => isOpen(t.Status)).length, stuck = theirs.filter(t => isLate(t) || t.Status === 'Blocked').length, dn = theirs.filter(done7).length;
     const tile = (n, l, act, cls, on) => `<button type="button" class="tile ${cls || ''} ${on ? 'is-sel' : ''}" data-dtile="${act}"><b>${n}</b><span>${l}</span></button>`;
     const views = [['people', 'By person'], ['tasks', 'By task'], ['done', 'Done'], ['prio', 'Priorities']];
     const needs = inc.length ? `<div class="card needs"><div class="ch"><div><h3>Needs you: hand these out (${inc.length})</h3><span class="muted">Came down to you and not passed on yet.</span></div></div>
       ${inc.map(t => `<div class="nrow">${dot(t)}<div class="grow"><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}"><b>${esc(t.Title)}</b></button> <span class="muted">${t.DueDate ? 'due ' + esc(fmtDay(t.DueDate)) : ''}${fromOf(t) ? ' · from ' + esc(fromOf(t)) : ''}</span></div>
         ${nextTier().length ? `<button type="button" class="btn sm pri" data-act="delegate" data-id="${t.Id}">Hand out</button><button type="button" class="btn sm" data-act="delegate" data-mode="adv" data-id="${t.Id}">Advanced</button>` : ''}<button type="button" class="btn sm" data-act="done" data-type="task" data-id="${t.Id}">Done</button></div>`).join('')}</div>` : '';
-    return `<div class="ch"><div><h2 style="font-size:21px">Team tasks</h2><div class="muted">Who is doing what across your ${below.length} people, what you handed out, and what got done.</div></div>
-        <div class="row">${view === 'people' ? `<input id="dl-q" class="inp" style="width:220px" placeholder="Find a person or task" value="${esc(S.dlgQ || '')}" aria-label="Find a person or task" />` : ''}<button type="button" class="btn" data-act="goto" data-view="new">New task</button></div></div>
+    return `<div class="ch"><div><h2 style="font-size:21px">Team tasks</h2><div class="muted">${deep() ? `Who is doing what across all ${below.length} people under you` : `Your team and the ${below.length} people who report to you, plus everything you handed out`}, and what got done.</div></div>
+        <div class="row">${depthSeg()}${view === 'people' ? `<input id="dl-q" class="inp" style="width:220px" placeholder="Find a person or task" value="${esc(S.dlgQ || '')}" aria-label="Find a person or task" />` : ''}<button type="button" class="btn" data-act="goto" data-view="new">New task</button></div></div>
       <div class="tiles">${tile(inc.length, 'To hand out', 'needs', inc.length ? 'warn' : '')}${tile(openN, 'Open with your people', 'open', '', view === 'people' && (S.dlgF || 'all') === 'all')}${tile(stuck, 'Overdue or blocked', 'stuck', stuck ? 'bad' : '', view === 'people' && S.dlgF === 'stuck')}${tile(dn, 'Done this week', 'done', '', view === 'done')}</div>
       ${needs}
       <div class="seg" role="tablist">${views.map(([k, l]) => `<button type="button" role="tab" data-dview="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>
@@ -2146,10 +2170,37 @@ Here is the roster:
     return `<div class="sidehead"><span>From your team</span>${mine ? `<button type="button" class="lnk" data-act="editBoard" data-id="${mine}">Edit</button>` : ''}</div>
       ${list.map(b => widgetHtml(b, { side: true, unit: num(b.UnitId) !== num(S.me.UnitId) ? unitTitle(b.UnitId) : '' })).join('') || `<div class="wdg empty"><div class="muted">Nothing here yet. Add widgets on your team board and turn on "Queue" so your people see them here.</div></div>`}`;
   };
+  /* ----- Widget picker: start from an example, or build from a grouped list ----- */
+  const WTPL = [
+    { name: "This week's news", kind: 'note', Color: 'navy', Width: 'half', Pinned: true, body: { title: 'This week', text: '**Main effort:** inspection prep\n- PT moved to Thursday\n- New laptops arrive Wednesday\n- Ask your supervisor about holiday leave' } },
+    { name: 'Inspection countdown', kind: 'deadline', Color: 'red', Width: 'third', Pinned: true, due: 21, body: { title: 'Inspection', text: 'Binders current and spares counted.' } },
+    { name: 'Team goal', kind: 'objective', Color: 'green', Width: 'third', Pinned: true, due: 45, body: { title: 'Close 200 tickets this quarter', text: 'Track it here and update the percent each week.', pct: 40 } },
+    { name: 'Award race', kind: 'reward', Color: 'amber', Width: 'third', Pinned: false, body: { title: 'Down day', text: 'Team down day', criteria: 'Ten weeks with zero overdue tasks', goal: 10, progress: 3 } },
+    { name: 'Useful links', kind: 'links', Color: 'blue', Width: 'third', Pinned: true, body: { title: 'Quick links', links: [{ label: 'Leave request', url: 'https://www.af.mil' }, { label: 'Training tracker', url: 'https://www.af.mil' }, { label: 'Unit SharePoint', url: 'https://www.af.mil' }] } },
+    { name: 'New Airman checklist', kind: 'list', Color: 'purple', Width: 'half', Pinned: false, body: { title: 'First week', items: [{ t: 'Meet your supervisor', done: false }, { t: 'Get building access', done: false }, { t: 'Set up your accounts', done: false }, { t: 'Read the continuity binder', done: false }] } },
+    { name: 'PT schedule', kind: 'note', Color: 'green', Width: 'third', Pinned: true, body: { title: 'PT this week', text: '**Mon** 0630 track\n**Wed** 0630 gym\n**Fri** 0630 run' } },
+    { name: 'Shout-outs', kind: 'note', Color: 'amber', Width: 'third', Pinned: true, body: { title: 'Shout-outs', text: '- Thanks to the cable crew for the weekend outage fix\n- Welcome to our newest Airman' } }
+  ];
+  const WGROUPS = [['Share information', ['note', 'links', 'image']], ['Track progress', ['objective', 'list', 'deadline', 'reward']]];
+  const fakeBlk = (t) => ({ Id: 0, Kind: t.kind, Width: t.Width, Color: t.Color, Pinned: t.Pinned, DueDate: t.due ? addDays(t.due) : '', UnitId: 0, Body: JSON.stringify(t.body) });
   const renderWgal = () => `<div class="veil" id="ech-veil"><div class="modal wide" role="dialog" aria-label="Add a widget">
       <div class="ch"><h3>Add a widget</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      <div class="wgal">${Object.keys(WNAME).map(k => `<button type="button" class="wgo" data-act="blkNew" data-kind="${k}"><b>${WNAME[k]}</b><span>${WDESC[k]}</span></button>`).join('')}</div>
+      <div class="wg-h">Start from an example <span class="muted">Pick one, then change the words.</span></div>
+      <div class="wtpl">${WTPL.map((t, i) => `<button type="button" class="wtp" data-tpl="${i}"><span class="wtp-prev" aria-hidden="true">${widgetHtml(fakeBlk(t), { side: true })}</span><b>${esc(t.name)}</b></button>`).join('')}</div>
+      <div class="wg-h">Or start blank</div>
+      ${WGROUPS.map(([g, ks]) => `<div class="wg-sub">${g}</div><div class="wgal">${ks.map(k => `<button type="button" class="wgo" data-act="blkNew" data-kind="${k}"><b>${WNAME[k]}</b><span>${WDESC[k]}</span></button>`).join('')}</div>`).join('')}
+      <details class="wg-adv"><summary>Advanced</summary><div class="wgal" style="margin-top:8px"><button type="button" class="wgo" data-act="blkNew" data-kind="html"><b>${WNAME.html}</b><span>${WDESC.html}</span></button></div></details>
     </div></div>`;
+  // Editable rows instead of "Label | link" and "[x]" syntax.
+  const rowEd = (kind, rows) => {
+    const one = (r) => kind === 'list'
+      ? `<div class="red"><input type="checkbox" class="re-done" ${r.done ? 'checked' : ''} aria-label="Done" /><input class="inp re-t" maxlength="200" value="${esc(r.t || '')}" placeholder="Item" /><button type="button" class="wt re-x" aria-label="Remove">✕</button></div>`
+      : `<div class="red"><input class="inp re-l" maxlength="100" value="${esc(r.label || '')}" placeholder="Label, e.g. Leave form" /><input class="inp re-u" maxlength="500" value="${esc(r.url || '')}" placeholder="https://..." /><button type="button" class="wt re-x" aria-label="Remove">✕</button></div>`;
+    return `<div class="f"><label>${kind === 'list' ? 'Items' : 'Links'}</label><div id="re-rows" data-kind="${kind}">${(rows.length ? rows : [{}]).map(one).join('')}</div>
+      <div><button type="button" class="btn sm" id="re-add">+ Add ${kind === 'list' ? 'item' : 'link'}</button></div><template id="re-tpl">${one({})}</template></div>`;
+  };
+  const WSIZES = [['third', 'Small'], ['half', 'Medium'], ['full', 'Large']];
+  const COLOR_HEX = { '': '#cbd5e1', blue: '#3b82f6', green: '#4b8f6b', amber: '#d97706', red: '#dc2626', purple: '#7c3aed', navy: '#1e3a8a' };
   const renderTeam = () => {
     const units = dashUnits();
     if (!units.length) return '<div class="card">You are not on a team yet.</div>';
@@ -2165,12 +2216,13 @@ Here is the roster:
 
   const renderBlkModal = () => {
     const b = S.modal.id ? (S.dash || []).find(x => num(x.Id) === num(S.modal.id)) : null;
-    const kind = b ? b.Kind : S.modal.kind, d = b ? bodyOf(b) : {}, [icon, nm] = BLOCKS[kind] || ['', 'Note'];
+    const tpl = !b && S.modal.tpl != null ? WTPL[S.modal.tpl] : null;
+    const kind = b ? b.Kind : tpl ? tpl.kind : S.modal.kind, d = b ? bodyOf(b) : tpl ? tpl.body : {}, nm = WNAME[kind] || 'Note', icon = '';
     const taskOpts = S.tasks.filter(t => isOpen(t.Status) && inScope(t.TeamName) && !['Personal', 'RFI'].includes(t.Kind)).sort(byTitle);
     const f = {
       note: `<div class="f"><label for="bk-text">Text</label><textarea id="bk-text" style="height:180px" placeholder="# Heading&#10;**bold**, *italic*, - bullet, links work">${esc(d.text || '')}</textarea></div>`,
-      list: `<div class="f"><label for="bk-items">One item per line. Start a line with [x] to show it done.</label><textarea id="bk-items" style="height:180px">${esc((d.items || []).map(i => (i.done ? '[x] ' : '') + i.t).join('\n'))}</textarea></div>`,
-      links: `<div class="f"><label for="bk-links">One per line: Label | https://link</label><textarea id="bk-links" style="height:160px" placeholder="Leave form | https://...">${esc((d.links || []).map(l => `${l.label} | ${l.url}`).join('\n'))}</textarea></div>`,
+      list: rowEd('list', d.items || []),
+      links: rowEd('links', d.links || []),
       image: `<div class="f"><label for="bk-file">Upload a picture</label><input id="bk-file" type="file" accept="image/*" class="inp" style="padding-top:6px" /></div><div class="f"><label for="bk-src">Or picture link (https)</label><input id="bk-src" class="inp" value="${esc(/^https/.test(d.src || '') ? d.src : '')}" /></div><input type="hidden" id="bk-data" value="${esc(/^data:/.test(d.src || '') ? d.src : '')}" /><div id="bk-prev">${safeImg(d.src) ? `<img src="${esc(d.src)}" alt="" style="max-width:220px;border-radius:8px" />` : ''}</div><div class="f"><label for="bk-cap">Caption</label><input id="bk-cap" class="inp" value="${esc(d.caption || '')}" /></div><div class="muted" style="font-size:12px">Uploads are shrunk to fit. For big or high-detail pictures, put them in a site library and paste the link.</div>`,
       objective: `<div class="f"><label for="bk-text">What and why</label><textarea id="bk-text" style="height:100px">${esc(d.text || '')}</textarea></div><div class="fg"><div class="f"><label for="bk-task">Track a task's progress (optional)</label><select id="bk-task" class="sel"><option value="0">(No, set % by hand)</option>${taskOpts.map(t => `<option value="${t.Id}" ${num(d.taskId) === num(t.Id) ? 'selected' : ''}>${esc(t.Title)}</option>`).join('')}</select></div><div class="f"><label for="bk-pct">Progress % (if no task)</label><input id="bk-pct" type="number" min="0" max="100" class="inp" value="${num(d.pct)}" /></div></div>`,
       deadline: `<div class="f"><label for="bk-text">Details (optional)</label><textarea id="bk-text" style="height:90px">${esc(d.text || '')}</textarea></div>`,
@@ -2178,17 +2230,19 @@ Here is the roster:
       html: `<div class="f"><label for="bk-html">HTML and CSS (scripts are turned off for safety)</label><textarea id="bk-html" style="height:220px;font-family:ui-monospace,monospace;font-size:12px">${esc(d.html || '')}</textarea></div><div class="f"><label for="bk-h">Height (px)</label><input id="bk-h" type="number" class="inp" style="width:120px" value="${num(d.height) || 240}" /></div>`
     }[kind] || '';
     const dated = ['objective', 'deadline', 'reward'].includes(kind);
-    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(nm)}">
+    const w0 = b ? b.Width : tpl ? tpl.Width : (kind === 'html' || kind === 'image' ? 'full' : 'half'), c0 = b ? b.Color || '' : tpl ? tpl.Color : '', pin0 = b ? yes(b.Pinned) : tpl ? tpl.Pinned : dated;
+    const due0 = String((b && b.DueDate) || (tpl && tpl.due ? addDays(tpl.due) : '')).slice(0, 10);
+    return `<div class="veil" id="ech-veil"><div class="modal wide bkm" role="dialog" aria-label="${esc(nm)}">
       <div class="ch"><h3>${icon} ${b ? 'Edit' : 'Add'} ${esc(nm)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="bk-cols"><div class="bk-form">
       <div class="f"><label for="bk-title">Title</label><input id="bk-title" class="inp" maxlength="120" value="${esc(d.title || '')}" /></div>
       ${f}
-      <div class="fg">
-        ${dated ? `<div class="f"><label for="bk-due">${kind === 'deadline' ? 'Date' : 'Deadline (optional)'}</label><input id="bk-due" type="date" class="inp" value="${esc(String((b && b.DueDate) || '').slice(0, 10))}" /></div>` : ''}
-        <div class="f"><label for="bk-w">Size</label><select id="bk-w" class="sel">${[['third', 'Small (1/3)'], ['half', 'Medium (1/2)'], ['full', 'Full width']].map(([k, l]) => `<option value="${k}" ${(b ? b.Width : (kind === 'html' || kind === 'image' ? 'full' : 'half')) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        <div class="f"><label for="bk-c">Color</label><select id="bk-c" class="sel">${COLORS.map(c => `<option value="${c}" ${(b ? b.Color || '' : '') === c ? 'selected' : ''}>${c || 'Plain'}</option>`).join('')}</select></div>
-      </div>
-      <label class="row" style="font-size:13px"><input type="checkbox" id="bk-pin" ${(b ? yes(b.Pinned) : dated) ? 'checked' : ''} /> Show on everyone's My queue</label>
-      <div><button type="button" class="btn pri" id="bk-save" data-id="${b ? b.Id : ''}" data-kind="${esc(kind)}">Save</button></div>
+      ${dated ? `<div class="f"><label for="bk-due">${kind === 'deadline' ? 'Date' : 'Deadline (optional)'}</label><input id="bk-due" type="date" class="inp" value="${esc(due0)}" /></div>` : ''}
+      <div class="f"><label>Size</label><div class="seg" role="group" aria-label="Size">${WSIZES.map(([k, l]) => `<button type="button" data-bksz="${k}" aria-selected="${w0 === k}">${l}</button>`).join('')}</div><input type="hidden" id="bk-w" value="${esc(w0)}" /></div>
+      <div class="f"><label>Color</label><div class="sws">${COLORS.map(c => `<button type="button" class="sw ${c0 === c ? 'on' : ''}" data-bkc="${c}" style="--c:${COLOR_HEX[c]}" title="${c || 'Plain'}" aria-label="${c || 'Plain'}"></button>`).join('')}</div><input type="hidden" id="bk-c" value="${esc(c0)}" /></div>
+      <label class="qsw"><input type="checkbox" id="bk-pin" ${pin0 ? 'checked' : ''} /><span><b>Show on My queue</b><span class="muted">Everyone on the team sees it beside their tasks, under "From your team".</span></span></label>
+      <div class="row"><button type="button" class="btn pri" id="bk-save" data-id="${b ? b.Id : ''}" data-kind="${esc(kind)}">${b ? 'Save' : 'Add to the board'}</button>${b ? '' : '<button type="button" class="btn" data-act="wgal">Back</button>'}</div>
+      </div><div class="bk-side"><div class="wg-sub">Preview</div><div id="bk-prev"></div></div></div>
     </div></div>`;
   };
   // Shrink an uploaded picture until it fits in one list item.
@@ -2394,7 +2448,7 @@ Here is the roster:
 
   /* ===================== Work you led (stays with you if people change teams) ===================== */
   const inLogRange = (t) => { const d = localDay(t.CompletedAt || t.DueDate || ''); return (!S.logFrom || d >= S.logFrom) && (!S.logTo || d <= S.logTo); };
-  const ledLog = (m) => { m = m || S.me; return S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && inLogRange(t)).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
+  const ledLog = (m) => { m = m || S.me; return S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && inLogRange(t)).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
   const ledLine = (t) => `Led ${t.OwnerName} to complete ${t.Title}`;
 
   /* ===================== Team settings (Ech_Units.Settings) ===================== */
@@ -2426,26 +2480,37 @@ Here is the roster:
   /* ===================== Weekly wins recap ===================== */
   const weekOf = (m) => {
     const from = addDays(-6), inWk = (t) => localDay(t.CompletedAt || '') >= from;
-    const done = S.tasks.filter(t => num(t.OwnerMemberId) === num(m.Id) && (t.Status === 'Done' || t.Kind === 'Personal') && inWk(t));
-    const led = S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && inWk(t));
+    const all = S.tasks.filter(t => num(t.OwnerMemberId) === num(m.Id) && (t.Status === 'Done' || t.Kind === 'Personal') && inWk(t));
+    const done = all.filter(t => !isSelfReq(t)), training = all.filter(isSelfReq);
+    const led = S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && inWk(t));
     const kudos = S.updates.filter(u => u.Title === KUDOS && localDay(u.CreatedAt || '') >= from && S.tasks.some(t => num(t.Id) === num(u.TaskId) && num(t.OwnerMemberId) === num(m.Id)));
-    return { from, done, led, kudos };
+    // Group what I did by category, and what I led by the task it came from ("Led 3 people to finish Q1 inventory").
+    const byCat = {}; done.forEach(t => { const c = t.LogCategory || t.Lane || 'Other'; (byCat[c] = byCat[c] || []).push(t); });
+    const groups = {}; led.forEach(t => { const k = num(t.ParentTaskId) ? 'p' + num(t.ParentTaskId) : 't' + t.Id; (groups[k] = groups[k] || { title: num(t.ParentTaskId) ? taskTitle(t.ParentTaskId) : t.Title, ppl: [], tasks: [] }); groups[k].tasks.push(t); if (!groups[k].ppl.includes(t.OwnerName)) groups[k].ppl.push(t.OwnerName); });
+    const war = all.filter(onWar);
+    return { from, done, training, led, ledGroups: Object.values(groups), byCat, kudos, war };
   };
+  const names = (ppl) => ppl.length <= 2 ? ppl.join(' and ') : `${ppl.slice(0, 2).join(', ')} and ${ppl.length - 2} more`;
+  const ledGroupLine = (g) => g.ppl.length > 1 ? `Led ${g.ppl.length} people (${names(g.ppl)}) to complete ${g.title}` : `Led ${g.ppl[0]} to complete ${g.tasks.length > 1 ? g.title : g.tasks[0].Title}`;
   const recapText = (w) => [`Week of ${fmtDay(w.from)} to ${fmtDay(todayStr())}`,
-    ...w.done.map(t => `- ${t.Title}${t.Details ? ': ' + t.Details : ''}`),
-    ...w.led.map(t => `- ${ledLine(t)}`),
-    ...w.kudos.map(u => `- Recognized by ${u.AuthorName}: "${u.Note}" (${taskTitle(u.TaskId)})`)].join('\n');
+    ...Object.keys(w.byCat).sort().flatMap(c => [``, `${c}:`, ...w.byCat[c].map(t => `- ${t.Title}${t.Customer ? ` for ${t.Customer}` : ''}${t.Details ? ': ' + t.Details : ''}`)]),
+    ...(w.ledGroups.length ? ['', 'Leadership:', ...w.ledGroups.map(g => `- ${ledGroupLine(g)}`)] : []),
+    ...(w.kudos.length ? ['', 'Recognition:', ...w.kudos.map(u => `- Recognized by ${u.AuthorName}: "${u.Note}" (${taskTitle(u.TaskId)})`)] : []),
+    ...(w.training.length ? ['', `Training completed: ${w.training.map(t => t.Title).join('; ')}`] : [])].join('\n');
   const recapCard = (force) => {
     if (testPerson() && !force) return '';
     const d = recapDayFor(S.me);
     if (!force && (d < 0 || new Date().getDay() !== d || myPrefs().recapSeen === todayStr())) return '';
-    const w = weekOf(S.me);
+    const w = weekOf(S.me), cats = Object.keys(w.byCat).sort();
     return `<div class="card recap"><div class="ch"><div><h3>Your week</h3><span class="muted">Since ${esc(fmtDay(w.from))}</span></div>
-        <div class="row"><button type="button" class="btn sm pri" id="rc-copy">Copy for EPB</button>${force ? '' : '<button type="button" class="btn sm" id="rc-hide">Hide until next week</button>'}</div></div>
-      <div class="row"><span class="chip">${w.done.length} done</span>${w.led.length ? `<span class="chip">${w.led.length} led</span>` : ''}${w.kudos.length ? `<span class="chip t-grn">${w.kudos.length} kudos</span>` : ''}</div>
-      ${w.done.slice(0, 6).map(t => `<div>${esc(t.Title)}</div>`).join('')}${w.done.length > 6 ? `<div class="muted">and ${w.done.length - 6} more</div>` : ''}
-      ${w.led.slice(0, 3).map(t => `<div class="muted">${esc(ledLine(t))}</div>`).join('')}
-      ${!w.done.length && !w.led.length ? '<div class="muted">Nothing finished this week yet.</div>' : ''}</div>`;
+        <div class="row">${force ? '' : '<button type="button" class="btn sm" id="rc-hide">Hide until next week</button>'}</div></div>
+      ${(() => { const need = w.done.filter(t => !t.Details); return need.length ? `<div class="focus" style="font-size:13px"><span>${need.length} of ${w.done.length} things you finished have no impact yet. A line on what changed because of it is what makes it count on the WAR and in your record.</span><button type="button" class="btn sm pri" data-act="war" data-id="${need[0].Id}">Add impact</button></div>` : ''; })()}
+      <div class="row"><span class="chip">${w.done.length} done</span>${w.ledGroups.length ? `<span class="chip">${w.ledGroups.length} led</span>` : ''}${w.war.length ? `<span class="chip">${w.war.length} on the WAR</span>` : ''}${w.kudos.length ? `<span class="chip t-grn">${w.kudos.length} kudos</span>` : ''}${w.training.length ? `<span class="chip">${w.training.length} training</span>` : ''}</div>
+      ${cats.map(c => `<div class="rc-sec"><div class="rc-h">${esc(c)}</div>${w.byCat[c].slice(0, 5).map(t => `<div class="rc-i"><b>${esc(t.Title)}</b>${t.Details ? `<span class="muted"> ${esc(t.Details)}</span>` : `<button type="button" class="lnk rc-add" data-act="war" data-id="${t.Id}">add impact</button>`}</div>`).join('')}${w.byCat[c].length > 5 ? `<div class="muted">and ${w.byCat[c].length - 5} more</div>` : ''}</div>`).join('')}
+      ${w.ledGroups.length ? `<div class="rc-sec"><div class="rc-h">Leadership</div>${w.ledGroups.slice(0, 4).map(g => `<div class="rc-i">${esc(ledGroupLine(g))}</div>`).join('')}</div>` : ''}
+      ${w.kudos.length ? `<div class="rc-sec"><div class="rc-h">Recognition</div>${w.kudos.slice(0, 3).map(u => `<div class="rc-i">${esc(u.AuthorName)}: "${esc(u.Note)}"</div>`).join('')}</div>` : ''}
+      ${w.training.length ? `<div class="muted" style="font-size:13px">Training done: ${esc(w.training.map(t => t.Title).join(', '))}. Kept apart from accomplishments.</div>` : ''}
+      ${!w.done.length && !w.ledGroups.length ? '<div class="muted">Nothing finished this week yet.</div>' : ''}</div>`;
   };
 
   /* ===================== First-run tips ===================== */
@@ -3633,7 +3698,6 @@ Here is the roster:
     on('sz-go', () => snoozeTo($('sz-date').value));
     root.querySelectorAll('[data-unsnooze]').forEach(b => b.onclick = () => run(async () => { const sz = Object.assign({}, myPrefs().snooze || {}); delete sz[b.dataset.unsnooze]; await savePrefsNow({ snooze: sz }); render(); }, b));
     /* ----- Weekly recap ----- */
-    on('rc-copy', async () => { try { await navigator.clipboard.writeText(recapText(weekOf(S.me))); } catch (e) {} toast('Copied your week'); });
     on('rc-hide', async () => { await savePrefsNow({ recapSeen: todayStr() }); render(); });
     if ($('lg-week')) $('lg-week').onclick = () => { S.logWeek = !S.logWeek; render(); };
     /* ----- Team settings ----- */
@@ -3758,6 +3822,7 @@ Here is the roster:
     on('us-send', async () => mailto(`Echelon stats ${ECH_VERSION}`, statsText()));
     on('bg-go', async () => { if (!$('bg-what').value.trim()) return toast('Say what happened'); mailto(`Echelon ${ECH_VERSION}: ${$('bg-kind').value}`, `${$('bg-what').value.trim()}\n\nSteps:\n${$('bg-steps').value.trim() || '(none)'}\n\nVersion: ${ECH_VERSION}\nPage: ${S.view}\nBrowser: ${navigator.userAgent}`); S.modal = null; render(); });
     on('rg-go', async () => { mailto(`Echelon setup registered: ${$('rg-org').value.trim() || 'unit not given'}`, `Unit or office: ${$('rg-org').value.trim()}\nPoint of contact: ${$('rg-poc').value.trim()}\n${$('rg-note').value.trim()}\n\n${statsText()}`); S.modal = null; render(); });
+    root.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => { ui.depth = b.dataset.depth; saveUi(); render(); });
     /* ----- Widgets ----- */
     root.querySelectorAll('[data-bsize]').forEach(b => b.onclick = () => run(async () => {
       const w = (S.dash || []).find(x => num(x.Id) === num(b.dataset.bsize)); if (!w) return;
@@ -3913,24 +3978,51 @@ Here is the roster:
       try { const url = await shrinkImage(f); $('bk-data').value = url; $('bk-prev').innerHTML = `<img src="${url}" alt="" style="max-width:220px;border-radius:8px" />`; }
       catch (e) { toast(e.message); }
     };
-    on('bk-save', async (btn) => {
-      const kind = btn.dataset.kind, id = num(btn.dataset.id), v = (k) => ($(k) ? $(k).value : '');
+    // Reads the widget form. Returns { d, rec } or { err }.
+    const bkCollect = (kind) => {
+      const v = (k) => ($(k) ? $(k).value : '');
       const d = { title: v('bk-title').trim() };
       if (kind === 'note' || kind === 'objective' || kind === 'deadline' || kind === 'reward') d.text = v('bk-text');
-      if (kind === 'list') d.items = v('bk-items').split('\n').map(l => l.trim()).filter(Boolean).map(l => /^\[x\]\s*/i.test(l) ? { t: l.replace(/^\[x\]\s*/i, ''), done: true } : { t: l, done: false });
-      if (kind === 'links') d.links = v('bk-links').split('\n').map(l => l.split('|')).filter(x => x.length >= 2 || /^https?:/i.test(x[0].trim())).map(x => x.length >= 2 ? { label: x[0].trim(), url: x.slice(1).join('|').trim() } : { label: x[0].trim(), url: x[0].trim() });
-      if (kind === 'links' && d.links.some(l => !safeUrl(l.url))) return toast('Links must start with https:// or mailto:');
-      if (kind === 'image') { d.src = v('bk-data') || v('bk-src').trim(); d.caption = v('bk-cap'); if (!safeImg(d.src)) return toast('Upload a picture or paste an https link to one'); }
+      if (kind === 'list') d.items = [...root.querySelectorAll('#re-rows .red')].map(r => ({ t: r.querySelector('.re-t').value.trim(), done: r.querySelector('.re-done').checked })).filter(x => x.t);
+      if (kind === 'links') d.links = [...root.querySelectorAll('#re-rows .red')].map(r => ({ label: r.querySelector('.re-l').value.trim(), url: r.querySelector('.re-u').value.trim() })).filter(x => x.url).map(x => ({ label: x.label || x.url, url: x.url }));
+      if (kind === 'image') { d.src = v('bk-data') || v('bk-src').trim(); d.caption = v('bk-cap'); }
       if (kind === 'objective') { d.taskId = num(v('bk-task')); d.pct = Math.max(0, Math.min(100, num(v('bk-pct')))); }
       if (kind === 'reward') { d.criteria = v('bk-crit'); d.goal = Math.max(1, num(v('bk-goal'))); d.progress = Math.max(0, num(v('bk-prog'))); }
       if (kind === 'html') { d.html = v('bk-html'); d.height = num(v('bk-h')) || 240; }
-      if (kind === 'deadline' && !v('bk-due')) return toast('Pick the date');
-      const body = JSON.stringify(d);
-      if (body.length > 63000) return toast('That is too much for one block. Split it up, or use a smaller picture.');
-      const rec = { Title: (d.title || BLOCKS[kind][1]).slice(0, 250), Kind: kind, Body: body, Width: v('bk-w') || 'half', Color: v('bk-c'), Pinned: !!($('bk-pin') && $('bk-pin').checked), DueDate: v('bk-due'), UpdatedBy: asWho() };
+      const rec = { Title: (d.title || WNAME[kind] || 'Widget').slice(0, 250), Kind: kind, Body: JSON.stringify(d), Width: v('bk-w') || 'half', Color: v('bk-c'), Pinned: !!($('bk-pin') && $('bk-pin').checked), DueDate: v('bk-due'), UpdatedBy: asWho() };
+      return { d, rec };
+    };
+    const bkPreview = () => { const box = $('bk-prev'), sv = $('bk-save'); if (!box || !sv) return; const { rec } = bkCollect(sv.dataset.kind); box.innerHTML = widgetHtml(Object.assign({ Id: 0, UnitId: num(S.dashUnit) }, rec), {}); };
+    if ($('bk-prev')) {
+      const form = root.querySelector('.bk-form');
+      form.addEventListener('input', bkPreview); form.addEventListener('change', bkPreview);
+      root.querySelectorAll('[data-bksz]').forEach(b => b.onclick = () => { $('bk-w').value = b.dataset.bksz; root.querySelectorAll('[data-bksz]').forEach(x => x.setAttribute('aria-selected', x === b)); bkPreview(); });
+      root.querySelectorAll('[data-bkc]').forEach(b => b.onclick = () => { $('bk-c').value = b.dataset.bkc; root.querySelectorAll('[data-bkc]').forEach(x => x.classList.toggle('on', x === b)); bkPreview(); });
+      const wireRows = () => root.querySelectorAll('#re-rows .re-x').forEach(x => x.onclick = () => { const rows = root.querySelectorAll('#re-rows .red'); if (rows.length > 1) x.closest('.red').remove(); else x.closest('.red').querySelectorAll('input').forEach(i => { if (i.type === 'checkbox') i.checked = false; else i.value = ''; }); bkPreview(); });
+      if ($('re-add')) $('re-add').onclick = () => { $('re-rows').insertAdjacentHTML('beforeend', $('re-tpl').innerHTML); wireRows(); const ins = $('re-rows').querySelectorAll('.red:last-child input:not([type=checkbox])'); if (ins[0]) ins[0].focus(); };
+      wireRows(); bkPreview();
+    }
+    root.querySelectorAll('[data-tpl]').forEach(b => b.onclick = () => { S.modal = { type: 'blk', tpl: num(b.dataset.tpl) }; render(); });
+    on('bk-save', async (btn) => {
+      const kind = btn.dataset.kind, id = num(btn.dataset.id), { d, rec } = bkCollect(kind);
+      if (kind === 'links' && d.links.some(l => !safeUrl(l.url))) return toast('Links must start with https:// or mailto:');
+      if (kind === 'image' && !safeImg(d.src)) return toast('Upload a picture or paste an https link to one');
+      if (kind === 'deadline' && !rec.DueDate) return toast('Pick the date');
+      if (rec.Body.length > 63000) return toast('That is too much for one widget. Split it up, or use a smaller picture.');
       if (id) await spUpdate(L.dash, id, rec);
       else await spCreate(L.dash, Object.assign(rec, { UnitId: num(S.dashUnit), SortOrder: unitBlocks().reduce((n, b) => Math.max(n, num(b.SortOrder)), 0) + 1 }));
-      S.modal = null; await loadAll(); toast('Saved');
+      S.modal = null; await loadAll(); toast(id ? 'Saved' : 'Added to the board');
+    });
+    // Drag widgets to reorder while editing the board.
+    root.querySelectorAll('.wgrid.editing .wdg[data-blk]').forEach(el => {
+      el.draggable = true;
+      el.ondragstart = (e) => { e.dataTransfer.setData('text/plain', el.dataset.blk); el.classList.add('dragging'); };
+      el.ondragend = () => el.classList.remove('dragging');
+      el.ondragover = (e) => { e.preventDefault(); el.classList.add('drop-on'); };
+      el.ondragleave = () => el.classList.remove('drop-on');
+      el.ondrop = (e) => { e.preventDefault(); el.classList.remove('drop-on'); const from = num(e.dataTransfer.getData('text/plain')), to = num(el.dataset.blk); if (!from || from === to) return;
+        run(async () => { const list = unitBlocks(), i = list.findIndex(x => num(x.Id) === from), j = list.findIndex(x => num(x.Id) === to); if (i < 0 || j < 0) return; const [m] = list.splice(i, 1); list.splice(j, 0, m);
+          await pool(list.map((x, k) => [x, k + 1]).filter(([x, k]) => num(x.SortOrder) !== k), ([x, k]) => spUpdate(L.dash, x.Id, { SortOrder: k }), 3); await loadAll(); }); };
     });
 
     /* ----- Profiles ----- */
