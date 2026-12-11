@@ -67,6 +67,9 @@ module.exports = function makeMock(){
     if(/^\/breakroleinheritance/i.test(rest) && method==='POST'){ L.unique=true; return {status:200,contentType:'application/json',body:'{}'}; }
     const lra = rest.match(/^\/roleassignments\/addroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
     if(lra && method==='POST'){ roles.push({scope:name,principal:Number(lra[1]),role:Number(lra[2])}); return {status:200,contentType:'application/json',body:'{}'}; }
+    const fx = rest.match(/^\/fields\/getbyinternalnameortitle\('([^']+)'\)$/i);
+    if(fx && method==='POST'){ const b=JSON.parse(body||'{}'); L.indexed=L.indexed||[]; if(b.Indexed && !L.indexed.includes(fx[1])) L.indexed.push(fx[1]); return {status:204,body:''}; }
+    if(fx) return J(200,{InternalName:fx[1],Indexed:(L.indexed||[]).includes(fx[1])});
     if(rest.startsWith('/fields/createfieldasxml')){ const x=JSON.parse(body).parameters.SchemaXml; const n=x.match(/ Name="([^"]+)"/)[1]; if(!L.fields.includes(n)) L.fields.push(n); return J(201,{}); }
     if(rest.startsWith('/fields')) return J(200,{value:L.fields.map(f=>({InternalName:f}))});
     const check = (b)=>{ for(const k in b){ if(k!=='__metadata' && !L.fields.includes(k)) return J(400,{error:{message:{value:`Column '${k}' does not exist. It may have been deleted by another user.`}}}); } return null; };
@@ -78,11 +81,18 @@ module.exports = function makeMock(){
     if(im){ const it=L.items.find(i=>i.Id==im[1]); if(!it) return J(404,{}); if(method!=='POST') return J(200,full(it)); const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; Object.assign(it,b,{Modified:new Date().toISOString()}); return {status:204,body:''}; }
     if(rest.startsWith('/items') && method==='POST'){ const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; const id=L.items.reduce((a,i)=>Math.max(a,i.Id),0)+1; const it=Object.assign({},b,{Id:id,Created:new Date().toISOString(),Modified:new Date().toISOString()}); L.items.push(it); return J(201,it); }
     if(rest.startsWith('/items')){
-      let v=L.items.slice();
-      const f=parseFilter(u.searchParams.get('$filter'));
-      if(f) v=v.filter(i=>i[f.col]==f.val);
-      const top=Number(u.searchParams.get('$top'))||100;
-      return J(200,{value:v.slice(0,top).map(full)});
+      // Like SharePoint Online: pages of at most 5000 in Id order, with odata.nextLink to the next page.
+      let v=L.items.slice().sort((a,b)=>a.Id-b.Id);
+      const fs=u.searchParams.get('$filter')||'', f=parseFilter(fs), mod=fs.match(/^Modified ge datetime'([^']+)'$/);
+      if(mod){
+        // An unindexed filter on a list over the 5000 item view threshold fails, as it does in SharePoint.
+        if(L.items.length>5000 && !(L.indexed||[]).includes('Modified')) return J(500,{error:{code:'-2147024860, Microsoft.SharePoint.SPQueryThrottledException',message:{value:'The attempted operation is prohibited because it exceeds the list view threshold.'}}});
+        v=v.filter(i=>!i.Modified || i.Modified>=mod[1]);
+      } else if(f) v=v.filter(i=>i[f.col]==f.val);
+      const sk=(u.searchParams.get('$skiptoken')||'').match(/p_ID=(\d+)/); if(sk) v=v.filter(i=>i.Id>Number(sk[1]));
+      const top=Math.min(5000,Number(u.searchParams.get('$top'))||100), page=v.slice(0,top), out={value:page.map(full)};
+      if(v.length>top){ const nu=new URL(url); nu.searchParams.set('$skiptoken','Paged=TRUE&p_ID='+page[page.length-1].Id); out['odata.nextLink']=nu.toString(); }
+      return J(200,out);
     }
     return J(400,{e:rest});
   }};

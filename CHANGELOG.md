@@ -3,6 +3,18 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.15 (2026-12-11)
+- Big lists: after the first load, Echelon asks SharePoint only for items changed since the last read and merges them in. A full read still runs on open, every 10 minutes, and with the refresh button. Tested with 60,000 updates, 46,000 roll call records and 12,000 tasks. Pages of 5000 follow SharePoint's next-page links.
+- List checker: indexes Modified on the lists that grow (tasks, updates, roll call, checklist marks, calendar, group posts and members, profile notes). Past 5000 items SharePoint needs that index for the quick check; without it, that list just loads in full and Admin says so.
+- Admin, Old records: keep the last 6, 12, 18 or 24 months. Download first, then archive: roll call records, history on long-closed tasks, old group posts and ended calendar entries go to the recycle bin, with monthly counts kept in the new Ech_Archive list. Tasks and kudos always stay.
+- Overview and Status board follow "My level" / "Everyone below".
+- Overview tiles open a list of what they count: tasks with owner, status, due date and the latest update (or what a blocked task is waiting on), people with their load, or vacant seats.
+- Task timeline: comments anyone can add, and "Whole effort" merges the updates and comments of a task, its parent and every subtask, newest first, with which task each one is on.
+- Watch items open with a comment trail. Severity changes and closing are logged to it (needs the new Ech_TaskUpdates.WatchId column).
+- Widgets can link to a task; clicking the widget opens the task with its timeline.
+- Team tab: "Beside the queue" lists what your people see next to their tasks. Leads set the order and can hide widgets from teams above, unless that team ticked "Teams below can't hide it".
+- Faster views on big lists (updates and tasks are indexed once per load).
+
 ## v0.0.14 (2026-12-11)
 - Manpower (Team status): headcount for the past 12 months and the next 12, stacked by team, from arrival dates, DEROS and departures. By-team table for now, 3, 6 and 12 months out, plus who is leaving, who left, who is inbound and who arrived.
 - Inbound people (arrival date in the future) stay out of tasks, roll call and team lists until they arrive.

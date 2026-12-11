@@ -37,7 +37,7 @@
     Ech_Tasks: { Kind: 'T', Lane: 'T', Priority: 'T', Status: 'T', DueDate: 'T', OwnerMemberId: 'N', OwnerName: 'T', UnitId: 'N', TeamName: 'T', Details: 'M', IsCCPriority: 'B', CompletedAt: 'T',
       AssignedSeatId: 'N', ParentTaskId: 'N', AnswerOptions: 'T', IsCUI: 'B', Effort: 'N', IsPinned: 'B', LogCategory: 'T',
       DelegatedById: 'N', DelegatedByName: 'T', PriorityRank: 'N', RankedBy: 'T', OnWar: 'B', Customer: 'T', Importance: 'T', GroupId: 'N' },
-    Ech_TaskUpdates: { TaskId: 'N', AuthorName: 'T', Note: 'M', CreatedAt: 'T' },
+    Ech_TaskUpdates: { TaskId: 'N', AuthorName: 'T', Note: 'M', CreatedAt: 'T', WatchId: 'N' },
     Ech_Checklists: { UnitId: 'N', Lane: 'T', DueDate: 'T', Audience: 'T', Active: 'B' },
     Ech_ChecklistItems: { ChecklistId: 'N', SortOrder: 'N' },
     Ech_ChecklistMarks: { ChecklistId: 'N', ChecklistTitle: 'T', ItemId: 'N', ItemName: 'T', MemberId: 'N', MemberName: 'T', UnitId: 'N', TeamName: 'T', Lane: 'T', DueDate: 'T', Status: 'T', Note: 'T' },
@@ -48,9 +48,13 @@
     Ech_Absences: { MemberId: 'N', MemberName: 'T', Kind: 'T', StartDate: 'T', EndDate: 'T', StartTime: 'T', EndTime: 'T', Note: 'T', AddedBy: 'T', Source: 'T', ExtId: 'T' },
     Ech_Accountability: { Day: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', Status: 'T', ArrivedAt: 'T', CheckTime: 'T', TakenBy: 'T', Note: 'T', ReportedAt: 'T', LateTaskId: 'N' },
     Ech_Groups: { Description: 'M', Privacy: 'T', OwnerId: 'N', OwnerName: 'T', EndDate: 'T', Color: 'T', Active: 'B', Posting: 'T', Reach: 'T' },
-    Ech_GroupPosts: { GroupId: 'N', AuthorId: 'N', AuthorName: 'T', Body: 'M', Urgent: 'B', CreatedAt: 'T' },
-    Ech_GroupMembers: { GroupId: 'N', MemberId: 'N', MemberName: 'T', Role: 'T', Status: 'T', CreatedAt: 'T' }
+    Ech_GroupPosts: { GroupId: 'N', AuthorId: 'N', AuthorName: 'T', Body: 'M', Urgent: 'B', CreatedAt: 'T', ReplyTo: 'N' },
+    Ech_GroupMembers: { GroupId: 'N', MemberId: 'N', MemberName: 'T', Role: 'T', Status: 'T', CreatedAt: 'T' },
+    Ech_Archive: { ListName: 'T', Period: 'T', UnitId: 'N', Count: 'N', Summary: 'M', ArchivedBy: 'T' }
   };
+  // Lists that grow every day. Echelon asks them only for what changed since the last read (Modified ge ...).
+  // Past 5000 items SharePoint refuses that unless Modified is indexed, so the checker adds the index.
+  const INDEXED = ['Ech_Tasks', 'Ech_TaskUpdates', 'Ech_ChecklistMarks', 'Ech_Absences', 'Ech_Accountability', 'Ech_GroupPosts', 'Ech_GroupMembers', 'Ech_ProfileNotes'];
   const TYPE_NAME = { T: 'Text', N: 'Number', B: 'Yes/No', M: 'Multi-line' };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -68,8 +72,8 @@
     const d = await r.json();
     return (digest = d.FormDigestValue || (d.d && d.d.GetContextWebInformation.FormDigestValue));
   };
-  const post = async (url, body, what) => {
-    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body), headers: Object.assign({ 'X-RequestDigest': await getDigest() }, VERBOSE) });
+  const post = async (url, body, what, extra) => {
+    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body), headers: Object.assign({ 'X-RequestDigest': await getDigest() }, VERBOSE, extra || {}) });
     if (!r.ok) {
       let msg = '';
       try { const j = await r.json(); msg = (j.error && j.error.message && (j.error.message.value || j.error.message)) || ''; } catch (e) {}
@@ -151,23 +155,25 @@
       const f = await fetch(`${listUrl(list)}/fields?$select=InternalName`, { headers: NOMETA, credentials: 'same-origin' });
       if (!f.ok) throw new Error(`Could not read columns of ${list} (${f.status})`);
       const have = new Set(((await f.json()).value || []).map(x => x.InternalName));
-      plan.push({ list, exists: true, missing: Object.keys(cols).filter(c => !have.has(c)), extra: [] });
+      let idx = true;
+      if (INDEXED.includes(list)) { const fi = await fetch(`${listUrl(list)}/fields/getByInternalNameOrTitle('Modified')?$select=Indexed`, { headers: NOMETA, credentials: 'same-origin' }); idx = !fi.ok || !!(await fi.json()).Indexed; }
+      plan.push({ list, exists: true, missing: Object.keys(cols).filter(c => !have.has(c)), extra: [], noIndex: !idx });
     }
   };
 
   const render = (log) => {
     const newLists = plan.filter(p => !p.exists).length;
-    const newCols = plan.reduce((n, p) => n + p.missing.length, 0);
+    const newCols = plan.reduce((n, p) => n + p.missing.length, 0), newIdx = plan.filter(p => p.noIndex || (!p.exists && INDEXED.includes(p.list))).length;
     const rows = plan.map(p => `<tr>
       <td><b>${esc(p.list)}</b></td>
-      <td>${!p.exists ? '<span class="chip bad">Missing list</span>' : p.missing.length ? '<span class="chip bad">Missing columns</span>' : '<span class="chip ok">OK</span>'}</td>
-      <td>${p.missing.map(c => `<span class="chip">${esc(c)} (${TYPE_NAME[SCHEMA[p.list][c]]})</span>`).join('') || '<span class="muted">None</span>'}</td>
+      <td>${!p.exists ? '<span class="chip bad">Missing list</span>' : p.missing.length ? '<span class="chip bad">Missing columns</span>' : p.noIndex ? '<span class="chip bad">Needs index</span>' : '<span class="chip ok">OK</span>'}</td>
+      <td>${p.missing.map(c => `<span class="chip">${esc(c)} (${TYPE_NAME[SCHEMA[p.list][c]]})</span>`).join('')}${p.noIndex ? '<span class="chip">Index on Modified</span>' : ''}${!p.missing.length && !p.noIndex ? '<span class="muted">None</span>' : ''}</td>
     </tr>`).join('');
     main.innerHTML = `
       <div class="card">
         <div class="muted">Compares this site's lists to what Echelon needs. It only adds lists and columns. It never deletes, renames, or changes data.</div>
         <div class="row">
-          <button type="button" class="btn" id="echl-go" ${newLists + newCols ? '' : 'disabled'}>Add what's missing (${newLists} lists, ${newCols} columns)</button>
+          <button type="button" class="btn" id="echl-go" ${newLists + newCols + newIdx ? '' : 'disabled'}>Add what's missing (${newLists} lists, ${newCols} columns${newIdx ? `, ${newIdx} indexes` : ''})</button>
           <button type="button" class="btn sec" id="echl-re">Check again</button>
           <a class="btn sec" id="echl-back" href="${esc(location.pathname)}" style="text-decoration:none">Back to Echelon</a>
         </div>
@@ -196,6 +202,11 @@
           btn.textContent = `Adding ${p.list}.${c}...`;
           await post(`${listUrl(p.list)}/fields/createfieldasxml`, { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: fieldXml(c, SCHEMA[p.list][c]), Options: 24 } }, `Add ${p.list}.${c}`);
           log.push(`Added ${p.list}.${c}`);
+        }
+        if (p.noIndex || (!p.exists && INDEXED.includes(p.list))) {
+          btn.textContent = `Indexing ${p.list}...`;
+          try { await post(`${listUrl(p.list)}/fields/getByInternalNameOrTitle('Modified')`, { __metadata: { type: 'SP.Field' }, Indexed: true }, `Index ${p.list}.Modified`, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }); log.push(`Indexed ${p.list}.Modified (faster loading once it passes 5000 items)`); }
+          catch (e) { log.push(`Could not index ${p.list}.Modified: ${e.message}. Echelon still works; that list just loads in full each time.`); }
         }
       }
       log.push('Done.');

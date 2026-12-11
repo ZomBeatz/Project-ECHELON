@@ -13,6 +13,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 (async () => {
   const mock = makeMock();
   const { seats, people, units } = seedRoster(mock);
+  Object.values(mock.lists).forEach(l => { l.indexed = ['Modified']; }); // a set-up site: the list checker already indexed Modified
   const registry = JSON.parse(read('appregistry.json'));
   mock.lists.AppRegistry.items = Object.entries(registry).map(([t, f], i) => ({ Id: i + 1, Title: t, Payload: read(f) }));
   const page = '<!doctype html><html><head><meta charset="utf-8"></head><body style="background:#eee">' + read('loader.html') + '</body></html>';
@@ -31,9 +32,13 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const idle = () => pg.waitForTimeout(500);
   const as = async (email, query = '') => {
     Object.assign(mock.user, { Email: email, UserPrincipalName: email, LoginName: 'i:0#.f|membership|' + email });
+    if (S_wide) { S_wide = false; await pg.evaluate(() => { try { const u = JSON.parse(localStorage.getItem('ech-ui') || '{}'); delete u.depth; localStorage.setItem('ech-ui', JSON.stringify(u)); } catch (e) {} }).catch(() => {}); }
     await pg.goto('https://x.sharepoint.com/teams/Demo/SitePages/Echelon.aspx' + query);
     await pg.waitForTimeout(700);
   };
+  // Status board and Overview follow "My level". Older tests look at the whole area: switch for this page only.
+  const wide = async () => { if (await pg.$('[data-depth=all][aria-selected=false]')) { await pg.click('[data-depth=all]'); S_wide = true; } };
+  let S_wide = false;
   const T = () => mock.lists.Ech_Tasks.items, MK = () => mock.lists.Ech_ChecklistMarks.items;
   const task = (title) => T().find(t => t.Title === title);
 
@@ -57,6 +62,11 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(same, 'lists tool schema matches demo/seed.js schema');
   await as(people.morgan.Email, '?app=Echelon-Lists');
   ok(await pg.isDisabled('#echl-go'), 'lists tool: nothing to add on a complete site');
+  mock.lists.Ech_Accountability.indexed = [];
+  await as(people.morgan.Email, '?app=Echelon-Lists');
+  ok(/Needs index/.test(await pg.textContent('#echl')) && /1 indexes/.test(await pg.textContent('#echl-go')), 'lists tool: spots a big list with no index on Modified');
+  await pg.click('#echl-go'); await pg.waitForTimeout(800);
+  ok((mock.lists.Ech_Accountability.indexed || []).includes('Modified'), 'lists tool: adds the Modified index');
   mock.lists.Ech_Tasks.fields = mock.lists.Ech_Tasks.fields.filter(f => f !== 'Effort');
   const watchBackup = mock.lists.Ech_WatchItems; delete mock.lists.Ech_WatchItems;
   await as(people.morgan.Email, '?app=Echelon-Lists');
@@ -136,7 +146,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const editMe = addTask(Object.assign({ Title: 'Edit me' }, own(people.ashby)));
   const par = addTask(Object.assign({ Title: 'Parent P', Kind: 'Intent', DueDate: day(6) }, own(people.morgan)));
   const kid = addTask(Object.assign({ Title: 'Child C', ParentTaskId: par.Id, DueDate: day(6) }, own(people.brandt)));
-  const openTask = async (id) => { await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.click(`[data-act=openModal][data-id="${id}"]`); await pg.waitForSelector('#md-save'); };
+  const openTask = async (id) => { await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await wide(); await pg.click(`[data-act=openModal][data-id="${id}"]`); await pg.waitForSelector('#md-save'); };
   await as(people.morgan.Email);
   await openTask(editMe.Id); await pg.selectOption('#md-eff', '5'); await pg.selectOption('#md-lane', 'Training'); await pg.click('#md-save'); await idle();
   ok(editMe.Effort === 5 && editMe.Lane === 'Training' && upd(editMe.Id).some(u => /Effort: 2 pts to 5 pts/.test(u.Note) && /Lane: Mission to Training/.test(u.Note)), 'editor saves changes and logs old and new values');
@@ -153,7 +163,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(await pg.isDisabled('#md-lane') && !(await pg.$('#md-owner')), 'Airman can edit their task but not lane, priority, or owner');
 
   // ----- Bulk edit -----
-  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]');
+  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await wide();
   await pg.check(`[data-sel="${editMe.Id}"]`); await pg.check(`[data-sel="${kid.Id}"]`); await pg.selectOption('#bk-prio', 'High'); await pg.click('#bk-apply'); await idle();
   ok(editMe.Priority === 'High' && kid.Priority === 'High' && upd(kid.Id).some(u => u.Title === 'Bulk edit'), 'bulk edit sets priority on 2 tasks with history');
 
@@ -287,8 +297,27 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
   // ----- Overview (card: overview dashboard) -----
   await pg.click('[data-nav=status]'); await pg.click('[data-nav=overview]'); await pg.waitForTimeout(200);
+  const ovMine = await pg.$eval('.tiles .tile b', e => +e.textContent);
+  ok(/leads right under you/.test(await pg.textContent('main')) && !!(await pg.$('[data-depth=all]')), 'overview: My level is the default for a lead with teams under them');
+  await wide(); await pg.waitForTimeout(200);
+  const ovAll = await pg.$eval('.tiles .tile b', e => +e.textContent);
+  ok(ovAll > ovMine, `overview: Everyone below counts more open tasks than My level (${ovMine} vs ${ovAll})`);
   const ov = await pg.textContent('main');
   ok(await pg.$$eval('.tile', x => x.length) === 8 && /Parent P/.test(ov) && /Team Bravo/.test(ov) && /Needs attention/.test(ov), 'overview shows tiles, intents, teams, and needs attention');
+  await pg.click('[data-drill=blocked]'); await pg.waitForTimeout(200);
+  ok(/Blocked \(\d+\)/.test(await pg.textContent('#drill')), 'overview: the Blocked tile opens the list of blocked tasks');
+  await pg.click('[data-drill=open]'); await pg.waitForTimeout(200);
+  ok(/Open tasks \(\d+\)/.test(await pg.textContent('#drill')) && /Latest/.test(await pg.textContent('#drill')), 'overview: tiles switch the list and show the latest update');
+  // Whole effort timeline and comments
+  await pg.click(`#drill [data-act=openModal][data-id="${kid.Id}"]`).catch(async () => { await pg.click('[data-nav=board]'); await pg.click(`[data-act=openModal][data-id="${kid.Id}"]`); });
+  await pg.waitForSelector('#md-cmt');
+  await pg.fill('#md-cmt', 'Cable ordered, arrives Tuesday'); await pg.click('#md-cmt-go'); await idle();
+  ok(upd(kid.Id).some(u => u.Title === 'Comment' && /Cable ordered/.test(u.Note)), 'task: anyone can add a comment');
+  await pg.click(`.modal > .muted [data-act=openModal][data-id="${par.Id}"]`); await pg.waitForFunction(() => /Parent P/.test(document.querySelector('.modal h3').textContent));
+  ok(/Cable ordered/.test(await pg.textContent('.trail')) && /Whole effort/.test(await pg.textContent('.modal')), 'task: the parent shows the whole effort timeline, including comments on subtasks');
+  await pg.click('[data-tl=one]'); await pg.waitForTimeout(150);
+  ok(!/Cable ordered/.test(await pg.textContent('.modal')), 'task: This task narrows the timeline');
+  await pg.click('#md-close');
 
   // ----- Workload balance (card: workload balance tracker) -----
   const big = addTask(Object.assign({ Title: 'Big job', Effort: 8, DueDate: day(3) }, own(people.ashby)));

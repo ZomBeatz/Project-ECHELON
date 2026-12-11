@@ -9,7 +9,7 @@ const SCHEMA = {
   Ech_Tasks: ['Kind', 'Lane', 'Priority', 'Status', 'DueDate', 'OwnerMemberId', 'OwnerName', 'UnitId', 'TeamName', 'Details', 'IsCCPriority', 'CompletedAt',
     'AssignedSeatId', 'ParentTaskId', 'AnswerOptions', 'IsCUI', 'Effort', 'IsPinned', 'LogCategory',
     'DelegatedById', 'DelegatedByName', 'PriorityRank', 'RankedBy', 'OnWar', 'Customer', 'Importance', 'GroupId'],
-  Ech_TaskUpdates: ['TaskId', 'AuthorName', 'Note', 'CreatedAt'],
+  Ech_TaskUpdates: ['TaskId', 'AuthorName', 'Note', 'CreatedAt', 'WatchId'],
   Ech_Checklists: ['UnitId', 'Lane', 'DueDate', 'Audience', 'Active'],
   Ech_ChecklistItems: ['ChecklistId', 'SortOrder'],
   Ech_ChecklistMarks: ['ChecklistId', 'ChecklistTitle', 'ItemId', 'ItemName', 'MemberId', 'MemberName', 'UnitId', 'TeamName', 'Lane', 'DueDate', 'Status', 'Note'],
@@ -20,8 +20,9 @@ const SCHEMA = {
   Ech_Absences: ['MemberId', 'MemberName', 'Kind', 'StartDate', 'EndDate', 'StartTime', 'EndTime', 'Note', 'AddedBy', 'Source', 'ExtId'],
   Ech_Accountability: ['Day', 'UnitId', 'MemberId', 'MemberName', 'Status', 'ArrivedAt', 'CheckTime', 'TakenBy', 'Note', 'ReportedAt', 'LateTaskId'],
   Ech_Groups: ['Description', 'Privacy', 'OwnerId', 'OwnerName', 'EndDate', 'Color', 'Active', 'Posting', 'Reach'],
-  Ech_GroupPosts: ['GroupId', 'AuthorId', 'AuthorName', 'Body', 'Urgent', 'CreatedAt'],
-  Ech_GroupMembers: ['GroupId', 'MemberId', 'MemberName', 'Role', 'Status', 'CreatedAt']
+  Ech_GroupPosts: ['GroupId', 'AuthorId', 'AuthorName', 'Body', 'Urgent', 'CreatedAt', 'ReplyTo'],
+  Ech_GroupMembers: ['GroupId', 'MemberId', 'MemberName', 'Role', 'Status', 'CreatedAt'],
+  Ech_Archive: ['ListName', 'Period', 'UnitId', 'Count', 'Summary', 'ArchivedBy']
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -236,7 +237,11 @@ function seedDemo(mock) {
   AP(p.calloway, 0, '10:00', '11:00', 'Vendor meeting', 'Busy'); AP(p.dunmore, 1, '07:30', '08:30', 'PT test', 'Appointment'); AP(p.ingram, 2, '09:00', '11:00', '', 'Appointment');
   A(p.morgan, { Kind: 'Leave', StartDate: day(14), EndDate: day(18), Note: 'Holiday leave' });
   P('Ech_WatchItems', { Title: 'Generator maintenance overdue', OwnerName: p.fairbanks.Title, TeamName: 'Team B', Severity: 'Amber', Note: 'Contractor visit pending', NextCheck: day(3), ChainOnly: false, Active: true });
-  P('Ech_WatchItems', { Title: 'Bldg 600 network outage risk', OwnerName: p.calloway.Title, TeamName: 'Team A', Severity: 'Red', Note: 'Single uplink until the switch is replaced', NextCheck: day(1), ChainOnly: true, Active: true });
+  const w600 = P('Ech_WatchItems', { Title: 'Bldg 600 network outage risk', OwnerName: p.calloway.Title, TeamName: 'Team A', Severity: 'Red', Note: 'Single uplink until the switch is replaced', NextCheck: day(1), ChainOnly: true, Active: true });
+  [['Opened as Amber', p.calloway, 'Second uplink failed its port test during the weekend check.', -6], ['Comment', p.fairbanks, 'Pulled a spare SFP from Bldg 410 stock. Same errors, so it is the switch, not the optic.', -5],
+   ['Severity: Amber to Red', p.calloway, '', -4], ['Comment', p.morgan, 'Squadron CC briefed. If the uplink drops, the help desk moves to the Bldg 410 annex.', -3],
+   ['Comment', p.calloway, 'Replacement switch shipped. Tracking says Monday. Install window requested for Tuesday 0600.', -1]]
+    .forEach(([t, who, note, d]) => P('Ech_TaskUpdates', { Title: t, TaskId: 0, WatchId: w600.Id, AuthorName: who.Title, Note: note, CreatedAt: stamp(d) }));
   // Weekly report entries and who has opened Echelon lately
   const CUST = ['Squadron CC', 'Base hospital', 'Wing staff', 'MPF', 'Security Forces', 'Flight CC', 'Maintenance Group'], IMP = ['Restored service for 40 users', 'Saved 6 hours a week', 'Cleared a 2-week backlog', 'Passed inspection with no findings', 'Kept the mission network up during the exercise'];
   mock.lists.Ech_Tasks.items.filter(t => t.Status === 'Done' && t.OwnerMemberId).forEach((t, i) => { if (i % 2 === 0) Object.assign(t, { OnWar: true, Customer: CUST[i % CUST.length], Importance: ['Low', 'Medium', 'Medium', 'High', 'Critical'][i % 5], Details: t.Details || IMP[i % IMP.length] }); });
