@@ -124,6 +124,7 @@
 #ech .gq{padding:6px 0;border-bottom:1px solid var(--line)}#ech .gq:last-child{border-bottom:0}#ech .gadd{margin-bottom:8px}
 #ech .nbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
 #ech .gpost{border-top:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:3px}#ech .gpost.urg{border-left:3px solid #dc2626;padding-left:8px}#ech .gpost.sm{padding:5px 0;font-size:13px}#ech .gp-clip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#ech .gpost-new{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}#ech .gchip{border:0;border-left:3px solid var(--c);cursor:pointer}
+#ech .alertc{border-left:4px solid #dc2626}#ech .tbars.mini{height:22px;gap:1px;min-width:180px}#ech table.fct{border-collapse:separate;border-spacing:2px;font-size:12px}#ech table.fct th{font-weight:600;color:var(--sub);text-align:center;padding:2px}#ech table.fct td:first-child{white-space:nowrap;padding-right:8px}#ech td.fc{text-align:center;border-radius:4px;padding:3px 2px;min-width:26px;color:#fff;font-weight:600}#ech td.fc.g{background:#4b8f6b}#ech td.fc.a{background:#d97706}#ech td.fc.r{background:#dc2626}#ech tr.tot td{font-weight:700}#ech table.tt td.bad{color:#b91c1c;font-weight:700}
 #ech .qwait{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:13px}#ech .qpos{white-space:nowrap}
 #ech .side-grp summary{cursor:pointer}#ech .side-grp[open] summary{margin-bottom:6px}#ech .chip.t-purple{background:#ede9fe;color:#5b21b6}
 #ech .prow.ocrow{display:flex;grid-template-columns:none;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line)}#ech .prow .dot{flex:none}#ech .prow .pct{font-size:11px;min-width:34px;text-align:right;flex:none}#ech .prow .chip{flex:none;white-space:nowrap}
@@ -203,7 +204,8 @@
 #ech .wk-row{display:grid;grid-template-columns:170px repeat(5,minmax(100px,1fr));border-bottom:1px solid var(--line)}#ech .wk-row>div{padding:7px 8px;border-left:1px solid var(--line);min-width:0}#ech .wk-row>div:first-child{border-left:0}
 #ech .wk-h>div{font-size:13px;text-align:center;color:var(--sub)}#ech .wk-h b{color:var(--ink)}#ech .wk-h .today,#ech .wk-h .today b{color:var(--acc)}
 #ech .wk-who{font-weight:600;font-size:13px}#ech .wk-cell{display:flex;flex-direction:column;gap:3px}
-#ech .wk-f>div{font-weight:700;text-align:center;background:var(--soft)}#ech .wk-f>div:first-child{text-align:left}#ech .wk-f .low{color:#b45309}
+#ech .wk-f>div{font-weight:700;text-align:center;background:var(--soft)}#ech .wk-f>div:first-child{text-align:left}#ech .wk-row{position:relative}#ech .wk-row>.bar{z-index:1;margin:5px 4px 0;height:21px;align-self:start;padding:2px 8px;border-left-width:3px}#ech .tg-all>.bar{z-index:1;margin:5px 4px 0;height:21px;align-self:start}#ech .ad.bar.cl{border-left:0;border-top-left-radius:0;border-bottom-left-radius:0}#ech .ad.bar.cr{border-top-right-radius:0;border-bottom-right-radius:0}
+#ech .wk-f .low{color:#b45309}
 #ech .clist{padding:6px 16px}#ech .cl-day{display:flex;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}#ech .cl-day:last-child{border-bottom:0}
 #ech .cl-date{width:54px;text-align:center;display:flex;flex-direction:column;flex:none}#ech .cl-date b{font-size:24px;line-height:1}#ech .cl-date span{font-size:11px;color:var(--sub);text-transform:uppercase;letter-spacing:.04em}
 #ech .cl-items{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -445,7 +447,7 @@
   };
 
   /* Dark mode and full screen: remembered per browser */
-  const ECH_VERSION = 'v0.0.12'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.13'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -840,7 +842,7 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${tourCard()}${bumpCard()}${kudosCard()}${recapCard()}${awayAhead()}
+      ${tourCard()}${acctAlertCard()}${bumpCard()}${kudosCard()}${recapCard()}${awayAhead()}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
       ${focus}${hero}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
@@ -1730,6 +1732,8 @@ Here is the roster:
         <div class="f"><label for="pm-unit">Team</label><select id="pm-unit" class="sel">${unitOptsFor(m.UnitId)}</select></div>
         <div class="f"><label>Role</label><div style="padding-top:6px"><span class="chip t-blue">${roleOf(m) === 'Member' ? 'Member' : roleOf(m) === 'NCOIC' ? 'Leads several teams' : 'Team lead'}</span> <span class="muted" style="font-size:12px">Set by leading a team</span></div></div>
         <div class="f"><label for="pm-cap">Weekly pts</label><input id="pm-cap" class="inp" type="number" min="1" max="99" value="${esc(num(m.Capacity) || '')}" placeholder="${defaultCap()} (default)" ${capCol ? '' : 'disabled title="Add the Capacity column with Echelon-Lists"'} /></div>
+        <div class="f"><label for="pm-arr">Arrived (or arriving)</label><input id="pm-arr" class="inp" type="date" value="${esc(String(m.ArrivalDate || '').slice(0, 10))}" /></div>
+        <div class="f"><label for="pm-deros">DEROS / leaving</label><input id="pm-deros" class="inp" type="date" value="${esc(String(m.DEROS || '').slice(0, 10))}" /></div>
         <div class="f"><label for="pm-seat">Make them lead of</label><select id="pm-seat" class="sel"><option value="0">(No change)</option>${S.units.slice().sort(byTitle).map(u => `<option value="u${u.Id}">${esc(u.Title)}</option>`).join('')}${S.positions.filter(s => !yes(s.IsLead) && !hats.some(a => num(a.PositionId) === num(s.Id) && a.AssignType === 'Primary')).map(s => `<option value="${s.Id}">Duty position: ${esc(s.Title)}</option>`).join('')}</select></div>
       </div>
       <div id="pm-galnote" class="muted" style="font-size:12px"></div>
@@ -2516,6 +2520,9 @@ Here is the roster:
       <div class="row"><label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="time" ${a.mode !== 'day' ? 'checked' : ''} /> At a set time</label><input type="time" id="ts-time" class="inp" value="${esc(a.time || '07:30')}" aria-label="Accountability time" style="width:120px" />
         <label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="day" ${a.mode === 'day' ? 'checked' : ''} /> For the whole day</label></div>
       <div class="f"><label for="ts-late">When someone is late, send a follow-up task to</label><select id="ts-late" class="sel">${[['sup', 'Their supervisor'], ['person', 'The person who was late'], ['both', 'Both'], ['none', 'Nobody (just record it)']].map(([v, l]) => `<option value="${v}" ${(a.lateTo || 'sup') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <h4>Alert me if someone is not accounted for</h4>
+      ${(() => { const up = parentOf(uid) ? notifyAt(parentOf(uid)) : ''; return `<div class="muted">If anyone on this team or the teams under it still has no roll call entry (or is marked Not here) at this time, the lead of this team sees an alert on their queue. Each level can pick its own time, but it can't be later than the level above${up ? ` (${esc(unitTitle(parentOf(uid)))}: ${esc(time12(up))})` : ''}, so the people closest to the Airman hear first.</div>
+      <div class="row"><input type="time" id="ts-notify" class="inp" value="${esc(c.notifyAt || '')}" ${up ? `max="${esc(up)}"` : ''} style="width:140px" aria-label="Alert time" /><span class="muted">${c.notifyAt ? '' : `Blank: ${up ? `same as the level above (${esc(time12(up))})` : 'no alert'}`}</span></div>`; })()}
       <div><button type="button" class="btn pri" id="ts-save" data-id="${uid}" ${col ? '' : 'disabled'}>Save settings</button></div>
     </div></div>`;
   };
@@ -2649,8 +2656,16 @@ Here is the roster:
   const evsFor = (mid, day) => absOn(mid, day).slice().sort((a, b) => (toMin(a.StartTime) ?? -1) - (toMin(b.StartTime) ?? -1));
   const evLabel = (a, mine) => a.Note && (mine || !a.Source) ? a.Note : (CAL_LBL[a.Kind] || a.Kind);
   const dueOn = (m, day) => workOf(m).filter(t => isOpen(t.Status) && String(t.DueDate || '').slice(0, 10) === day);
+  // All-day entries across several days draw as one bar. days: the visible days in order. Returns { bars, lanes }.
+  const spanBars = (list, days) => { const first = days[0], last = days[days.length - 1], idx = (d) => days.indexOf(d);
+    const items = list.filter(a => !a.StartTime && startOf(a) <= last && endOf(a) >= first).map(a => {
+      let s = idx(startOf(a)), e = idx(endOf(a)); if (s < 0) s = startOf(a) < first ? 0 : days.findIndex(d => d > startOf(a)); if (e < 0) e = endOf(a) > last ? days.length - 1 : days.length - 1 - [...days].reverse().findIndex(d => d < endOf(a));
+      return { a, s, e, l: startOf(a) < days[s], r: endOf(a) > days[e] }; }).filter(x => x.s >= 0 && x.e >= x.s).sort((x, y) => x.s - y.s || (y.e - y.s) - (x.e - x.s));
+    const lanes = []; items.forEach(x => { let i = lanes.findIndex(end => end < x.s); if (i < 0) { i = lanes.length; lanes.push(-1); } lanes[i] = x.e; x.lane = i; });
+    return { bars: items, lanes: lanes.length }; };
+  const barHtml = (x, col0, label) => `<button type="button" class="ad bar ev-${esc(x.a.Kind)} ${x.l ? 'cl' : ''} ${x.r ? 'cr' : ''}" data-ev="${x.a.Id}" style="grid-column:${col0 + x.s} / span ${x.e - x.s + 1};grid-row:${x.lane + 1}" title="${esc(label)}: ${esc(fmtDay(startOf(x.a)))}${endOf(x.a) !== startOf(x.a) ? ' to ' + esc(fmtDay(endOf(x.a))) : ''}">${x.l ? '‹ ' : ''}${esc(label)}${x.r ? ' ›' : ''}</button>`;
   const H0 = 6, H1 = 18, PXH = 46;
-  const timeGrid = (cols) => {
+  const timeGrid = (cols, sb) => {
     // cols: [{ key, head, allDay: html, events: [abs], due: [tasks] }]
     let lo = H0 * 60, hi = H1 * 60;
     cols.forEach(c => c.events.forEach(a => { const s = toMin(a.StartTime), e = toMin(a.EndTime) ?? (s + 60); if (s !== null) { lo = Math.min(lo, Math.floor(s / 60) * 60); hi = Math.max(hi, Math.ceil(e / 60) * 60); } }));
@@ -2660,7 +2675,7 @@ Here is the roster:
       ev.forEach(x => { let i = lanes.findIndex(end => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.e; x.lane = i; }); ev.forEach(x => { x.n = lanes.length; }); return ev; };
     return `<div class="tg" style="--cols:${cols.length}">
       <div class="tg-head"><div></div>${cols.map(c => `<div class="tg-ch ${c.today ? 'today' : ''}">${c.head}</div>`).join('')}</div>
-      <div class="tg-all"><div class="tg-lbl">All day</div>${cols.map(c => `<div class="tg-ac">${c.allDay || ''}</div>`).join('')}</div>
+      <div class="tg-all">${(() => { const L = sb ? sb.lanes : 0, pt = L ? `padding-top:${L * 25 + 5}px;` : ''; return `<div class="tg-lbl" style="grid-row:1 / span ${L + 1}">All day</div>${cols.map((c, i) => `<div class="tg-ac" style="grid-column:${i + 2};grid-row:1 / span ${L + 1};${pt}">${c.allDay || ''}</div>`).join('')}${sb ? sb.bars.map(x => barHtml(x, 2, sb.label(x.a))).join('') : ''}`; })()}</div>
       <div class="tg-body" style="height:${hours.length * PXH}px"><div class="tg-hours">${hours.map(m => `<div style="height:${PXH}px">${time12(hhmm(m))}</div>`).join('')}</div>
         ${cols.map(c => `<div class="tg-col">${hours.map(() => `<div class="tg-slot" style="height:${PXH}px"></div>`).join('')}
           ${c.today && nowMin >= lo && nowMin < hi ? `<div class="tg-now" style="top:${(nowMin - lo) / 60 * PXH}px"></div>` : ''}
@@ -2682,10 +2697,12 @@ Here is the roster:
   };
   const renderCalWeek = (day, team) => {
     const mon = mondayOf(day), days = [0, 1, 2, 3, 4].map(i => shiftDay(mon, i)), head = (d) => `<span>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'short' }))}</span> <b>${parseDay(d).getDate()}</b>`;
-    if (!team) return timeGrid(days.map(d => { const ev = evsFor(S.me.Id, d); return { key: d, head: head(d), today: d === todayStr(), allDay: allDayChips(ev, true) + dueChips(dueOn(S.me, d)), events: ev.filter(a => a.StartTime) }; }));
+    if (!team) { const sb = Object.assign(spanBars(S.absences.filter(a => num(a.MemberId) === num(S.me.Id)), days), { label: (a) => evLabel(a, true) });
+      return timeGrid(days.map(d => { const ev = evsFor(S.me.Id, d); return { key: d, head: head(d), today: d === todayStr(), allDay: dueChips(dueOn(S.me, d)), events: ev.filter(a => a.StartTime) }; }), sb); }
     const ppl = calPeople(), rows = ppl.filter(m => days.some(d => absOn(m.Id, d).length));
     return `<div class="wk-team"><div class="wk-row wk-h"><div></div>${days.map(d => `<div class="${d === todayStr() ? 'today' : ''}">${head(d)}</div>`).join('')}</div>
-      ${rows.map(m => `<div class="wk-row"><div class="wk-who">${esc(m.Title)}</div>${days.map(d => { const ev = evsFor(m.Id, d); return `<div class="wk-cell">${ev.map(a => `<button type="button" class="ad ev-${esc(a.Kind)}" data-ev="${a.Id}">${a.StartTime ? esc(time12(a.StartTime)) + ' ' : ''}${esc(CAL_LBL[a.Kind] || a.Kind)}</button>`).join('')}</div>`; }).join('')}</div>`).join('') || '<div class="muted" style="padding:12px">Nobody has anything this week.</div>'}
+      ${rows.map(m => { const sb = spanBars(S.absences.filter(a => num(a.MemberId) === num(m.Id)), days), L = sb.lanes;
+        return `<div class="wk-row"><div class="wk-who" style="grid-row:1 / span ${L + 1}">${esc(m.Title)}</div>${sb.bars.map(x => barHtml(x, 2, x.a.Note && !x.a.Source ? `${CAL_LBL[x.a.Kind] || x.a.Kind}: ${x.a.Note}` : (CAL_LBL[x.a.Kind] || x.a.Kind))).join('')}${days.map((d, di) => { const ev = evsFor(m.Id, d).filter(a => a.StartTime); return `<div class="wk-cell" style="grid-column:${di + 2};grid-row:1 / span ${L + 1};${L ? `padding-top:${L * 25 + 7}px` : ''}">${ev.map(a => `<button type="button" class="ad ev-${esc(a.Kind)}" data-ev="${a.Id}">${a.StartTime ? esc(time12(a.StartTime)) + ' ' : ''}${esc(CAL_LBL[a.Kind] || a.Kind)}</button>`).join('')}</div>`; }).join('')}</div>`; }).join('') || '<div class="muted" style="padding:12px">Nobody has anything this week.</div>'}
       <div class="wk-row wk-f"><div>Available</div>${days.map(d => { const n = ppl.filter(m => !awayFull(m.Id, d)).length; return `<div class="${n / ppl.length < 0.75 ? 'low' : ''}">${n}/${ppl.length}</div>`; }).join('')}</div></div>`;
   };
   const renderCalList = (team) => {
@@ -2807,7 +2824,7 @@ Here is the roster:
   /* ===================== Accountability ===================== */
   const ACCT_OUT = ['Leave', 'Pass', 'TDY', 'Quarters', 'Appointment', 'Training', 'Other'];
   const acctUnits = () => S.units.filter(u => (unitCfg(u.Id).acct || {}).on && (isAdmin() || areaOf(S.me, 'all').has(num(u.Id)))).sort(byTitle);
-  const acctRoster = (uid) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId))).sort(byRank); };
+  const acctRoster = (uid) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m)).sort(byRank); };
   const acctRec = (day, mid) => S.acct.filter(r => String(r.Day).slice(0, 10) === day && num(r.MemberId) === num(mid)).sort((a, b) => num(b.Id) - num(a.Id))[0];
   const supOf = (m) => { let uid = num(m.UnitId); for (let i = 0; i < 40 && uid; i++) { const l = unitLead(uid); if (l && num(l.Id) !== num(m.Id)) return l; uid = parentOf(uid); } return null; };
   const acctCfg = (uid) => Object.assign({ mode: 'time', time: '07:30', lateTo: 'sup' }, unitCfg(uid).acct || {});
@@ -2845,44 +2862,102 @@ Here is the roster:
         </div>`; }).join('') || '<div class="muted">Nobody is on this team yet.</div>'}</div>
       <div class="row"><button type="button" class="btn pri" id="ac-save">Save accountability</button><button type="button" class="btn" id="ac-copy">Copy report</button></div>`;
   };
-  const renderAcctTrends = (uid) => {
-    const roster = acctRoster(uid), ids = new Set(roster.map(m => num(m.Id))), n = Math.max(roster.length, 1);
-    const days = Array.from({ length: 30 }, (_, i) => addDays(i - 29)), latest = {};
-    S.acct.filter(r => ids.has(num(r.MemberId)) && String(r.Day).slice(0, 10) >= days[0]).forEach(r => { const k = String(r.Day).slice(0, 10) + '|' + num(r.MemberId); if (!latest[k] || num(r.Id) > num(latest[k].Id)) latest[k] = r; });
+  // On the roster on a day: arrived (ArrivalDate) and not yet gone (DEROS).
+  const onBoard = (m, d) => { d = d || todayStr(); const a = String(m.ArrivalDate || '').slice(0, 10), z = String(m.DEROS || '').slice(0, 10); return (!a || a <= d) && (!z || z > d); };
+  // Only the leads of the team that takes roll call do it. People above can watch it, not take it.
+  const canTake = (uid) => { if (testOn()) return true; const mine = leadUnitsOf(S.me, 'all'); if (mine.includes(num(uid))) return true;
+    let id = num(uid); for (let i = 0; i < 40 && id; i++) { if (unitLead(id)) return mine.includes(id); id = parentOf(id); } return false; };
+  const takerOf = (uid) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const l = unitLead(id); if (l) return l; id = parentOf(id); } return null; };
+  const latestRec = (mid, day) => acctRec(day, mid);
+  const coverOf = (m) => { let id = num(m.UnitId); for (let i = 0; i < 40 && id; i++) { if ((unitCfg(id).acct || {}).on) return id; id = parentOf(id); } return 0; };
+  const rollStatus = (uid, day) => { const roster = acctRoster(uid).filter(m => onBoard(m, day)), recs = S.acct.filter(r => String(r.Day).slice(0, 10) === day && num(r.UnitId) === num(uid));
+    const s = { roster, taken: recs.length > 0, by: recs[0] ? recs[0].TakenBy : '', at: recs[0] ? recs[0].ReportedAt : '', late: 0, notHere: 0, out: 0, present: 0, none: 0 };
+    roster.forEach(m => { const r = latestRec(m.Id, day); const st = r ? r.Status : (awayFull(m.Id, day) ? 'Out' : '');
+      if (st === 'Present') s.present++; else if (st === 'Late') s.late++; else if (st === 'Not here') s.notHere++; else if (st) s.out++; else s.none++; });
+    s.accounted = s.present + s.late + s.out; return s; };
+  // Still not accounted for: no record (and not out on the schedule) or marked Not here. Only people whose team takes roll call.
+  const unaccounted = (uid, day) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m, day) && coverOf(m)).filter(m => { const r = latestRec(m.Id, day); return r ? r.Status === 'Not here' : !awayFull(m.Id, day); }).sort(byRank); };
+  // Alert time: each lead sets when they want to hear about anyone still unaccounted for. A lower level can only be earlier than the level above.
+  const notifyAt = (uid) => cfgUp(uid, 'notifyAt') || '';
+  const nowHHMM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const acctAlerts = () => { if (testPerson() && !testOn()) return []; const d = new Date(); if ([0, 6].includes(d.getDay())) return [];
+    return leadUnitsOf(S.me, 'all').map(uid => ({ uid, at: notifyAt(uid) })).filter(x => x.at && nowHHMM() >= x.at).map(x => Object.assign(x, { who: unaccounted(x.uid, todayStr()) })).filter(x => x.who.length); };
+  const acctAlertCard = () => { const al = acctAlerts(); if (!al.length) return '';
+    return al.map(x => `<div class="card alertc"><div class="ch"><h3>Not accounted for yet (${x.who.length})</h3><button type="button" class="btn sm pri" data-nav="acct">Open accountability</button></div>
+      <div class="muted" style="font-size:13px">${esc(unitTitle(x.uid))}. Your alert time is ${esc(time12(x.at))}.</div>
+      <div class="row" style="flex-wrap:wrap">${x.who.slice(0, 12).map(m => { const r = latestRec(m.Id, todayStr()), cov = coverOf(m), rs = rollStatus(cov, todayStr());
+        return `<span class="chip ${r ? 't-red' : 't-amb'}" title="${esc(r ? 'Marked Not here' : rs.taken ? 'Not marked at roll call' : `${unitTitle(cov)} roll call not taken yet`)}">${esc(m.Title)} <span class="muted">${esc(m.TeamName || '')}</span></span>`; }).join('')}${x.who.length > 12 ? `<span class="muted">and ${x.who.length - 12} more</span>` : ''}</div></div>`).join(''); };
+  const pctOf = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const trendData = (ids, days) => { const latest = {}; S.acct.filter(r => ids.has(num(r.MemberId)) && String(r.Day).slice(0, 10) >= days[0]).forEach(r => { const k = String(r.Day).slice(0, 10) + '|' + num(r.MemberId); if (!latest[k] || num(r.Id) > num(latest[k].Id)) latest[k] = r; });
     const by = {}; Object.values(latest).forEach(r => { const d = String(r.Day).slice(0, 10), b = by[d] = by[d] || { P: 0, L: 0, O: 0, N: 0 }; if (r.Status === 'Present') b.P++; else if (r.Status === 'Late') b.L++; else if (r.Status === 'Not here') b.N++; else b.O++; });
-    const taken = Object.keys(by).length, sum = (k) => Object.values(by).reduce((a, b) => a + b[k], 0);
-    const P = sum('P'), Lt = sum('L'), O = sum('O'), N = sum('N'), all = P + Lt + O + N;
+    const sum = (k) => Object.values(by).reduce((a, b) => a + b[k], 0); return { latest, by, P: sum('P'), L: sum('L'), O: sum('O'), N: sum('N') }; };
+  const renderAcctTrends = (uid) => {
+    const subIds = subtreeIds(uid), roster = S.members.filter(m => subIds.includes(num(m.UnitId)) && onBoard(m)).sort(byRank), ids = new Set(roster.map(m => num(m.Id))), n = Math.max(roster.length, 1);
+    const days = Array.from({ length: 30 }, (_, i) => addDays(i - 29)), td = trendData(ids, days), { by, latest, P, L: Lt, O, N } = td, all = P + Lt + O + N, taken = Object.keys(by).length;
     const lates = {}; Object.values(latest).filter(r => r.Status === 'Late').forEach(r => { lates[r.MemberName] = (lates[r.MemberName] || 0) + 1; });
     const reasons = {}; Object.values(latest).filter(r => ACCT_OUT.includes(r.Status)).forEach(r => { reasons[r.Status] = (reasons[r.Status] || 0) + 1; });
     const wk = [1, 2, 3, 4, 5].map(w => { const ds = Object.keys(by).filter(d => parseDay(d).getDay() === w); return { w, avg: ds.length ? ds.reduce((a, d) => a + by[d].O + by[d].N, 0) / ds.length : null }; });
-    const fdays = Array.from({ length: 14 }, (_, i) => addDays(i + 1)), fc = fdays.map(d => ({ d, n: roster.filter(m => !awayFull(m.Id, d)).length }));
-    const seg = (v, cls) => v ? `<i class="${cls}" style="height:${v / n * 100}%"></i>` : '';
-    return `<div class="cols2"><div class="stk">
+    const fdays = Array.from({ length: 14 }, (_, i) => addDays(i + 1)).filter(d => ![0, 6].includes(parseDay(d).getDay()));
+    const avail = (ppl, d) => ppl.filter(m => onBoard(m, d) && !awayFull(m.Id, d)).length;
+    const seg = (v, cls, tot) => v ? `<i class="${cls}" style="height:${v / tot * 100}%"></i>` : '';
+    const kids = kidUnits(uid).map(u => ({ u, ppl: S.members.filter(m => subtreeIds(u.Id).includes(num(m.UnitId)) && onBoard(m)) })).filter(k => k.ppl.length).sort((a, b) => byTitle(a.u, b.u));
+    const own = roster.filter(m => num(m.UnitId) === num(uid));
+    const teams = kids.length ? (own.length ? [{ u: { Id: uid, Title: `${unitTitle(uid)} (staff)` }, ppl: own, staff: true }] : []).concat(kids) : [];
+    const teamRow = (k) => { const tids = new Set(k.ppl.map(m => num(m.Id))), t = trendData(tids, days), a = t.P + t.L + t.O + t.N, tn = Math.max(k.ppl.length, 1);
+      return `<tr><td><b>${esc(k.u.Title)}</b></td><td>${k.ppl.length}</td><td>${pctOf(t.P + t.L, a)}%</td><td>${pctOf(t.P, t.P + t.L)}%</td><td>${t.L || '-'}</td><td>${t.O || '-'}</td><td class="${t.N ? 'bad' : ''}">${t.N || '-'}</td>
+        <td><div class="tbars mini">${days.map(d => { const b = t.by[d]; return `<div class="tbar">${b ? seg(b.P, 'p', tn) + seg(b.L, 'l', tn) + seg(b.O, 'o', tn) + seg(b.N, 'n', tn) : ''}</div>`; }).join('')}</div></td></tr>`; };
+    const cell = (a, tot) => { const p = tot ? a / tot : 1; return `<td class="fc ${p < 0.6 ? 'r' : p < 0.75 ? 'a' : 'g'}" title="${a} of ${tot}">${pctOf(a, tot)}</td>`; };
+    return `<div class="muted" style="font-size:13px;margin-bottom:6px">${esc(unitTitle(uid))}: ${roster.length} people on the roster today${kids.length ? `, in ${kids.length} teams` : ''}.</div>
       <div class="card"><h3>Last 30 days</h3>
-        <div class="tiles"><div class="tile"><b>${taken}</b><span>Days taken</span></div><div class="tile"><b>${all ? Math.round((P + Lt) / all * 100) : 0}%</b><span>Present (incl. late)</span></div><div class="tile"><b>${P + Lt ? Math.round(P / (P + Lt) * 100) : 0}%</b><span>On time</span></div><div class="tile ${N ? 'bad' : ''}"><b>${N}</b><span>Not here</span></div></div>
-        <div class="tbars" aria-label="Daily accountability, last 30 days">${days.map(d => { const b = by[d]; return `<div class="tbar" title="${esc(fmtDay(d))}${b ? `: ${b.P} present, ${b.L} late, ${b.O} out, ${b.N} not here` : ': not taken'}">${b ? seg(b.P, 'p') + seg(b.L, 'l') + seg(b.O, 'o') + seg(b.N, 'n') : ''}</div>`; }).join('')}</div>
+        <div class="tiles"><div class="tile"><b>${taken}</b><span>Days with roll call</span></div><div class="tile"><b>${pctOf(P + Lt, all)}%</b><span>Present (incl. late)</span></div><div class="tile"><b>${pctOf(P, P + Lt)}%</b><span>On time</span></div><div class="tile ${N ? 'bad' : ''}"><b>${N}</b><span>Not here</span></div></div>
+        <div class="tbars" aria-label="Daily accountability, last 30 days">${days.map(d => { const b = by[d]; return `<div class="tbar" title="${esc(fmtDay(d))}${b ? `: ${b.P} present, ${b.L} late, ${b.O} out, ${b.N} not here` : ': no roll call'}">${b ? seg(b.P, 'p', n) + seg(b.L, 'l', n) + seg(b.O, 'o', n) + seg(b.N, 'n', n) : ''}</div>`; }).join('')}</div>
         <div class="muted" style="font-size:12px"><span class="key p"></span> Present <span class="key l"></span> Late <span class="key o"></span> Out <span class="key n"></span> Not here</div></div>
+      ${teams.length ? `<div class="card"><h3>By team, last 30 days</h3><div class="scroll"><table class="tt"><thead><tr><th>Team</th><th>People</th><th>Present</th><th>On time</th><th>Late</th><th>Out</th><th>Not here</th><th>Daily</th></tr></thead><tbody>${teams.map(teamRow).join('')}</tbody></table></div></div>` : ''}
+      <div class="cols2"><div class="stk">
       <div class="card"><h3>Patterns</h3>
         <div><b>Out or missing by weekday</b> <span class="muted">(average people)</span></div><div class="row">${wk.map(x => `<span class="chip">${DAYS[x.w].slice(0, 3)} ${x.avg === null ? '-' : x.avg.toFixed(1)}</span>`).join('')}</div>
         <div><b>Why people were out</b></div><div class="row">${Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip t-blue">${esc(k)} ${v}</span>`).join('') || '<span class="muted">No one marked out.</span>'}</div>
         <div><b>Late most often</b></div>${Object.entries(lates).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `<div class="ch"><span>${esc(k)}</span><span class="chip t-amb">${v} late</span></div>`).join('') || '<div class="muted">Nobody late.</div>'}</div>
-    </div><div class="stk">
-      <div class="card"><h3>Manpower forecast, next 14 days</h3><div class="muted">From everyone's Schedule. Below 75% is marked.</div>
-        ${fc.map(x => `<div class="lr ${x.n / n < 0.75 ? 'lowday' : ''}"><span>${esc(fmtDay(x.d))}</span>${bar(Math.round(x.n / n * 100), x.n / n < 0.75 ? '#d97706' : '#4b8f6b')}<span>${x.n}/${roster.length}</span></div>`).join('')}</div>
-    </div></div>`;
+      </div><div class="stk">
+      <div class="card"><h3>Manpower forecast, next 2 weeks</h3><div class="muted">From everyone's calendar, arrivals and DEROS. Percent available each workday.</div>
+        <div class="scroll"><table class="fct"><thead><tr><th></th>${fdays.map(d => `<th>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'narrow' }))}<br>${parseDay(d).getDate()}</th>`).join('')}</tr></thead><tbody>
+          ${(teams.length ? teams : [{ u: { Title: unitTitle(uid) }, ppl: roster }]).map(k => `<tr><td>${esc(k.u.Title)}</td>${fdays.map(d => cell(avail(k.ppl, d), k.ppl.filter(m => onBoard(m, d)).length)).join('')}</tr>`).join('')}
+          ${teams.length ? `<tr class="tot"><td>All</td>${fdays.map(d => cell(avail(roster, d), roster.filter(m => onBoard(m, d)).length)).join('')}</tr>` : ''}</tbody></table></div>
+        <div class="muted" style="font-size:12px">Green 75% or more, amber 60 to 74%, red under 60%.</div></div>
+      </div></div>`;
   };
+  // Read-only view of a roll call for people above the team that takes it.
+  const renderAcctView = (uid, day) => { const s = rollStatus(uid, day), tk = takerOf(uid);
+    return `<div class="row"><span class="chip">${s.roster.length} assigned</span><span class="chip t-grn">${s.present} present</span>${s.late ? `<span class="chip t-amb">${s.late} late</span>` : ''}${s.out ? `<span class="chip t-blue">${s.out} out</span>` : ''}${s.notHere ? `<span class="chip t-red">${s.notHere} not here</span>` : ''}${s.none ? `<span class="chip">${s.none} not reported</span>` : ''}</div>
+      <div class="muted" style="font-size:13px">${s.taken ? `Taken by ${esc(s.by)}${s.at ? ` at ${esc(new Date(s.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}` : ''}.` : `Not taken yet. ${tk ? esc(tk.Title) + ' takes it.' : ''}`} You can see it; only that team's leads take it.</div>
+      <div class="acl">${s.roster.map(m => { const r = latestRec(m.Id, day), aw = !r && awayFull(m.Id, day); const st = r ? r.Status : aw ? awayLabel(aw) : 'Not reported';
+        return `<div class="acr ${st === 'Late' ? 'late' : ''} ${!r && !aw ? 'unm' : ''}"><div class="grow"><b>${esc(m.Title)}</b> <span class="muted">${esc(m.TeamName || '')}</span></div><span class="chip ${st === 'Present' ? 't-grn' : st === 'Late' ? 't-amb' : st === 'Not here' ? 't-red' : st === 'Not reported' ? '' : 't-blue'}">${esc(st)}${r && r.ArrivedAt ? ' ' + esc(r.ArrivedAt) : ''}</span>${r && r.Note ? `<span class="muted" style="font-size:12px">${esc(r.Note)}</span>` : ''}</div>`; }).join('')}</div>`; };
+  const renderAcctAll = (units, day) => `<div class="card"><h3>Every roll call, ${esc(fmtDay(day))}</h3><div class="scroll"><table class="tt"><thead><tr><th>Team</th><th>Time</th><th>Taken by</th><th>Accounted for</th><th>Late</th><th>Not here</th><th>Not reported</th><th></th></tr></thead><tbody>
+    ${units.map(u => { const s = rollStatus(u.Id, day), c = acctCfg(u.Id), tk = takerOf(u.Id); return `<tr><td><b>${esc(u.Title)}</b></td><td>${c.mode === 'day' ? 'All day' : esc(time12(c.time))}</td><td>${s.taken ? esc(s.by) : `<span class="muted">Not yet${tk ? ' (' + esc(tk.Title) + ')' : ''}</span>`}</td><td>${s.accounted}/${s.roster.length}</td><td>${s.late || '-'}</td><td class="${s.notHere ? 'bad' : ''}">${s.notHere || '-'}</td><td>${s.none || '-'}</td><td><button type="button" class="btn sm" data-acpick="${u.Id}">Open</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
+  const scopeOpts = () => { const tops = isAdmin() && !leadUnitsOf(S.me, 'all').length ? S.units.filter(u => !parentOf(u.Id)) : leadUnitsOf(S.me, 'all').map(id => S.units.find(u => num(u.Id) === id)).filter(Boolean);
+    const out = [], seen = new Set(); const walk = (u, d) => { if (seen.has(num(u.Id))) return; seen.add(num(u.Id)); if (!S.members.some(m => subtreeIds(u.Id).includes(num(m.UnitId)))) return; out.push({ u, d }); kidUnits(u.Id).sort(byTitle).forEach(k => walk(k, d + 1)); };
+    tops.filter(t => !tops.some(o => o !== t && subtreeIds(o.Id).includes(num(t.Id)))).forEach(t => walk(t, 0)); return out; };
   const renderAcct = () => {
     const units = acctUnits(), mine = isAdmin() ? S.units : S.units.filter(u => leadUnitsOf(S.me, 'all').includes(num(u.Id)));
     if (S.missingLists.has(L.acct)) return `<div class="solo"><div class="card"><h3>Accountability</h3><div class="focus" style="font-size:13px">The Ech_Accountability list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
     if (!units.length) return `<div class="solo"><div class="card"><h3>Accountability</h3>
       <div class="muted">Accountability is not turned on for any team you oversee. Turn it on at the level that takes it. For example, on the work center if the NCOIC takes it for everyone, or on a team if its supervisor does.</div>
       <div class="row">${mine.slice().sort(byTitle).map(u => `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Set up for ${esc(u.Title)}</button>`).join('') || '<span class="muted">You do not lead a team.</span>'}</div></div></div>`;
-    const uid = units.some(u => num(u.Id) === num(S.acctUnit)) ? num(S.acctUnit) : num(units[0].Id), day = S.acctDay || todayStr(), c = acctCfg(uid), tab = S.acctTab || 'take';
-    return `<div class="ch"><div><h2 style="font-size:21px">Accountability</h2><div class="muted">${esc(unitTitle(uid))}: ${c.mode === 'day' ? 'for the whole day' : 'roll call at ' + esc(c.time)}, covers ${acctRoster(uid).length} people</div></div>
-      <div class="row">${units.length > 1 ? `<select id="ac-unit" class="sel" aria-label="Team">${units.map(u => `<option value="${u.Id}" ${num(u.Id) === uid ? 'selected' : ''}>${esc(u.Title)}</option>`).join('')}</select>` : ''}
-      <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Take it</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button></div>
-      <button type="button" class="btn sm" data-act="tset" data-id="${uid}">Settings</button></div></div>
-      ${tab === 'trends' ? renderAcctTrends(uid) : `<div class="card"><div class="row"><label for="ac-day"><b>Day</b></label><input type="date" id="ac-day" class="inp" value="${esc(day)}" max="${todayStr()}" style="width:170px" /></div>${renderAcctTake(uid, day)}</div>`}`;
+    const tab = S.acctTab || 'take', day = S.acctDay || todayStr();
+    const takeable = units.filter(u => canTake(u.Id)), many = units.length > 1;
+    const sel = S.acctUnit === 'all' && many ? 'all' : units.some(u => num(u.Id) === num(S.acctUnit)) ? num(S.acctUnit) : num((takeable[0] || (many ? null : units[0]) || {}).Id) || (many ? 'all' : num(units[0].Id));
+    const scopes = scopeOpts(), sc = scopes.some(x => num(x.u.Id) === num(S.acctScope)) ? num(S.acctScope) : num((scopes[0] || { u: units[0] }).u.Id);
+    const stLbl = (u) => { const s = rollStatus(u.Id, todayStr()); return s.taken ? `taken, ${s.accounted}/${s.roster.length}` : 'not taken yet'; };
+    const header = tab === 'trends'
+      ? `<select id="ac-scope" class="sel" aria-label="Whose trends">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>`
+      : `<select id="ac-unit" class="sel" aria-label="Roll call">${many ? `<option value="all" ${sel === 'all' ? 'selected' : ''}>Every roll call (${units.length})</option>` : ''}${units.map(u => `<option value="${u.Id}" ${num(u.Id) === sel ? 'selected' : ''}>${esc(u.Title)}: ${stLbl(u)}${canTake(u.Id) ? '' : ' (view)'}</option>`).join('')}</select>`;
+    const c = sel === 'all' ? null : acctCfg(sel);
+    return `<div class="ch"><div><h2 style="font-size:21px">Accountability</h2><div class="muted">${tab === 'trends' ? 'Trends and the manpower forecast for any team under you.' : sel === 'all' ? 'Every roll call under you, today at a glance.' : `${esc(unitTitle(sel))}: ${c.mode === 'day' ? 'for the whole day' : 'roll call at ' + esc(c.time)}, covers ${acctRoster(sel).filter(m => onBoard(m)).length} people`}</div></div>
+      <div class="row">${header}
+      <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Roll call</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button></div>
+      ${sel !== 'all' && tab !== 'trends' ? `<button type="button" class="btn sm" data-act="tset" data-id="${sel}">Settings</button>` : ''}</div></div>
+      ${tab === 'trends' ? renderAcctTrends(sc) : `<div class="card"><div class="row"><label for="ac-day"><b>Day</b></label><input type="date" id="ac-day" class="inp" value="${esc(day)}" max="${todayStr()}" style="width:170px" /></div>
+        ${sel === 'all' ? '' : canTake(sel) ? renderAcctTake(sel, day) : renderAcctView(sel, day)}</div>${sel === 'all' ? renderAcctAll(units, day) : ''}`}`;
   };
 
   /* ===================== Move someone to another team ===================== */
@@ -3033,7 +3108,7 @@ Here is the roster:
     if (isLead()) n.push(['status', 'Team status'], ['new', 'New']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
-    if (isLead()) n.push(['acct', 'Accountability']);
+    if (isLead()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
     if (canOrg()) n.push(['org', 'Work center']);
     if (adminView()) n.push(['admin', 'Admin']);
     n.push(['log', 'My log']);
@@ -3165,6 +3240,7 @@ Here is the roster:
     const u = S.units.find(x => num(x.Id) === num(v.UnitId));
     const body = { Title: title, Email: email, RoleLevel: v.RoleLevel, UnitId: num(u && u.Id), TeamName: (u && u.Title) || m.TeamName || '' };
     if (hasCol(S.allMembers, 'Capacity')) body.Capacity = v.Capacity === '' || v.Capacity == null ? null : num(v.Capacity);
+    if (hasCol(S.allMembers, 'DEROS') && 'DEROS' in v) { body.DEROS = v.DEROS || ''; body.ArrivalDate = v.ArrivalDate || ''; }
     await spUpdate(L.members, id, body);
     const moved = body.TeamName !== m.TeamName, renamed = title !== m.Title;
     if (moved || renamed) {
@@ -3585,7 +3661,7 @@ Here is the roster:
     });
     on('pm-save', async (btn) => {
       const id = num(btn.dataset.id), sv = $('pm-seat').value;
-      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value });
+      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, ArrivalDate: $('pm-arr') ? $('pm-arr').value : '', DEROS: $('pm-deros') ? $('pm-deros').value : '' });
       if (!r) return;
       if (sv[0] === 'u') { await loadAll(); await setLead(num(sv.slice(1)), id, 'lead'); }
       else if (num(sv)) { await loadAll(); const p = S.positions.find(x => num(x.Id) === num(sv)); await setPrimary(num(sv), id, p.Title, p.UnitId); }
@@ -3847,7 +3923,12 @@ Here is the roster:
       const uid = num(btn.dataset.id), c = unitCfg(uid), rv = $('ts-recap').value, mode = (root.querySelector('[name=ts-mode]:checked') || {}).value || 'time';
       const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value } });
       if (rv === '') delete next.recapDay; else next.recapDay = Number(rv);
+      const na = $('ts-notify') ? $('ts-notify').value : '', up = parentOf(uid) ? notifyAt(parentOf(uid)) : '';
+      if (na && up && na > up) return toast(`The alert can't be later than ${unitTitle(parentOf(uid))}'s (${time12(up)}). Pick ${time12(up)} or earlier.`);
+      const kidsLater = subtreeIds(uid).slice(1).map(id => ({ id, t: unitCfg(id).notifyAt })).filter(x => x.t && na && x.t > na);
+      if (na) next.notifyAt = na; else delete next.notifyAt;
       await spUpdate(L.units, uid, { Settings: JSON.stringify(next) });
+      if (kidsLater.length) await pool(kidsLater, (x) => spUpdate(L.units, x.id, { Settings: JSON.stringify(Object.assign({}, unitCfg(x.id), { notifyAt: na })) }), 3);
       S.modal = null; S.acctD = null; await loadAll(); toast('Team settings saved');
     });
     /* ----- Schedule ----- */
@@ -3865,7 +3946,9 @@ Here is the roster:
     }, b));
     /* ----- Accountability ----- */
     const acRow = (mid) => S.acctD && (S.acctD.rows[num(mid)] = S.acctD.rows[num(mid)] || {});
-    if ($('ac-unit')) $('ac-unit').onchange = () => { S.acctUnit = num($('ac-unit').value); render(); };
+    if ($('ac-unit')) $('ac-unit').onchange = () => { const v = $('ac-unit').value; S.acctUnit = v === 'all' ? 'all' : num(v); render(); };
+    if ($('ac-scope')) $('ac-scope').onchange = () => { S.acctScope = num($('ac-scope').value); render(); };
+    root.querySelectorAll('[data-acpick]').forEach(b => b.onclick = () => { S.acctUnit = num(b.dataset.acpick); render(); });
     if ($('ac-day')) $('ac-day').onchange = () => { S.acctDay = $('ac-day').value || todayStr(); render(); };
     root.querySelectorAll('[data-actab]').forEach(b => b.onclick = () => { S.acctTab = b.dataset.actab; render(); });
     root.querySelectorAll('[data-acst]').forEach(b => b.onclick = () => { const r = acRow(b.dataset.acst); r.st = r.st === b.dataset.st ? '' : b.dataset.st; r.auto = 0; render(); });

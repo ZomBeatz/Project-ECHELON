@@ -32,7 +32,7 @@
   const SCHEMA = {
     Ech_Units: { ParentUnitId: 'N', SortOrder: 'N', Settings: 'M' },
     Ech_Positions: { UnitId: 'N', SeatType: 'T', IsLead: 'B' },
-    Ech_Members: { Email: 'T', UnitId: 'N', TeamName: 'T', RoleLevel: 'T', Capacity: 'N', DepartedOn: 'T', Prefs: 'M', LastSeen: 'T' },
+    Ech_Members: { Email: 'T', UnitId: 'N', TeamName: 'T', RoleLevel: 'T', Capacity: 'N', DepartedOn: 'T', Prefs: 'M', LastSeen: 'T', ArrivalDate: 'T', DEROS: 'T' },
     Ech_Assignments: { PositionId: 'N', PositionName: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', AssignType: 'T', EndDate: 'T' },
     Ech_Tasks: { Kind: 'T', Lane: 'T', Priority: 'T', Status: 'T', DueDate: 'T', OwnerMemberId: 'N', OwnerName: 'T', UnitId: 'N', TeamName: 'T', Details: 'M', IsCCPriority: 'B', CompletedAt: 'T',
       AssignedSeatId: 'N', ParentTaskId: 'N', AnswerOptions: 'T', IsCUI: 'B', Effort: 'N', IsPinned: 'B', LogCategory: 'T',

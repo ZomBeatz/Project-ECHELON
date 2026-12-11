@@ -646,7 +646,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(T().length === tasksBefore + 2, 'accountability: saving again does not send the tasks twice');
   await pg.click('[data-actab=trends]');
   const tr = await pg.textContent('main');
-  ok(/Days taken/.test(tr) && /Manpower forecast/.test(tr) && /Late most often[\s\S]*Tessa Lindqvist/.test(tr) && /Quarters 1/.test(tr), 'accountability: trends and forecast');
+  ok(/Days with roll call/.test(tr) && /Manpower forecast/.test(tr) && /Late most often[\s\S]*Tessa Lindqvist/.test(tr) && /Quarters 1/.test(tr), 'accountability: trends and forecast');
   // ----- Move to another team -----
   const luisOpen = addTask(Object.assign({ Title: 'Mateo open job', DelegatedById: people.brandt.Id, DelegatedByName: people.brandt.Title }, own(mateoM)));
   const luisCopy = T().find(t => t.Title === 'Pass me down' && t.OwnerMemberId === mateoM.Id); luisCopy.Status = 'Done'; luisCopy.CompletedAt = new Date().toISOString();
@@ -818,6 +818,26 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     await pg.click(`[data-bump=yes][data-id="${ashT.Id}"]`); await idle();
     ok(num(ashT.PriorityRank) === 1 && upd(ashT.Id).some(u => u.Title === 'Move up agreed'), 'supervisor agrees and it goes to the top of their queue');
   } else ok(false, 'expected the ask path for someone two levels down');
+  // ----- accountability: who takes it, every roll call, alert times, team split -----
+  const acSet = (u, o) => { u.Settings = JSON.stringify(Object.assign(JSON.parse(u.Settings || '{}'), o)); };
+  const acUn = mock.lists.Ech_Units.items, acWc = acUn.find(u => u.Id === units.wc.Id), acTa = acUn.find(u => u.Id === units.ta.Id);
+  acSet(acTa, { acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' } });
+  await as(people.morgan.Email); await pg.click('[data-nav=acct]'); await pg.click('[data-actab=take]');
+  ok(await pg.$$eval('#ac-unit option', o => o.some(x => x.value === 'all') && o.some(x => /\(view\)/.test(x.textContent))), 'roll call: dropdown lists every roll call; ones you do not take are view only');
+  await pg.selectOption('#ac-unit', String(units.ta.Id));
+  ok(!(await pg.$('#ac-save')) && /only that team's leads take it/.test(await pg.textContent('main')), 'roll call: a higher level watches another team\'s roll call but cannot take it');
+  await pg.selectOption('#ac-unit', 'all');
+  ok(/Every roll call/.test(await pg.textContent('main')), 'roll call: every roll call at a glance');
+  await pg.click('[data-actab=trends]'); await pg.selectOption('#ac-scope', String(units.wc.Id));
+  ok(/By team, last 30 days/.test(await pg.textContent('main')) && await pg.$$eval('table.fct tbody tr', r => r.length) > 1, 'trends: higher levels see the bars and the forecast split by team');
+  acSet(acWc, { notifyAt: '00:01' });
+  await as(people.morgan.Email); await pg.click('[data-nav=acct]'); await pg.click('[data-actab=take]'); await pg.selectOption('#ac-unit', String(units.ta.Id)); await pg.click('[data-act=tset][data-id="' + units.ta.Id + '"]');
+  await pg.fill('#ts-notify', '09:00'); await pg.click('#ts-save'); await pg.waitForTimeout(300);
+  ok(!JSON.parse(acTa.Settings).notifyAt, 'alert time: a lower level cannot pick a later time than the level above');
+  await pg.click('#md-close').catch(() => {});
+  const acDow = new Date().getDay();
+  if (![0, 6].includes(acDow)) { await pg.click('[data-nav=queue]'); ok(/Not accounted for yet/.test(await pg.textContent('main')), 'alert time: after it passes, the lead sees who is still not accounted for'); }
+  acSet(acWc, { notifyAt: '' }); acSet(acTa, { acct: { on: false } });
   ok(errs.length === 0, 'no page errors ' + errs.join('; '));
   const dash = ['loader.html', 'tools/echelon-lists.html', 'demo/server.js'].filter(f => read(f).includes('—'));
   ok(!dash.length, 'no em dashes in loader, lists tool, demo ' + dash.join(', '));

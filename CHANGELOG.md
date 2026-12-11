@@ -3,6 +3,13 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.13 (2026-12-11)
+- Accountability: only the leads of the team that takes a roll call can take it. People above see it read-only. The dropdown lists every roll call under you with today's status, plus "Every roll call" at a glance.
+- Alert times: each lead sets when they want to hear about anyone still not accounted for. A lower level can only pick an earlier time than the level above. After the time passes, the lead sees who is missing on their queue, and Accountability gets a badge.
+- Trends and forecast: pick any team under you (the whole flight for flight leadership). Higher levels get a by-team table with daily bars, and the two-week forecast is split by team with green, amber and red days.
+- Calendar: leave, TDY, classes and other multi-day entries draw as one bar across the days, in both My team and Me week views.
+- Members: arrival date and DEROS. People not yet arrived or past DEROS drop out of roll call and the forecast. New columns Ech_Members.ArrivalDate and DEROS (add them with the list checker).
+
 ## v0.0.12 (2026-12-11)
 - Sent-out tasks and questions: "Copy Nudge" is gone. Each person still working on it shows where it sits in their queue. Their direct supervisor can move it to the top. Anyone higher in the chain asks that supervisor, who sees the request on their queue and agrees or says not now. Every step is in the task's history.
 - Demo: "Attending the holiday party?" goes to the whole flight, the SOP sign-off goes to all of Team B, and a holiday safety brief goes to everyone.
