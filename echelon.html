@@ -124,6 +124,7 @@
 #ech .gq{padding:6px 0;border-bottom:1px solid var(--line)}#ech .gq:last-child{border-bottom:0}#ech .gadd{margin-bottom:8px}
 #ech .nbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
 #ech .gpost{border-top:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:3px}#ech .gpost.urg{border-left:3px solid #dc2626;padding-left:8px}#ech .gpost.sm{padding:5px 0;font-size:13px}#ech .gp-clip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#ech .gpost-new{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}#ech .gchip{border:0;border-left:3px solid var(--c);cursor:pointer}
+#ech .mpc{display:flex;gap:3px;align-items:flex-end;height:190px;padding-top:6px}#ech .mpm{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}#ech .mpb{flex:1;width:100%;display:flex;flex-direction:column-reverse;justify-content:flex-start;background:var(--soft);border-radius:4px 4px 0 0;overflow:hidden}#ech .mpb i{display:block;width:100%}#ech .mpm.fut .mpb i{opacity:.45}#ech .mpm.now .mpb{outline:2px solid var(--acc)}#ech .mpn{font-size:10.5px;color:var(--sub)}#ech .mpl{font-size:10.5px;color:var(--sub);height:14px;white-space:nowrap}#ech .tt .dn{color:#b91c1c;font-size:11.5px}#ech .tt .up{color:#15803d;font-size:11.5px}
 #ech .alertc{border-left:4px solid #dc2626}#ech .tbars.mini{height:22px;gap:1px;min-width:180px}#ech table.fct{border-collapse:separate;border-spacing:2px;font-size:12px}#ech table.fct th{font-weight:600;color:var(--sub);text-align:center;padding:2px}#ech table.fct td:first-child{white-space:nowrap;padding-right:8px}#ech td.fc{text-align:center;border-radius:4px;padding:3px 2px;min-width:26px;color:#fff;font-weight:600}#ech td.fc.g{background:#4b8f6b}#ech td.fc.a{background:#d97706}#ech td.fc.r{background:#dc2626}#ech tr.tot td{font-weight:700}#ech table.tt td.bad{color:#b91c1c;font-weight:700}
 #ech .qwait{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:13px}#ech .qpos{white-space:nowrap}
 #ech .side-grp summary{cursor:pointer}#ech .side-grp[open] summary{margin-bottom:6px}#ech .chip.t-purple{background:#ede9fe;color:#5b21b6}
@@ -447,7 +448,7 @@
   };
 
   /* Dark mode and full screen: remembered per browser */
-  const ECH_VERSION = 'v0.0.13'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.14'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -688,9 +689,10 @@
       keys.forEach((k, i) => { S[k] = res[i]; });
       S.settings = S.settings[0] || null;
       // People marked departed stay in the list for history but drop out of the app.
-      S.allMembers = S.members; S.members = S.allMembers.filter(m => !m.DepartedOn);
+      S.allMembers = S.members; S.members = S.allMembers.filter(m => !m.DepartedOn && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > todayStr()));
       const ids = [S.user.Email, S.user.UserPrincipalName, String(S.user.LoginName || '').split('|').pop()].filter(Boolean).map(s => s.toLowerCase());
       S.me = S.members.find(m => ids.includes(String(m.Email || '').toLowerCase().trim())) || null;
+      if (!S.me) { const early = S.allMembers.find(m => !m.DepartedOn && ids.includes(String(m.Email || '').toLowerCase().trim())); if (early) { S.members.push(early); S.me = early; } }
       S.realMe = S.me;
       if (S.me && testPerson()) { const who = S.members.find(m => num(m.Id) === testPerson()); if (who) { S.me = who; S.hat = 'all'; } }
       // Empty roster: the first person in sets things up as NCOIC. Anyone else not on the roster is stopped here.
@@ -2619,7 +2621,7 @@ Here is the roster:
       <div class="row"><button type="button" class="btn pri" id="wr-save" data-id="${t.Id}">Save</button></div></div></div>`;
   };
 
-  const STATUS_SUBS = [['overview', 'Overview'], ['workload', 'Workload'], ['war', 'Weekly report'], ['board', 'Status board'], ['coverage', 'Coverage']];
+  const STATUS_SUBS = [['overview', 'Overview'], ['workload', 'Workload'], ['war', 'Weekly report'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower']];
   const statusSeg = () => `<div class="seg statseg">${STATUS_SUBS.map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`;
 
   /* ===================== Schedule: leave, quarters, appointments ===================== */
@@ -2960,6 +2962,47 @@ Here is the roster:
         ${sel === 'all' ? '' : canTake(sel) ? renderAcctTake(sel, day) : renderAcctView(sel, day)}</div>${sel === 'all' ? renderAcctAll(units, day) : ''}`}`;
   };
 
+  /* ===================== Manpower: who was here, who is here, who is coming and going ===================== */
+  const arrOf = (m) => String(m.ArrivalDate || '').slice(0, 10) || String(m.Created || '').slice(0, 10) || '2000-01-01';
+  const onRosterOn = (m, d) => arrOf(m) <= d && !(m.DepartedOn && String(m.DepartedOn).slice(0, 10) <= d) && !(m.DEROS && String(m.DEROS).slice(0, 10) <= d);
+  const monthStr = (k) => { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() + k); return localISO(x); };
+  const renderManpower = () => {
+    const scopes = scopeOpts(); if (!scopes.length) return '<div class="card"><div class="muted">You do not lead a team.</div></div>';
+    const sc = scopes.some(x => num(x.u.Id) === num(S.mpScope)) ? num(S.mpScope) : num(scopes[0].u.Id), ids = subtreeIds(sc);
+    const pool = S.allMembers.filter(m => ids.includes(num(m.UnitId))), now = pool.filter(m => onRosterOn(m, todayStr()));
+    const months = Array.from({ length: 25 }, (_, i) => i - 12), pts = months.map(k => ({ k, d: k === 0 ? todayStr() : monthStr(k) }));
+    const kids = kidUnits(sc).filter(u => pool.some(m => subtreeIds(u.Id).includes(num(m.UnitId)))).sort(byTitle);
+    const groups = kids.length ? [{ id: sc, title: `${unitTitle(sc)} (staff)`, test: (m) => num(m.UnitId) === sc }].concat(kids.map(u => { const s = subtreeIds(u.Id); return { id: num(u.Id), title: u.Title, test: (m) => s.includes(num(m.UnitId)) }; })) : [{ id: sc, title: unitTitle(sc), test: () => true }];
+    const PAL = ['#64748b', '#2563eb', '#4b8f6b', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#1e3a8a'];
+    const cnt = pts.map(p => groups.map(g => pool.filter(m => g.test(m) && onRosterOn(m, p.d)).length)), max = Math.max(1, ...cnt.map(c => c.reduce((a, b) => a + b, 0)));
+    const at = (k) => pool.filter(m => onRosterOn(m, monthStr(k))).length;
+    const in90 = addDays(90), in365 = addDays(365);
+    const leaving = pool.filter(m => !m.DepartedOn && m.DEROS && String(m.DEROS).slice(0, 10) > todayStr() && String(m.DEROS).slice(0, 10) <= in365).sort((a, b) => String(a.DEROS).localeCompare(String(b.DEROS)));
+    const coming = pool.filter(m => !m.DepartedOn && arrOf(m) > todayStr()).sort((a, b) => arrOf(a).localeCompare(arrOf(b)));
+    const gone = pool.filter(m => m.DepartedOn && String(m.DepartedOn).slice(0, 10) >= monthStr(-12)).sort((a, b) => String(b.DepartedOn).localeCompare(String(a.DepartedOn)));
+    const arrived = pool.filter(m => arrOf(m) <= todayStr() && arrOf(m) >= monthStr(-12) && !m.DepartedOn).sort((a, b) => arrOf(b).localeCompare(arrOf(a)));
+    const teamOf = (m) => (S.units.find(u => num(u.Id) === num(m.UnitId)) || {}).Title || m.TeamName || '';
+    const ppl = (list, f, cls) => list.map(m => `<div class="ch gq"><span><button type="button" class="lnk" data-act="person" data-id="${m.Id}">${esc(m.Title)}</button> <span class="muted">${esc(teamOf(m))}</span></span><span class="chip ${cls ? cls(m) : ''}">${esc(fmtDay(f(m)))}</span></div>`).join('');
+    const teamRow = (g) => { const w = pool.filter(g.test), c = (k) => w.filter(m => onRosterOn(m, k === 0 ? todayStr() : addDays(k))).length;
+      const n0 = c(0), out90 = w.filter(m => leaving.includes(m) && String(m.DEROS).slice(0, 10) <= in90).length, in90n = w.filter(m => coming.includes(m) && arrOf(m) <= in90).length;
+      const dv = (n) => n === n0 ? `${n}` : `${n} <span class="${n < n0 ? 'dn' : 'up'}">${n < n0 ? '' : '+'}${n - n0}</span>`;
+      return `<tr><td><b>${esc(g.title)}</b></td><td>${n0}</td><td>${dv(c(90))}</td><td>${dv(c(182))}</td><td>${dv(c(365))}</td><td class="${out90 ? 'bad' : ''}">${out90 || '-'}</td><td>${in90n || '-'}</td></tr>`; };
+    return `<div class="ch"><div><h2 style="font-size:21px">Manpower</h2><div class="muted">Who was here, who is here and who is coming and going. Built from arrival dates, DEROS and departures on each person.</div></div>
+        <select id="mp-scope" class="sel" aria-label="Team">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select></div>
+      <div class="tiles"><div class="tile"><b>${now.length}</b><span>Here now</span></div><div class="tile"><b>${at(-12)}</b><span>A year ago</span></div><div class="tile ${at(6) < now.length * 0.85 ? 'bad' : ''}"><b>${at(6)}</b><span>In 6 months</span></div><div class="tile ${at(12) < now.length * 0.85 ? 'bad' : ''}"><b>${at(12)}</b><span>In 12 months</span></div><div class="tile"><b>${leaving.filter(m => String(m.DEROS).slice(0, 10) <= in90).length} / ${coming.filter(m => arrOf(m) <= in90).length}</b><span>Leaving / arriving, 90 days</span></div></div>
+      <div class="card"><div class="ch"><h3>Headcount by month</h3><span class="muted">Past is solid, future is from DEROS and known arrivals. Stacked by team.</span></div>
+        <div class="mpc">${pts.map((p, i) => { const tot = cnt[i].reduce((a, b) => a + b, 0); return `<div class="mpm ${p.k === 0 ? 'now' : p.k > 0 ? 'fut' : ''}" title="${esc(parseDay(p.d).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}: ${tot}${groups.length > 1 ? ' (' + groups.map((g, gi) => `${g.title} ${cnt[i][gi]}`).join(', ') + ')' : ''}"><span class="mpn">${tot}</span><div class="mpb">${cnt[i].map((v, gi) => v ? `<i style="height:${v / max * 100}%;background:${PAL[gi % PAL.length]}"></i>` : '').join('')}</div><span class="mpl">${p.k % 3 === 0 ? esc(parseDay(p.d).toLocaleDateString(undefined, { month: 'short' })) + (p.k === 0 ? '' : '') : ''}</span></div>`; }).join('')}</div>
+        ${groups.length > 1 ? `<div class="muted" style="font-size:12px;display:flex;flex-wrap:wrap;gap:10px">${groups.map((g, gi) => `<span><span class="key" style="background:${PAL[gi % PAL.length]}"></span> ${esc(g.title)}</span>`).join('')}</div>` : ''}</div>
+      <div class="card"><h3>By team</h3><div class="scroll"><table class="tt"><thead><tr><th>Team</th><th>Now</th><th>In 3 months</th><th>In 6 months</th><th>In 12 months</th><th>Leaving, 90 days</th><th>Arriving, 90 days</th></tr></thead><tbody>${groups.map(teamRow).join('')}</tbody></table></div></div>
+      <div class="cols2"><div class="stk">
+        <div class="card"><h3>Leaving in the next year (${leaving.length})</h3>${ppl(leaving, m => m.DEROS, m => String(m.DEROS).slice(0, 10) <= in90 ? 't-red' : String(m.DEROS).slice(0, 10) <= addDays(180) ? 't-amb' : '') || '<div class="muted">Nobody has a DEROS in the next year.</div>'}</div>
+        <div class="card"><h3>Left in the past year (${gone.length})</h3>${ppl(gone, m => m.DepartedOn) || '<div class="muted">Nobody.</div>'}</div>
+      </div><div class="stk">
+        <div class="card"><h3>Inbound (${coming.length})</h3><div class="muted" style="font-size:12.5px">Add them to the roster with their arrival date. They stay out of tasks and roll call until they arrive.</div>${ppl(coming, arrOf, () => 't-grn') || '<div class="muted">No one inbound yet.</div>'}</div>
+        <div class="card"><h3>Arrived in the past year (${arrived.length})</h3>${ppl(arrived, arrOf) || '<div class="muted">Nobody.</div>'}</div>
+      </div></div>`;
+  };
+
   /* ===================== Move someone to another team ===================== */
   const canMove = (m) => !!m && num(m.Id) !== num(S.me.Id) && (isAdmin() || areaOf(S.me, 'all').has(num(m.UnitId)));
   const renderMove = () => {
@@ -3119,7 +3162,7 @@ Here is the roster:
     const nav = navFor();
     const subOk = nav.some(([k]) => k === 'status') && STATUS_SUBS.some(([k]) => k === S.view);
     if (!subOk && !nav.some(([k]) => k === S.view)) S.view = 'queue';
-    const body = S.q.trim() ? renderSearch() : { groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, org: renderOrg, log: renderLog }[S.view]();
+    const body = S.q.trim() ? renderSearch() : { groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
     const hats = myAssignments();
     const hatSel = hats.length > 1 ? `<select id="ech-hat" class="e-hat" aria-label="Switch hat"><option value="all" ${S.hat==='all'?'selected':''}>All hats (${hats.length})</option>${hats.map(a => `<option value="${a.PositionId}" ${String(S.hat)===String(a.PositionId)?'selected':''}>${esc(a.PositionName)}</option>`).join('')}</select>` : '';
     const testing = testOn();
@@ -3947,6 +3990,7 @@ Here is the roster:
     /* ----- Accountability ----- */
     const acRow = (mid) => S.acctD && (S.acctD.rows[num(mid)] = S.acctD.rows[num(mid)] || {});
     if ($('ac-unit')) $('ac-unit').onchange = () => { const v = $('ac-unit').value; S.acctUnit = v === 'all' ? 'all' : num(v); render(); };
+    if ($('mp-scope')) $('mp-scope').onchange = () => { S.mpScope = num($('mp-scope').value); render(); };
     if ($('ac-scope')) $('ac-scope').onchange = () => { S.acctScope = num($('ac-scope').value); render(); };
     root.querySelectorAll('[data-acpick]').forEach(b => b.onclick = () => { S.acctUnit = num(b.dataset.acpick); render(); });
     if ($('ac-day')) $('ac-day').onchange = () => { S.acctDay = $('ac-day').value || todayStr(); render(); };

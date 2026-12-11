@@ -3,6 +3,11 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.14 (2026-12-11)
+- Manpower (Team status): headcount for the past 12 months and the next 12, stacked by team, from arrival dates, DEROS and departures. By-team table for now, 3, 6 and 12 months out, plus who is leaving, who left, who is inbound and who arrived.
+- Inbound people (arrival date in the future) stay out of tasks, roll call and team lists until they arrive.
+- Demo: a fuller day. Arrival dates and DEROS for everyone, five people who left and five inbound, roll call for all three work centers for 45 workdays (one Airman not here today, one roll call not taken yet), alert times at each level, projects for every team (fiber backbone, SAN migration, cyber inspection readiness, records cleanup, antenna lighting, UPS swap, sponsorship), boards for every work center and several teams, a holiday leave block, a long ALS class, an exercise TDY, appointments for everyone, a commander's call, watch items, kudos, and a personal look for a dozen people.
+
 ## v0.0.13 (2026-12-11)
 - Accountability: only the leads of the team that takes a roll call can take it. People above see it read-only. The dropdown lists every roll call under you with today's status, plus "Every roll call" at a glance.
 - Alert times: each lead sets when they want to hear about anyone still not accounted for. A lower level can only pick an earlier time than the level above. After the time passes, the lead sees who is missing on their queue, and Accountability gets a badge.

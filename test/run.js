@@ -838,6 +838,16 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const acDow = new Date().getDay();
   if (![0, 6].includes(acDow)) { await pg.click('[data-nav=queue]'); ok(/Not accounted for yet/.test(await pg.textContent('main')), 'alert time: after it passes, the lead sees who is still not accounted for'); }
   acSet(acWc, { notifyAt: '' }); acSet(acTa, { acct: { on: false } });
+  // ----- manpower: arrivals, DEROS, inbound -----
+  const MEMS = mock.lists.Ech_Members.items, leaver = MEMS.find(m => m.Id === people.fairbanks.Id);
+  leaver.DEROS = day(30);
+  MEMS.push({ Id: MEMS.reduce((n, m) => Math.max(n, m.Id), 0) + 1, Title: 'Amn Newbie', Email: 'newbie@us.af.mil', UnitId: units.ta.Id, TeamName: 'Team A', RoleLevel: 'Member', ArrivalDate: day(25) });
+  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=manpower]');
+  const mpt = await pg.textContent('main');
+  ok(/Headcount by month/.test(mpt) && /Leaving in the next year[\s\S]*Fairbanks/.test(mpt) && /Inbound \(1\)[\s\S]*Amn Newbie/.test(mpt), 'manpower: history, DEROS and inbound people');
+  await pg.click('[data-nav=acct]'); await pg.click('[data-actab=take]');
+  ok(!/Amn Newbie/.test(await pg.textContent('main')), 'manpower: inbound people stay off roll call until they arrive');
+  leaver.DEROS = ''; MEMS.pop();
   ok(errs.length === 0, 'no page errors ' + errs.join('; '));
   const dash = ['loader.html', 'tools/echelon-lists.html', 'demo/server.js'].filter(f => read(f).includes('—'));
   ok(!dash.length, 'no em dashes in loader, lists tool, demo ' + dash.join(', '));
