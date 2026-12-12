@@ -3,6 +3,24 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.18 (2026-12-11)
+- One Team tab for leads. Overview, Tasks (was Team tasks), People (was Team), Workload, Weekly report, Status board, Coverage and Manpower sit along its top. Members still get a plain Team tab.
+- The banner and top bar stay at the top while you scroll, with a shadow once you are not at the top. The Echelon shield logo is in the top bar (drawn in code, no picture file).
+- Goals and tasks:
+  - A goal (or any widget) can follow several tasks. Progress is the average of them, and the goal lists each task with its status.
+  - Tasks on your queue that count toward a goal (the task itself, or anything in the same effort) show a "Goal:" tag. Click it to jump to the goal.
+  - Hover a task and its goal lights up. Hover a goal and the tasks behind it light up.
+  - Goals on your queue say how many of your open tasks count toward them, and a task's details show what it counts toward.
+  - Picking tasks for a widget is now a searchable checklist.
+- Focus, reworked:
+  - Any team can have its own focus, set by its leads or anyone above them. The work center focus (NCOIC or admin) still works.
+  - You see the work center focus plus your team's and every team above it, each with who set it and until when.
+  - The box says what it does (tasks in that lane move up in queues), with a Change focus button for anyone allowed to set one. Overview has Set a focus when none is on.
+  - The editor explains focus, shows how many people will see it, and has End it now.
+- The urgent bar on group posts no longer touches the text.
+- Fixed: someone added in the evening could show as Inbound because their add date was read in UTC.
+- Demo: a flight goal that follows three tasks from different efforts, and team focus for Cyber Readiness and Infrastructure.
+
 ## v0.0.17 (2026-12-11)
 - Look studio (Customize on My queue), with new tabs:
   - Themes: ten full looks to start from (Paper notebook, Green terminal, Arcade night, Field camo, Ocean glass, Sunset, Blueprint, Candy shop, Carbon, Starfield).

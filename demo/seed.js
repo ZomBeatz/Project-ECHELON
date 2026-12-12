@@ -401,14 +401,18 @@ function seedDemo(mock) {
   T(p.pruitt, Object.assign({ Title: 'Records cleanup: file plan update', DueDate: day(18), ParentTaskId: c2.Id, Effort: 2 }, by(p.yates)));
   T(p.radford, Object.assign({ Title: 'Records cleanup: shred bin pickup', Lane: 'Security', DueDate: day(5), ParentTaskId: c2.Id, Effort: 1 }, by(p.yates), done(0)));
   T(p.fairbanks, Object.assign({ Title: 'Replace UPS units in the comm closet', Lane: 'Facilities', DueDate: day(11), Effort: 3, Status: 'In Progress' }, by(p.morgan)));
-  T(p.ulrich, Object.assign({ Title: 'Build the new Airman training plan', Lane: 'Training', DueDate: day(28), Effort: 5, Details: 'First 90 days: who teaches what, which CDCs, which shadow shifts.' }, by(p.tolliver)));
-  T(p.kessler, { Title: 'Flight sponsorship for inbound Airmen', Lane: 'Personnel', DueDate: day(15), Effort: 2, Details: 'Sponsors for Amn Quill, A1C Vance, SSgt Maddox, Amn Sato and SrA Bishop.' });
+  const trn = T(p.ulrich, Object.assign({ Title: 'Build the new Airman training plan', Lane: 'Training', DueDate: day(28), Effort: 5, Details: 'First 90 days: who teaches what, which CDCs, which shadow shifts.' }, by(p.tolliver)));
+  const spn = T(p.kessler, { Title: 'Flight sponsorship for inbound Airmen', Lane: 'Personnel', DueDate: day(15), Effort: 2, Details: 'Sponsors for Amn Quill, A1C Vance, SSgt Maddox, Amn Sato and SrA Bishop.' });
   T(p.calloway, Object.assign({ Title: 'Sponsor Amn Quill (arrives in 3 weeks)', Lane: 'Personnel', DueDate: day(14), Effort: 2 }, by(p.kessler)));
   T(p.hollis, { Title: 'Quarterly awards package', Lane: 'Personnel', DueDate: day(20), Effort: 3, Priority: 'High' });
   T(p.diaz, { Title: 'Clean up the flight SharePoint site', Lane: 'Admin', DueDate: day(10), Effort: 3, Status: 'In Progress' });
   // ----- Team boards for every work center and team -----
   const BB = (u, who, o) => P('Ech_DashBlocks', Object.assign({ UnitId: u.Id, Width: 'third', Color: '', Pinned: false, DueDate: '', UpdatedBy: who.Title, SortOrder: 1 }, o, { Body: JSON.stringify(o.Body) }));
   BB(flt, p.hollis, { Title: 'Flight news', Kind: 'note', Width: 'half', Color: 'navy', Pinned: true, Body: { title: 'From the Flight Commander', text: '**Two big efforts this month:** the fiber backbone and cyber inspection readiness.\n- Holiday block starts the 23rd. Get leave in now.\n- Five Airmen are inbound. Sponsors, reach out this week.' } });
+  BB(flt, p.hollis, { Title: 'Ready for inbound', Kind: 'objective', Color: 'green', Pinned: true, DueDate: day(28), SortOrder: 1, Body: { title: 'Ready for our five inbound Airmen', text: 'Sponsors set, CBTs current, a training plan for their first 90 days.', taskIds: [spn.Id, c1.Id, trn.Id], taskId: spn.Id } });
+  // Team focus: set by the team lead, shown to the team and everyone under it.
+  setS(cr, { focus: { lane: 'Training', note: 'Every CBT current before the inspection', until: day(21), by: 'TSgt Tolliver', at: new Date().toISOString() } });
+  setS(inf, { focus: { lane: 'Equipment', note: 'Fiber cutover prep: labels, spares, rollback plan', until: day(30), by: 'TSgt Abernathy', at: new Date().toISOString() } });
   BB(flt, p.kessler, { Title: 'Holiday block', Kind: 'deadline', Color: 'red', Pinned: true, DueDate: day(12), SortOrder: 2, Body: { title: 'Holiday block starts', text: 'Turn in leave and clear your queue.' } });
   BB(flt, p.kessler, { Title: 'Links', Kind: 'links', SortOrder: 3, Body: { title: 'Flight links', links: [{ label: 'Leave request', url: 'https://example.mil/leave' }, { label: 'Sponsor checklist', url: 'https://example.mil/sponsor' }, { label: 'Awards guide', url: 'https://example.mil/awards' }] } });
   BB(inf, p.abernathy, { Title: 'Fiber goal', Kind: 'objective', Width: 'half', Color: 'blue', Pinned: true, DueDate: day(34), Body: { title: 'Fiber backbone upgrade', text: 'Every building on the 10G ring before the end of the quarter.', taskId: fib.Id } });
