@@ -1,0 +1,340 @@
+  /* ===== Status Board (Trackers, Pinned, Due 72h, Workload, Watch Items) ===== */
+  const trackers = () => {
+    const out = [];
+    S.checklists.filter(c => c.Active !== false).forEach(c => {
+      const marks = S.marks.filter(m => num(m.ChecklistId) === num(c.Id) && inScope(m.TeamName));
+      if (!marks.length) return;
+      const done = marks.filter(m => m.Status === 'Done').length, counted = marks.filter(m => m.Status !== 'N/A').length;
+      out.push({ key: 'c' + c.Id, kind: 'Checklist', title: c.Title, due: c.DueDate, done, total: counted, c, marks });
+    });
+    const groups = {};
+    S.tasks.filter(t => (t.Kind === 'Mass' || t.Kind === 'RFI') && t.Status !== 'Cancelled' && inScope(t.TeamName)).forEach(t => {
+      const k = `${t.Kind}|${t.Title}|${String(t.DueDate || '').slice(0, 10)}`;
+      (groups[k] = groups[k] || []).push(t);
+    });
+    Object.entries(groups).forEach(([k, ts]) => {
+      if (ts.every(t => t.Status === 'Done') && daysLeft(ts[0].DueDate) !== null && daysLeft(ts[0].DueDate) < -7) return;
+      out.push({ key: 'g' + k, kind: ts[0].Kind === 'RFI' ? 'Question' : 'Team task', title: ts[0].Title, due: ts[0].DueDate, done: ts.filter(t => t.Status === 'Done').length, total: ts.length, ts, isCUI: ts[0].IsCUI });
+    });
+    return out;
+  };
+
+  const renderGrid = (tr) => {
+    const items = S.items.filter(i => num(i.ChecklistId) === num(tr.c.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder));
+    const people = [...new Set(tr.marks.map(m => num(m.MemberId)))];
+    const nameOf = (id) => (tr.marks.find(m => num(m.MemberId) === id) || {}).MemberName || '';
+    const teamOf = (id) => (tr.marks.find(m => num(m.MemberId) === id) || {}).TeamName || 'Unassigned';
+    const teams = [...new Set(people.map(teamOf))].sort();
+    const rate = (ms) => { const x = ms.filter(m => m.Status !== 'N/A'); return pct(x.filter(m => m.Status === 'Done').length, x.length); };
+    const rollups = teams.length > 1 ? teams.map(t => { const p = rate(tr.marks.filter(m => (m.TeamName || 'Unassigned') === t)); return `<div class="lr"><strong>${esc(t)}</strong><div class="bar"><i style="width:${p}%;${p < 50 ? 'background:#b45309' : ''}"></i></div><span>${p}%</span></div>`; }).join('') : '';
+    const cell = (pid, it) => {
+      const mk = tr.marks.find(m => num(m.MemberId) === pid && num(m.ItemId) === num(it.Id));
+      if (!mk) return `<td>-</td>`;
+      const st = mk.Status || 'Open';
+      const cls = st === 'Done' ? 'c-done' : st === 'In Progress' ? 'c-prog' : st === 'N/A' ? 'c-na' : '';
+      const sym = st === 'Done' ? '&#10003;' : st === 'In Progress' ? '...' : st === 'N/A' ? 'N/A' : '';
+      return `<td><button type="button" class="cell ${cls}" title="${esc(st + (mk.Note ? ': ' + mk.Note : ''))}" data-act="markModal" data-id="${mk.Id}">${sym}${mk.Note ? '<span class="dt"></span>' : ''}</button></td>`;
+    };
+    const body = teams.map(t => {
+      const tp = people.filter(p => teamOf(p) === t).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+      const head = `<tr class="tm"><td>${esc(t)} (${tp.length})</td>${items.map(it => { const x = tr.marks.filter(m => num(m.ItemId) === num(it.Id) && tp.includes(num(m.MemberId)) && m.Status !== 'N/A'); return `<td>${x.filter(m => m.Status === 'Done').length}/${x.length}</td>`; }).join('')}<td></td></tr>`;
+      return head + tp.map(p => { const r = rate(tr.marks.filter(m => num(m.MemberId) === p)); return `<tr><td>${esc(nameOf(p))}</td>${items.map(it => cell(p, it)).join('')}<td><b>${r}%</b></td></tr>`; }).join('');
+    }).join('');
+    return `${rollups ? `<div style="display:flex;flex-direction:column;gap:6px;">${rollups}</div>` : ''}
+      <div class="scroll"><table class="mx"><thead><tr><th>Member</th>${items.map(i => `<th>${esc(i.Title)}</th>`).join('')}<th>Done</th></tr></thead><tbody>${body}</tbody></table></div>
+      <div class="row"><input id="sb-additem" class="inp grow" maxlength="250" placeholder="Add an item for everyone on this checklist" /><button type="button" id="sb-additem-btn" class="btn" data-id="${tr.c.Id}">Add item</button></div>`;
+  };
+
+  /* Where a task sits in someone else's queue, and moving it up.
+     Their direct supervisor can move it to the top. Anyone higher in the chain asks that supervisor to agree. */
+  const queuePos = (m, tid) => { const keep = S.me, hat = S.hat; try { S.me = m; S.hat = 'all'; const q = myItems().q; const i = q.findIndex(x => x._type === 'task' && num(x.id) === num(tid)); return i < 0 ? 0 : i + 1; } catch (e) { return 0; } finally { S.me = keep; S.hat = hat; } };
+  const directOver = (m) => !!m && num((supOf(m) || {}).Id) === num(S.me.Id);
+  const BUMP = 'Move up request', BUMP_DONE = /^Move up (agreed|declined)/;
+  const bumpOpen = (t) => { const ups = updsOf(num(t.Id)).filter(u => (u.Title === BUMP || BUMP_DONE.test(u.Title))).sort((a, b) => num(a.Id) - num(b.Id)); const last = ups[ups.length - 1]; return last && last.Title === BUMP ? last : null; };
+  const bumpsForMe = () => S.tasks.filter(t => isOpen(t.Status) && bumpOpen(t)).filter(t => { const m = ownerMember(t); return m && num((supOf(m) || {}).Id) === num(S.me.Id); });
+  const bumpCard = () => { const list = bumpsForMe(); if (!list.length || testPerson()) return '';
+    return `<div class="card"><h3>Asked to move work up (${list.length})</h3>${list.map(t => { const u = bumpOpen(t), m = ownerMember(t), pos = queuePos(m, t.Id);
+      return `<div class="ch gq"><span><b>${esc(u.AuthorName)}</b> asks to move <button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> to the top of ${esc(m.Title)}'s queue${pos ? ` (now #${pos})` : ''}.${u.Note ? `<span class="muted" style="display:block;font-size:12.5px">${esc(u.Note)}</span>` : ''}</span>
+        <span class="row"><button type="button" class="btn sm pri" data-bump="yes" data-id="${t.Id}">Agree</button><button type="button" class="btn sm" data-bump="no" data-id="${t.Id}">Not now</button></span></div>`; }).join('')}</div>`; };
+  const posLine = (t) => { const m = ownerMember(t); if (!m) return esc(t.OwnerName || ''); const pos = queuePos(m, t.Id), pend = bumpOpen(t);
+    const can = num(m.Id) !== num(S.me.Id) && (directOver(m) || everyoneBelow().some(x => num(x.Id) === num(m.Id)));
+    return `<span class="qpos"><b>${esc(m.Title)}</b> <span class="muted">${num(t.PriorityRank) === 1 ? 'top of their queue' : pos ? `#${pos} in their queue` : t.Status === 'Blocked' ? 'blocked' : ''}</span>${!can || num(t.PriorityRank) === 1 ? '' : pend ? ' <span class="chip t-amb">Asked their supervisor</span>' : directOver(m) ? ` <button type="button" class="lnk" data-bumpgo="${t.Id}">Move to top</button>` : ` <button type="button" class="lnk" data-bumpask="${t.Id}" title="Their supervisor ${esc((supOf(m) || {}).Title || '')} decides">Ask to move up</button>`}</span>`; };
+  const renderGroup = (tr) => {
+    const waiting = tr.ts.filter(t => isOpen(t.Status));
+    let answers = '';
+    if (tr.kind === 'Question') {
+      const tally = {};
+      tr.ts.filter(t => t.Status === 'Done').forEach(t => {
+        const u = updsOf(num(t.Id)).filter(x => /^Answer/.test(x.Title)).pop();
+        const a = u ? u.Note : '(no text)';
+        tally[a] = (tally[a] || 0) + 1;
+      });
+      answers = Object.keys(tally).length ? `<div class="row">${Object.entries(tally).map(([a, n]) => `<span class="chip t-blue">${esc(a)}: ${n}</span>`).join('')}</div>` : '';
+    }
+    return `${answers}<div class="qwait">${waiting.length ? `<span class="muted">Waiting on ${waiting.length}:</span> ${waiting.map(posLine).join('')}` : '<span class="muted">Everyone is done.</span>'}</div>
+      ${tr.kind === 'Question' ? `<div class="scroll"><table><thead><tr><th>Name</th><th>Team</th><th>Answer</th></tr></thead><tbody>${tr.ts.map(t => { const u = updsOf(num(t.Id)).filter(x => /^Answer/.test(x.Title)).pop(); return `<tr><td>${esc(t.OwnerName)}</td><td>${esc(t.TeamName)}</td><td>${t.Status === 'Done' ? esc(u ? u.Note : 'Answered') : '<span class="muted">Waiting</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
+  };
+
+  const renderBoard = () => {
+    const lv = levelSet();
+    const pinned = S.tasks.filter(t => t.IsPinned && isOpen(t.Status) && atLevel(t, lv)).slice(0, 5);
+    const due72 = S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && atLevel(t, lv) && daysLeft(t.DueDate) !== null && daysLeft(t.DueDate) <= 3).sort((a, b) => daysLeft(a.DueDate) - daysLeft(b.DueDate));
+    const trs = trackers();
+    const cur = trs.find(t => t.key === S.boardKey) || trs[0];
+    const cards = trs.length ? `<div class="gl">${trs.map(t => { const p = pct(t.done, t.total); return `<button type="button" class="gcard" data-act="board" data-key="${esc(t.key)}" aria-current="${t === cur}"><div class="ch"><span class="t">${esc(t.title)}</span><b>${p}%</b></div><div class="muted">${esc(t.kind)}${t.due ? ', due ' + esc(fmtDay(t.due)) : ''} (${t.done}/${t.total})</div><div class="bar" style="flex:none"><i style="width:${p}%"></i></div></button>`; }).join('')}</div>` : `<div class="muted">No active trackers yet.</div>`;
+    const detail = cur ? `<div class="card"><div class="ch"><div><h3>${esc(cur.title)}</h3><div class="muted">${esc(cur.kind)} · ${cur.done} of ${cur.total} done</div></div><b style="font-size:20px">${pct(cur.done, cur.total)}%</b></div>${cur.kind === 'Checklist' ? renderGrid(cur) : renderGroup(cur)}</div>` : '';
+
+    const open = S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && t.Kind !== 'RFI' && t.Kind !== 'Mass' && atLevel(t, lv) && (S.boardLane === 'All' || t.Lane === S.boardLane)).sort((a, b) => scoreItem(b) - scoreItem(a));
+    const openIds = new Set(open.map(t => num(t.Id)));
+    [...S.sel].forEach(id => { if (!openIds.has(id)) S.sel.delete(id); });
+    const taskRows = open.map(t => {
+      const r = rollupOf(t.Id);
+      return `<tr>
+        <td><input type="checkbox" data-sel="${t.Id}" ${S.sel.has(num(t.Id)) ? 'checked' : ''} aria-label="Select ${esc(t.Title)}" /></td>
+        <td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button>${r ? ` <span class="chip t-grn">${r.pct}%</span>` : ''}</td>
+        <td>${num(t.AssignedSeatId) ? 'Seat: ' + esc(seatTitle(t.AssignedSeatId)) : esc(t.OwnerName || 'Unassigned')}</td>
+        <td>${esc(t.Lane)}</td><td>${num(t.Effort) || 1}</td><td>${t.Status === 'Blocked' ? '<span class="chip t-red">Blocked</span>' : esc(t.Status)}</td>
+        <td>${t.DueDate ? (daysLeft(t.DueDate) < 0 ? '<span class="chip t-red">' + esc(fmtDay(t.DueDate)) + '</span>' : esc(fmtDay(t.DueDate))) : '-'}</td>
+      </tr>`;
+    }).join('') || `<tr><td colspan="7" class="muted">No open tasks in this lane.</td></tr>`;
+    const wlB = workload();
+    const bulk = `<div class="bulk"><strong id="bk-n">${S.sel.size} selected</strong>
+      <select id="bk-stat" class="sel" aria-label="Set status"><option value="">Status...</option>${['Open', 'In Progress', 'Done', 'Cancelled'].map(x => `<option>${x}</option>`).join('')}</select>
+      <select id="bk-lane" class="sel" aria-label="Set lane"><option value="">Lane...</option>${LANES.map(x => `<option>${x}</option>`).join('')}</select>
+      <select id="bk-prio" class="sel" aria-label="Set priority"><option value="">Priority...</option>${PRIOS.map(x => `<option>${x}</option>`).join('')}</select>
+      <input id="bk-due" type="date" class="inp" aria-label="Set due date" />
+      <select id="bk-owner" class="sel" aria-label="Assign to"><option value="">Assign to...</option>${scopedMembers().slice().sort(byRank).map(m => `<option value="${m.Id}">${esc(m.Title)}${esc(loadLabel(wlB, m.Id))}</option>`).join('')}</select>
+      <input id="bk-note" class="inp" maxlength="250" placeholder="Note (needed to cancel)" />
+      <button type="button" id="bk-apply" class="btn sm pri">Apply to selected</button></div>`;
+
+    // Workload summary (full view on the Workload tab)
+    const capRows = wlB.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} <span class="chip ${T.band.cls}">${T.band.label}</span></span></div>`).join('');
+
+    // Watch Items (RAG)
+    const watchLive = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()));
+    const watchRows = watchLive.map(w => `<tr>
+      <td><span class="rag rag-${esc(w.Severity)}"></span> ${esc(w.Severity)}</td>
+      <td><button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button>${w.ChainOnly ? ' <span class="chip">Chain only</span>' : ''}<div class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} in trail` : ''}</div></td>
+      <td>${esc(w.OwnerName || '')}</td>
+      <td><button type="button" class="btn sm" data-act="cycleRag" data-id="${w.Id}">Cycle RAG</button> <button type="button" class="btn sm" data-act="closeRag" data-id="${w.Id}">Close</button></td>
+    </tr>`).join('') || `<tr><td colspan="4" class="muted">No active watch items.</td></tr>`;
+
+    return `
+      ${depthSeg() ? `<div class="ch"><div class="muted">${lv ? 'Showing you, your team and the leads right under you, plus work you handed out.' : 'Showing every team under you.'}</div>${depthSeg()}</div>` : ''}
+      ${pinned.length ? `<div class="card"><h4>Pinned (${pinned.length}/5)</h4><div class="row">${pinned.map(p => `<button type="button" class="btn sm" data-act="openModal" data-id="${p.Id}">${esc(p.Title)}</button>`).join('')}</div></div>` : ''}
+      ${due72.length ? `<div class="card"><h4>Due in Next 72 Hours / Overdue (${due72.length})</h4><div class="scroll"><table><thead><tr><th>Title</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>${due72.slice(0, 8).map(t => `<tr><td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button></td><td>${esc(t.OwnerName)}</td><td>${esc(fmtDay(t.DueDate))}</td><td>${esc(t.Status)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      ${cards}${detail}
+      <div class="card">
+        <div class="ch"><h3>Open tasks (${open.length})</h3><select id="sb-lane" class="sel" style="width:auto;">${['All', ...LANES].map(l => `<option ${S.boardLane === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        ${bulk}
+        <div class="scroll"><table><thead><tr><th><input type="checkbox" id="bk-all" aria-label="Select all" /></th><th>Title</th><th>Owner / Seat</th><th>Lane</th><th>Pts</th><th>Status</th><th>Due</th></tr></thead><tbody>${taskRows}</tbody></table></div>
+      </div>
+      <div class="cols">
+        <div class="card"><div class="ch"><h3>Workload</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Per person</button></div>${capRows}<div class="muted">${esc(WINDOWS[S.wlWin])}. Select tasks above to move several at once.</div></div>
+        <div class="card">
+          <h3>Watch Items (RAG)</h3>
+          <div class="scroll"><table><thead><tr><th>State</th><th>Item</th><th>Owner</th><th></th></tr></thead><tbody>${watchRows}</tbody></table></div>
+          <div class="fg">
+            <input id="wi-title" class="inp" placeholder="New watch item..." />
+            <select id="wi-sev" class="sel"><option>Amber</option><option>Red</option><option>Green</option></select>
+          </div>
+          <div class="row"><input id="wi-note" class="inp grow" placeholder="Short status note..." /><label style="font-size:12px;"><input type="checkbox" id="wi-chain" /> Chain only</label><button type="button" id="wi-add" class="btn pri sm">Add</button></div>
+        </div>
+      </div>`;
+  };
+
+  /* ===== Overview (leaders: everything at a glance) ===== */
+  const scopeLabel = () => { const t = myTeams(); return t ? [...t].join(', ') : 'Whole work center'; };
+  const winSel = () => `<select id="wl-win" class="sel" style="width:auto;" aria-label="Workload window">${Object.entries(WINDOWS).map(([k, v]) => `<option value="${k}" ${S.wlWin === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+  const dueChip = (t) => { const d = daysLeft(t.DueDate); return d === null ? '<span class="muted">No due date</span>' : d < 0 ? `<span class="chip t-red">Overdue ${esc(fmtDay(t.DueDate))}</span>` : d === 0 ? '<span class="chip t-amb">Due today</span>' : `<span class="chip">${esc(fmtDay(t.DueDate))}</span>`; };
+  const ownerOf = (t) => num(t.AssignedSeatId) ? `Seat: ${esc(seatTitle(t.AssignedSeatId))}` : esc(t.OwnerName || 'Unassigned');
+
+  /* ===== Timelines: one line of events and comments for a task, a whole effort, or a watch item ===== */
+  const COMMENT = 'Comment';
+  const effortRoot = (t) => { let r = t, g = 0; while (r && num(r.ParentTaskId) && g++ < 30) { const p = taskById(r.ParentTaskId); if (!p) break; r = p; } return r; };
+  const effortTasks = (root) => { const out = [root], q = [root]; while (q.length) { const x = q.shift(); childrenOf(x.Id).forEach(k => { if (!out.includes(k)) { out.push(k); q.push(k); } }); } return out; };
+  const whenTxt = (v) => { if (!v) return ''; const d = new Date(v); return isNaN(d) ? esc(v) : esc(d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })); };
+  const trailHtml = (ups, onTask) => ups.length ? `<div class="trail">${ups.map(u => { const t = onTask && taskById(u.TaskId), c = u.Title === COMMENT;
+    return `<div class="tl ${c ? 'cmt' : ''}"><div class="tl-h"><b>${esc(u.AuthorName || '')}</b> <span class="muted">${whenTxt(u.CreatedAt || u.Created)}</span>${t ? ` <button type="button" class="lnk tl-on" data-act="openModal" data-id="${t.Id}">on ${esc(t.Title)}${t.OwnerName ? ' (' + esc(t.OwnerName) + ')' : ''}</button>` : ''}</div>
+      ${c ? `<div class="tl-b">${esc(u.Note)}</div>` : `<div class="tl-b"><span class="tl-k">${esc(u.Title)}</span>${u.Note ? ' ' + esc(u.Note) : ''}</div>`}</div>`; }).join('')}</div>` : '<div class="muted">Nothing yet.</div>';
+  const taskTrail = (t, whole) => {
+    const ids = whole ? effortTasks(effortRoot(t)).map(x => num(x.Id)) : [num(t.Id)];
+    return ids.flatMap(id => updsOf(id)).filter(u => u.Title !== CHECK).sort((a, b) => String(b.CreatedAt || b.Created || '').localeCompare(String(a.CreatedAt || a.Created || '')) || num(b.Id) - num(a.Id));
+  };
+  const watchCol = () => !S.updates.length || hasCol(S.updates, 'WatchId');
+  const watchTrail = (wid) => S.updates.filter(u => num(u.WatchId) === num(wid)).sort((a, b) => num(b.Id) - num(a.Id));
+  const logWatch = (wid, title, note) => watchCol() ? spCreate(L.updates, { Title: String(title).slice(0, 250), TaskId: 0, WatchId: num(wid), AuthorName: asWho(), Note: note || '', CreatedAt: new Date().toISOString() }).catch(() => {}) : Promise.resolve();
+  const renderWatchModal = () => {
+    const w = S.watch.find(x => num(x.Id) === num(S.modal.id)); if (!w) return '';
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Watch item">
+      <div class="ch"><h3><span class="rag rag-${esc(w.Severity)}"></span> ${esc(w.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="row"><span class="chip">${esc(w.Severity)}</span>${w.ChainOnly ? '<span class="chip">Chain only</span>' : ''}<span class="muted">${esc(w.OwnerName || '')}${w.TeamName ? ', ' + esc(w.TeamName) : ''}${w.NextCheck ? ', next check ' + esc(fmtDay(w.NextCheck)) : ''}</span></div>
+      ${w.Note ? `<div class="focus" style="font-size:13px">${esc(w.Note)}</div>` : ''}
+      ${w.Active !== false ? `<div class="row"><span class="muted">Set to</span>${['Green', 'Amber', 'Red'].map(x => `<button type="button" class="btn sm ${x === w.Severity ? 'pri' : ''}" data-wsev="${x}" data-id="${w.Id}">${x}</button>`).join('')}<button type="button" class="btn sm" data-wclose="${w.Id}">Close it</button></div>` : '<div class="muted">Closed.</div>'}
+      <h4>Comment trail</h4>
+      ${watchCol() ? `<div class="row"><input id="wt-cmt" class="inp grow" maxlength="1000" placeholder="Add a comment or status update..." /><button type="button" class="btn pri sm" id="wt-post" data-id="${w.Id}">Post</button></div>` : '<div class="muted" style="font-size:12px">Comments need the Ech_TaskUpdates.WatchId column. A site owner adds it with the list checker.</div>'}
+      ${trailHtml(watchTrail(w.Id))}
+    </div></div>`;
+  };
+  // Overview tiles open a list of what they count.
+  const DRILL = { open: 'Open tasks', overdue: 'Overdue', blocked: 'Blocked', due3: 'Due in 3 days', done: 'Done in the last 7 days', over: 'People overloaded', room: 'People with room', vacant: 'Vacant seats' };
+  const lastWord = (t) => { const u = taskTrail(t, false)[0]; return u ? `<b>${esc(u.AuthorName || '')}</b>: ${esc(u.Title === COMMENT ? u.Note : u.Title + (u.Note ? ' ' + u.Note : '')).slice(0, 160)} <span class="muted">${whenTxt(u.CreatedAt || u.Created)}</span>` : '<span class="muted">No updates</span>'; };
+  const drillHtml = (key, sets) => {
+    const x = sets[key]; if (!x) return '';
+    let body = '';
+    if (key === 'vacant') body = x.length ? `<div class="row">${x.map(p => `<span class="chip">${esc(p.Title)} <span class="muted">${esc(unitTitle(p.UnitId))}</span></span>`).join('')}</div>` : '<div class="muted">Every seat is filled.</div>';
+    else if (key === 'over' || key === 'room') body = x.length ? `<div class="scroll"><table><thead><tr><th>Person</th><th>Team</th><th>Load</th><th>Open tasks</th></tr></thead><tbody>${x.map(p => `<tr><td><button type="button" class="lnk" data-act="wlPerson" data-id="${p.m.Id}">${esc(p.m.Title)}</button></td><td>${esc(p.m.TeamName || '')}</td><td style="min-width:140px">${bar(Math.min(p.util, 150) / 1.5, p.band.color)} <span class="chip ${p.band.cls}">${p.util}%</span></td><td>${p.tasks.length}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nobody right now.</div>';
+    else body = x.length ? `<div class="scroll"><table><thead><tr><th>Task</th><th>Owner</th><th>Status</th><th>Due</th><th>Latest</th></tr></thead><tbody>${x.slice().sort((a, b) => scoreItem(b) - scoreItem(a)).map(t => `<tr><td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button>${num(t.ParentTaskId) ? `<div class="muted" style="font-size:12px">Part of ${esc((effortRoot(t) || {}).Title || '')}</div>` : ''}</td><td>${ownerOf(t)}</td><td>${t.Status === 'Blocked' ? '<span class="chip t-red">Blocked</span>' : esc(t.Status)}</td><td>${dueChip(t)}</td><td style="max-width:360px;font-size:13px">${t.Status === 'Blocked' && blockNote(t) ? `<b>Waiting on:</b> ${esc(blockNote(t))}` : lastWord(t)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nothing here.</div>';
+    return `<div class="card drill" id="drill"><div class="ch"><h3>${esc(DRILL[key])} (${x.length})</h3><button type="button" class="btn sm" data-drill="">Close</button></div>${body}${key !== 'vacant' && key !== 'over' && key !== 'room' && x.length ? '<div class="muted" style="font-size:12px">Open a task to see its whole timeline and add a comment.</div>' : ''}</div>`;
+  };
+
+  // "My level" on Overview and Status board: work done by me and my next tier, plus anything I handed out.
+  // "Everyone below" (or someone who leads nothing): the whole area, as before.
+  const levelSet = () => isLead() && !deep() && everyoneBelow().length > nextTier().length ? new Set(careBelow().concat([S.me]).map(m => num(m.Id))) : null;
+  const atLevel = (t, lv) => !lv ? inScope(t.TeamName) : lv.has(num(doerOf(t))) || num(t.DelegatedById) === num(S.me.Id);
+  const renderOverview = () => {
+    const lv = levelSet(), wl0 = workload();
+    const wl = lv ? Object.assign({}, wl0, { people: wl0.people.filter(p => lv.has(num(p.m.Id))), teams: wl0.teams.filter(T => [...lv].some(id => ((S.members.find(m => num(m.Id) === id) || {}).TeamName || 'Unassigned') === T.team)) }) : wl0;
+    const scope = S.tasks.filter(t => t.Kind !== 'Personal' && atLevel(t, lv));
+    const open = scope.filter(t => isOpen(t.Status));
+    const late = (t) => daysLeft(t.DueDate) !== null && daysLeft(t.DueDate) < 0;
+    const overdue = open.filter(late), blocked = open.filter(t => t.Status === 'Blocked');
+    const due3 = open.filter(t => { const d = daysLeft(t.DueDate); return d !== null && d >= 0 && d <= 3; });
+    const doneWk = scope.filter(t => t.Status === 'Done' && localDay(t.CompletedAt || '') >= addDays(-7));
+    const live = activeAssignments();
+    const seats = S.positions.filter(p => inScope(unitTitle(p.UnitId)));
+    const vacant = seats.filter(p => !live.some(a => num(a.PositionId) === num(p.Id)));
+    const ending = live.filter(a => a.AssignType !== 'Primary' && a.EndDate && daysLeft(a.EndDate) <= 3 && inScope(unitTitle(a.UnitId)));
+    const over = wl.people.filter(p => p.util > 110), room = wl.people.filter(p => p.util < 50);
+    const tile = (n, label, cls, key) => `<button type="button" class="tile ${n && cls ? cls : ''} ${S.drill === key ? 'is-sel' : ''}" data-drill="${S.drill === key ? '' : key}" aria-pressed="${S.drill === key}" title="Show these"><b>${n}</b><span>${label}</span></button>`;
+    const teamRows = wl.teams.map(T => {
+      const ot = open.filter(t => (t.TeamName || 'Unassigned') === T.team);
+      return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} people</div></td><td>${ot.length}</td>
+        <td>${ot.filter(late).length ? `<span class="chip t-red">${ot.filter(late).length}</span>` : '0'}</td>
+        <td>${ot.filter(t => t.Status === 'Blocked').length ? `<span class="chip t-red">${ot.filter(t => t.Status === 'Blocked').length}</span>` : '0'}</td>
+        <td style="min-width:140px">${bar(T.util, T.band.color)}</td><td>${T.pts}/${T.cap} pts</td><td><span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span></td></tr>`;
+    }).join('') || '<tr><td colspan="7" class="muted">No teams in scope.</td></tr>';
+
+    const intents = open.filter(t => t.Kind === 'Intent' || childrenOf(t.Id).length).sort((a, b) => String(a.DueDate || '9').localeCompare(String(b.DueDate || '9')));
+    const intentHtml = intents.map(t => {
+      const r = rollupOf(t.Id) || { done: 0, total: 0, pct: 0 }, kids = childrenOf(t.Id), byTeam = {};
+      kids.forEach(k => { const g = byTeam[k.TeamName || 'Unassigned'] = byTeam[k.TeamName || 'Unassigned'] || [0, 0]; g[1]++; if (k.Status === 'Done') g[0]++; });
+      return `<div class="ev"><div class="ch"><div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button> <span class="muted">${ownerOf(t)}</span></div>${dueChip(t)}</div>
+        <div class="lr"><span>${r.done}/${r.total} done</span>${bar(r.pct, 'var(--acc)')}<b>${r.pct}%</b></div>
+        ${Object.keys(byTeam).length ? `<div class="row">${Object.entries(byTeam).map(([k, g]) => `<span class="chip ${g[0] === g[1] ? 't-grn' : ''}">${esc(k)} ${g[0]}/${g[1]}</span>`).join('')}</div>` : '<div class="muted">Not broken down yet.</div>'}</div>`;
+    }).join('') || '<div class="muted">No open intents or broken-down tasks. Create an Intent on the New tab, then break it down.</div>';
+
+    const trs = trackers();
+    const trHtml = trs.map(x => { const p = pct(x.done, x.total); return `<div class="lr"><button type="button" class="lnk" data-act="gotoBoard" data-key="${esc(x.key)}">${esc(x.title)}</button>${bar(p, p === 100 ? '#16a34a' : 'var(--acc)')}<span>${x.done}/${x.total} (${p}%)</span></div>`; }).join('') || '<div class="muted">No checklists, team tasks, or questions open.</div>';
+
+    const attention = [...overdue, ...blocked.filter(t => !late(t))].sort((a, b) => scoreItem(b) - scoreItem(a));
+    const attHtml = attention.slice(0, 12).map(t => `<tr><td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button></td><td>${ownerOf(t)}</td><td>${t.Status === 'Blocked' ? '<span class="chip t-red">Blocked</span>' : esc(t.Status)}</td><td>${dueChip(t)}</td></tr>`).join('');
+
+    const watchLive = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && inScope(w.TeamName || S.me.TeamName));
+    const rag = (s) => watchLive.filter(w => w.Severity === s).length;
+
+    return `
+      <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}</div></div>
+      ${focusHtml() || (focusTargets().length ? '<div class="row"><button type="button" class="btn sm" data-act="focusEd">Set a focus</button><span class="muted" style="font-size:12.5px">Tell your people what to put first for a while. Tasks in that lane move up in their queues.</span></div>' : '')}
+      <div class="tiles">
+        ${tile(open.length, 'Open tasks', '', 'open')}${tile(overdue.length, 'Overdue', 'bad', 'overdue')}${tile(blocked.length, 'Blocked', 'bad', 'blocked')}
+        ${tile(due3.length, 'Due in 3 days', 'warn', 'due3')}${tile(doneWk.length, 'Done last 7 days', '', 'done')}
+        ${tile(over.length, 'People overloaded', 'bad', 'over')}${tile(room.length, 'People with room', '', 'room')}${tile(vacant.length, 'Vacant seats', 'warn', 'vacant')}
+      </div>
+      ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant }) : ''}
+      <div class="card"><div class="ch"><h3>Teams</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Open workload</button></div>
+        <div class="scroll"><table><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div>
+        <div class="muted">Load counts effort points on open tasks (${esc(WINDOWS[S.wlWin].toLowerCase())}) against weekly capacity.</div></div>
+      <div class="cols">
+        <div class="stk">
+          <div class="card"><h3>Intents and big tasks (${intents.length})</h3>${intentHtml}</div>
+          <div class="card"><h3>Needs attention (${attention.length})</h3>${attHtml ? `<div class="scroll"><table><thead><tr><th>Task</th><th>Owner</th><th>Status</th><th>Due</th></tr></thead><tbody>${attHtml}</tbody></table></div>` : '<div class="muted">Nothing overdue or blocked.</div>'}</div>
+        </div>
+        <div class="stk">
+          <div class="card"><h3>Checklists, team tasks, questions</h3>${trHtml}</div>
+          <div class="card"><h3>Due in 3 days (${due3.length})</h3>${due3.slice(0, 8).map(t => `<div class="ch"><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button><span class="muted">${ownerOf(t)}, ${esc(fmtDay(t.DueDate))}</span></div>`).join('') || '<div class="muted">Nothing due in the next 3 days.</div>'}</div>
+          <div class="card"><h3>Coverage</h3>
+            ${vacant.length ? `<div><strong>Vacant:</strong> ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : '<div class="muted">Every seat is filled.</div>'}
+            ${ending.map(a => `<div class="muted">${esc(a.MemberName)} covering ${esc(a.PositionName)} ends ${esc(fmtDay(a.EndDate))}</div>`).join('')}
+          </div>
+          <div class="card"><h3>Watch items</h3><div class="row"><span class="chip t-red">Red ${rag('Red')}</span><span class="chip t-amb">Amber ${rag('Amber')}</span><span class="chip t-grn">Green ${rag('Green')}</span></div>
+            ${watchLive.slice().sort((a, b) => ['Red', 'Amber', 'Green'].indexOf(a.Severity) - ['Red', 'Amber', 'Green'].indexOf(b.Severity)).map(w => `<div><span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button> <span class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} comment${watchTrail(w.Id).length === 1 ? '' : 's'}` : ''}</span></div>`).join('')}</div>
+        </div>
+      </div>`;
+  };
+
+  /* ===== Workload balance ===== */
+  const renderWorkload = () => {
+    const wl0 = workload(), care = isAdmin() && !isLead() ? null : new Set(careBelow().concat([S.me]).map(m => num(m.Id)));
+    const wl = care ? Object.assign({}, wl0, { people: wl0.people.filter(p => care.has(num(p.m.Id))) }) : wl0;
+    const ppl = wl.people.slice().sort((a, b) => b.util - a.util || String(a.m.Title).localeCompare(b.m.Title));
+    const sugg = suggestMoves(wl);
+    const moveOpts = (exceptId) => wl.people.filter(p => num(p.m.Id) !== num(exceptId)).sort((a, b) => a.util - b.util)
+      .map(p => `<option value="${p.m.Id}">${esc(p.m.Title)} (${p.band.label}, ${p.util}%)</option>`).join('');
+    const rows = ppl.map(p => {
+      const id = num(p.m.Id), openRow = S.wlOpen === id;
+      const drill = openRow ? `<tr><td colspan="6" style="background:var(--soft)">${p.tasks.map(t => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)">
+          <div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button> <span class="chip">${effortOf(t)} pts</span> ${dueChip(t)} ${num(t.AssignedSeatId) ? `<span class="chip">Seat: ${esc(seatTitle(t.AssignedSeatId))}</span>` : ''}</div>
+          ${num(t.AssignedSeatId) ? '<span class="muted">Seat task: follows the seat holder</span>' : `<div class="row"><select id="wlm-${t.Id}" class="sel" style="width:auto;max-width:260px" aria-label="Move to">${moveOpts(id)}</select><button type="button" class="btn sm" data-act="wlMove" data-id="${t.Id}">Move</button></div>`}
+        </div>`).join('') || '<span class="muted">No open work in this window.</span>'}</td></tr>` : '';
+      return `<tr><td><button type="button" class="lnk" data-act="wlOpen" data-id="${id}" aria-expanded="${openRow}">${esc(p.m.Title)}</button><div class="muted">${esc(p.m.TeamName || '')}</div></td>
+        <td style="min-width:160px">${bar(p.util, p.band.color)}</td><td>${p.pts}/${p.cap} pts</td>
+        <td><span class="chip ${p.band.cls}">${p.band.label} ${p.util}%</span></td><td>${p.tasks.length} tasks</td>
+        <td><button type="button" class="btn sm" data-act="wlOpen" data-id="${id}">${openRow ? 'Hide' : 'Show'} tasks</button></td></tr>${drill}`;
+    }).join('') || '<tr><td colspan="6" class="muted">No people in scope.</td></tr>';
+
+    return `
+      <div class="ch"><div><h2 style="font-size:21px">Workload balance</h2><div class="muted">${esc(scopeLabel())}. Only tasks with no subtasks count, so nothing is counted twice.${care && !deep() ? ' Showing your team and the leads right under you.' : ''}</div></div><div class="row">${care ? depthSeg() : ''}${winSel()}</div></div>
+      <div class="card"><h3>Teams</h3>${wl.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} pts <span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span></span></div>`).join('')}</div>
+      <div class="card"><div class="ch"><h3>Suggested moves (${sugg.length})</h3><span class="muted">From people over 85% to people under 50%, same team first. Training and CBTs are never moved.</span></div>
+        ${sugg.map(s => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>Move <strong>${esc(s.t.Title)}</strong> (${s.e} pts) from ${esc(s.from.m.Title)} (${s.from.util}%) to ${esc(s.to.m.Title)} (${s.to.util}%)</span><button type="button" class="btn sm pri" data-act="wlSuggest" data-id="${s.t.Id}" data-to="${s.to.m.Id}">Move it</button></div>`).join('') || '<div class="muted">Nothing to suggest. No one is over 85% while someone else is under 50%.</div>'}</div>
+      ${wl.orphanSeat.length ? `<div class="focus">Seat tasks with no one in the seat: ${wl.orphanSeat.map(t => `<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> (${esc(seatTitle(t.AssignedSeatId))})`).join(', ')}. Fill the seat on the Work center tab.</div>` : ''}
+      <div class="card"><h3>People (${ppl.length})</h3>
+        <div class="scroll"><table><thead><tr><th>Person</th><th>Load</th><th>Points</th><th>Band</th><th>Open</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="muted">Bands: Available under 50%, Loaded 50 to 85%, Full 85 to 110%, Overloaded over 110%. Capacity is weekly points per person (default ${defaultCap()}${adminView() ? ', change it on the Work center tab' : ''}).</div>
+      </div>`;
+  };
+
+  /* ===== Coverage ===== */
+  const renderCoverage = () => {
+    const live = activeAssignments().filter(a => inScope(unitTitle(a.UnitId)) || num(a.MemberId) === num(S.me.Id));
+    const myPrimary = myAssignments().filter(a => a.AssignType === 'Primary');
+    const rows = live.map(a => `<tr>
+      <td><strong>${esc(a.PositionName)}</strong></td><td>${esc(a.MemberName)}</td>
+      <td><span class="chip ${a.AssignType === 'Primary' ? 't-blue' : 't-amb'}">${esc(a.AssignType)}</span></td>
+      <td>${a.EndDate ? esc(fmtDay(a.EndDate)) : 'Indefinite'}</td>
+      <td>${a.AssignType !== 'Primary' || isNCOIC() ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">End</button>` : ''}</td>
+    </tr>`).join('') || `<tr><td colspan="5" class="muted">No seats assigned yet.</td></tr>`;
+    const seats = S.positions.filter(p => inScope(unitTitle(p.UnitId)));
+    const vacant = seats.filter(p => !live.some(a => num(a.PositionId) === num(p.Id)));
+    const posOpts = seats.map(p => `<option value="${p.Id}">${esc(p.Title)}</option>`).join('');
+    const memOpts = S.members.slice().sort((a, b) => a.Title.localeCompare(b.Title)).map(m => `<option value="${m.Id}">${esc(m.Title)}</option>`).join('');
+
+    return `<div class="cols">
+      <div class="stk">
+        ${myPrimary.length ? `<div class="card">
+          <h3>Hand off my seat (Leave / TDY)</h3>
+          <div class="fg">
+            <div class="f"><label>My Seat</label><select id="ho-pos" class="sel">${myPrimary.map(a => `<option value="${a.PositionId}">${esc(a.PositionName)}</option>`).join('')}</select></div>
+            <div class="f"><label>Acting Member</label><select id="ho-mem" class="sel">${memOpts}</select></div>
+            <div class="f"><label>Until</label><input id="ho-end" type="date" class="inp" value="${addDays(7)}" /></div>
+          </div>
+          <div><button type="button" id="ho-go" class="btn pri">Hand off seat</button></div>
+        </div>` : ''}
+        <div class="card">
+          <h3>Seat Coverage</h3>
+          ${vacant.length ? `<div class="focus" style="font-size:13px">Vacant: ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}
+          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Ends</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+          <h4>Assign coverage</h4>
+          <div class="fg">
+            <div class="f"><label>Seat</label><select id="cv-pos" class="sel">${posOpts}</select></div>
+            <div class="f"><label>Member</label><select id="cv-mem" class="sel">${memOpts}</select></div>
+            <div class="f"><label>Type</label><select id="cv-type" class="sel"><option>Acting</option><option>Temp Fill</option>${isNCOIC() ? '<option>Primary</option>' : ''}</select></div>
+            <div class="f"><label>Ends</label><input id="cv-end" type="date" class="inp" value="${addDays(7)}" /></div>
+          </div>
+          <div><button type="button" id="cv-add" class="btn pri">Add coverage</button></div>
+        </div>
+      </div>
+    </div>`;
+  };
+

@@ -39,7 +39,11 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   // Status board and Overview follow "My level". Older tests look at the whole area: switch for this page only.
   const wide = async () => { if (await pg.$('[data-depth=all][aria-selected=false]')) { await pg.click('[data-depth=all]'); S_wide = true; } };
   // Leads reach Tasks and People through the Team tab; members have a plain Team tab.
-  const tab = async (k) => { if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && !(await pg.$(`.statseg [data-nav=${k}]`))) await pg.click('[data-nav=status]'); await pg.click(`.e-nav [data-nav=${k}], .statseg [data-nav=${k}]`); };
+  const tab = async (k) => { if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && !(await pg.$(`.statseg [data-nav=${k}]`))) await pg.click(['org', 'admin'].includes(k) ? '[data-nav=setup]' : '[data-nav=status]'); await pg.click(`.e-nav [data-nav=${k}], .statseg [data-nav=${k}]`); };
+  // Hand out, Break down and Later sit in a More menu on the queue.
+  // Task details open as a read view; Edit shows the form.
+  const edit = async () => { if (await pg.$('#md-edit[aria-pressed=false]')) await pg.click('#md-edit'); };
+  const menus = () => pg.$$eval('details.mnu', ds => ds.forEach(d => { d.open = true; }));
   let S_wide = false;
   const T = () => mock.lists.Ech_Tasks.items, MK = () => mock.lists.Ech_ChecklistMarks.items;
   const task = (title) => T().find(t => t.Title === title);
@@ -81,7 +85,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
   // ----- Echelon v2 as NCOIC -----
   await as(people.morgan.Email);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 9, 'NCOIC (site owner) sees 9 tabs (Team holds tasks, people and status)');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7, 'NCOIC (site owner) sees 7 tabs (Team and Setup hold the rest, New is a button)');
   await pg.click('[data-nav=new]'); await pg.fill('#nc-title', 'Annual CBTs'); await pg.fill('#nc-items', 'Cyber\nSABC'); await pg.click('#nc-save'); await pg.waitForSelector('.cell', { timeout: 10000 });
   ok(MK().length === 12, 'checklist to everyone: 6 people x 2 items = ' + MK().length);
   await pg.click('.cell >> nth=0'); await pg.check('input[value=Done]'); await pg.fill('#mk-note', 'early'); await pg.click('#mk-save'); await idle();
@@ -90,7 +94,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(MK().length === 18, 'add checklist item for everyone: ' + MK().length);
   await pg.click('[data-nav=new]'); await pg.fill('#nt-title', 'VIP ticket'); await pg.selectOption('#nt-owner', String(people.calloway.Id)); await pg.selectOption('#nt-prio', 'Urgent'); await pg.click('#nt-save'); await idle();
   ok(task('VIP ticket') && task('VIP ticket').OwnerMemberId === people.calloway.Id, 'task assigned to Calloway');
-  await pg.click('[data-nav=new]'); await pg.fill('#nt-title', 'Clear tickets'); await pg.selectOption('#nt-seat', String(seats.pH.Id)); await pg.click('#nt-save'); await idle();
+  await pg.click('[data-nav=new]'); await pg.fill('#nt-title', 'Clear tickets'); await pg.click('#nt-more summary'); await pg.selectOption('#nt-seat', String(seats.pH.Id)); await pg.click('#nt-save'); await idle();
   ok(task('Clear tickets') && task('Clear tickets').AssignedSeatId === seats.pH.Id && task('Clear tickets').OwnerMemberId === 0, 'task assigned to a seat');
   await pg.click('[data-nav=new]'); await pg.selectOption('#nt-kind', 'RFI');
   ok(await pg.isVisible('#nt-team') && await pg.isVisible('#nt-opts'), 'RFI shows team picker and answer buttons field');
@@ -116,7 +120,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
   // ----- Supervisor -----
   await as(people.calloway.Email);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7, 'Calloway sees 7 lead tabs (no Work center)');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'Calloway sees 6 lead tabs (no Work center)');
   ok(await pg.isVisible('#ech-hat'), 'Calloway (2 seats) gets the hat switcher');
   ok(/VIP/.test(await pg.textContent('.nt')), 'Calloway top item is the urgent VIP ticket');
   await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.waitForTimeout(200);
@@ -155,20 +159,20 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const editMe = addTask(Object.assign({ Title: 'Edit me' }, own(people.ashby)));
   const par = addTask(Object.assign({ Title: 'Parent P', Kind: 'Intent', DueDate: day(6) }, own(people.morgan)));
   const kid = addTask(Object.assign({ Title: 'Child C', ParentTaskId: par.Id, DueDate: day(6) }, own(people.brandt)));
-  const openTask = async (id) => { await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await wide(); await pg.click(`[data-act=openModal][data-id="${id}"]`); await pg.waitForSelector('#md-save'); };
+  const openTask = async (id) => { await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await wide(); await pg.click(`[data-act=openModal][data-id="${id}"]`); await pg.waitForSelector('#md-close'); await edit(); };
   await as(people.morgan.Email);
-  await openTask(editMe.Id); await pg.selectOption('#md-eff', '5'); await pg.selectOption('#md-lane', 'Training'); await pg.click('#md-save'); await idle();
+  await openTask(editMe.Id); await edit(); await pg.selectOption('#md-eff', '5'); await pg.selectOption('#md-lane', 'Training'); await pg.click('#md-save'); await idle();
   ok(editMe.Effort === 5 && editMe.Lane === 'Training' && upd(editMe.Id).some(u => /Effort: 2 pts to 5 pts/.test(u.Note) && /Lane: Mission to Training/.test(u.Note)), 'editor saves changes and logs old and new values');
   ok(await pg.isVisible('#ech-undo'), 'editor save offers Undo');
-  await openTask(kid.Id); await pg.fill('#md-due', day(10)); await pg.click('#md-save'); await pg.waitForTimeout(300);
+  await openTask(kid.Id); await edit(); await pg.fill('#md-due', day(10)); await pg.click('#md-save'); await pg.waitForTimeout(300);
   ok(kid.DueDate === day(6) && /after the parent/.test(await pg.textContent('.toast')), 'subtask due date cannot be later than its parent');
-  await pg.click('#md-close'); await openTask(par.Id); await pg.fill('#md-due', day(4)); await pg.check('#md-casc'); await pg.click('#md-save'); await idle();
+  await pg.click('#md-close'); await openTask(par.Id); await edit(); await pg.fill('#md-due', day(4)); await pg.check('#md-casc'); await pg.click('#md-save'); await idle();
   ok(par.DueDate === day(4) && kid.DueDate === day(4), 'parent due date change pushed to open subtasks when asked');
   await openTask(editMe.Id); editMe.Title = 'Changed by someone else'; editMe.Modified = new Date(Date.now() + 5000).toISOString();
-  pg.once('dialog', d => d.dismiss()); await pg.fill('#md-title', 'My title'); await pg.click('#md-save'); await idle();
+  pg.once('dialog', d => d.dismiss()); await edit(); await pg.fill('#md-title', 'My title'); await pg.click('#md-save'); await idle();
   ok(editMe.Title === 'Changed by someone else', 'editor asks before overwriting a newer save, and keeps theirs on Cancel');
   await pg.click('[data-nav=queue]');
-  await as(people.ashby.Email); await pg.click(`[data-act=openModal][data-id="${editMe.Id}"]`); await pg.waitForSelector('#md-save');
+  await as(people.ashby.Email); await pg.click(`[data-act=openModal][data-id="${editMe.Id}"]`); await pg.waitForSelector('#md-close'); await edit();
   ok(await pg.isDisabled('#md-lane') && !(await pg.$('#md-owner')), 'Airman can edit their task but not lane, priority, or owner');
 
   // ----- Bulk edit -----
@@ -178,7 +182,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
   // ----- Work center: org chart, + to add, seat pop-up, Edit as table -----
   const U = () => mock.lists.Ech_Units.items, M = () => mock.lists.Ech_Members.items;
-  await pg.click('[data-nav=org]');
+  await tab('org');
   const boxOf = (id) => `.obox[data-drop="${id}"]`;
   ok(await pg.$(`${boxOf(units.wc.Id)} .okids ${boxOf(units.ta.Id)}`) && /NCOIC[\s\S]*SSgt Morgan/.test(await pg.textContent(`${boxOf(units.wc.Id)} > .obox-b`)), 'org chart: teams sit inside their parent, with the lead seat on top');
   // Edit as table: rename, holder swap, new team, Cancel
@@ -247,7 +251,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   await pg.click(`[data-act=ocol][data-id="${tc.Id}"]`);
   // Delete a duty position and a team
   const ut = addTask(Object.assign({ Title: 'UTM task', AssignedSeatId: utm.Id, OwnerMemberId: 0, OwnerName: utm.Title, UnitId: tc.Id, TeamName: 'Team C' }));
-  await as(people.morgan.Email); await pg.click('[data-nav=org]');
+  await as(people.morgan.Email); await tab('org');
   await pg.$eval(`${boxOf(tc.Id)} details.duty`, d => { d.open = true; }); await pg.click(`.srow [data-act=seat][data-id="${utm.Id}"] >> nth=0`); await pg.click('#st-del');
   ok(mock.lists.Ech_Positions.items.some(p => p.Id === utm.Id), 'delete position needs a second click');
   await pg.click('#st-del'); await pg.waitForTimeout(900);
@@ -258,18 +262,18 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(U().some(u => u.Id === units.wc.Id) && /top team/.test(await pg.textContent('.toast')), 'a top team with people in it cannot be deleted');
   await pg.click('#md-close').catch(() => {});
   const lt = addTask(Object.assign({ Title: 'Mateo task' }, own(mateo)));
-  await as(people.morgan.Email); await pg.click('[data-nav=org]');
+  await as(people.morgan.Email); await tab('org');
   await pg.click(`[data-act=person][data-id="${mateo.Id}"]`); await pg.click('#pm-leave'); await pg.selectOption('#pm-heir', String(people.fairbanks.Id)); await pg.click('#pm-leave-go'); await pg.waitForTimeout(900);
   ok(mateo.DepartedOn && lt.OwnerMemberId === people.fairbanks.Id && !(await pg.$(`[data-act=person][data-id="${mateo.Id}"]`)), 'mark departed: off the roster, open tasks handed over');
   await as('mateo.okafor.12@us.af.mil');
   ok(/not on the Echelon roster/.test(await pg.textContent('#ech')), 'a departed person cannot use the app');
-  await as(people.morgan.Email); await pg.click('[data-nav=org]'); await pg.click('summary >> text=Departed'); await pg.click(`[data-act=restore][data-id="${mateo.Id}"]`); await idle();
+  await as(people.morgan.Email); await tab('org'); await pg.click('summary >> text=Departed'); await pg.click(`[data-act=restore][data-id="${mateo.Id}"]`); await idle();
   ok(!mateo.DepartedOn, 'restore a departed person');
-  await pg.click('[data-nav=admin]'); await pg.fill('#org-dcap', '20'); await pg.click('#org-dcap-save'); await idle();
+  await tab('admin'); await pg.fill('#org-dcap', '20'); await pg.click('#org-dcap-save'); await idle();
   ok(mock.lists.Ech_Settings.items[0].DefaultCapacity === 20, 'default capacity saved');
 
   // ----- Import a recall roster (JSON from GenAI) -----
-  await pg.click('[data-nav=org]'); await pg.click('[data-act=orgTab][data-tab=import]');
+  await tab('org'); await pg.click('[data-act=orgTab][data-tab=import]');
   ok(/PRIVACY RULES[\s\S]*phone numbers/.test(await pg.inputValue('#imp-prompt')), 'import: GenAI prompt is there and tells GenAI to drop personal details');
   const impJson = { echelon: 1, teams: [{ name: 'Client Operations', seats: [{ title: 'NCOIC, Client Operations', holder: { name: 'MSgt Lorna Ten Eyck-Barlow' } }], people: [], teams: [
     { name: 'Systems', seats: [{ title: 'Supervisor, Systems', holder: { name: "SrA Declan O'Rourke" } }], people: [{ name: 'Tessa Lindqvist' }, { name: 'A1C Hal Ashby' }, { name: 'Dev Quarles (CTR)' }, { name: 'SSgt Zed Nobody', check: true }], teams: [] },
@@ -288,21 +292,21 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   await pg.screenshot({ path: path.join(OUT, 'people.png'), fullPage: true });
 
   // ----- Dark mode and full screen -----
-  await pg.click('#ech-theme');
+  await menus(); await pg.click('#ech-theme');
   ok(await pg.$eval('#ech', e => e.classList.contains('dark')), 'dark mode on');
   await as(people.morgan.Email);
   ok(await pg.$eval('#ech', e => e.classList.contains('dark')), 'dark mode is remembered after reload');
   await pg.click('[data-nav=status]'); await pg.click('[data-nav=overview]'); await pg.screenshot({ path: path.join(OUT, 'dark.png'), fullPage: true });
-  await pg.click('#ech-theme');
+  await menus(); await pg.click('#ech-theme');
   await pg.evaluate(() => localStorage.removeItem('ech-ui')); await as(people.morgan.Email);
   ok(await pg.$eval('#ech', e => e.classList.contains('full') && e.parentElement === document.body && getComputedStyle(e).position === 'fixed'), 'opens in full screen by default, covering the page');
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);
   ok(await pg.$eval('#ech', e => !e.classList.contains('full') && !!e.closest('#ech-mount')), 'Esc leaves full screen and puts the app back');
   await as(people.morgan.Email);
   ok(await pg.$eval('#ech', e => !e.classList.contains('full')), 'leaving full screen is remembered');
-  await pg.click('#ech-full');
+  await menus(); await pg.click('#ech-full');
   ok(await pg.$eval('#ech', e => e.classList.contains('full')), 'full screen button turns it back on');
-  await pg.click('#ech-full');
+  await menus(); await pg.click('#ech-full');
 
   // ----- Overview (card: overview dashboard) -----
   await pg.click('[data-nav=status]'); await pg.click('[data-nav=overview]'); await pg.waitForTimeout(200);
@@ -350,7 +354,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
   // ----- Test mode (admins only, just for them) -----
   await as(people.morgan.Email);
-  await pg.click('[data-nav=admin]');
+  await tab('admin');
   ok(!(await pg.$('#ech-test')) && !(await pg.$('#ech-testbtn')) && await pg.isVisible('#ad-test'), 'test mode off: turned on from the Admin tab, no header button or picker');
   await pg.click('#ad-test'); await pg.waitForTimeout(200);
   ok(await pg.isVisible('#ech-test') && /TEST MODE[\s\S]*Only you see this/.test(await pg.textContent('#ech')), 'test mode on: picker and banner');
@@ -359,7 +363,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   await as(people.morgan.Email);
   ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 5, 'test mode: picked role survives a page refresh');
   await pg.selectOption('#ech-test', 'Supervisor'); await pg.waitForTimeout(200);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7 && !(await pg.$('[data-nav=org]')), 'test mode: viewing as Supervisor shows lead tabs, no Work center');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6 && !(await pg.$('[data-nav=org]')), 'test mode: viewing as Supervisor shows lead tabs, no Work center');
   await pg.selectOption('#ech-test', ''); await pg.waitForTimeout(200);
   ok(/NCOIC/.test(await pg.textContent('.e-who')) && !/\(test\)/.test(await pg.textContent('.e-who')), 'test mode: back to real role');
   await pg.selectOption('#ech-test', 'p:' + people.ashby.Id); await pg.waitForTimeout(300);
@@ -368,8 +372,9 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(/Hello, A1C Ashby/.test(await pg.textContent('main')), 'test mode: picked person survives a refresh');
   const dt = addTask(Object.assign({ Title: 'Ashby test task' }, own(people.ashby))); await as(people.morgan.Email);
   await pg.click(`[data-act=openModal][data-id="${dt.Id}"] >> nth=0`);
+  await edit();
   ok(await pg.isVisible('#md-save') && await pg.isVisible('#md-del'), 'test mode: full editor and Remove on anyone\'s task');
-  await pg.fill('#md-title', 'Edited in test mode'); await pg.click('#md-save'); await idle();
+  await edit(); await pg.fill('#md-title', 'Edited in test mode'); await pg.click('#md-save'); await idle();
   ok(dt.Title === 'Edited in test mode' && mock.lists.Ech_TaskUpdates.items.some(x => x.TaskId === dt.Id && /SSgt Morgan.*testing as A1C Ashby/.test(x.AuthorName)), 'test mode: edit saves, History says who really did it');
   await pg.click(`[data-act=openModal][data-id="${dt.Id}"] >> nth=0`); await pg.click('#md-del');
   ok(T().some(t => t.Id === dt.Id), 'test mode: Remove needs a second click');
@@ -391,7 +396,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   await as(people.calloway.Email);
   ok(!/Zulu secret/.test(await search('Zulu')), 'purview: a team lead cannot see tasks in a team outside their area');
   await as(people.brandt.Email);
-  ok(/Zulu secret/.test(await search('Zulu')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7, 'purview: a lead sees their team; tabs come from having people under them, not the Role label');
+  ok(/Zulu secret/.test(await search('Zulu')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'purview: a lead sees their team; tabs come from having people under them, not the Role label');
   await as(people.morgan.Email);
   ok(/Zulu secret/.test(await search('Zulu')), 'purview: the lead above sees every team under them');
   await as(people.eberly.Email);
@@ -399,7 +404,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   // Break down from the queue, limited to my team
   const down = addTask(Object.assign({ Title: 'Came down from above', DueDate: day(6), Lane: 'Readiness', IsCUI: true }, own(people.brandt)));
   await as(people.brandt.Email);
-  await pg.click(`[data-act=breakdown][data-id="${down.Id}"] >> nth=0`);
+  await menus(); await pg.click(`[data-act=breakdown][data-id="${down.Id}"] >> nth=0`);
   const who = await pg.$$eval('.bd-row:first-child .bd-o option', x => x.map(o => o.textContent));
   ok(who.some(w => /Mateo Okafor/.test(w)) && !who.some(w => /Calloway|Fairbanks|Ashby/.test(w)), 'subtasks can only go to people on your team (and teams under you)');
   await pg.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/plain', '- Order parts\n- Install parts\n- Test it'); const i = document.querySelector('.bd-t'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
@@ -410,7 +415,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(subs.length === 3 && subs.every(t => t.Lane === 'Readiness' && t.IsCUI === true) && subs.some(t => t.Title === 'Install parts' && /Okafor/.test(t.OwnerName)), 'break down: creates all subtasks at once, keeping lane and CUI');
   // Delete a person (admin, test mode)
   const zed = M().find(m => m.Email === 'dev.quarles.ctr@us.af.mil');
-  await as(people.morgan.Email); await pg.click('[data-nav=admin]'); await pg.click('#ad-test'); await pg.click('[data-nav=org]');
+  await as(people.morgan.Email); await tab('admin'); await pg.click('#ad-test'); await tab('org');
   await pg.click(`[data-act=person][data-id="${zed.Id}"] >> nth=0`); await pg.click('#pm-leave'); await pg.click('#pm-del-go'); await pg.click('#pm-del-go'); await pg.waitForTimeout(900);
   ok(!M().some(m => m.Id === zed.Id) && mock.recycled.some(m => m.Email === 'dev.quarles.ctr@us.af.mil'), 'test mode: delete a person (to the recycle bin)');
   await pg.click('#ech-testbtn');
@@ -422,10 +427,10 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const g = mock.groups['Echelon Users'];
   ok(mock.lists.Ech_ProfileNotes.readSecurity === 2 && mock.lists.Ech_ProfileNotes.writeSecurity === 2, 'lists tool: profile notes are private to whoever wrote them');
   ok(g && mock.roles.some(r => r.scope === 'web' && r.principal === g.Id && r.role === 1073741822) && mock.roles.some(r => r.scope === 'Ech_Tasks' && r.role === 1073741823) && !mock.roles.some(r => r.scope === 'AppRegistry') && mock.lists.Ech_Tasks.unique && !mock.lists.AppRegistry.unique, 'lists tool: Echelon Users can read the site and edit only the Ech_ lists (not AppRegistry)');
-  await as(people.morgan.Email); await pg.click('[data-nav=org]'); await pg.click(`${boxOf(tcU.Id)} > .obox-h .oadd`);
+  await as(people.morgan.Email); await tab('org'); await pg.click(`${boxOf(tcU.Id)} > .obox-h .oadd`);
   await pg.fill('#gal-q', 'mcallister'); await pg.waitForTimeout(800); await pg.click('#gal-res [data-gal="0"]'); await idle();
   ok(g.users.includes('paige.mcallister@us.af.mil'), 'adding a person also gives them site access');
-  await pg.click('#md-close'); await pg.click('[data-nav=admin]'); await pg.click('#ac-sync'); await pg.waitForTimeout(1200);
+  await pg.click('#md-close'); await tab('admin'); await pg.click('#ac-sync'); await pg.waitForTimeout(1200);
   ok(g.users.includes('ashby@us.af.mil') && g.users.includes('calloway@us.af.mil'), 'one button gives everyone on the roster access');
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#bk-json')]);
   const bk = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
@@ -433,7 +438,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const [dc] = await Promise.all([pg.waitForEvent('download'), pg.click('#bk-csv')]);
   ok(/^\ufeff?Id,Title,Kind/.test(fs.readFileSync(await dc.path(), 'utf8')), 'backup: tasks download as CSV for Excel');
   const lucas = M().find(m => m.Email === 'paige.mcallister@us.af.mil');
-  await pg.click('[data-nav=org]'); await pg.click('[data-act=orgTab][data-tab=people]'); await pg.click(`[data-act=person][data-id="${lucas.Id}"] >> nth=0`); await pg.click('#pm-leave'); await pg.click('#pm-leave-go'); await pg.waitForTimeout(900);
+  await tab('org'); await pg.click('[data-act=orgTab][data-tab=people]'); await pg.click(`[data-act=person][data-id="${lucas.Id}"] >> nth=0`); await pg.click('#pm-leave'); await pg.click('#pm-leave-go'); await pg.waitForTimeout(900);
   ok(!g.users.includes('paige.mcallister@us.af.mil'), 'marking someone departed takes away their site access');
 
   // ----- Delegation -----
@@ -548,7 +553,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(!(await pg.$(`[data-act=prof][data-id="${tessaM.Id}"]`)), 'profiles are only for people in your area');
 
   // ----- Admin tab -----
-  await as(people.morgan.Email); await pg.click('[data-nav=admin]');
+  await as(people.morgan.Email); await tab('admin');
   ok(/Echelon-Lists/.test(await pg.getAttribute('#ad-lists', 'href')) && /Recycle bin/.test(await pg.textContent('main')), 'Admin tab: list checker link and SharePoint shortcuts');
   await as(people.calloway.Email);
   ok(!(await pg.$('[data-nav=admin]')), 'non-owners have no Admin tab');
@@ -577,7 +582,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   await pg.click('.statseg [data-nav=workload]');
   ok(await pg.getAttribute('.e-nav [data-nav=status]', 'aria-current') === 'page' && await pg.getAttribute('.statseg [data-nav=workload]', 'aria-selected') === 'true', 'Team status: switching sections keeps you in the tab');
   await as(tessaM.Email);
-  ok(/Quick tip 1 of 3/.test(await pg.textContent('.tour')), 'first-run tips show for a new person');
+  ok(/Tip 1 of 3/.test(await pg.textContent('.tour')), 'first-run tips show for a new person');
   await pg.click('#tour-next'); await pg.click('#tour-next');
   ok(/Calendar and log/.test(await pg.textContent('.tour')), 'tips: next tip');
   await pg.click('#tour-next'); await idle();
@@ -595,7 +600,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(qt.findIndex(t => /Order B/.test(t)) < qt.findIndex(t => /Order A/.test(t)) && JSON.parse(tessaM.Prefs).order.includes(`task:${oA.Id}`), 'my order: move a task down, saved');
   await as(tessaM.Email); qt = await qTitles();
   ok(qt.findIndex(t => /Order B/.test(t)) < qt.findIndex(t => /Order A/.test(t)), 'my order: stays after a refresh');
-  await pg.click(`[data-act=snooze][data-key="task:${oC.Id}"]`); await pg.click('[data-snz] >> nth=0'); await idle();
+  await menus(); await pg.click(`[data-act=snooze][data-key="task:${oC.Id}"]`); await pg.click('[data-snz] >> nth=0'); await idle();
   ok(!(await qTitles()).some(t => /Order C/.test(t)) && /Snoozed \(1\)/.test(await pg.textContent('main')), 'snooze: Later hides it until the day picked');
   await pg.click('summary >> text=Snoozed'); await pg.click(`[data-unsnooze="task:${oC.Id}"]`); await idle();
   ok((await qTitles()).some(t => /Order C/.test(t)), 'snooze: bring it back');
@@ -659,7 +664,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(/Tomorrow/.test(await pg.textContent('.myday')) && /Leave/.test(await pg.textContent('.myday')), 'queue: step to the next day');
   ok(/Leave/.test(await pg.textContent('main')), 'calendar: their queue reminds them leave is coming');
   await as(people.brandt.Email); await pg.click('[data-nav=schedule]');
-  await pg.click('main [data-act=evNew]'); await pg.selectOption('#ev-who', String(mateoM.Id)); await pg.selectOption('#ev-kind', 'Quarters'); await pg.check('#ev-all'); await pg.fill('#ev-from', lday(0)); await pg.fill('#ev-to', lday(0)); await pg.click('#ev-save'); await idle();
+  await pg.click('main [data-act=evNew]'); await pg.selectOption('#ev-who', String(mateoM.Id)); await pg.selectOption('#ev-kind', 'Quarters'); await pg.check('#ev-all'); const wd = [1, 0, 0, 0, 0, 0, 2][new Date().getDay()]; await pg.fill('#ev-from', lday(0)); await pg.fill('#ev-to', lday(wd)); await pg.click('#ev-save'); await idle();
   ok(AB().some(a => a.MemberId === mateoM.Id && a.Kind === 'Quarters' && a.AddedBy), 'calendar: a lead adds for their people');
   await pg.click('[data-calteam="1"]');
   const wk = await pg.textContent('.wk-team');
@@ -702,7 +707,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok(/not on the Echelon roster/.test(stranger) && /nobody@us\.af\.mil/.test(stranger) && !(await pg.$('[data-nav]')), 'someone not on the roster is stopped and shown their email');
   const roster = mock.lists.Ech_Members.items; mock.lists.Ech_Members.items = [];
   await as('first@us.af.mil');
-  ok(/NCOIC/.test(await pg.textContent('.e-who')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 9, 'empty roster: first person in gets NCOIC to set it up');
+  ok(/NCOIC/.test(await pg.textContent('.e-who')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7, 'empty roster: first person in gets NCOIC to set it up');
   mock.lists.Ech_Members.items = roster;
   // ----- v0.0.4: WAR, team lead seat, rank check, usage, report a problem -----
   await as(people.ashby.Email); await pg.click('[data-nav=log]');
@@ -718,7 +723,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   mock.lists.Ech_Assignments.items.push({ Id: mock.lists.Ech_Assignments.items.length + 100, Title: 'TL', PositionId: posTL, PositionName: 'Team lead, Team A', UnitId: units.ta.Id, MemberId: people.ashby.Id, MemberName: people.ashby.Title, AssignType: 'Primary', EndDate: '' });
   await as(people.ashby.Email);
   ok(/Team lead/.test(await pg.textContent('.e-who')) && await pg.isVisible('[data-nav=status]'), 'team lead seat: hands out work, labelled Team lead, not Supervisor');
-  await as(people.morgan.Email); await pg.click('[data-nav=admin]');
+  await as(people.morgan.Email); await tab('admin');
   ok(!/Usage/.test(await pg.textContent('main')) && !(await pg.$('#us-send')), 'Admin: usage and stats email are hidden for now');
   mock.gal.find(g => g.email === 'ashby@us.af.mil').display = 'ASHBY, HAL A SrA USAF ACC 99 XS/SCOO';
   await pg.click('#rk-go'); await pg.waitForSelector('[data-rkfix], .card:has-text("Everyone matches")', { timeout: 15000 });
@@ -734,7 +739,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   await as(people.morgan.Email);
   ok(await pg.isVisible('[data-nav=org]') && !(await pg.$('[data-nav=admin]')), 'NCOIC (not a site owner) gets the Work center tab, not Admin');
   ok(/NCOIC/.test(await pg.textContent('.e-who')) && !/App admin/.test(await pg.textContent('.e-who')), 'header: NCOIC and app admin are separate labels');
-  await pg.click('[data-nav=org]');
+  await tab('org');
   const orgTxt = await pg.textContent('main');
   ok(/Your area/.test(orgTxt) && /Team A/.test(orgTxt) && !/Flight HQ/.test(orgTxt) && !(await pg.$('[data-tab=import]')), 'NCOIC sees only their area, no import or table tools');
   await pg.click(`[data-act=addTo][data-id="${units.wc.Id}"]`); await pg.click('[data-act=addMode][data-mode=team]');
@@ -903,18 +908,20 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   await as(people.morgan.Email); const dc0 = mock.calls.length;
   await pg.click('[data-nav=queue]'); await pg.fill('#ech-qlog', 'Delta check'); await pg.click('#ech-qlog-btn'); await idle();
   const dcs = mock.calls.slice(dc0).filter(c => /^GET .*Ech_Tasks'\)\/items/.test(c));
+  await pg.click('[data-nav=log]');
   ok(dcs.length && dcs.every(c => /Modified/.test(decodeURIComponent(c))) && /Delta check/.test(await pg.textContent('main')), 'loading: after a save only changed tasks are read, and the new one shows');
   mock.lists.Ech_TaskUpdates.indexed = []; const realLen = mock.lists.Ech_TaskUpdates.items.length;
   for (let i = 0; i < 5001 - realLen; i++) mock.lists.Ech_TaskUpdates.items.push({ Id: 200000 + i, Title: 'Old note', TaskId: 99999, AuthorName: 'x', Note: '', CreatedAt: '2024-01-01T00:00:00Z' });
   await as(people.morgan.Email); await pg.fill('#ech-qlog', 'Throttle check'); await pg.click('#ech-qlog-btn'); await idle();
+  await pg.click('[data-nav=log]');
   ok(/Throttle check/.test(await pg.textContent('main')), 'loading: a big list without an index falls back to a full read');
-  await pg.click('[data-nav=admin]').catch(() => {});
+  await tab('admin').catch(() => {});
   if (await pg.$('#arch')) ok(/Ech_TaskUpdates/.test(await pg.textContent('#arch')) && /loads? in full/.test(await pg.textContent('#arch')), 'admin: Old records names the list that needs an index');
   mock.lists.Ech_TaskUpdates.items = mock.lists.Ech_TaskUpdates.items.filter(u => u.Id < 200000); mock.lists.Ech_TaskUpdates.indexed = ['Modified'];
   // Old records
   const oldAc = { Id: 777001, Title: 'old', Day: '2023-01-05', UnitId: units.ta.Id, MemberId: people.ashby.Id, MemberName: 'A1C Ashby', Status: 'Present' };
   mock.lists.Ech_Accountability.items.push(oldAc);
-  await as(people.morgan.Email); await pg.click('[data-nav=admin]');
+  await as(people.morgan.Email); await tab('admin');
   ok(await pg.isDisabled('#ar-go') && /Roll call records/.test(await pg.textContent('#arch')), 'admin: archive stays off until the download is saved');
   const [ardl] = await Promise.all([pg.waitForEvent('download'), pg.click('#ar-dl')]); await idle();
   ok(/echelon-archive-before/.test(ardl.suggestedFilename()) && !(await pg.isDisabled('#ar-go')), 'admin: download first, then Archive turns on');
@@ -971,6 +978,23 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ok(/Counts toward[\s\S]*Ship both parts/.test(await pg.textContent('.modal')), 'goals: a task shows what it counts toward');
     await pg.click('#md-close');
     T().splice(T().findIndex(t => t.Id === 990101), 3); mock.lists.Ech_DashBlocks.items.pop(); }
+
+  // ----- v0.0.19: easier to use -----
+  await as(people.ashby.Email); await pg.click('[data-nav=queue]');
+  ok(await pg.$eval('.qmain', e => e.firstElementChild && e.firstElementChild.classList.contains('next')), 'queue: Do this next is the first thing on the page');
+  ok(!(await pg.isVisible('.ql [data-act=snooze]')) && !!(await pg.$('.ql details.mnu [data-act=snooze]')), 'queue: Later and the rest sit behind More');
+  await pg.click('.ql details.mnu summary >> nth=0'); ok(await pg.isVisible('.ql details.mnu[open] .mnu-p'), 'queue: More opens its menu');
+  await pg.click('.qb-title'); ok(!(await pg.$('.ql details.mnu[open]')), 'queue: clicking elsewhere closes the menu');
+  await pg.click('.next [data-act=openModal]');
+  ok(await pg.isVisible('#md-edit') && !(await pg.isVisible('#md-save')), 'task details open as a read view');
+  await pg.click('#md-edit'); ok(await pg.isVisible('#md-save'), 'task details: Edit shows the form'); await pg.click('#md-close');
+  await as(people.eberly.Email); await tab('team'); const mtt = await pg.textContent('main');
+  ok(/Your team:/.test(mtt) && !/Quarters/.test(mtt), 'member Team tab: teammates and who is out, never why');
+  await as(people.morgan.Email);
+  ok(await pg.isVisible('.e-new') && !(await pg.$('.e-nav [data-nav=new]')) && await pg.isVisible('.e-me'), 'top bar: New is a button and your name, theme and refresh sit in one menu');
+  await pg.click('.e-new'); ok(await pg.$eval('#nt-owner', e => e.options[e.selectedIndex].text.includes('(me)')), 'new task: starts assigned to you, not whoever sorts first');
+  ok(!(await pg.isVisible('#nt-seat')), 'new task: seat is under More options');
+  await pg.click('[data-nav=setup]'); ok(await pg.$$eval('.statseg [data-nav]', x => x.map(b => b.dataset.nav).join()) === 'org,admin', 'Setup holds Work center and Admin');
 
   // ----- Sticky top bar -----
   await pg.evaluate(() => window.scrollTo(0, 1500)); await pg.waitForTimeout(150);

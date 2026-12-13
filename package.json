@@ -2,12 +2,13 @@
   "name": "echelon",
   "private": true,
   "scripts": {
-    "test": "node test/run.js",
-    "demo": "node demo/server.js",
+    "build": "node scripts/build-app.js",
+    "test": "node scripts/build-app.js && node test/run.js",
+    "demo": "node scripts/build-app.js && node demo/server.js",
     "build:site": "node scripts/build-site.js"
   },
   "devDependencies": {
     "playwright": "^1.66.0"
   },
-  "version": "0.0.18"
+  "version": "0.0.19"
 }

@@ -1,0 +1,202 @@
+  /* ===================== Personal settings saved right away ===================== */
+  const savePrefsNow = async (patch) => {
+    prefs = Object.assign({}, prefs, patch); const txt = JSON.stringify(prefs);
+    const me = S.realMe && S.realMe.Id && S.allMembers.find(m => num(m.Id) === num(S.realMe.Id));
+    if (me && hasCol(S.allMembers, 'Prefs')) { await spUpdate(L.members, me.Id, { Prefs: txt }); me.Prefs = txt; }
+    else { try { localStorage.setItem('ech-prefs', txt); } catch (e) {} }
+  };
+  const myPrefs = () => testPerson() ? {} : prefs;
+
+  /* ===================== My own order and snooze ===================== */
+  const qKey = (it) => `${it._type}:${it.id}`;
+  // Snoozed tasks come back on the date you picked, or the day before they are due, whichever is first.
+  const snoozedTill = (it) => {
+    const d = (myPrefs().snooze || {})[qKey(it)]; if (!d || d <= todayStr()) return '';
+    const dl = daysLeft(it.DueDate); return dl !== null && dl <= 1 ? '' : d;
+  };
+  // Your own order, under your leads' priorities. New urgent or due-soon work still goes to the top.
+  const ordIdx = (it) => {
+    const o = myPrefs().order || []; if (!o.length) return 0;
+    const i = o.indexOf(qKey(it)); if (i >= 0) return i;
+    const dl = daysLeft(it.DueDate); return it.Priority === 'Urgent' || (dl !== null && dl <= 1) ? -1 : 9999;
+  };
+  const nextMonday = () => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return localISO(d); };
+  const renderFocusModal = () => {
+    const tg = focusTargets(), uid = S.modal.uid !== undefined ? num(S.modal.uid) : (tg[0] || {}).uid || 0;
+    const st = S.settings || {}, cur = uid ? (unitCfg(uid).focus || {}) : { lane: st.FocusLane, note: st.FocusNote, until: st.FocusUntil };
+    const live = liveFocus(cur), seeN = uid ? S.members.filter(m => queueUnits(m.UnitId).includes(uid)).length : S.members.length;
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Focus">
+      <div class="ch"><h3>Focus</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted">A focus tells people what to put first for a while, like a CBT push before a holiday block. While it is on, tasks in that lane move up in their queues, new tasks start in that lane, and it shows at the top of their queue and on Overview.</div>
+      <div class="f"><label for="fc-for">Set it for</label><select id="fc-for" class="sel">${tg.map(x => `<option value="${x.uid}" ${x.uid === uid ? 'selected' : ''}>${esc(x.name)}${x.uid && liveFocus(unitCfg(x.uid).focus) ? ' (has one)' : ''}${!x.uid && liveFocus({ lane: st.FocusLane, until: st.FocusUntil }) ? ' (has one)' : ''}</option>`).join('')}</select>
+        <span class="muted" style="font-size:12px">${seeN} ${seeN === 1 ? 'person sees' : 'people see'} this one${uid ? ': this team and every team under it' : ': everyone'}.${live ? '' : ' None set right now.'}</span></div>
+      <div class="fg"><div class="f"><label for="fc-lane">Lane</label><select id="fc-lane" class="sel">${LANES.map(l => `<option ${(live ? cur.lane : 'Training') === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="f"><label for="fc-until">Until</label><input id="fc-until" type="date" class="inp" value="${esc(String((live && cur.until) || addDays(14)).slice(0, 10))}" min="${todayStr()}" /></div></div>
+      <div class="f"><label for="fc-note">What and why (one line)</label><input id="fc-note" class="inp" maxlength="160" value="${esc((live && cur.note) || '')}" placeholder="CBT push before the holiday block" /></div>
+      <div class="row"><button type="button" id="fc-save" class="btn pri">${live ? 'Save focus' : 'Set focus'}</button>${live ? '<button type="button" id="fc-clear" class="btn">End it now</button>' : ''}</div>
+    </div></div>`;
+  };
+  const renderSnooze = () => `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Snooze">
+      <div class="ch"><h3>Later: ${esc(S.modal.title || '')}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted">It leaves your queue until then. It comes back the day before it is due, no matter what. Your leads still see it as yours.</div>
+      <div class="row"><button type="button" class="btn" data-snz="${addDays(1)}">Tomorrow</button><button type="button" class="btn" data-snz="${nextMonday()}">Monday</button><button type="button" class="btn" data-snz="${addDays(7)}">In a week</button></div>
+      <div class="row"><input type="date" id="sz-date" class="inp" min="${addDays(1)}" aria-label="Pick a date" /><button type="button" class="btn pri" id="sz-go">Snooze until this date</button></div>
+    </div></div>`;
+  const snoozedCard = (list) => !list.length ? '' : `<details class="card"><summary><b>Snoozed (${list.length})</b></summary>${list.map(it => `<div class="ch"><span>${esc(it.Title)} <span class="muted">back ${esc(fmtDay(snoozedTill(it)))}</span></span><button type="button" class="btn sm" data-unsnooze="${esc(qKey(it))}">Bring back</button></div>`).join('')}</details>`;
+
+  /* ===================== Kudos ===================== */
+  const KUDOS = 'Kudos';
+  const kudosOn = (tid) => updsOf(tid).filter(u => u.Title === KUDOS);
+  const sentKudos = (t) => kudosOn(t.Id).some(u => String(u.AuthorName || '').indexOf(S.me.Title) === 0);
+  const kudosBtn = (t) => sentKudos(t) ? '<span class="chip t-grn">Kudos sent</span>' : `<button type="button" class="btn sm" data-act="kudos" data-id="${t.Id}">Kudos</button>`;
+  const kudosToMe = () => S.updates.filter(u => u.Title === KUDOS && num((taskById(u.TaskId) || {}).OwnerMemberId) === num(S.me.Id));
+  const taskTitle = (id) => (taskById(id) || {}).Title || '';
+  const kudosCard = () => {
+    if (testPerson()) return '';
+    const seen = num(myPrefs().kudosSeen), list = kudosToMe().filter(u => num(u.Id) > seen && daysLeft(localDay(u.CreatedAt || '')) >= -14);
+    if (!list.length) return '';
+    return `<div class="card kudos"><div class="ch"><h3>Kudos</h3><button type="button" class="btn sm" id="kd-seen" data-max="${Math.max(...list.map(u => num(u.Id)))}">Got it</button></div>
+      ${list.map(u => `<div><b>${esc(u.AuthorName)}</b>: ${esc(u.Note)} <span class="muted">on ${esc(taskTitle(u.TaskId))}</span></div>`).join('')}</div>`;
+  };
+  const renderKudos = () => {
+    const t = taskById(S.modal.id); if (!t) return '';
+    const picks = ['Nice work on this.', 'Above and beyond. Thank you.', 'Thanks for the quick turn.', 'Great attention to detail.'];
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Kudos">
+      <div class="ch"><h3>Kudos to ${esc(t.OwnerName)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted">For "${esc(t.Title)}". It shows on their queue and in their log.</div>
+      <div class="row">${picks.map(p => `<button type="button" class="btn sm" data-kq="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+      <textarea id="kd-text" maxlength="400" placeholder="Say what they did well"></textarea>
+      <div><button type="button" class="btn pri" id="kd-go" data-id="${t.Id}">Send kudos</button></div>
+    </div></div>`;
+  };
+
+
+  /* ===================== Work you led (stays with you if people change teams) ===================== */
+  const inLogRange = (t) => { const d = localDay(t.CompletedAt || t.DueDate || ''); return (!S.logFrom || d >= S.logFrom) && (!S.logTo || d <= S.logTo); };
+  const ledLog = (m) => { m = m || S.me; return S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inLogRange(t)).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
+  const ledLine = (t) => `Led ${t.OwnerName} to complete ${t.Title}`;
+
+  /* ===================== Team settings (Ech_Units.Settings) ===================== */
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const unitCfg = (uid) => { const u = S.units.find(x => num(x.Id) === num(uid)); try { return JSON.parse((u && u.Settings) || '{}') || {}; } catch (e) { return {}; } };
+  const parentOf = (uid) => { const u = S.units.find(x => num(x.Id) === num(uid)); return u && num(u.ParentUnitId) !== num(u.Id) ? num(u.ParentUnitId) : 0; };
+  // A setting comes from the nearest team up the chain that set it.
+  const cfgUp = (uid, key) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const c = unitCfg(id); if (c[key] !== undefined && c[key] !== null && c[key] !== '') return c[key]; id = parentOf(id); } return undefined; };
+  const recapDayFor = (m) => { const v = cfgUp(m && m.UnitId, 'recapDay'); return v === undefined ? 5 : Number(v); };
+  const renderTset = () => {
+    const uid = num(S.modal.id), c = unitCfg(uid), a = c.acct || {}, col = hasCol(S.units, 'Settings');
+    const inherit = cfgUp(parentOf(uid), 'recapDay'), inhName = inherit === undefined ? 'Friday' : Number(inherit) < 0 ? 'Off' : DAYS[Number(inherit)];
+    const rv = c.recapDay === undefined || c.recapDay === null || c.recapDay === '' ? '' : String(c.recapDay);
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Team settings">
+      <div class="ch"><h3>Team settings: ${esc(unitTitle(uid))}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      ${col ? '' : '<div class="focus" style="font-size:13px">The Settings column is missing from Ech_Units. A site owner can add it from Admin, then the list checker.</div>'}
+      <h4>Weekly wins recap</h4>
+      <div class="muted">On this day everyone on this team (and teams under it) sees a short recap of their week on their queue, with a nudge to add impacts to what they finished.</div>
+      <div class="f"><label for="ts-recap">Recap day</label><select id="ts-recap" class="sel"><option value="" ${rv === '' ? 'selected' : ''}>Same as the team above (${esc(inhName)})</option>${DAYS.map((d, i) => `<option value="${i}" ${rv === String(i) ? 'selected' : ''}>${d}</option>`).join('')}<option value="-1" ${rv === '-1' ? 'selected' : ''}>Off</option></select></div>
+      <h4>Accountability</h4>
+      <label class="row" style="font-size:13px"><input type="checkbox" id="ts-acct" ${a.on ? 'checked' : ''} /> Take accountability at this level. It covers this team and every team under it. The lead of this team, or anyone above, can take it.</label>
+      <div class="row"><label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="time" ${a.mode !== 'day' ? 'checked' : ''} /> At a set time</label><input type="time" id="ts-time" class="inp" value="${esc(a.time || '07:30')}" aria-label="Accountability time" style="width:120px" />
+        <label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="day" ${a.mode === 'day' ? 'checked' : ''} /> For the whole day</label></div>
+      <div class="f"><label for="ts-late">When someone is late, send a follow-up task to</label><select id="ts-late" class="sel">${[['sup', 'Their supervisor'], ['person', 'The person who was late'], ['both', 'Both'], ['none', 'Nobody (just record it)']].map(([v, l]) => `<option value="${v}" ${(a.lateTo || 'sup') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <h4>Alert me if someone is not accounted for</h4>
+      ${(() => { const up = parentOf(uid) ? notifyAt(parentOf(uid)) : ''; return `<div class="muted">If anyone on this team or the teams under it still has no roll call entry (or is marked Not here) at this time, the lead of this team sees an alert on their queue. Each level can pick its own time, but it can't be later than the level above${up ? ` (${esc(unitTitle(parentOf(uid)))}: ${esc(time12(up))})` : ''}, so the people closest to the Airman hear first.</div>
+      <div class="row"><input type="time" id="ts-notify" class="inp" value="${esc(c.notifyAt || '')}" ${up ? `max="${esc(up)}"` : ''} style="width:140px" aria-label="Alert time" /><span class="muted">${c.notifyAt ? '' : `Blank: ${up ? `same as the level above (${esc(time12(up))})` : 'no alert'}`}</span></div>`; })()}
+      <div><button type="button" class="btn pri" id="ts-save" data-id="${uid}" ${col ? '' : 'disabled'}>Save settings</button></div>
+    </div></div>`;
+  };
+
+  /* ===================== Weekly wins recap ===================== */
+  const weekOf = (m) => {
+    const from = addDays(-6), inWk = (t) => localDay(t.CompletedAt || '') >= from;
+    const all = S.tasks.filter(t => num(t.OwnerMemberId) === num(m.Id) && (t.Status === 'Done' || t.Kind === 'Personal') && !notWork(t) && inWk(t));
+    const done = all.filter(t => !isSelfReq(t)), training = all.filter(isSelfReq);
+    const led = S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inWk(t));
+    const kudos = S.updates.filter(u => u.Title === KUDOS && localDay(u.CreatedAt || '') >= from && num((taskById(u.TaskId) || {}).OwnerMemberId) === num(m.Id));
+    // Group what I did by category, and what I led by the task it came from ("Led 3 people to finish Q1 inventory").
+    const byCat = {}; done.forEach(t => { const c = t.LogCategory || t.Lane || 'Other'; (byCat[c] = byCat[c] || []).push(t); });
+    const groups = {}; led.forEach(t => { const k = num(t.ParentTaskId) ? 'p' + num(t.ParentTaskId) : 't' + t.Id; (groups[k] = groups[k] || { title: num(t.ParentTaskId) ? taskTitle(t.ParentTaskId) : t.Title, ppl: [], tasks: [] }); groups[k].tasks.push(t); if (!groups[k].ppl.includes(t.OwnerName)) groups[k].ppl.push(t.OwnerName); });
+    const war = all.filter(onWar);
+    return { from, done, training, led, ledGroups: Object.values(groups), byCat, kudos, war };
+  };
+  const names = (ppl) => ppl.length <= 2 ? ppl.join(' and ') : `${ppl.slice(0, 2).join(', ')} and ${ppl.length - 2} more`;
+  const ledGroupLine = (g) => g.ppl.length > 1 ? `Led ${g.ppl.length} people (${names(g.ppl)}) to complete ${g.title}` : `Led ${g.ppl[0]} to complete ${g.tasks.length > 1 ? g.title : g.tasks[0].Title}`;
+  const recapText = (w) => [`Week of ${fmtDay(w.from)} to ${fmtDay(todayStr())}`,
+    ...Object.keys(w.byCat).sort().flatMap(c => [``, `${c}:`, ...w.byCat[c].map(t => `- ${t.Title}${t.Customer ? ` for ${t.Customer}` : ''}${t.Details ? ': ' + t.Details : ''}`)]),
+    ...(w.ledGroups.length ? ['', 'Leadership:', ...w.ledGroups.map(g => `- ${ledGroupLine(g)}`)] : []),
+    ...(w.kudos.length ? ['', 'Recognition:', ...w.kudos.map(u => `- Recognized by ${u.AuthorName}: "${u.Note}" (${taskTitle(u.TaskId)})`)] : []),
+    ...(w.training.length ? ['', `Training completed: ${w.training.map(t => t.Title).join('; ')}`] : [])].join('\n');
+  const recapCard = (force) => {
+    if (testPerson() && !force) return '';
+    const d = recapDayFor(S.me);
+    if (!force && (d < 0 || new Date().getDay() !== d || myPrefs().recapSeen === todayStr())) return '';
+    const w = weekOf(S.me), cats = Object.keys(w.byCat).sort();
+    return `<div class="card recap"><div class="ch"><div><h3>Your week</h3><span class="muted">Since ${esc(fmtDay(w.from))}</span></div>
+        <div class="row">${force ? '' : '<button type="button" class="btn sm" id="rc-hide">Hide until next week</button>'}</div></div>
+      ${(() => { const need = w.done.filter(t => !t.Details); return need.length ? `<div class="focus" style="font-size:13px"><span>${need.length} of ${w.done.length} things you finished have no impact yet. A line on what changed because of it is what makes it count on the WAR and in your record.</span><button type="button" class="btn sm pri" data-act="war" data-id="${need[0].Id}">Add impact</button></div>` : ''; })()}
+      <div class="row"><span class="chip">${w.done.length} done</span>${w.ledGroups.length ? `<span class="chip">${w.ledGroups.length} led</span>` : ''}${w.war.length ? `<span class="chip">${w.war.length} on the WAR</span>` : ''}${w.kudos.length ? `<span class="chip t-grn">${w.kudos.length} kudos</span>` : ''}${w.training.length ? `<span class="chip">${w.training.length} training</span>` : ''}</div>
+      ${cats.map(c => `<div class="rc-sec"><div class="rc-h">${esc(c)}</div>${w.byCat[c].slice(0, 5).map(t => `<div class="rc-i"><b>${esc(t.Title)}</b>${t.Details ? `<span class="muted"> ${esc(t.Details)}</span>` : `<button type="button" class="lnk rc-add" data-act="war" data-id="${t.Id}">add impact</button>`}</div>`).join('')}${w.byCat[c].length > 5 ? `<div class="muted">and ${w.byCat[c].length - 5} more</div>` : ''}</div>`).join('')}
+      ${w.ledGroups.length ? `<div class="rc-sec"><div class="rc-h">Leadership</div>${w.ledGroups.slice(0, 4).map(g => `<div class="rc-i">${esc(ledGroupLine(g))}</div>`).join('')}</div>` : ''}
+      ${w.kudos.length ? `<div class="rc-sec"><div class="rc-h">Recognition</div>${w.kudos.slice(0, 3).map(u => `<div class="rc-i">${esc(u.AuthorName)}: "${esc(u.Note)}"</div>`).join('')}</div>` : ''}
+      ${w.training.length ? `<div class="muted" style="font-size:13px">Training done: ${esc(w.training.map(t => t.Title).join(', '))}. Kept apart from accomplishments.</div>` : ''}
+      ${!w.done.length && !w.ledGroups.length ? '<div class="muted">Nothing finished this week yet.</div>' : ''}</div>`;
+  };
+
+  /* ===================== First-run tips ===================== */
+  const TIPS_M = [['Your queue', 'The top card is the one thing to do next. Your leads\' priorities come first. Use the arrows to put the rest in your own order, or Later to snooze something.'],
+    ['From your team', 'The cards on the right come from your leads: news, goals, countdowns. Your own calendar for the day is there too.'],
+    ['Calendar and log', 'Put leave and appointments on the Calendar so your supervisor can plan around them. Finished work lands in My log, ready for awards and evaluations. Customize makes this page yours.']];
+  const TIPS_L = [['The Team tab', 'Everything about your people is under Team. Overview shows what needs you. Tasks shows who is doing what, what you handed out, and Priorities. Board holds the widgets your team sees.'],
+    ['Workload and reports', 'Workload, the weekly report, the status board and coverage are along the top of the Team tab too. Click any number on Overview to see what is behind it.'],
+    ['Accountability', 'Turn it on in a team\'s settings, take it each day, and see trends and who is out over the next two weeks.']];
+  const tourKey = () => 'ech-tour-' + String((S.realMe || S.me || {}).Email || '').toLowerCase();
+  const tourSteps = () => isLead() ? [TIPS_M[0], ...TIPS_L] : TIPS_M;
+  const tourDone = () => { if (testPerson() || S.tourOff || myPrefs().tour) return true; try { return !!localStorage.getItem(tourKey()); } catch (e) { return false; } };
+  const tourCard = () => {
+    if (tourDone()) return '';
+    const st = tourSteps(), i = Math.min(S.tourStep || 0, st.length - 1);
+    return `<div class="tour slim"><div><b>Tip ${i + 1} of ${st.length}: ${st[i][0]}.</b> ${st[i][1]}</div><div class="row"><button type="button" class="btn sm pri" id="tour-next">${i < st.length - 1 ? 'Next tip' : 'Got it'}</button><button type="button" class="btn sm" id="tour-skip">Skip tips</button></div></div>`;
+  };
+
+  /* ===================== Team status (one tab for the lead views) ===================== */
+  /* ===================== Weekly accomplishments (WAR) =====================
+     Any finished task or log entry can go on the WAR: customer, what they did (title), impact (Details), importance.
+     Leads pick a week and their area, then copy it for OneNote or download it for Excel. */
+  const WAR_LVL = ['Low', 'Medium', 'High', 'Critical'];
+  const onWar = (t) => yes(t.OnWar);
+  const warDay = (t) => localDay(t.CompletedAt || t.DueDate || t.Created || '');
+  const warList = (from, to, ids) => S.tasks.filter(t => onWar(t) && t.Status === 'Done' && ids.has(num(t.OwnerMemberId)) && warDay(t) >= from && warDay(t) <= to)
+    .sort((a, b) => WAR_LVL.indexOf(b.Importance) - WAR_LVL.indexOf(a.Importance) || String(a.OwnerName).localeCompare(String(b.OwnerName)));
+  const warRange = () => { const mon = S.warWeek || mondayOf(todayStr()); return [mon, shiftDay(mon, 6)]; };
+  const warPeople = () => { const ids = new Set([num(S.me.Id)]); (isLead() ? everyoneBelow() : []).forEach(m => ids.add(num(m.Id))); return ids; };
+  const warLvlChip = (l) => l ? `<span class="chip lvl-${esc(l)}">${esc(l)}</span>` : '';
+  const renderWar = () => {
+    const [from, to] = warRange(), team = S.warScope ? new Set(S.members.filter(m => num(m.UnitId) === num(S.warScope)).map(m => num(m.Id))) : warPeople();
+    const list = warList(from, to, team), teams = isLead() ? [...new Set([...team.size && !S.warScope ? team : warPeople()].map(id => num((S.members.find(m => num(m.Id) === id) || {}).UnitId)))].map(id => S.units.find(u => num(u.Id) === id)).filter(Boolean) : [];
+    const wp = warPeople(), missing = S.tasks.filter(t => t.Status === 'Done' && !onWar(t) && wp.has(num(t.OwnerMemberId)) && warDay(t) >= from && warDay(t) <= to).length;
+    return `<div class="calbar"><div class="row"><button type="button" class="btn" data-war="0">This week</button><button type="button" class="btn icon" data-war="-1" aria-label="Week before">‹</button><button type="button" class="btn icon" data-war="1" aria-label="Week after">›</button>
+        <h2 class="cal-lbl">Week of ${esc(parseDay(from).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))} to ${esc(parseDay(to).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }))}</h2></div>
+        <div class="row">${teams.length > 1 ? `<select id="war-scope" class="sel" style="width:auto" aria-label="Which team"><option value="">Everyone in my area</option>${teams.map(u => `<option value="${u.Id}" ${num(S.warScope) === num(u.Id) ? 'selected' : ''}>${esc(u.Title)}</option>`).join('')}</select>` : ''}
+        <button type="button" class="btn" id="war-csv" ${list.length ? '' : 'disabled'}>Excel (CSV)</button><button type="button" class="btn pri" id="war-copy" ${list.length ? '' : 'disabled'}>Copy for OneNote</button></div></div>
+      <div class="card"><div class="ch"><h3>Weekly accomplishments (${list.length})</h3><span class="muted">People add these from My log, or when they finish a task. Highest importance first.</span></div>
+        ${list.length ? `<div class="tscroll"><table class="wtab"><thead><tr><th>Who</th><th>Customer</th><th>What they did</th><th>Impact</th><th>Importance</th><th></th></tr></thead><tbody>
+        ${list.map(t => `<tr><td>${esc(t.OwnerName)}</td><td>${esc(t.Customer || '')}</td><td>${esc(t.Title)}</td><td>${esc(t.Details || '')}</td><td>${warLvlChip(t.Importance)}</td><td><button type="button" class="btn sm" data-act="war" data-id="${t.Id}">Edit</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nothing on the WAR for this week yet.</div>'}
+        ${missing ? `<div class="muted" style="font-size:13px">${missing} other finished item${missing === 1 ? '' : 's'} this week ${missing === 1 ? 'is' : 'are'} not on the WAR. People can add them from My log.</div>` : ''}</div>`;
+  };
+  const warHtml = (list) => `<table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Who</th><th>Customer</th><th>What they did</th><th>Impact</th><th>Importance</th></tr>${list.map(t => `<tr><td>${esc(t.OwnerName)}</td><td>${esc(t.Customer || '')}</td><td>${esc(t.Title)}</td><td>${esc(t.Details || '')}</td><td>${esc(t.Importance || '')}</td></tr>`).join('')}</table>`;
+  const warText = (list) => list.map(t => `${t.OwnerName} | ${t.Customer || ''} | ${t.Title} | ${t.Details || ''} | ${t.Importance || ''}`).join('\n');
+  const renderWarModal = () => {
+    const t = taskById(S.modal.id); if (!t) return '';
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Weekly report entry">
+      <div class="ch"><h3>Weekly report (WAR)</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="f"><label for="wr-t">What was done</label><input id="wr-t" class="inp" maxlength="250" value="${esc(t.Title)}" /></div>
+      <div class="fg"><div class="f"><label for="wr-c">Customer</label><input id="wr-c" class="inp" maxlength="200" value="${esc(t.Customer || '')}" placeholder="Who it was for" /></div>
+        <div class="f"><label for="wr-l">Importance</label><select id="wr-l" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option ${t.Importance === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div class="f"><label for="wr-i">Impact</label><textarea id="wr-i" placeholder="What changed because of it. Numbers help.">${esc(t.Details || '')}</textarea></div>
+      <label class="row" style="font-size:13px"><input type="checkbox" id="wr-on" ${onWar(t) || !t.Customer ? 'checked' : ''} /> Put this on the weekly report</label>
+      <div class="row"><button type="button" class="btn pri" id="wr-save" data-id="${t.Id}">Save</button></div></div></div>`;
+  };
+
+  // The Team tab: one place for leads, with these pages along the top. Members just get the People page.
+  const statusSubs = () => isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Board'], ['workload', 'Workload'], ['war', 'Weekly report'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower']] : [];
+  const statusSeg = (g) => `<div class="seg statseg">${(tabGroups()[g || 'status'] || []).map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`;
+

@@ -1,0 +1,240 @@
+  /* ===== Queue & Scoring ===== */
+  /* ===== Focus: what to put first for a while =====
+     The whole work center can have one (Ech_Settings FocusLane/FocusNote/FocusUntil, set by the NCOIC or an admin),
+     and so can any team (Ech_Units.Settings.focus, set by that team's leads or anyone above them).
+     You see the work center focus and the focus of your team and every team above it.
+     Tasks in a focus lane get a bump in your queue, and new tasks start in the nearest focus lane. */
+  const liveFocus = (f) => !!(f && f.lane && (!f.until || String(f.until).slice(0, 10) >= todayStr()));
+  const focusList = (uid) => {
+    const out = [], st = S.settings || {};
+    if (liveFocus({ lane: st.FocusLane, until: st.FocusUntil })) out.push({ uid: 0, who: 'Work center', lane: st.FocusLane, note: st.FocusNote || '', until: st.FocusUntil || '', by: '' });
+    queueUnits(uid || S.me.UnitId).slice().reverse().forEach(id => { const f = unitCfg(id).focus; if (liveFocus(f)) out.push({ uid: id, who: unitTitle(id), lane: f.lane, note: f.note || '', until: f.until || '', by: f.by || '' }); });
+    return out;
+  };
+  const focusLanes = () => { if (!S._fl || S._fl.k !== S.units || S._fl.s !== S.settings || S._fl.u !== S.me.UnitId) S._fl = { k: S.units, s: S.settings, u: S.me.UnitId, v: new Set(focusList().map(f => f.lane)) }; return S._fl.v; };
+  const focusOn = () => { const l = focusList(); return l.length ? l[l.length - 1].lane : ''; };
+  // Who can set a focus, and for what: the work center (NCOIC or admin) and any team you lead or that sits under you.
+  const focusTargets = () => [...(isNCOIC() || isAdmin() ? [{ uid: 0, name: 'Whole work center' }] : []),
+    ...(hasCol(S.units, 'Settings') ? S.units.filter(u => canEditDash(u.Id)).sort((a, b) => queueUnits(a.Id).length - queueUnits(b.Id).length || String(a.Title).localeCompare(String(b.Title))).map(u => ({ uid: num(u.Id), name: u.Title })) : [])];
+  const focusHtml = (uid, slim) => {
+    const fs = focusList(uid), can = focusTargets().length;
+    if (!fs.length) return '';
+    const lanes = [...new Set(fs.map(f => f.lane))];
+    // On the queue it is one line that opens up; on Overview it shows in full.
+    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}. ${lanes.length > 1 ? 'These lanes move' : 'This lane moves'} up in your queue.</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
+    return `<div class="focus fcs">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)} focus: ${esc(f.lane)}</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}
+      <div class="fcfoot"><span>${esc(lanes.join(' and '))} tasks move up in queues while this is on.</span>${can ? '<button type="button" class="btn sm" data-act="focusEd">Change focus</button>' : ''}</div></div>`;
+  };
+  const scoreItem = (it) => {
+    let s = 0, d = daysLeft(it.DueDate);
+    if (d !== null && d < 0) s += 1000; else if (d === 0) s += 400;
+    s += ({ Urgent: 300, High: 200, Normal: 100, Low: 25 })[it.Priority] || 100;
+    if (it.Lane && focusLanes().has(it.Lane)) s += 150;
+    if (it.IsCCPriority) s += 120;
+    if (d !== null) s += 60 - Math.max(0, Math.min(60, d));
+    return s;
+  };
+
+  const myItems = () => {
+    const myId = num(S.me.Id), seats = mySeatIds();
+    const tasks = S.tasks.filter(t => {
+      if (!isOpen(t.Status) || t.Kind === 'Personal' || num(t.GroupId)) return false; // group tasks live in the groups panel beside the queue
+      const bySeat = num(t.AssignedSeatId) && seats.has(num(t.AssignedSeatId));
+      const byMe = S.hat === 'all' && num(t.OwnerMemberId) === myId && !num(t.AssignedSeatId);
+      return bySeat || byMe;
+    }).map(t => ({
+      _type: 'task', id: t.Id, Title: t.Title, Kind: t.Kind, Lane: t.Lane, Priority: t.Priority,
+      Status: t.Status, DueDate: t.DueDate, IsCCPriority: t.IsCCPriority, IsCUI: t.IsCUI,
+      Details: t.Details, AnswerOptions: t.AnswerOptions, AssignedSeatId: t.AssignedSeatId, Effort: t.Effort, PriorityRank: t.PriorityRank, RankedBy: t.RankedBy
+    }));
+    const marks = (S.hat === 'all' ? S.marks.filter(m => num(m.MemberId) === myId && m.Status !== 'Done' && m.Status !== 'N/A') : [])
+      .map(m => ({ _type: 'mark', id: m.Id, Title: m.ItemName, Sub: m.ChecklistTitle, Kind: 'Checklist', Lane: m.Lane, Priority: 'Normal', Status: m.Status, DueDate: m.DueDate, Details: m.Note || '' }));
+    const all = [...tasks, ...marks];
+    const live = all.filter(x => x.Status !== 'Blocked');
+    return {
+      q: live.filter(x => !snoozedTill(x)).sort((a, b) => (num(a.PriorityRank) || 9999) - (num(b.PriorityRank) || 9999) || ordIdx(a) - ordIdx(b) || scoreItem(b) - scoreItem(a)),
+      snoozed: live.filter(x => snoozedTill(x)),
+      blocked: all.filter(x => x.Status === 'Blocked')
+    };
+  };
+
+  const chipFor = (it) => {
+    const out = [], d = daysLeft(it.DueDate);
+    if (num(it.PriorityRank)) out.push(rankChip(it));
+    if (it.IsCUI) out.push(`<span class="chip t-cui">CUI</span>`);
+    { const st = it.Id || it.id ? stepsOf(it.Id || it.id) : []; if (st.length) out.push(`<span class="chip">${st.filter(x => x.done).length}/${st.length} steps</span>`); }
+    if (num(it.GroupId)) out.push(`<span class="chip t-purple">${esc(grpName(it.GroupId))}</span>`);
+    if (d !== null && d < 0) out.push(`<span class="chip t-red">Overdue (${esc(fmtDay(it.DueDate))})</span>`);
+    else if (d === 0) out.push(`<span class="chip t-amb">Due today</span>`);
+    else if (d === 1) out.push(`<span class="chip">Due tomorrow</span>`);
+    else if (d !== null) out.push(`<span class="chip">Due ${esc(fmtDay(it.DueDate))}</span>`);
+    if (it.Priority === 'Urgent') out.push(`<span class="chip t-red">Urgent</span>`);
+    else if (it.Priority === 'High') out.push(`<span class="chip t-amb">High</span>`);
+    if (it.Lane) out.push(`<span class="chip t-blue">${esc(it.Lane)}</span>`);
+    if (it.IsCCPriority) out.push(`<span class="chip t-amb">CC/NCOIC</span>`);
+    if (num(it.AssignedSeatId)) out.push(`<span class="chip">Seat: ${esc(seatTitle(it.AssignedSeatId))}</span>`);
+    if (num(it.Effort)) out.push(`<span class="chip">${num(it.Effort)} pts</span>`);
+    if (it.Kind === 'RFI') out.push(`<span class="chip t-blue">Question</span>`);
+    if (it.Status === 'Blocked') { const bn = blockNote(taskById(it.Id || it.id)); out.push(`<span class="chip t-red" title="${esc(bn || 'No reason given')}">Blocked${bn ? '' : ' (no reason)'}</span>`); }
+    // Calm view keeps only what changes what you do: priority, CUI, due, urgent, blocked.
+    if (P().calm) return out.filter(h => /t-pri|t-cui|t-red|Due |Due today|Due tomorrow|>High</.test(h)).join(' ');
+    return out.join(' ');
+  };
+
+  // Only people with someone under them (supervisors, team leads) can break a task into more tasks or change its points.
+  // Everyone else can keep a personal checklist on their own tasks.
+  const hasCrew = () => testOn() || isAdmin() || nextTier().length > 0;
+  const canBreak = (t) => !!t && t.Kind !== 'RFI' && t.Kind !== 'Personal' && isOpen(t.Status) && hasCrew() && (num(t.OwnerMemberId) === num(S.me.Id) || mySeatIds().has(num(t.AssignedSeatId)) || (isLead() && inScope(t.TeamName)) || testOn());
+  // Personal checklist on a task: steps for yourself, not new tasks. Saved as a task update so no new columns are needed.
+  // Why a task is blocked: the note from the update that blocked it.
+  const blockNote = (t) => { if (!t || t.Status !== 'Blocked') return ''; const u = updsOf(num(t.Id)).filter(x => /Blocked/.test(x.Title || '') && x.Note).sort((a, b) => num(b.Id) - num(a.Id))[0];
+    if (!u) return ''; const m = String(u.Note).match(/Note: ([\s\S]*)$/); return (m ? m[1] : u.Note).trim(); };
+  const CHECK = 'Checklist';
+  const stepsOf = (tid) => { const u = updsOf(num(tid)).filter(x => x.Title === CHECK).sort((a, b) => num(b.Id) - num(a.Id))[0]; try { return u ? JSON.parse(u.Note || '[]') : []; } catch (e) { return []; } };
+  const stepsBox = (t) => { const st = stepsOf(t.Id), d = st.filter(x => x.done).length;
+    return `<div class="f"><label>Checklist${st.length ? ` (${d} of ${st.length})` : ''} <span class="muted" style="font-weight:400">Your own steps. They don't make new tasks.</span></label>
+      ${st.map((x, i) => `<div class="red"><input type="checkbox" data-step="${i}" data-tid="${t.Id}" ${x.done ? 'checked' : ''} aria-label="Done" /><span class="grow" style="${x.done ? 'text-decoration:line-through;color:var(--sub)' : ''}">${esc(x.t)}</span><button type="button" class="wt" data-stepx="${i}" data-tid="${t.Id}" aria-label="Remove step">✕</button></div>`).join('')}
+      <div class="row"><input id="st-new" class="inp grow" maxlength="200" placeholder="Add a step" /><button type="button" class="btn sm" id="st-add" data-tid="${t.Id}">Add step</button></div></div>`; };
+  // A small pop-up menu. Closes when you click anywhere else (see the listener in 01-core.js).
+  const menuHtml = (inner, big) => `<details class="mnu"><summary class="btn ${big ? '' : 'sm'}" aria-label="More actions" title="More actions">More</summary><div class="mnu-p" role="menu">${inner}</div></details>`;
+  const actionBtns = (it, big) => {
+    const c = big ? 'btn' : 'btn sm';
+    if (it._type === 'task' && it.Kind === 'RFI') {
+      const opts = String(it.AnswerOptions || '').split(',').map(x => x.trim()).filter(Boolean);
+      if (opts.length) {
+        return opts.map(o => `<button type="button" class="${c} pri" data-act="quickAns" data-id="${it.id}" data-ans="${esc(o)}">${esc(o)}</button>`).join('') +
+          `<button type="button" class="${c}" data-act="openModal" data-id="${it.id}">Other</button>`;
+      }
+      return `<button type="button" class="${c} pri" data-act="openModal" data-id="${it.id}">Answer</button>`;
+    }
+    // Done (and Start and Details on the top card) stay in sight. Everything else sits behind More.
+    const t = it._type === 'task' ? taskById(it.id) : null, mine = !testPerson() && !num(it.PriorityRank), keyA = `data-key="${esc(qKey(it))}" data-title="${esc(it.Title)}"`;
+    const more = (!big && it.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
+      (t && canDelegate(t) && nextTier().length ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Pass this down your chain">Hand out</button>` : '') +
+      (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Split this into subtasks for your team">Break down</button>` : '') +
+      (mine ? `<button type="button" class="btn sm" data-act="snooze" ${keyA} title="Snooze until later">Later</button>` : '');
+    return `<button type="button" class="${c} pri" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>` +
+      (big && it.Status !== 'In Progress' ? `<button type="button" class="${c}" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
+      (big && t ? `<button type="button" class="${c}" data-act="openModal" data-id="${it.id}">Details</button>` : '') + (more ? menuHtml(more, big) : '');
+  };
+
+  /* ===== Views ===== */
+  const renderSearch = () => {
+    const q = S.q.trim().toLowerCase();
+    const tHit = S.tasks.filter(t => inScope(t.TeamName) && (String(t.Title).toLowerCase().includes(q) || String(t.Details).toLowerCase().includes(q) || String(t.OwnerName).toLowerCase().includes(q)));
+    const wHit = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && (String(w.Title).toLowerCase().includes(q) || String(w.Note).toLowerCase().includes(q)));
+    return `<div class="solo"><div class="card">
+      <div class="ch"><h3>Search results for "${esc(S.q)}" (${tHit.length + wHit.length})</h3><button type="button" class="btn sm" id="srch-clr">Clear search</button></div>
+      ${tHit.map(t => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> <span class="muted">${esc(t.OwnerName)}</span></div><div>${chipFor(t)}</div></div>`).join('')}
+      ${wHit.map(w => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><span class="rag rag-${esc(w.Severity)}"></span> <strong>${esc(w.Title)}</strong> <span class="muted">${esc(w.Note)}</span></div><span class="chip">Watch Item</span></div>`).join('')}
+      ${(!tHit.length && !wHit.length) ? '<div class="muted">No matching tasks or watch items.</div>' : ''}
+    </div></div>`;
+  };
+
+  const renderQueue = () => {
+    const { q, blocked, snoozed } = myItems(), top = q[0], rest = q.slice(1), keys = q.filter(x => !num(x.PriorityRank)).map(qKey), own = !testPerson();
+    const doneToday = S.tasks.filter(t => num(t.OwnerMemberId) === num(S.me.Id) && t.Status === 'Done' && t.Kind !== 'Personal' && localDay(t.CompletedAt || '') === todayStr());
+    const focus = focusHtml(0, true);
+
+    const topRoll = top && top._type === 'task' ? rollupOf(top.id) : null;
+    const hero = top ? `
+      <div class="next"${top._type === 'task' ? relAttr(taskById(top.id)) : ''}>
+        <div class="nlab">Do this next</div>
+        <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>` : esc(top.Title)}</h2>
+        <div class="row">${chipFor(top)}${top._type === 'task' ? goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
+        ${topRoll ? `<div class="lr"><span>Subtasks</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
+        ${top.Details ? `<div class="muted" style="white-space:pre-wrap">${esc(top.Details)}</div>` : ''}
+        <div class="row" style="margin-top:4px;">${actionBtns(top, true)}</div>
+      </div>` : `<div class="next"><div class="nlab">All caught up</div><h2 class="nt">Nothing in your queue</h2><div class="muted">New work shows up here, most important first.</div></div>`;
+
+    const calm = !!P().calm, shown = calm && !S.showAllQ ? rest.slice(0, 4) : rest;
+    const listHtml = rest.length ? `<ol class="ql">${shown.map((it, i) => {
+      const r = it._type === 'task' ? rollupOf(it.id) : null;
+      return `<li${it._type === 'task' ? relAttr(taskById(it.id)) : ''}><span class="num">${i + 2}</span>
+        <div class="grow">
+          <div class="t">${it._type === 'task' ? `<button type="button" class="lnk" data-act="openModal" data-id="${it.id}">${esc(it.Title)}</button>` : esc(it.Title)} ${r ? `<span class="chip t-grn">${r.done}/${r.total}</span>` : ''}</div>
+          <div class="row" style="margin-top:4px;">${chipFor(it)}${it._type === 'task' ? goalChips(taskById(it.id)) : ''}${it.Sub ? `<span class="muted">${esc(it.Sub)}</span>` : ''}</div>
+        </div>
+        <div class="row">${actionBtns(it, false)}${own && !num(it.PriorityRank) ? `<span class="qmv"><button type="button" class="btn sm" data-qmove="up" data-key="${esc(qKey(it))}" aria-label="Move up" title="Move up" ${keys.indexOf(qKey(it)) > 0 ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-qmove="down" data-key="${esc(qKey(it))}" aria-label="Move down" title="Move down" ${keys.indexOf(qKey(it)) < keys.length - 1 ? '' : 'disabled'}>↓</button></span>` : ''}</div>
+      </li>`;
+    }).join('')}</ol>` : `<div class="muted">Nothing else queued right now.</div>`;
+
+    const bg = P().bgWhere === 'all' ? '' : pageBg(P());
+    return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
+      ${queueBanner(q, doneToday)}
+      <div class="qgrid"><div class="qmain">
+      ${hero}
+      ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
+      ${acctAlertCard()}${bumpCard()}${focus}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
+      <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
+      ${snoozedCard(snoozed || [])}
+      ${blocked.length ? `<div class="card"><h3>Waiting on someone (${blocked.length})</h3>${blocked.map(b => { const bn = blockNote(taskById(b.id)); return `<div class="ch"><span>${esc(b.Title)}<span class="muted" style="display:block;font-size:12.5px">${bn ? esc(bn) : 'No reason given yet. Open it and say what you are waiting on.'}</span></span><button type="button" class="btn sm" data-act="prog" data-type="${b._type}" data-id="${b.id}">Unblock</button></div>`; }).join('')}</div>` : ''}
+      ${calm ? '<details class="card"><summary><b>Quick log</b></summary>' : '<div class="card"><div class="ch"><h3>Quick log</h3><span class="muted">Saved to My log</span></div>'}
+        <div class="row"><input id="ech-qlog" class="inp grow" maxlength="250" placeholder="Log a win or completed action..." /><button type="button" id="ech-qlog-btn" class="btn pri">Save</button></div>
+      ${calm ? '</details>' : '</div>'}
+      </div><aside class="qside" aria-label="Your calendar and team">${myDayWidget()}${groupsSide()}${teamSide()}</aside></div>
+    </div></div>`;
+  };
+
+  const teamOptions = () => {
+    const teams = [...new Set(scopedMembers().map(m => m.TeamName || 'Unassigned'))].sort();
+    return (isNCOIC() ? `<option value="__all">Everyone</option>` : '') + teams.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  };
+  const laneOpts = (sel) => LANES.map(l => `<option ${l === sel ? 'selected' : ''}>${l}</option>`).join('');
+  const audience = (team) => scopedMembers().filter(m => team === '__all' || m.TeamName === team);
+
+  const renderNew = () => {
+    const mems = scopedMembers().slice().sort((a, b) => String(a.TeamName + a.Title).localeCompare(b.TeamName + b.Title));
+    const wlN = workload();
+    // You are first and picked, so a task never lands on whoever happens to sort first.
+    const meFirst = [...mems.filter(m => num(m.Id) === num(S.me.Id)), ...mems.filter(m => num(m.Id) !== num(S.me.Id))];
+    const memOpts = meFirst.map(m => `<option value="${m.Id}" ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
+    const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
+    const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
+    const kinds = isNCOIC() ? ['Task', 'Intent', 'Mass', 'RFI'] : ['Task', 'Mass', 'RFI'];
+    const kindLabel = { Task: 'Task (person or seat)', Intent: 'Intent (goal to break down)', Mass: 'Task for a whole team', RFI: 'Question (RFI) for a team' };
+
+    return `<div class="cols">
+      <div class="card">
+        <h3>New task</h3>
+        <div class="fg">
+          <div class="f"><label>Type</label><select id="nt-kind" class="sel">${kinds.map(k => `<option value="${k}">${kindLabel[k]}</option>`).join('')}</select></div>
+          <div class="f"><label>Part of a bigger task (optional)</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
+        </div>
+        <div class="f"><label>Title</label><input id="nt-title" class="inp" maxlength="250" placeholder="Short and actionable" /></div>
+        <div class="fg">
+          <div class="f" id="nt-owner-wrap"><label>Who does it</label><select id="nt-owner" class="sel">${memOpts}</select></div>
+          <div class="f" id="nt-team-wrap" style="display:none"><label>Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
+          <div class="f"><label>Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
+          <div class="f"><label>Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+          <div class="f"><label title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
+          <div class="f"><label>Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
+        </div>
+        <div class="f" id="nt-opts-wrap" style="display:none"><label>Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
+        <div class="f"><label id="nt-det-lbl">Details</label><textarea id="nt-det" placeholder="Context, links, or definition of done"></textarea></div>
+        <div class="row">
+          <label class="row" style="font-size:13px;"><input type="checkbox" id="nt-cui" /> Contains CUI</label>
+        </div>
+        <div class="muted" style="font-size:12px">Size: 1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big for one person: break it down.</div>
+        <details class="nt-more" id="nt-more"><summary>More options</summary><div class="fg" style="margin-top:8px">
+          <div class="f" id="nt-seat-wrap"><label>Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
+          <div class="row" style="margin-top:6px">${isNCOIC() ? `<label class="row" style="font-size:13px;" title="Marks it as a commander or NCOIC priority, so it sorts higher everywhere"><input type="checkbox" id="nt-cc" /> CC / NCOIC priority</label>` : ''}
+          <label class="row" style="font-size:13px;" title="Shows it on the leaders' Status board"><input type="checkbox" id="nt-pin" /> Pin to Status Board</label></div></details>
+        <div class="row"><button type="button" id="nt-save" class="btn pri">Create</button><span class="muted" id="nt-prog"></span></div>
+      </div>
+
+      <div class="card">
+        <h3>New checklist for a group</h3>
+        <div class="muted">Everyone selected gets each item in their queue. Track rollups on the Status board.</div>
+        <div class="f"><label>Checklist title</label><input id="nc-title" class="inp" maxlength="250" placeholder="e.g. Annual CBTs" /></div>
+        <div class="fg">
+          <div class="f"><label>Send to</label><select id="nc-team" class="sel">${teamOptions()}</select></div>
+          <div class="f"><label>Lane</label><select id="nc-lane" class="sel">${laneOpts('Training')}</select></div>
+          <div class="f"><label>Due</label><input id="nc-due" type="date" class="inp" value="${addDays(14)}" /></div>
+        </div>
+        <div class="f"><label>Items (one per line)</label><textarea id="nc-items" style="min-height:110px" placeholder="Cyber Awareness&#10;SABC&#10;CBRN"></textarea></div>
+        <div class="row"><button type="button" id="nc-save" class="btn pri">Create and send</button><span class="muted" id="nc-prog"></span></div>
+      </div>
+    </div>`;
+  };
+

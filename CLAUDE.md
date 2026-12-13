@@ -1,0 +1,42 @@
+# Echelon: notes for AI sessions
+
+Echelon is a single-file task and team app for SharePoint Online. All data stays in SharePoint lists. It is pasted into an AppRegistry list item and started by `loader.html`.
+
+## Where the code lives
+Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run build`) joins `src/` into `echelon.html`, which is committed because people paste it into SharePoint. The JS files run inside one closure, in filename order.
+
+| File | What is in it |
+|---|---|
+| `src/style.css` | All CSS, scoped under `#ech` |
+| `src/01-core.js` | Constants (LANES, list names `L`), state `S`, date helpers, roles (`isLead`, `isNCOIC`, `areaOf`), rollups, workload, `spGet` and loading (`syncLists`, `loadAll`) |
+| `src/02-queue.js` | Scoring, focus (`focusList`, `focusHtml`), `actionBtns`, `renderSearch`, `renderQueue`, `renderNew` |
+| `src/03-status.js` | Status board, Overview (`drillHtml`), timelines (`taskTrail`), Workload, Coverage |
+| `src/04-workcenter.js` | GAL lookup, Work center setup, roster import |
+| `src/05-admin.js` | Admin tab, rank check, archive (`archPlan`) |
+| `src/06-log-modals.js` | My log, `renderModal` dispatch, task modal |
+| `src/07-team.js` | Chain of command, delegation, Tasks page (`renderDelegate`), priorities, team board, widgets (`widgetHtml`), goals (`goalsFor`) |
+| `src/08-look.js` | Profiles, personal look and the look studio (`applyPrefs`, `studioTab`) |
+| `src/09-personal.js` | Own order, snooze, kudos, team settings, weekly recap, tips, weekly report (WAR), `statusSubs` |
+| `src/10-calendar.js` | Calendar (Ech_Absences) |
+| `src/11-acct.js` | Accountability, Manpower, moving people |
+| `src/12-groups.js` | Groups, posts, replies, Take it on |
+| `src/13-shell.js` | `navFor`, `render` (top bar), `logUpdate`, write helpers |
+| `src/14-events.js` | `wireEvents` (all click handlers) and boot |
+
+Other files: `tools/echelon-lists.html` (list checker; its SCHEMA must match `demo/seed.js`), `demo/seed.js` (demo data, no real names), `test/mock.js` (fake SharePoint), `test/run.js` (Playwright tests), `site/` (GitHub Pages demo).
+
+## Test and ship
+- Test: `CHROME=/usr/bin/chromium npm test 2>&1 | grep -E "FAIL|ALL PASSED|rror:"`. It builds first and must end with ALL PASSED.
+- Every pushed change bumps the last version number in three places: `ECH_VERSION` in `src/01-core.js`, `package.json`, and a new entry at the top of `CHANGELOG.md`.
+- Build the demo with `node scripts/build-site.js`. It also builds the previous version for the demo's Before/After switch.
+- Before every commit, run `git status`. Nothing from `private/`, `archive/` or `HANDOFF*.md` may be staged.
+- Commit, then push to main. GitHub Actions deploys https://zombeatz.github.io/Project-ECHELON/. Check that the live `app/echelon.html` shows the new `ECH_VERSION`.
+- The owner wants the demo pushed after each chunk of work.
+
+## Rules
+- No em dashes anywhere: UI, docs or replies. No AI-looking emojis in the UI.
+- Never rename SharePoint lists or columns. Adding them is fine; also add them to the list checker SCHEMA and to `demo/seed.js`.
+- No real names or unit details in demo data or anything public.
+- `private/` (the owner's stats app) never goes to GitHub.
+- The classification banner must always stay visible.
+- Saving tokens: search with `grep -n ... | cut -c1-200`. Avoid reading whole files and avoid screenshots unless the work is visual. `HANDOFF.md` is long local history, so read it only when needed.

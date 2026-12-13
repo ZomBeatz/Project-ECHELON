@@ -1,0 +1,446 @@
+(() => {
+  const root = document.getElementById('ech');
+  if (!root || root.dataset.started) return;
+  root.dataset.started = '1';
+
+  // Lanes: what kind of work it is. Used for focus, filters and the board.
+  const LANES = ['Mission', 'Customer support', 'Readiness', 'Training', 'Equipment', 'Facilities', 'Safety', 'Security', 'Personnel', 'Admin', 'Morale'];
+  const PRIOS = ['Urgent', 'High', 'Normal', 'Low'];
+  const EFFORTS = [1, 2, 3, 5, 8, 13];
+  const CATS = ['Mission', 'Leadership', 'Training', 'Innovation', 'Admin'];
+  const CAP_LIMIT = 15; // weekly effort points per person
+  const L = {
+    units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
+    tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
+    marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive'
+  };
+
+  const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
+    ((location.href.match(/(https:\/\/[^\/]+\/(?:sites|teams)\/[^\/?#]+)/i) || [])[1]) || location.origin;
+  const H = { Accept: 'application/json;odata=nometadata' };
+  let digest = null, digestAt = 0;
+
+  const getDigest = async () => {
+    if (digest && Date.now() - digestAt < 20 * 60000) return digest;
+    const r = await fetch(`${siteUrl}/_api/contextinfo`, { method: 'POST', headers: H, credentials: 'same-origin' });
+    if (!r.ok) throw new Error(`Save token error (${r.status})`);
+    const d = await r.json();
+    digest = d.FormDigestValue || (d.d && d.d.GetContextWebInformation.FormDigestValue);
+    digestAt = Date.now();
+    return digest;
+  };
+
+  // Reads every item, 5000 per page (the most SharePoint Online returns at once), following odata.nextLink.
+  // filter: an OData $filter. Filtering a list over 5000 items needs an index on that column, or SharePoint refuses.
+  const spGet = async (list, optional = false, filter = '') => {
+    let url = `${siteUrl}/_api/web/lists/getByTitle('${list}')/items?$top=5000${filter ? '&$filter=' + encodeURIComponent(filter) : ''}`, out = [];
+    if (!filter) S.missingLists.delete(list);
+    while (url) {
+      const r = await fetch(url, { headers: H, credentials: 'same-origin' });
+      if (!r.ok) { if (optional && r.status === 404) { S.missingLists.add(list); return []; } const e = new Error(`Could not read ${list} (${r.status})`); e.status = r.status; throw e; }
+      const j = await r.json();
+      out = out.concat(j.value || []);
+      url = j['odata.nextLink'] || null;
+    }
+    return out;
+  };
+
+  const write = async (url, body, extra, what) => {
+    const r = await fetch(url, {
+      method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+      headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest() }, extra || {})
+    });
+    if (!r.ok) throw new Error(`${what} (${r.status})`);
+    return r.status === 204 ? null : r.json();
+  };
+  const spCreate = (list, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items`, body, null, `Save to ${list}`);
+  const spUpdate = (list, id, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${id})`, body, { 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }, `Update ${list}`);
+
+  /* Site access: people added in Echelon go into the "Echelon Users" SharePoint group (set up by Echelon-Lists > Permissions). */
+  const ACCESS_GROUP = 'Echelon Users';
+  const loginOf = (email, key) => key && /\|/.test(key) ? key : `i:0#.f|membership|${String(email).toLowerCase().trim()}`;
+  const accessAdd = async (email, key) => {
+    if (!email || !/@/.test(email)) return false;
+    try {
+      await write(`${siteUrl}/_api/web/sitegroups/getbyname('${ACCESS_GROUP}')/users`, { LoginName: loginOf(email, key) }, null, `Add to ${ACCESS_GROUP}`);
+      S.accessNote = ''; return true;
+    } catch (e) { S.accessNote = isAdmin() ? `Could not add them to the ${ACCESS_GROUP} group (${e.message}). Set it up with ?app=Echelon-Lists (Permissions), or give them access in SharePoint.` : `They are on the roster. A site owner still needs to give them access to the site (Admin, Give everyone on the roster access).`; return false; }
+  };
+  const accessRemove = async (email) => {
+    if (!email || !/@/.test(email)) return;
+    try { await write(`${siteUrl}/_api/web/sitegroups/getbyname('${ACCESS_GROUP}')/users/removeByLoginName(@v)?@v='${encodeURIComponent(loginOf(email))}'`, {}, null, `Remove from ${ACCESS_GROUP}`); } catch (e) {}
+  };
+
+  const pool = async (arr, fn, n = 4, onProg) => {
+    let i = 0, done = 0;
+    const w = async () => { while (i < arr.length) { const x = arr[i++]; await fn(x); done++; if (onProg) onProg(done, arr.length); } };
+    await Promise.all(Array.from({ length: Math.min(n, arr.length) }, w));
+  };
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  const pad = (n) => String(n).padStart(2, '0');
+  const localISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayStr = () => localISO(new Date());
+  const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return localISO(d); };
+  // Timestamps are saved in UTC (toISOString). Read them back as the local calendar day, or late-day work lands on tomorrow.
+  const localDay = (v) => { const x = String(v || ''); if (x.length <= 10) return x.slice(0, 10); const d = new Date(x); return isNaN(d) ? x.slice(0, 10) : localISO(d); };
+  const parseDay = (s) => { const p = String(s).slice(0, 10).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+  const daysLeft = (s) => s ? Math.round((parseDay(localDay(s)) - parseDay(todayStr())) / 864e5) : null;
+  const fmtDay = (s) => s ? parseDay(localDay(s)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+  const isOpen = (st) => st !== 'Done' && st !== 'Cancelled';
+  const num = (v) => Number(v) || 0;
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+
+  /* Rank order: officers, then enlisted high to low, then civilians and contractors. Ties go by last name. */
+  const RANK_ORDER = ['Gen', 'Lt Gen', 'Maj Gen', 'Brig Gen', 'Col', 'Lt Col', 'Maj', 'Capt', '1st Lt', '2d Lt', 'CMSgt', 'SMSgt', 'MSgt', 'TSgt', 'SSgt', 'SrA', 'A1C', 'Amn', 'AB'];
+  const RANK_BY_LEN = RANK_ORDER.concat(['2nd Lt']).sort((a, b) => b.length - a.length);
+  const rankOf = (title) => {
+    const t = String(title || '').trim();
+    if (/\((CTR|contractor)\)/i.test(t) || /\bCTR$/i.test(t)) return 'CTR';
+    if (/\((CIV|GS[-\s]?\d*|civilian)\)/i.test(t) || /^(Mr|Ms|Mrs|Dr)\.?\s/i.test(t)) return 'CIV';
+    const r = RANK_BY_LEN.find(x => t.toLowerCase().startsWith(x.toLowerCase() + ' '));
+    return r === '2nd Lt' ? '2d Lt' : (r || '');
+  };
+  const rankIdx = (title) => { const r = rankOf(title); return r === 'CIV' ? 50 : r === 'CTR' ? 51 : r ? RANK_ORDER.indexOf(r) : 49; };
+  const lastName = (title) => {
+    let t = String(title || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+    const r = RANK_BY_LEN.find(x => t.toLowerCase().startsWith(x.toLowerCase() + ' ')) || (/^(Mr|Ms|Mrs|Dr)\.?\s/i.test(t) ? t.split(' ')[0] : '');
+    if (r) t = t.slice(r.length).trim();
+    return t.split(/\s+/).pop() || t;
+  };
+  const byRank = (a, b) => rankIdx(a.Title) - rankIdx(b.Title) || lastName(a.Title).localeCompare(lastName(b.Title)) || String(a.Title).localeCompare(String(b.Title));
+  const isCivOrCtr = (m) => /^(CIV|CTR)$/.test(rankOf(m && m.Title));
+
+  const S = {
+    view: 'queue', user: null, me: null, hat: 'all', q: '',
+    units: [], positions: [], members: [], assignments: [],
+    tasks: [], updates: [], checklists: [], items: [], marks: [], settings: null, watch: [],
+    boardLane: 'All', boardKey: null, modal: null, busy: false, showDoneToday: false,
+    logFrom: '', logTo: '', logCat: 'All',
+    wlWin: 'week', wlOpen: 0, sel: new Set(),
+    allMembers: [], orgTab: 'people', orgEdit: false, gal: [], galQ: '', galNote: '', galFix: [], galFixNote: '', collapsed: new Set(), imp: null, chainOpen: new Set(), prowOpen: new Set(), tcardOpen: new Set(), dash: [], notes: [], absences: [], acct: [], missingLists: new Set()
+  };
+
+  /* Dark mode and full screen: remembered per browser */
+  // The Echelon shield, drawn here so the app needs no picture file.
+  const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
+  const ECH_VERSION = 'v0.0.19'; // bump the last number on every change
+  const UI_KEY = 'ech-ui';
+  let ui = {};
+  try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
+  // Opens in full screen unless this person turned it off (Exit full screen or Esc is remembered).
+  if (ui.full === undefined) ui.full = true;
+  const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} };
+  let homeSpot = null;
+  const applyUi = () => {
+    root.classList.toggle('dark', !!ui.dark);
+    // Full screen moves the app to the top of the page so nothing in SharePoint can sit on top of it.
+    if (ui.full && !homeSpot && root.parentNode) {
+      homeSpot = document.createComment('echelon'); root.parentNode.insertBefore(homeSpot, root);
+      document.body.appendChild(root); document.documentElement.style.overflow = 'hidden';
+    }
+    if (!ui.full && homeSpot) {
+      homeSpot.parentNode.insertBefore(root, homeSpot); homeSpot.remove(); homeSpot = null;
+      document.documentElement.style.overflow = '';
+    }
+    root.classList.toggle('full', !!ui.full);
+  };
+  applyUi();
+  // The banner and top bar stay put while you scroll. A shadow under them means you are not at the top.
+  const onScroll = () => { const h = root.querySelector('.e-head'); if (!h) return; const st = root.classList.contains('full') ? root.scrollTop > 2 : h.getBoundingClientRect().top - root.getBoundingClientRect().top > 1;
+    if (st !== !!S.stuck) { S.stuck = st; h.classList.toggle('stuck', st); } };
+  window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  // More menus close when you click anywhere else, or press Esc.
+  document.addEventListener('click', (e) => root.querySelectorAll('details.mnu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') root.querySelectorAll('details.mnu[open]').forEach(d => { d.open = false; }); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !S.me) return;
+    if (S.modal) { S.modal = null; render(); }
+    else if (ui.full) { ui.full = false; saveUi(); render(); }
+  });
+
+  let toastTimer;
+  const toast = (msg, undoFn) => {
+    let t = root.querySelector('.toast');
+    if (t) t.remove();
+    t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<span>${esc(msg)}</span>` + (undoFn ? `<button type="button" id="ech-undo">Undo</button>` : '');
+    root.appendChild(t);
+    if (undoFn) t.querySelector('#ech-undo').onclick = () => { t.remove(); run(undoFn); };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.remove(), undoFn ? 7000 : 2800);
+  };
+
+  const run = async (fn, btn) => {
+    if (S.busy) return;
+    S.busy = true;
+    if (btn) btn.disabled = true;
+    try { await fn(); } catch (e) { console.error(e); toast(e.message.slice(0, 150)); }
+    finally { S.busy = false; if (btn && btn.isConnected) btn.disabled = false; }
+  };
+
+  /* ===== Roles, Hats & Scope ===== */
+  const activeAssignments = () => S.assignments.filter(a => !a.EndDate || String(a.EndDate).slice(0, 10) >= todayStr());
+  const myAssignments = () => activeAssignments().filter(a => num(a.MemberId) === num(S.me?.Id));
+  const mySeatIds = () => new Set(myAssignments().filter(a => S.hat === 'all' || String(a.PositionId) === String(S.hat)).map(a => num(a.PositionId)));
+  const unitTitle = (id) => (S.units.find(u => num(u.Id) === num(id)) || {}).Title || '';
+  const seatTitle = (id) => (S.positions.find(p => num(p.Id) === num(id)) || {}).Title || '';
+
+  /* Test mode: Ech_Settings.TestMode = Yes lets someone whose real role is NCOIC preview the app as a role,
+     or as one specific person (S.me becomes that person; S.realMe stays who is really signed in). */
+  const yes = (v) => v === true || v === 1 || /^(true|yes|1)$/i.test(String(v ?? ''));
+  const TEST_KEY = 'ech-test-role';
+  try { S.testRole = sessionStorage.getItem(TEST_KEY) || ''; } catch (e) { S.testRole = ''; }
+  /* Rights come from the org chart, not the RoleLevel label:
+     - your area = every team you hold a lead position on (Primary, Acting, or Temp Fill), plus all teams under them;
+     - Supervisor = someone is in your area besides you; NCOIC = your area also has people in teams below the ones you lead;
+     - Admin = site owner (can manage the site). Admins get the Work center and their own test mode. */
+  const kidUnits = (id) => S.units.filter(u => num(u.ParentUnitId) === num(id) && num(u.Id) !== num(id));
+  const subtreeIds = (id) => { const out = [num(id)]; for (let i = 0; i < out.length && i < 500; i++) kidUnits(out[i]).forEach(k => { if (!out.includes(num(k.Id))) out.push(num(k.Id)); }); return out; };
+  const leadUnitsOf = (m, hat) => !m ? [] : activeAssignments()
+    .filter(a => num(a.MemberId) === num(m.Id) && (!hat || hat === 'all' || String(a.PositionId) === String(hat)))
+    .map(a => S.positions.find(p => num(p.Id) === num(a.PositionId))).filter(p => p && yes(p.IsLead)).map(p => num(p.UnitId));
+  const areaOf = (m, hat) => { const ids = new Set(); leadUnitsOf(m, hat).forEach(u => subtreeIds(u).forEach(x => ids.add(x))); return ids; };
+  const roleOf = (m, hat) => {
+    if (!m) return 'Member';
+    if (m._boot) return 'NCOIC';
+    const lead = leadUnitsOf(m, hat), area = areaOf(m, hat);
+    const below = S.members.filter(x => num(x.Id) !== num(m.Id) && area.has(num(x.UnitId)));
+    if (!below.length) return 'Member';
+    if (below.some(x => !lead.includes(num(x.UnitId)))) return 'NCOIC';
+    return teamLeadOnly(m, hat) ? 'Team lead' : 'Supervisor';
+  };
+  // Team lead seat: leads work on a team (hands out tasks, sees the team's work) but is not anyone's supervisor.
+  const isTL = (p) => !!p && p.SeatType === 'TeamLead';
+  const teamLeadOnly = (m, hat) => { const seats = activeAssignments().filter(a => num(a.MemberId) === num(m.Id) && (!hat || hat === 'all' || String(a.PositionId) === String(hat))).map(a => S.positions.find(p => num(p.Id) === num(a.PositionId))).filter(p => p && yes(p.IsLead)); return seats.length > 0 && seats.every(isTL); };
+  // What to call someone: the name of their highest lead seat (Flight Commander, Flight Chief, NCOIC, Supervisor).
+  // Rights still come from the tier (roleOf). An officer at the NCOIC tier with no named seat shows as OIC.
+  const OFFICER = /^(2d Lt|1st Lt|Capt|Maj|Lt Col|Col|Brig Gen|Maj Gen|Lt Gen|Gen)\b/;
+  const roleName = (m, hat) => {
+    const tier = roleOf(m, hat); if (tier === 'Member' || !m) return tier;
+    const seats = activeAssignments().filter(a => num(a.MemberId) === num(m.Id) && (!hat || hat === 'all' || String(a.PositionId) === String(hat)))
+      .map(a => S.positions.find(p => num(p.Id) === num(a.PositionId))).filter(p => p && yes(p.IsLead)).sort((a, b) => subtreeIds(b.UnitId).length - subtreeIds(a.UnitId).length);
+    const name = seats[0] ? String(seats[0].Title).split(',')[0].trim() : '';
+    if (name && !/^(Lead|Deputy|Team lead|Primary)$/i.test(name)) return name;
+    if (tier === 'NCOIC' && OFFICER.test(m.Title || '')) return 'OIC';
+    return tier;
+  };
+  const isAdmin = () => !!S.admin || !!(S.realMe && S.realMe._boot);
+  const testOn = () => isAdmin() && !!ui.test;
+  const testPerson = () => testOn() && /^p:\d+$/.test(S.testRole) ? num(S.testRole.slice(2)) : 0;
+  const realRole = () => roleOf(S.me, S.hat);
+  const role = () => (testOn() && S.testRole && !testPerson()) ? S.testRole : realRole();
+  const asWho = () => S.realMe && S.me && num(S.realMe.Id) !== num(S.me.Id) ? `${S.realMe.Title} (testing as ${S.me.Title})` : S.me.Title;
+  const adminView = () => isAdmin() && !testPerson() && !S.testRole;
+
+  const isLead = () => role() !== 'Member';
+  const isNCOIC = () => role() === 'NCOIC';
+  // Work center editing: site owners edit everything; an NCOIC edits the teams they lead and everything under them.
+  const orgScope = () => adminView() ? null : areaOf(S.me, 'all');
+  const inOrg = (uid) => { const sc = orgScope(); return !sc || sc.has(num(uid)); };
+  const canOrg = () => adminView() || isNCOIC();
+
+  // Teams you can see: your own team, plus your area (teams you lead and everything under them). null = everything.
+  const myTeams = () => {
+    if (S.me && S.me._boot) return null;
+    if (testOn() && S.testRole === 'NCOIC') return null;
+    const area = areaOf(S.me, S.hat);
+    if (S.units.length && S.units.every(u => area.has(num(u.Id)))) return null;
+    const t = new Set(S.hat === 'all' ? [S.me.TeamName] : []);
+    area.forEach(id => { const ut = unitTitle(id); if (ut) t.add(ut); });
+    if (!t.size) t.add(S.me.TeamName);
+    return t;
+  };
+  // People you can hand work to: your area plus your own team.
+  const assignable = () => S.members.filter(m => inScope(m.TeamName) || m.TeamName === S.me.TeamName || num(m.Id) === num(S.me.Id));
+  const inScope = (team) => { const t = myTeams(); return !t || t.has(team); };
+  const scopedMembers = () => S.members.filter(m => inScope(m.TeamName));
+
+  /* ===== Parent/Child Rollup ===== */
+  // Lookups built once per load (the arrays are replaced on every load), so views don't rescan big lists.
+  const memo = (get, build) => { let a = null, v = null; return () => { const x = get(); if (x !== a) { a = x; v = build(x || []); } return v; }; };
+  const updIdx = memo(() => S.updates, arr => { const m = new Map(); arr.forEach(u => { const k = num(u.TaskId); if (!m.has(k)) m.set(k, []); m.get(k).push(u); }); return m; });
+  const updsOf = (tid) => updIdx().get(num(tid)) || [];
+  const taskIdx = memo(() => S.tasks, arr => new Map(arr.map(t => [num(t.Id), t])));
+  const taskById = (id) => taskIdx().get(num(id)) || null;
+  const kidIdx = memo(() => S.tasks, arr => { const m = new Map(); arr.forEach(t => { const p = num(t.ParentTaskId); if (p && t.Status !== 'Cancelled') { if (!m.has(p)) m.set(p, []); m.get(p).push(t); } }); return m; });
+  const childrenOf = (pid) => kidIdx().get(num(pid)) || [];
+  const rollupOf = (pid) => {
+    const kids = childrenOf(pid);
+    if (!kids.length) return null;
+    let total = 0, done = 0;
+    kids.forEach(k => {
+      const sub = childrenOf(k.Id);
+      if (sub.length) { total += sub.length; done += sub.filter(x => x.Status === 'Done').length; }
+      else { total += 1; if (k.Status === 'Done') done += 1; }
+    });
+    return { done, total, pct: pct(done, total) };
+  };
+
+  /* ===== Workload: effort points on open leaf tasks vs. weekly capacity (spec section 10) ===== */
+  const hasCol = (arr, c) => arr.some(x => Object.prototype.hasOwnProperty.call(x, c));
+  const defaultCap = () => num(S.settings && S.settings.DefaultCapacity) || CAP_LIMIT;
+  const capOf = (m) => num(m && m.Capacity) || defaultCap();
+  const bandOf = (u) => u < 50 ? { label: 'Available', cls: 't-grn', color: '#16a34a' }
+    : u <= 85 ? { label: 'Loaded', cls: '', color: '#64748b' }
+    : u <= 110 ? { label: 'Full', cls: 't-amb', color: '#d97706' }
+    : { label: 'Overloaded', cls: 't-red', color: '#dc2626' };
+  const WINDOWS = { week: 'Due in 7 days + overdue', two: 'Due in 14 days + overdue', all: 'All open work' };
+  const inWindow = (due) => {
+    if (S.wlWin === 'all') return true;
+    const d = daysLeft(due);
+    return d === null || d <= (S.wlWin === 'two' ? 14 : 7);
+  };
+  // Who actually does a seat's work right now: Temp Fill, then Acting, then Primary.
+  const seatHolder = (seatId) => {
+    const live = activeAssignments().filter(a => num(a.PositionId) === num(seatId));
+    const a = live.find(x => x.AssignType === 'Temp Fill') || live.find(x => x.AssignType === 'Acting') || live.find(x => x.AssignType === 'Primary') || live[0];
+    return a ? num(a.MemberId) : 0;
+  };
+  const doerOf = (t) => num(t.AssignedSeatId) ? seatHolder(t.AssignedSeatId) : num(t.OwnerMemberId);
+  const effortOf = (t) => num(t.Effort) || (t.Kind === 'RFI' ? 1 : 2);
+  const workload = () => {
+    const parents = new Set(S.tasks.filter(t => num(t.ParentTaskId) && t.Status !== 'Cancelled').map(t => num(t.ParentTaskId)));
+    const live = S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && !parents.has(num(t.Id)) && inWindow(t.DueDate));
+    const byMember = new Map(), orphanSeat = [];
+    live.forEach(t => {
+      const who = doerOf(t);
+      if (!who) { if (num(t.AssignedSeatId)) orphanSeat.push(t); return; }
+      if (!byMember.has(who)) byMember.set(who, []);
+      byMember.get(who).push(t);
+    });
+    const people = scopedMembers().map(m => {
+      const tasks = (byMember.get(num(m.Id)) || []).sort((a, b) => String(a.DueDate || '9').localeCompare(String(b.DueDate || '9')));
+      const pts = tasks.reduce((s, t) => s + effortOf(t), 0), cap = capOf(m), util = pct(pts, cap);
+      return { m, tasks, pts, cap, util, band: bandOf(util) };
+    });
+    const teams = {};
+    people.forEach(p => {
+      const k = p.m.TeamName || 'Unassigned';
+      const T = teams[k] = teams[k] || { team: k, people: 0, pts: 0, cap: 0 };
+      T.people++; T.pts += p.pts; T.cap += p.cap;
+    });
+    Object.values(teams).forEach(T => { T.util = pct(T.pts, T.cap); T.band = bandOf(T.util); });
+    return { people, teams: Object.values(teams).sort((a, b) => a.team.localeCompare(b.team)), orphanSeat: orphanSeat.filter(t => inScope(t.TeamName)) };
+  };
+  const loadLabel = (wl, id) => { const p = wl.people.find(x => num(x.m.Id) === num(id)); return p ? ` (${p.band.label}, ${p.util}%)` : ''; };
+  const bar = (u, color) => `<div class="bar"><i style="width:${Math.min(100, u)}%;background:${color}"></i></div>`;
+
+  // Personal requirements: training, CBTs, PME, PT. Each person has to do their own, so they are never moved to someone else
+  // and a lead never gets credit for "leading" someone through them.
+  const SELF_REQ = /\b(CBTs?|SABC|PME|ALS|PT test|PT assessment|ancillary|cyber awareness|annual training|refresher|ADLS|CDCs?|upgrade training)\b/i;
+  // Answering a question (RFI) or signing something everyone signs (Mass) is not an accomplishment.
+  const notWork = (t) => !!t && (t.Kind === 'RFI' || t.Kind === 'Mass');
+  const isSelfReq = (t) => !!t && (t.Lane === 'Training' || t.LogCategory === 'Training' || SELF_REQ.test(String(t.Title || '')));
+  // Suggested moves: take work off people over 85% and give it to people under 50%, same team first.
+  const suggestMoves = (wl) => {
+    const sim = new Map(wl.people.map(p => [num(p.m.Id), p.pts]));
+    const utilOf = (p) => pct(sim.get(num(p.m.Id)), p.cap);
+    const out = [];
+    wl.people.filter(p => p.util > 85).sort((a, b) => b.util - a.util).forEach(from => {
+      const movable = from.tasks.filter(t => !num(t.AssignedSeatId) && t.Kind !== 'Mass' && t.Kind !== 'RFI' && t.Kind !== 'Personal' && t.Status !== 'In Progress' && !isSelfReq(t)).sort((a, b) => effortOf(a) - effortOf(b));
+      for (const t of movable) {
+        if (utilOf(from) <= 85 || out.length >= 6) break;
+        const e = effortOf(t);
+        const takers = wl.people.filter(p => p !== from && utilOf(p) < 50 && pct(sim.get(num(p.m.Id)) + e, p.cap) <= 85)
+          .sort((a, b) => ((a.m.TeamName === from.m.TeamName ? 0 : 1) - (b.m.TeamName === from.m.TeamName ? 0 : 1)) || (utilOf(a) - utilOf(b)));
+        if (!takers.length) continue;
+        const to = takers[0];
+        sim.set(num(from.m.Id), sim.get(num(from.m.Id)) - e); sim.set(num(to.m.Id), sim.get(num(to.m.Id)) + e);
+        out.push({ t, from, to, e });
+      }
+    });
+    return out;
+  };
+
+  const checkAutoCloseParent = async (parentId) => {
+    if (!num(parentId)) return;
+    const p = taskById(parentId);
+    if (!p || !isOpen(p.Status)) return;
+    const kids = childrenOf(parentId);
+    if (kids.length && kids.every(k => k.Status === 'Done')) {
+      await spUpdate(L.tasks, p.Id, { Status: 'Done', CompletedAt: new Date().toISOString() });
+      await logUpdate(p.Id, 'Auto-closed', 'All subtasks completed');
+      if (num(p.ParentTaskId)) await checkAutoCloseParent(p.ParentTaskId);
+    }
+  };
+
+  /* ===== Load ===== */
+  /* ===== Loading: big lists only fetch what changed =====
+     The first load (and a full refresh every 10 minutes, or the refresh button) reads every item.
+     In between, lists that grow every day (tasks, updates, roll call...) ask SharePoint only for items
+     modified since the last read and merge them in by Id. If SharePoint refuses the filter (a list over
+     5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
+  const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch'];
+  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive'];
+  const FULL_EVERY = 10 * 60000;
+  const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
+  // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock
+  // difference then only means re-reading a few recent items, never missing an edit.
+  const stampOf = (rows, since) => { const m = rows.reduce((a, r) => r.Modified && r.Modified > a ? r.Modified : a, since || ''), cap = new Date(Date.now() - 2 * 60000).toISOString(); return m && m < cap ? m : cap; };
+  const fullRead = async (k) => {
+    const t0 = new Date(Date.now() - 5 * 60000).toISOString(); // clock slack when items carry no Modified
+    const rows = await spGet(L[k], OPTIONAL.includes(k));
+    sync[k] = { rows: new Map(rows.map(r => [num(r.Id), r])), mark: rows.some(r => r.Modified) ? stampOf(rows) : t0, at: Date.now(), noDelta: sync[k] && sync[k].noDelta };
+    return rows;
+  };
+  const deltaRead = async (k) => {
+    const c = sync[k];
+    try {
+      const rows = await spGet(L[k], OPTIONAL.includes(k), `Modified ge datetime'${c.mark.replace(/\.\d+Z$/, 'Z')}'`);
+      rows.forEach(r => c.rows.set(num(r.Id), r));
+      c.mark = stampOf(rows, c.mark);
+      return [...c.rows.values()];
+    } catch (e) {
+      if (e.status === 404) throw e;
+      c.noDelta = true; S.slowLists = (S.slowLists || new Set()).add(L[k]);
+      return fullRead(k);
+    }
+  };
+  const syncLists = async (full) => {
+    const keys = Object.keys(L);
+    const res = await Promise.all(keys.map(k => {
+      const c = sync[k];
+      if (full || !c || c.noDelta || !DELTA.includes(k) || S.missingLists.has(L[k]) || Date.now() - c.at > FULL_EVERY) return fullRead(k);
+      return deltaRead(k);
+    }));
+    keys.forEach((k, i) => { S[k] = res[i].slice().sort((a, b) => num(a.Id) - num(b.Id)); });
+  };
+  // Something was removed (recycled) here: drop it from the cache now. Removals by others show at the next full read.
+  const forget = (list, id) => { const k = Object.keys(L).find(x => L[x] === list); if (k && sync[k]) sync[k].rows.delete(num(id)); };
+  const spRecycle = async (list, id, what) => { await write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})/recycle()`, {}, null, what || 'Remove'); forget(list, id); };
+
+  const loadAll = async (opts = {}) => {
+    try {
+      if (!S.user || opts.full) {
+      const uRes = await fetch(`${siteUrl}/_api/web/currentuser`, { headers: H, credentials: 'same-origin' });
+      if (!uRes.ok) throw new Error(`Could not read your SharePoint account (${uRes.status})`);
+      S.user = await uRes.json();
+      // Admin = can manage the site (site owners). ManageWeb is permission bit 30 (Low word, 0x20000000).
+      try { const pr = await fetch(`${siteUrl}/_api/web/effectiveBasePermissions`, { headers: H, credentials: 'same-origin' }); if (pr.ok) { const pj = await pr.json(); const low = num((pj.Low ?? (pj.d && pj.d.EffectiveBasePermissions && pj.d.EffectiveBasePermissions.Low)) || 0); S.admin = (low & 0x20000000) !== 0; } } catch (e) { S.admin = false; }
+      }
+      await syncLists(opts.full);
+      S.settings = S.settings[0] || null;
+      // People marked departed stay in the list for history but drop out of the app.
+      S.allMembers = S.members; S.members = S.allMembers.filter(m => !m.DepartedOn && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > todayStr()));
+      const ids = [S.user.Email, S.user.UserPrincipalName, String(S.user.LoginName || '').split('|').pop()].filter(Boolean).map(s => s.toLowerCase());
+      S.me = S.members.find(m => ids.includes(String(m.Email || '').toLowerCase().trim())) || null;
+      if (!S.me) { const early = S.allMembers.find(m => !m.DepartedOn && ids.includes(String(m.Email || '').toLowerCase().trim())); if (early) { S.members.push(early); S.me = early; } }
+      S.realMe = S.me;
+      if (S.me && testPerson()) { const who = S.members.find(m => num(m.Id) === testPerson()); if (who) { S.me = who; S.hat = 'all'; } }
+      // Empty roster: the first person in sets things up as NCOIC. Anyone else not on the roster is stopped here.
+      if (!S.me && !S.members.length) S.me = { Id: 0, Title: S.user.Title, TeamName: 'Work Center', RoleLevel: 'NCOIC', Email: ids[0], _boot: true };
+      if (S.me && S.me._boot) S.realMe = S.me;
+      if (!S.me) {
+        root.innerHTML = `<div class="card" style="margin:24px"><h3>You're not on the Echelon roster yet</h3><div class="muted">Ask your NCOIC to add you with this email:</div><div><b>${esc(ids[0] || S.user.Title)}</b></div></div>`;
+        return;
+      }
+      if (!S.prefDraft) loadPrefs();
+      render();
+    } catch (e) {
+      root.innerHTML = `<div style="padding:24px;color:#9b1c1c;"><strong>Echelon load error:</strong> ${esc(e.message)}</div>`;
+    }
+  };
+

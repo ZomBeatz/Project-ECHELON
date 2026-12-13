@@ -1,0 +1,410 @@
+  /* ===== GAL lookup through SharePoint's people picker (stays inside the tenant) ===== */
+  // DoD GAL display names look like "ASHBY, IRIS A SSgt USAF ACC 99 XS/SCOO". We turn that into "SSgt Iris Ashby".
+  const RANKS = ['Brig Gen', 'Maj Gen', 'Lt Gen', 'Lt Col', '2d Lt', '2nd Lt', '1st Lt', 'CMSgt', 'SMSgt', 'MSgt', 'TSgt', 'SSgt', 'SrA', 'A1C', 'Amn', 'AB', 'Capt', 'Maj', 'Col', 'Gen', 'CIV', 'CTR'];
+  const titleCase = (w) => String(w).toLowerCase().replace(/(^|[\s\-'])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\bMc([a-z])/g, (m, a) => 'Mc' + a.toUpperCase());
+  const parseGal = (display) => {
+    const raw = String(display || '').trim(), m = raw.match(/^([^,]+),\s*(.+)$/);
+    if (!m) return { name: raw, rank: '' };
+    const last = titleCase(m[1].trim()), rest = m[2].trim();
+    let rank = '', at = rest.length;
+    RANKS.forEach(r => [r, r.toUpperCase()].forEach(alt => {
+      const hit = rest.match(new RegExp('(^|\\s)' + alt.replace(/ /g, '\\s+') + '(?=\\s|$)'));
+      if (hit && hit.index < at) { at = hit.index; rank = r === '2nd Lt' ? '2d Lt' : r; }
+    }));
+    const first = titleCase((rest.slice(0, at).trim().split(/\s+/)[0]) || '');
+    const name = rank === 'CIV' || rank === 'CTR' ? `${first} ${last} (${rank})` : [rank, first, last].filter(Boolean).join(' ');
+    return { name: name.trim(), rank, first, last };
+  };
+  const galSearch = async (q) => {
+    const r = await fetch(`${siteUrl}/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface.clientPeoplePickerSearchUser`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { Accept: 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose', 'X-RequestDigest': await getDigest() },
+      body: JSON.stringify({ queryParams: { __metadata: { type: 'SP.UI.ApplicationPages.ClientPeoplePickerQueryParameters' }, AllowEmailAddresses: true, AllowMultipleEntities: false, AllUrlZones: false, MaximumEntitySuggestions: 20, PrincipalSource: 15, PrincipalType: 1, QueryString: q } })
+    });
+    if (!r.ok) throw new Error(`GAL search failed (${r.status})`);
+    const j = await r.json(), raw = (j.d && j.d.ClientPeoplePickerSearchUser) || j.value || '[]';
+    return (typeof raw === 'string' ? JSON.parse(raw) : raw).filter(e => !e.EntityType || e.EntityType === 'User').map(e => {
+      const ed = e.EntityData || {};
+      const email = String(ed.Email || (/@/.test(e.Description || '') ? e.Description : '') || String(e.Key || '').split('|').pop() || '').toLowerCase().trim();
+      return { email, key: e.Key || '', display: e.DisplayText || '', dept: ed.Department || '', name: parseGal(e.DisplayText).name };
+    }).filter(g => /@/.test(g.email));
+  };
+  const onRoster = (email) => S.allMembers.find(m => String(m.Email || '').toLowerCase().trim() === String(email).toLowerCase().trim());
+
+  /* ===== Work center setup (NCOIC): People board, Teams and seats, Settings ===== */
+  const roleFromTitle = (s) => /ncoic/i.test(s) ? 'NCOIC' : /supervisor|lead|chief/i.test(s) ? 'Supervisor' : 'Member';
+  const byTitle = (a, b) => String(a.Title).localeCompare(String(b.Title));
+  const unitOptsFor = (sel, top, except) => (top && !orgScope() ? `<option value="0">(Top level)</option>` : '') + S.units.filter(u => num(u.Id) !== num(except) && inOrg(u.Id)).map(u => `<option value="${u.Id}" ${num(u.Id) === num(sel) ? 'selected' : ''}>${esc(u.Title)}</option>`).join('');
+  const holderOpts = (sel) => `<option value="0">(Vacant)</option>` + S.members.filter(m => inOrg(m.UnitId) || num(m.Id) === num(sel)).sort(byRank).map(m => `<option value="${m.Id}" ${num(m.Id) === num(sel) ? 'selected' : ''}>${esc(m.Title)}</option>`).join('');
+  const ROLES = ['Member', 'Supervisor', 'NCOIC'];
+
+  const renderOrg = () => {
+    const tabs = orgScope() ? [['people', 'Org chart']] : [['people', 'Org chart'], ['structure', 'Edit as table'], ['import', 'Import roster']];
+    if (orgScope()) S.orgTab = 'people';
+    const seg = `<div class="seg" role="tablist" aria-label="Work center setup">${tabs.map(([k, l]) => `<button type="button" role="tab" data-act="orgTab" data-tab="${k}" aria-selected="${S.orgTab === k}">${l}</button>`).join('')}</div>`;
+    return `<div class="ch"><h2 style="font-size:21px">Work center setup</h2>${seg}</div>` + ({ people: renderChart, structure: renderStructure, import: renderImport, settings: renderOrgSettings }[S.orgTab] || renderChart)();
+  };
+
+  const galHits = () => `${S.galNote ? `<div class="muted">${esc(S.galNote)}</div>` : ''}` + S.gal.map((g, i) => {
+    const have = onRoster(g.email);
+    return `<div class="gal-row"><div class="grow"><strong>${esc(g.name)}</strong> <span class="muted">${esc(g.email)}</span><div class="muted" style="font-size:12px">${esc(g.display)}</div></div>
+      ${have ? `<span class="chip ${have.DepartedOn ? 't-amb' : 't-grn'}">${have.DepartedOn ? 'Departed' : 'On roster'}</span>` : `<button type="button" class="btn sm pri" data-gal="${i}">Add</button>`}</div>`;
+  }).join('');
+  const galFixes = () => S.galFix.length ? `<div class="card" style="background:var(--soft)"><h4>Names that differ from the GAL (${S.galFix.length})</h4>${S.galFix.map((f, i) => `<div class="gal-row"><div class="grow">${esc(f.m.Title)} <span class="muted">to</span> <strong>${esc(f.name)}</strong><div class="muted" style="font-size:12px">${esc(f.display)}</div></div><button type="button" class="btn sm" data-galfix="${i}">Use GAL name</button></div>`).join('')}${S.galFix.length > 1 ? '<div><button type="button" class="btn sm pri" data-galfix="all">Use all GAL names</button></div>' : ''}</div>` : (S.galFixNote ? `<div class="muted">${esc(S.galFixNote)}</div>` : '');
+
+  // Org chart: each team is a box with its seats on top, its people below, and its sub-teams inside it.
+  const renderChart = () => {
+    const wl = workload(), live = activeAssignments(), depCol = hasCol(S.allMembers, 'DepartedOn');
+    const ids = new Set(S.units.filter(u => inOrg(u.Id)).map(u => num(u.Id))), scoped = !!orgScope();
+    const kidsOf = (pid) => S.units.filter(u => num(u.ParentUnitId) === num(pid) && num(u.Id) !== num(pid)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b));
+    const roots = S.units.filter(u => ids.has(num(u.Id)) && (!num(u.ParentUnitId) || !ids.has(num(u.ParentUnitId)))).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b));
+    const subtree = (uid) => { const out = [num(uid)]; for (let i = 0; i < out.length; i++) kidsOf(out[i]).forEach(k => out.push(num(k.Id))); return out; };
+    const prow = (m, sub) => {
+      const p = wl.people.find(x => num(x.m.Id) === num(m.Id)), r = roleOf(m);
+      const q = `${m.Title} ${m.Email} ${r} ${sub || ''}`.toLowerCase();
+      return `<button type="button" class="prow ocrow ${isCivOrCtr(m) ? 'civ' : ''}" draggable="true" data-act="person" data-id="${m.Id}" data-q="${esc(q)}" aria-label="Edit ${esc(m.Title)}">
+        <span class="dot" style="background:${p ? p.band.color : 'transparent'}" ${p ? `title="${p.band.label} ${p.util}%"` : 'aria-hidden="true"'}></span>
+        <span class="grow">${esc(m.Title)}${sub ? `<span class="muted" style="display:block;font-size:11px">${esc(sub)}</span>` : ''}</span>
+        ${r !== 'Member' && !sub ? `<span class="chip t-blue">${esc(roleName(m))}</span>` : ''}
+        ${p ? `<span class="muted pct">${p.util}%</span>` : ''}</button>`;
+    };
+    // Wider boxes for teams with more teams under them, so a lead of 4 teams gets more room than a lead of 1.
+    const leaves = (id) => { const k = kidsOf(id); return k.length ? k.reduce((n, x) => n + leaves(x.Id), 0) : 1; };
+    const box = (u, grow) => {
+      const held = new Set(), leads = leadSeats(u.Id), duty = S.positions.filter(p => num(p.UnitId) === num(u.Id) && !yes(p.IsLead)).sort(byTitle);
+      const auto = (p) => /^(Lead|Deputy), /.test(p.Title);
+      const seatRow = (p, label) => {
+        const here = live.filter(a => num(a.PositionId) === num(p.Id));
+        const pr = here.find(a => a.AssignType === 'Primary'), cover = here.filter(a => a.AssignType !== 'Primary');
+        here.forEach(a => held.add(num(a.MemberId)));
+        const who = (a) => S.members.find(m => num(m.Id) === num(a.MemberId));
+        return `<div class="srow"><button type="button" class="lnk sl" data-act="seat" data-id="${p.Id}" title="${esc(p.Title)}">${esc(label)}${label === 'Lead' || label === 'Deputy' || label === 'Team lead' ? (auto(p) ? '' : ` · ${esc(p.Title)}`) : ''}</button>
+          ${pr && who(pr) ? prow(who(pr)) : `<button type="button" class="vacant" data-act="seat" data-id="${p.Id}">Vacant, click to fill</button>`}
+          ${cover.filter(who).map(a => prow(who(a), `${a.AssignType}${a.EndDate ? ' until ' + fmtDay(a.EndDate) : ''}`)).join('')}</div>`;
+      };
+      const seatHtml = (leads.length ? leads.map((p, i) => seatRow(p, isTL(p) ? 'Team lead' : i ? 'Deputy' : 'Lead')).join('') : `<button type="button" class="vacant" data-act="setLead" data-id="${u.Id}">No lead yet, click to set one</button>`)
+        + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
+      const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id))).sort(byRank);
+      const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id));
+      const all = S.members.filter(m => subtree(u.Id).includes(num(m.UnitId))).length;
+      const T = wl.teams.find(x => x.team === u.Title);
+      return `<div class="obox" data-drop="${u.Id}"${grow ? ` style="flex:${grow} 1 ${Math.min(grow, 4) * 240}px"` : ''}>
+        <div class="obox-h">
+          <button type="button" class="otog" data-act="ocol" data-id="${u.Id}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(u.Title)}">${shut ? '▸' : '▾'}</button>
+          <strong class="grow">${esc(u.Title)}</strong>
+          <span class="oh-sub">${all} ${all === 1 ? 'person' : 'people'}${T ? ` · ${T.band.label}` : ''}</span>
+          <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a sub-team, or a seat to ${esc(u.Title)}" aria-label="Add to ${esc(u.Title)}">+</button>
+        </div>
+        ${shut ? '' : `<div class="obox-b">${seatHtml}${people.map(m => prow(m)).join('')}${!people.length && !held.size ? '<div class="muted" style="font-size:12px">No one here yet. Use + to add people or drag them here.</div>' : ''}</div>
+        ${kids.length ? `<div class="okids">${kids.map(k => box(k, leaves(k.Id))).join('')}</div>` : ''}`}
+      </div>`;
+    };
+    const lost = scoped ? [] : S.members.filter(m => !ids.has(num(m.UnitId))).sort(byRank);
+    const gone = S.allMembers.filter(m => m.DepartedOn && (!scoped || ids.has(num(m.UnitId)))).sort(byRank);
+    return `
+      <div class="card">
+        <div class="ch"><h3>${scoped ? 'Your area' : 'Roster'} (${scoped ? S.members.filter(m => ids.has(num(m.UnitId))).length : S.members.length})</h3>
+          <div class="row"><input id="ppl-q" class="inp" style="width:200px" placeholder="Filter by name, role, seat" aria-label="Filter roster" />
+            <button type="button" class="btn sm" data-act="ocolAll">${S.collapsed.size ? 'Expand all' : 'Collapse all'}</button>
+            ${scoped ? '' : '<button type="button" class="btn sm" id="gal-check">Check names against the GAL</button>'}
+            ${roots.length || scoped ? '' : '<button type="button" class="btn sm pri" data-act="addTo" data-id="0">+ Add the first team</button>'}</div></div>
+        <div class="muted">Hover a team and press <b>+</b> to add people, set its lead, add a team under it, or rename or delete it. Click anyone to edit them, or drag them to another team. Leads (and anyone covering for them) can see and assign work for their team and every team under it.</div>
+        <div id="galfix-res" aria-live="polite">${galFixes()}</div>
+        <div class="ochart">${roots.map(r => box(r)).join('') || '<div class="muted">No teams yet. Add one, or import a recall roster.</div>'}</div>
+        ${lost.length ? `<div class="obox" style="margin-top:10px"><div class="obox-h"><strong>Not on a team (${lost.length})</strong></div><div class="obox-b">${lost.map(m => prow(m)).join('')}</div></div>` : ''}
+      </div>
+      ${gone.length ? `<details class="card"><summary><strong>Departed (${gone.length})</strong></summary>${gone.map(m => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(m.Title)} <span class="muted">${esc(m.Email)}, left ${esc(fmtDay(m.DepartedOn))}</span></span><button type="button" class="btn sm" data-act="restore" data-id="${m.Id}">Restore</button></div>`).join('')}</details>` : ''}
+      ${depCol ? '' : '<div class="muted">To mark people as departed, add the DepartedOn column with ?app=Echelon-Lists.</div>'}`;
+  };
+
+  // "+" on a team: add people from the GAL, a sub-team, or a seat.
+  const renderAddTo = () => {
+    const u = S.units.find(x => num(x.Id) === num(S.modal.id)), uname = u ? u.Title : 'the top level';
+    const mode = u ? (S.modal.mode || 'person') : 'unit', myTop = !!(u && orgScope() && !orgScope().has(num(u.ParentUnitId)));
+    const tabs = u ? [['person', 'People'], ['lead', 'Lead'], ['unit', 'Team under it'], ['team', 'Rename or delete']] : [['unit', 'Team']];
+    const lp = (i) => { const st = u && leadSeats(u.Id)[i]; const a = st && activeAssignments().find(x => num(x.PositionId) === num(st.Id) && x.AssignType === 'Primary'); return num(a && a.MemberId); };
+    const body = mode === 'person' ? `
+        <div class="row"><input id="gal-q" class="inp grow" style="min-width:200px" placeholder="Type a last name or email (3+ letters)" value="${esc(S.galQ)}" aria-label="Search the GAL" autocomplete="off" /></div>
+        <div id="gal-res" aria-live="polite">${galHits()}</div>
+        <details><summary>Paste a list of emails</summary>
+          <div class="f" style="margin-top:8px"><textarea id="gal-paste" placeholder="One per line, or separated by commas or semicolons (Outlook To: lines work)"></textarea></div>
+          <div><button type="button" id="gal-paste-go" class="btn pri sm">Look up and add</button></div>
+        </details>
+        <details><summary>Add someone by hand (not in the GAL)</summary>
+          <div class="fg" style="margin-top:8px">
+            <div class="f"><label for="nm-name">Rank and name</label><input id="nm-name" class="inp" placeholder="SSgt Jane Doe" /></div>
+            <div class="f"><label for="nm-email">DAF365 email</label><input id="nm-email" class="inp" type="email" placeholder="jane.doe@us.af.mil" /></div>
+          </div>
+          <div style="margin-top:8px"><button type="button" id="nm-add" class="btn pri sm">Add person</button></div>
+        </details>
+        <div class="muted">${S.accessNote ? esc(S.accessNote) : 'New people are also added to the Echelon Users group so they can open the site.'}</div>`
+      : mode === 'lead' ? `
+        <div class="muted">The lead (and a deputy, if you have one) can see and assign work for ${esc(uname)} and every team under it. For leave or TDY cover, use the Coverage tab.</div>
+        <div class="fg">
+          <div class="f"><label for="at-lead">Lead of ${esc(uname)}</label><select id="at-lead" class="sel">${holderOpts(lp(0)).replace('(Vacant)', '(No lead)')}</select></div>
+          <div class="f"><label for="at-dep">Deputy (optional)</label><select id="at-dep" class="sel">${holderOpts(lp(1)).replace('(Vacant)', '(No deputy)')}</select></div>
+        </div>
+        <div><button type="button" id="at-lead-go" class="btn pri">Save lead</button></div>
+        <details><summary>Add a duty position (optional)</summary>
+          <div class="muted" style="margin-top:6px">For a job that work can be assigned to, like "Help Desk" or "Unit Training Manager". Tasks given to it follow whoever holds it. It gives no lead rights.</div>
+          <div class="fg">
+            <div class="f"><label for="at-seat">Title</label><input id="at-seat" class="inp" maxlength="100" placeholder="e.g. Unit Training Manager" /></div>
+            <div class="f"><label for="at-holder">Held by</label><select id="at-holder" class="sel">${holderOpts(0)}</select></div>
+          </div>
+          <div style="margin-top:6px"><button type="button" id="at-seat-go" class="btn sm">Add duty position</button></div>
+        </details>`
+      : mode === 'unit' ? `
+        <div class="fg">
+          <div class="f"><label for="at-name">${u ? `New team under ${esc(uname)}` : 'Top-level team name'}</label><input id="at-name" class="inp" maxlength="100" placeholder="e.g. Imaging" /></div>
+          <div class="f"><label for="at-sub-lead">Its lead (optional)</label><select id="at-sub-lead" class="sel">${holderOpts(0).replace('(Vacant)', '(Set later)')}</select></div>
+        </div>
+        <div><button type="button" id="at-unit-go" class="btn pri">Add team</button></div>`
+      : `
+        <div class="fg">
+          <div class="f"><label for="at-tname">Team name</label><input id="at-tname" class="inp" maxlength="100" value="${esc(uname)}" /></div>
+          <div class="f"><label for="at-tparent">Reports to</label>${myTop ? `<select id="at-tparent" class="sel" disabled><option value="${num(u.ParentUnitId)}">${esc(u.ParentUnitId ? unitTitle(u.ParentUnitId) : '(Top level)')}</option></select>` : `<select id="at-tparent" class="sel">${unitOptsFor(u.ParentUnitId, true, u.Id)}</select>`}</div>
+        </div>
+        ${myTop ? '<div class="muted" style="font-size:13px">This is the top of your area. Only a site owner can move or delete it.</div>' : ''}
+        <div><button type="button" id="at-team-go" class="btn pri">Save</button></div>
+        ${myTop ? '' : `<div class="card" style="background:var(--soft)"><b>Delete ${esc(uname)}</b>
+          <div class="muted">${u.ParentUnitId ? `Its ${S.members.filter(m => num(m.UnitId) === num(u.Id)).length} people, ${kidUnits(u.Id).length} teams under it, and open team tasks move up to ${esc(unitTitle(u.ParentUnitId))}. Its lead and duty positions are deleted. The team goes to the site recycle bin.` : 'This is a top team. It can only be deleted once it has no people or teams in it.'}</div>
+          <div><button type="button" id="at-del" class="btn sm" data-id="${u.Id}">Delete team</button></div></div>`}`;
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(uname)}">
+      <div class="ch"><h3>${esc(uname)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      ${tabs.length > 1 ? `<div class="seg">${tabs.map(([k, l]) => `<button type="button" data-act="addMode" data-mode="${k}" aria-selected="${mode === k}">${l}</button>`).join('')}</div>` : ''}
+      ${body}
+    </div></div>`;
+  };
+
+  // Seat pop-up from the org chart
+  const renderSeatModal = () => {
+    const p = S.positions.find(x => num(x.Id) === num(S.modal.id)); if (!p) return '';
+    const live = activeAssignments().filter(a => num(a.PositionId) === num(p.Id)), pr = live.find(a => a.AssignType === 'Primary');
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Seat">
+      <div class="ch"><h3>${esc(p.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="fg">
+        <div class="f"><label for="st-title">Seat title</label><input id="st-title" class="inp" maxlength="100" value="${esc(p.Title)}" /></div>
+        <div class="f"><label for="st-unit">Team</label><select id="st-unit" class="sel">${unitOptsFor(p.UnitId)}</select></div>
+        <div class="f"><label for="st-holder">Held by</label><select id="st-holder" class="sel">${holderOpts(pr && pr.MemberId)}</select></div>
+      </div>
+      <label class="row" style="font-size:13px"><input type="checkbox" id="st-lead" ${yes(p.IsLead) ? 'checked' : ''} /> Lead position (can see and assign work for this team and the teams under it)</label>
+      <label class="row" style="font-size:13px;margin-left:22px"><input type="checkbox" id="st-tl" ${isTL(p) ? 'checked' : ''} /> Team lead only, not a supervisor (for example a SrA without ALS). They hand out work, but their people's supervisor stays the next lead up.</label>
+      <div class="muted">For leave or TDY cover, use the Coverage tab.</div>
+      ${live.filter(a => a.AssignType !== 'Primary').map(a => `<div class="muted">${esc(a.AssignType)}: ${esc(a.MemberName)}${a.EndDate ? ' until ' + esc(fmtDay(a.EndDate)) : ''}</div>`).join('')}
+      <div class="row"><button type="button" class="btn pri" id="st-save" data-id="${p.Id}">Save</button><button type="button" class="btn" id="st-del" data-id="${p.Id}">Delete position</button>
+        <span class="muted">${S.tasks.filter(t => isOpen(t.Status) && num(t.AssignedSeatId) === num(p.Id)).length} open tasks go to whoever holds it.</span></div>
+    </div></div>`;
+  };
+
+  // Edit as table: everything editable at once, one Done editing.
+  // Teams and seats: read view, or one edit mode that saves everything with "Done editing".
+  const renderStructure = () => {
+    const live = activeAssignments();
+    const primaryOf = (pid) => live.find(a => num(a.PositionId) === num(pid) && a.AssignType === 'Primary');
+    const depth = (u) => { let d = 0, p = num(u.ParentUnitId); while (p && d < 20) { d++; p = num((S.units.find(x => num(x.Id) === p) || {}).ParentUnitId); } return d; };
+    const unitRow = (u) => `<tr data-unit="${u.Id}">
+      <td><input class="inp" data-f="Title" value="${esc(u.Title)}" aria-label="Team name" /></td>
+      <td><select class="sel" data-f="ParentUnitId" aria-label="Reports to">${unitOptsFor(u.ParentUnitId, true, u.Id)}</select></td>
+      <td class="muted">${S.members.filter(m => num(m.UnitId) === num(u.Id)).length} people</td></tr>`;
+    const seatRow = (p) => { const pr = primaryOf(p.Id); return `<tr data-seat="${p.Id}">
+      <td><input class="inp" data-f="Title" value="${esc(p.Title)}" aria-label="Seat title" /></td>
+      <td><select class="sel" data-f="UnitId" aria-label="Team">${unitOptsFor(p.UnitId)}</select></td>
+      <td><label class="row" style="font-size:13px"><input type="checkbox" data-f="IsLead" ${yes(p.IsLead) ? 'checked' : ''} /> Lead</label></td>
+      <td><select class="sel" data-f="_holder" aria-label="Primary holder">${holderOpts(pr && pr.MemberId)}</select></td></tr>`; };
+    return `<div class="card">
+        <div class="ch"><h3>Teams</h3><button type="button" class="btn sm" id="org-add-unit">+ Add team</button></div>
+        <div class="scroll"><table><thead><tr><th>Name</th><th>Reports to</th><th></th></tr></thead><tbody id="org-units">${S.units.map(unitRow).join('')}</tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="ch"><h3>Seats</h3><button type="button" class="btn sm" id="org-add-seat">+ Add seat</button></div>
+        <div class="muted">Changing a holder ends the old Primary and starts the new one today. A new team can get seats after you save it.</div>
+        <div class="scroll"><table><thead><tr><th>Seat</th><th>Team</th><th>Lead</th><th>Primary holder</th></tr></thead><tbody id="org-seats">${S.positions.map(seatRow).join('')}</tbody></table></div>
+      </div>
+      <div class="donebar"><span class="muted">Edit anything above. Nothing is saved until you press Done editing.</span><span class="row"><button type="button" class="btn" id="org-cancel">Cancel</button><button type="button" class="btn pri" id="org-done">Done editing</button></span></div>`;
+  };
+
+  /* ===== Import a recall or alpha roster (JSON made by GenAI.mil from the prompt below) ===== */
+  const IMPORT_PROMPT = `You are helping set up ECHELON, a tasking app for a US Air Force work center. I will give you a recall roster, alpha roster, or org chart. Turn it into JSON that describes the organization: teams, who leads each team, and who is on each team.
+
+PRIVACY RULES (most important):
+- Output ONLY rank, name, email address (if shown), team names, and duty titles.
+- Do NOT output phone numbers, home addresses, room or building numbers, dates of birth, SSNs or DoD ID numbers, personal email, family members, or any other personal details, even if the roster shows them.
+
+STRUCTURE RULES:
+- Each box or section on the roster is a team. A team inside another team (indented, connected below it, or listed under it) goes in that team's "teams" array. Keep the same nesting as the roster.
+- The person at the top of a team box, or listed first with a lead title, holds that team's lead seat. If the team has sub-teams, title the seat "NCOIC, <team name>" (use "Flight Commander" or "OIC, <team name>" for officers, and "Flight Chief" for the senior NCO of a flight). If the team has no sub-teams, title it "Supervisor, <team name>". If the roster shows a duty title, use it instead.
+- A person who holds a lead seat goes ONLY in that seat, not in "people".
+- Everyone else in the team goes in "people".
+- Write names as "<Rank> <First> <Last>", for example "SSgt Jane Doe". Use Air Force rank abbreviations: AB, Amn, A1C, SrA, SSgt, TSgt, MSgt, SMSgt, CMSgt, 2d Lt, 1st Lt, Capt, Maj, Lt Col, Col. "(T)Sgt" means TSgt.
+- Civilians (Mr., Ms., GS) are "<First> <Last> (CIV)". Contractors are "<First> <Last> (CTR)". Shaded boxes on org charts are often civilians or contractors.
+- If only an initial or part of a name is visible, write what you can see and add "check": true to that person.
+- Include "email" only if the roster shows a work email (ending in .mil). Otherwise leave it out; ECHELON looks people up in the GAL.
+
+OUTPUT: only the JSON below, no other text.
+
+{
+  "echelon": 1,
+  "teams": [
+    {
+      "name": "SCO Flight",
+      "seats": [ { "title": "Flight Commander", "holder": { "name": "Capt Jane Doe" } } ],
+      "people": [],
+      "teams": [
+        {
+          "name": "Client Operations",
+          "seats": [ { "title": "NCOIC, Client Operations", "holder": { "name": "MSgt John Smith" } } ],
+          "people": [ { "name": "SrA Ann Lee" }, { "name": "Bob Ray (CIV)", "check": true } ],
+          "teams": []
+        }
+      ]
+    }
+  ]
+}
+
+Here is the roster:
+`;
+
+  const splitName = (full) => {
+    const t = String(full || '').trim(), civ = /\((CIV|CTR)\)/i.exec(t);
+    const r = rankOf(t), base = t.replace(/\s*\([^)]*\)\s*$/, '').replace(/^(Mr|Ms|Mrs|Dr)\.?\s+/i, '');
+    const rest = (r && !/^(CIV|CTR)$/.test(r) && base.toLowerCase().startsWith(r.toLowerCase() + ' ') ? base.slice(r.length) : base).trim().split(/\s+/).filter(Boolean);
+    const tail = rest.slice(1).filter(w => !/^[A-Z]\.?$/.test(w)).join(' ');
+    return { rank: civ ? civ[1].toUpperCase() : r, first: rest.length > 1 ? rest[0] : '', last: rest[rest.length - 1] || '', lastFull: tail || rest[0] || '' };
+  };
+  const parseImport = (text) => {
+    let s = String(text || '').replace(/```(json)?/gi, '');
+    const a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a < 0 || b < a) throw new Error('No JSON found. Paste the whole answer from GenAI.');
+    let j; try { j = JSON.parse(s.slice(a, b + 1)); } catch (e) { throw new Error('That JSON has a mistake in it (' + e.message + '). Ask GenAI to fix it, or fix it here.'); }
+    const roots = Array.isArray(j.teams) ? j.teams : j.name ? [j] : [];
+    if (!roots.length) throw new Error('The JSON has no "teams".');
+    const units = [], people = [], seen = new Map();
+    const person = (p, unitKey, seat) => {
+      const name = String((p && (p.name || p.Name)) || '').trim(); if (!name) return null;
+      const email = String(p.email || '').toLowerCase().trim();
+      const key = email || name.toLowerCase();
+      if (seen.has(key)) { const x = seen.get(key); if (seat) x.seats.push(seat); return x; }
+      const x = { i: people.length, name, email: /@/.test(email) ? email : '', unitKey, seats: seat ? [seat] : [], check: !!p.check, status: 'new', cands: [], pick: '' };
+      seen.set(key, x); people.push(x); return x;
+    };
+    const walk = (t, parentKey, depth) => {
+      if (!t || !String(t.name || '').trim() || depth > 12) return;
+      const key = units.length, u = { key, name: String(t.name).trim().slice(0, 100), parentKey, depth, seats: [], people: [] };
+      units.push(u);
+      (t.seats || []).forEach(st => {
+        const title = String(st.title || '').trim().slice(0, 100) || `Supervisor, ${u.name}`;
+        const seat = { title, lead: st.lead !== false, holder: null };
+        u.seats.push(seat);
+        if (st.holder) seat.holder = person(st.holder, key, seat);
+      });
+      (t.people || []).forEach(p => { const x = person(p, key); if (x) u.people.push(x); });
+      (t.teams || []).forEach(k => walk(k, key, depth + 1));
+    };
+    roots.forEach(t => walk(t, -1, 0));
+    people.forEach(p => { const have = p.email && onRoster(p.email); if (have) { p.status = 'roster'; p.memberId = num(have.Id); } });
+    return { units, people };
+  };
+  // Find each person in the GAL by "Last, First", matching on first and last name.
+  const impLookup = async (onProg) => {
+    const todo = S.imp.people.filter(p => p.status === 'new' || p.status === 'missing');
+    await pool(todo, async (p) => {
+      const n = splitName(p.name);
+      if (p.email) {
+        const g = (await galSearch(p.email).catch(() => [])).find(x => x.email === p.email);
+        if (g) { p.status = 'found'; p.gal = g; } else p.status = 'missing';
+        return;
+      }
+      if (!n.last) { p.status = 'missing'; return; }
+      // Try "Van Dyke-Jones, Mary" first, then "Dyke-Jones, Mary", then the last name alone.
+      const tries = [...new Set([n.first ? `${n.lastFull}, ${n.first}` : n.lastFull, n.first ? `${n.last}, ${n.first}` : '', n.last].filter(Boolean))];
+      const fits = (g) => { const q = parseGal(g.display), gl = (q.last || '').toLowerCase(); return (gl === n.lastFull.toLowerCase() || gl === n.last.toLowerCase() || gl.endsWith(' ' + n.last.toLowerCase()) || gl.endsWith('-' + n.last.toLowerCase())) && (!n.first || (q.first || '').toLowerCase().startsWith(n.first.toLowerCase().slice(0, 3))); };
+      let same = [];
+      for (const q of tries) { same = (await galSearch(q).catch(() => [])).filter(fits); if (same.length) break; }
+      if (same.length > 1 && n.rank) { const r = same.filter(g => rankOf(g.name) === n.rank); if (r.length === 1) same = r; }
+      const have = same.map(g => onRoster(g.email)).find(Boolean);
+      if (have && same.length === 1) { p.status = 'roster'; p.memberId = num(have.Id); p.gal = same[0]; }
+      else if (same.length === 1) { p.status = 'found'; p.gal = same[0]; p.email = same[0].email; }
+      else if (same.length > 1) { p.status = 'pick'; p.cands = same; }
+      else p.status = 'missing';
+    }, 3, onProg);
+  };
+
+  const renderImport = () => {
+    const I = S.imp;
+    const intro = `<div class="card">
+        <h3>Import a recall roster or alpha roster</h3>
+        <div class="muted">1. Copy the prompt below into GenAI.mil and attach or paste your roster. 2. Paste GenAI's JSON answer here. 3. Check the preview. Everyone is looked up in the GAL, so names and emails come out right. 4. Press Import. You can clean anything up afterward in the org chart.</div>
+        <details><summary>Show the GenAI prompt</summary><textarea id="imp-prompt" readonly style="height:220px;font-family:ui-monospace,monospace;font-size:12px">${esc(IMPORT_PROMPT)}</textarea></details>
+        <div class="row"><button type="button" class="btn" id="imp-copy">Copy the GenAI prompt</button><span class="muted">The prompt tells GenAI to leave out phone numbers, addresses and other personal details.</span></div>
+        <div class="f"><label for="imp-json">GenAI's JSON answer</label><textarea id="imp-json" style="height:160px;font-family:ui-monospace,monospace;font-size:12px" placeholder='{ "echelon": 1, "teams": [ ... ] }'>${esc(I ? I.text : '')}</textarea></div>
+        <div class="row"><button type="button" class="btn pri" id="imp-read">Preview</button>${I ? '<button type="button" class="btn" id="imp-clear">Start over</button>' : ''}</div>
+      </div>`;
+    if (!I || !I.units) return intro;
+    const chip = (p) => p.status === 'roster' ? '<span class="chip t-grn">On roster</span>'
+      : p.status === 'found' ? `<span class="chip t-blue" title="${esc(p.gal.display)}">GAL: ${esc(p.gal.name)}</span>`
+      : p.status === 'pick' ? `<select class="sel" data-ipick="${p.i}" style="width:auto;height:28px;font-size:12px" aria-label="Which ${esc(p.name)}"><option value="">Which one? (${p.cands.length} in the GAL)</option>${p.cands.map((g, k) => `<option value="${k}" ${String(p.pick) === String(k) ? 'selected' : ''}>${esc(g.display)}</option>`).join('')}</select>`
+      : p.status === 'missing' ? `<span class="chip t-amb">Not in the GAL</span><input class="inp" data-imail="${p.i}" style="width:210px;height:28px;font-size:12px" placeholder="email (optional)" value="${esc(p.email)}" aria-label="Email for ${esc(p.name)}" />`
+      : '<span class="chip">Checking...</span>';
+    const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}</span>${chip(p)}</div>`;
+    const tree = I.units.map(u => `<div class="iunit" style="margin-left:${u.depth * 18}px"><div class="irow"><strong>${esc(u.name)}</strong>${S.units.some(x => x.Title.toLowerCase() === u.name.toLowerCase()) ? '<span class="chip">Team exists, will reuse</span>' : '<span class="chip t-blue">New team</span>'}</div>
+      ${u.seats.map(st => st.holder ? line(st.holder, st.title) : `<div class="irow muted">${esc(st.title)}: vacant</div>`).join('')}${u.people.map(p => line(p)).join('')}</div>`).join('');
+    const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster').length };
+    const need = I.people.filter(p => p.status === 'pick' && p.pick === '').length;
+    return intro + `<div class="card">
+        <div class="ch"><h3>Preview</h3><span class="muted">${I.note ? esc(I.note) : ''}</span></div>
+        <div class="row" style="font-size:13px"><label for="imp-parent">Put it under</label><select id="imp-parent" class="sel" style="width:auto">${unitOptsFor(I.parent || 0, true)}</select>
+          <label class="row"><input type="checkbox" id="imp-skip" ${I.skip ? 'checked' : ''} /> Skip people not found in the GAL</label></div>
+        <div class="itree">${tree}</div>
+        <div class="donebar"><span class="muted">${n.u} teams, ${n.s} seats, ${n.p} new people${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first.` : ''}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>Import</button></span></div>
+      </div>`;
+  };
+
+  const runImport = async (btn) => {
+    const I = S.imp, unitId = {}, memId = {};
+    const top = num($('imp-parent').value), skip = $('imp-skip').checked;
+    let made = { u: 0, s: 0, p: 0 };
+    for (const u of I.units) {
+      const parent = u.parentKey < 0 ? top : unitId[u.parentKey];
+      const have = S.units.find(x => x.Title.toLowerCase() === u.name.toLowerCase() && num(x.ParentUnitId) === num(parent)) || S.units.find(x => x.Title.toLowerCase() === u.name.toLowerCase());
+      if (have) { unitId[u.key] = num(have.Id); continue; }
+      btn.textContent = `Adding team ${u.name}...`;
+      const nu = await spCreate(L.units, { Title: u.name, ParentUnitId: num(parent), SortOrder: S.units.length + u.key + 1 });
+      unitId[u.key] = num(nu.Id); made.u++;
+      S.units.push(Object.assign({}, nu, { Title: u.name, ParentUnitId: num(parent) }));
+    }
+    const unitName = (k) => I.units[k].name;
+    for (const p of I.people) {
+      if (p.status === 'roster') { memId[p.i] = p.memberId; continue; }
+      if (p.status === 'pick') { p.gal = p.cands[num(p.pick)]; }
+      if (p.status === 'missing' && skip) continue;
+      const g = p.gal, email = (g ? g.email : String(p.email || '')).toLowerCase().trim();
+      const ex = email && onRoster(email); if (ex) { memId[p.i] = num(ex.Id); continue; }
+      btn.textContent = `Adding ${made.p + 1}...`;
+      const role = p.seats.map(s => roleFromTitle(s.title)).sort((a, b) => ROLES.indexOf(b) - ROLES.indexOf(a))[0] || 'Member';
+      const nm = await spCreate(L.members, { Title: g ? g.name : p.name, Email: email, UnitId: unitId[p.unitKey], TeamName: unitName(p.unitKey), RoleLevel: role });
+      memId[p.i] = num(nm.Id); made.p++;
+      await accessAdd(email, g && g.key);
+      const rec = Object.assign({}, nm, { Title: g ? g.name : p.name, Email: email }); S.allMembers.push(rec); S.members.push(rec);
+    }
+    for (const u of I.units) for (const st of u.seats) {
+      const uid = unitId[u.key];
+      let seat = S.positions.find(x => num(x.UnitId) === uid && x.Title.toLowerCase() === st.title.toLowerCase());
+      if (!seat) { btn.textContent = `Adding seat ${st.title}...`; seat = await spCreate(L.positions, { Title: st.title, UnitId: uid, SeatType: st.lead ? 'Lead' : 'Duty', IsLead: !!st.lead }); made.s++; }
+      const mid = st.holder && memId[st.holder.i];
+      const pr = activeAssignments().find(a => num(a.PositionId) === num(seat.Id) && a.AssignType === 'Primary');
+      if (mid && num(pr && pr.MemberId) !== mid) await setPrimary(num(seat.Id), mid, st.title, uid);
+    }
+    S.imp = null; S.orgTab = 'people'; await loadAll();
+    toast(`Imported ${made.u} teams, ${made.s} seats, ${made.p} people`);
+  };
+
+  /* ===== Admin tab (site owners) ===== */
+  const appUrl = (name) => `${location.pathname}?app=${encodeURIComponent(name)}`;
+  const adminChecks = () => {
+    const out = [];
+    const col = (rows, c, list) => { if (rows.length && !hasCol(rows, c)) out.push(`${list}.${c}`); };
+    col(S.allMembers, 'Capacity', 'Ech_Members'); col(S.allMembers, 'DepartedOn', 'Ech_Members'); col(S.allMembers, 'Prefs', 'Ech_Members'); col(S.allMembers, 'LastSeen', 'Ech_Members');
+    col(S.tasks, 'DelegatedById', 'Ech_Tasks'); col(S.tasks, 'PriorityRank', 'Ech_Tasks'); col(S.tasks, 'OnWar', 'Ech_Tasks'); col(S.tasks, 'Customer', 'Ech_Tasks'); col(S.tasks, 'Importance', 'Ech_Tasks');
+    if (S.settings) col([S.settings], 'DefaultCapacity', 'Ech_Settings');
+    return out;
+  };

@@ -24,6 +24,10 @@ body #ech .e-ban::after{content:"PUBLIC DEMO // NOT APPROVED FOR CUI // DO NOT E
 .demo .nocui{color:#991b1b}
 body #ech .veil{top:var(--demo-h,40px)!important}
 body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!important;max-height:calc(100dvh - var(--demo-h,40px))}.demo #d-quick{display:inline-flex;gap:4px;flex-wrap:wrap}.demo .q{padding:2px 8px;font-size:12px}.demo .q.on{background:#0b1f4b;color:#fff;border-color:#0b1f4b}
+.demo .vsw{display:inline-flex;border:1px solid #c8a740;border-radius:7px;overflow:hidden}.demo .vsw button{border:0;border-radius:0;padding:3px 10px}.demo .vsw button.on{background:#0b1f4b;color:#fff;font-weight:600}.demo .vsw button.on.old{background:#9a3412}
+.demo.before{background:#fde2d2;border-bottom-color:#e0a07a}.demo .bnote{color:#9a3412;font-weight:700}
+.news{flex-basis:100%;background:#fffbea;border:1px solid #e0c36a;border-radius:8px;padding:10px 14px 12px;font-size:13.5px;max-height:55vh;overflow:auto}.news-h{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.news-h span{color:#605e5c}.news-h button{margin-left:auto;border:1px solid #c8a740;background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;font:inherit}
+.news ul{margin:8px 0 0;padding-left:20px}.news li{margin:3px 0}.news li.sub{margin-left:20px;list-style:circle;font-size:13px}.news code{font-size:12px;background:#f3f2f1;padding:0 4px;border-radius:4px}
 .suite{height:48px;background:#1f1f1f;color:#fff;display:flex;align-items:center;padding:0 16px;font-weight:600;font-size:15px;gap:16px}
 .suite .dots{display:grid;grid-template-columns:repeat(3,4px);gap:3px}.suite .dots i{width:4px;height:4px;background:#fff;border-radius:50%;display:block}
 .site{background:#fff;border-bottom:1px solid #edebe9;padding:18px 32px;display:flex;align-items:center;gap:14px}
@@ -33,12 +37,16 @@ body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!i
 </style></head><body>
 <div class="demo"><b>DEMO {{VERSION}}</b><button type="button" id="d-more" class="mob" aria-expanded="false">Switch person</button><span class="dsk">Sample data, saved only in this browser. <b class="nocui">Public site: it cannot hold CUI. Never enter CUI, PII or real unit information.</b></span>
 <label><b>See it as</b> <select id="d-as" aria-label="Switch person"></select></label><span id="d-quick"></span>
-<button type="button" id="d-reset">Reset demo</button><span class="sp"></span>
-<a class="b go" href="setup.html">How to set this up</a><a class="b" href="https://github.com/ZomBeatz/Project-ECHELON">Code</a></div>
+<span id="d-ver"></span><button type="button" id="d-news">What changed</button><button type="button" id="d-reset">Reset demo</button><span class="sp"></span>
+<a class="b go" href="setup.html">How to set this up</a><a class="b" href="https://github.com/ZomBeatz/Project-ECHELON">Code</a>
+<div class="news" id="news" hidden><div class="news-h"><b>What changed in {{VERSION}}</b><span>Compare with <a href="#" id="n-before">Before ({{PREV}})</a> using the switch in the yellow bar, or <a href="compare.html">see them side by side</a>.</span><button type="button" id="n-x">Close</button></div><ul>{{NEWS}}</ul></div></div>
 <div class="suite"><span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>SharePoint</span></div>
 <div class="site"><div class="logo">E</div><div><h1>Demo Squadron</h1><nav>Home &nbsp; Documents &nbsp; Pages &nbsp; Site contents</nav></div></div>
 <div class="canvas">
-<script>window.ECH_DEMO_VERSION = '{{VERSION}}'; window.ECH_APPS = { 'Echelon': 'app/echelon.html?v={{VERSION}}', 'Echelon-Lists': 'app/echelon-lists.html?v={{VERSION}}' }; var module = { exports: {} };</script>
+<script>window.ECH_DEMO_VERSION = '{{VERSION}}'; window.ECH_PREV = '{{PREV}}';
+// Before/After: ?ver=before or ?ver=new picks for this page only; the bar's switch remembers your pick.
+window.ECH_BEFORE = (function () { var q = (location.search.match(/[?&]ver=(before|new)/) || [])[1]; if (q) return q === 'before' && !!window.ECH_PREV; try { return localStorage.getItem('echelon-demo-app') === 'before' && !!window.ECH_PREV; } catch (e) { return false; } })();
+window.ECH_APPS = { 'Echelon': (window.ECH_BEFORE ? 'app/echelon-prev.html' : 'app/echelon.html') + '?v={{VERSION}}', 'Echelon-Lists': 'app/echelon-lists.html?v={{VERSION}}' }; var module = { exports: {} };</script>
 <script src="demo/mock.js?v={{VERSION}}"></script><script>window.makeMock = module.exports; module = { exports: {} };</script>
 <script src="demo/seed.js?v={{VERSION}}"></script><script>window.seedDemo = module.exports.seedDemo;</script>
 <script src="demo-boot.js?v={{VERSION}}"></script>
@@ -56,6 +64,16 @@ body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!i
   var Q = [['Flight Commander', 'hollis@us.af.mil'], ['Work center NCOIC', 'alex.morgan@us.af.mil'], ['Supervisor', 'calloway@us.af.mil'], ['Team lead', 'gentry@us.af.mil'], ['Airman', 'ashby@us.af.mil'], ['App admin', 'diaz@us.af.mil'], ['Not on the roster', 'visitor@us.af.mil']];
   document.getElementById('d-quick').innerHTML = Q.map(function (q) { return '<button type="button" class="q' + (q[1] === d.me ? ' on' : '') + '" data-as="' + q[1] + '">' + q[0] + '</button>'; }).join('');
   [].forEach.call(document.querySelectorAll('[data-as]'), function (b) { b.onclick = function () { d.viewAs(b.getAttribute('data-as')); }; });
+  // Before/After switch and the What changed panel
+  var prev = window.ECH_PREV, ver = document.getElementById('d-ver'), before = window.ECH_BEFORE;
+  if (prev) { ver.innerHTML = '<span class="vsw" role="group" aria-label="Which version"><button type="button" data-v="new" class="' + (before ? '' : 'on') + '">New {{VERSION}}</button><button type="button" data-v="before" class="' + (before ? 'on old' : '') + '">Before ' + prev + '</button></span>' + (before ? ' <span class="bnote">You are looking at the old version</span>' : '');
+    if (before) bar.classList.add('before');
+    [].forEach.call(ver.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { try { localStorage.setItem('echelon-demo-app', b.getAttribute('data-v')); } catch (e) {} location.href = location.pathname; }; }); }
+  var news = document.getElementById('news'), nb = document.getElementById('d-news'), seen = 'echelon-demo-news-seen';
+  var showNews = function (o) { news.hidden = !o; nb.setAttribute('aria-expanded', o); fit(); };
+  nb.onclick = function () { showNews(news.hidden); }; document.getElementById('n-x').onclick = function () { showNews(false); try { localStorage.setItem(seen, '{{VERSION}}'); } catch (e) {} };
+  document.getElementById('n-before').onclick = function (e) { e.preventDefault(); try { localStorage.setItem('echelon-demo-app', 'before'); } catch (x) {} location.href = location.pathname; };
+  try { if (window.top === window && localStorage.getItem(seen) !== '{{VERSION}}' && !before) showNews(true); } catch (e) {}
   document.getElementById('d-reset').onclick = function () { if (confirm('Put all demo data back to the starting sample?')) { d.reset(); location.reload(); } };
 })();
 </script></body></html>

@@ -3,6 +3,19 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.19 (2026-12-13)
+- My queue: Do this next is now the first thing on the page, on phones too. Notices (roll call alerts, Focus, time away, tips) sit under it, and Focus is one line you can open.
+- Queue rows show Done and the move arrows. Start, Hand out, Break down and Later are under More. Click a task's name for its details.
+- Top bar is one row: New is a button, and your name, dark mode, full screen and refresh are in the round menu on the right. Full screen is hidden on phones.
+- Work center and Admin share one Setup tab (for people who have both), like the Team tab.
+- Task details open as a read view: what it is, Start, Done, It is blocked, your checklist, goals, the timeline and comments. Edit shows the full form.
+- New task: starts assigned to you, not whoever sorts first. Seats, CC/NCOIC priority and Pin to Status Board are under More options. Plain labels and a line on what the points mean.
+- Members' Team tab shows their team, their lead, and who is out this week (never why).
+- The Team tab's People page is now called Board, which is what it is. The Beside the queue list is no longer in all capitals.
+- Calendar: on a Saturday or Sunday the work week shows the coming week.
+- Demo: a New / Before switch in the yellow bar, a What changed list, and a side-by-side page (compare.html).
+- Code: the app source is now split into files in `src/`, joined into `echelon.html` by `npm run build`. Nothing changes in how it is pasted into SharePoint.
+
 ## v0.0.18 (2026-12-11)
 - One Team tab for leads. Overview, Tasks (was Team tasks), People (was Team), Workload, Weekly report, Status board, Coverage and Manpower sit along its top. Members still get a plain Team tab.
 - The banner and top bar stay at the top while you scroll, with a shadow once you are not at the top. The Echelon shield logo is in the top bar (drawn in code, no picture file).

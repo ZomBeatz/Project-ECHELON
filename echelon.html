@@ -280,7 +280,7 @@
 #ech .ccard{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:4px;background:var(--panel);margin-top:6px}
 #ech .plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}#ech .plist li{display:flex;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
 #ech .t-pri{background:#fde68a;color:#78350f;border-color:transparent}
-#ech.ubg-all .qbanner:not(.has){background:color-mix(in srgb,var(--panel) 88%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:var(--rad,12px);padding:14px 18px}#ech.ubg-all{background:var(--userbg)}#ech.ubg-all.ubg-fixed{background-attachment:fixed}#ech.ubg-all main,#ech.ubg-all .qwrap{background:transparent}
+#ech.ubg-all .qbanner:not(.has),#ech .qwrap.has .qbanner:not(.has){background:color-mix(in srgb,var(--panel) 88%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:var(--rad,12px);padding:14px 18px}#ech.ubg-all{background:var(--userbg)}#ech.ubg-all.ubg-fixed{background-attachment:fixed}#ech.ubg-all main,#ech.ubg-all .qwrap{background:transparent}
 #ech.stc .card,#ech.stc .tile,#ech.stc .wdg,#ech.stc .modal,#ech.stc .gcard{background:color-mix(in srgb,var(--panel) var(--cardA),transparent);-webkit-backdrop-filter:blur(var(--cardBlur));backdrop-filter:blur(var(--cardBlur));border-radius:var(--rad);border-width:var(--cardBW);border-color:var(--cardBC,var(--line));box-shadow:var(--cardSh)}
 #ech.stc .btn,#ech.stc .inp,#ech.stc .sel{border-radius:calc(var(--rad) * .6)}
 #ech.hfont h1,#ech.hfont h2,#ech.hfont h3,#ech.hfont h4,#ech.hfont .qb-title{font-family:var(--hfont)}
@@ -291,7 +291,7 @@
 #ech .lkrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}#ech .lkrow input[type=range]{width:140px}#ech .lkrow input[type=color]{width:38px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 #ech .lkprev{height:90px;border-radius:10px;border:1px solid var(--line)}#ech textarea.code{font-family:Consolas,ui-monospace,monospace;font-size:12px;min-height:220px}
 #ech .greps{margin:4px 0 0 14px;border-left:2px solid var(--line);padding-left:10px;display:flex;flex-direction:column;gap:6px;font-size:13px}#ech .grep-new{margin:4px 0 0 14px}#ech .grep-new .inp{padding:5px 8px;font-size:13px}#ech .gtake{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;margin-top:2px}#ech .gp-takeo{display:none}#ech .gpost-new:has(#gp-take:checked) .gp-takeo{display:flex}
-#ech .sidelist{display:flex;flex-direction:column;gap:4px}#ech .sl{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}#ech .sl.off{opacity:.55}#ech .sl-n{width:20px;text-align:center;font-weight:700;color:var(--sub)}
+#ech .sidelist{display:flex;flex-direction:column;gap:4px}#ech .sq-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}#ech .sq-row.off{opacity:.55}#ech .sl-n{width:20px;text-align:center;font-weight:700;color:var(--sub)}
 #ech .wdg.wlinked{cursor:pointer}#ech .wdg.wlinked:hover{box-shadow:0 0 0 2px var(--acc)}#ech .wlinkf{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:12px}
 #ech .trail{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--line);margin-left:6px}#ech .tl{position:relative;padding:6px 0 8px 14px}#ech .tl::before{content:'';position:absolute;left:-6px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--sub)}#ech .tl.cmt::before{background:var(--acc);border-color:var(--acc)}#ech .tl-h{font-size:12px}#ech .tl-b{font-size:13px;margin-top:2px;white-space:pre-wrap}#ech .tl.cmt .tl-b{background:var(--soft);border-radius:8px;padding:6px 9px}#ech .tl-k{font-weight:600}#ech .tl-on{font-size:12px}#ech .drill{border-color:var(--acc)}
 #ech .tile.is-sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);outline:0}#ech button.tile{text-align:left;cursor:pointer;font:inherit;color:inherit}
@@ -337,6 +337,23 @@
   #ech .e-who{width:auto;flex-wrap:nowrap;gap:5px}#ech .e-who>span{display:none}
   #ech .e-who button{min-height:30px;padding:0 9px;font-size:12px}
 }
+#ech .mnu{position:relative;display:inline-block}#ech .mnu>summary{list-style:none;cursor:pointer;user-select:none}#ech .mnu>summary::-webkit-details-marker{display:none}#ech .mnu[open]>summary{background:var(--soft)}
+#ech .mnu-p{position:absolute;right:0;top:calc(100% + 4px);z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:5px;display:flex;flex-direction:column;gap:1px;min-width:160px}
+#ech .mnu-p .btn{border:0;background:none;box-shadow:none;width:100%;text-align:left;justify-content:flex-start;color:var(--ink)}#ech .mnu-p .btn:hover,#ech .mnu-p .btn:focus{background:var(--soft)}
+#ech .nt .nt-l{font:inherit;color:inherit;text-align:left}#ech .nt .nt-l:hover{text-decoration:underline}
+#ech .tour.slim{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:9px 14px;border-radius:10px;background:var(--accT);color:var(--accInk);border:1px solid color-mix(in srgb,var(--acc) 25%,transparent);font-size:13.5px}#ech .tour.slim>div:first-child{flex:1 1 320px}
+#ech .focus.fstrip{display:block;padding:7px 14px}#ech .fstrip summary{cursor:pointer;font-size:13.5px}#ech .fstrip .fsm{font-size:12.5px;opacity:.85}#ech .fcs-b{display:flex;flex-direction:column;gap:5px;margin-top:7px;padding-top:7px;border-top:1px solid var(--ambL)}
+#ech .e-top{flex-wrap:nowrap}#ech .e-nav{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#ech .e-nav::-webkit-scrollbar{display:none}#ech .e-nav button{white-space:nowrap}
+#ech .e-srch{width:170px;flex:0 1 170px;min-width:90px}#ech .e-new{border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:700;padding:7px 12px;cursor:pointer;white-space:nowrap;min-height:34px}#ech .e-new:hover{filter:brightness(1.1)}#ech .e-new[aria-current="page"]{outline:2px solid #fff;outline-offset:1px}
+#ech .umenu>summary.e-me{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);color:#fff;font-weight:700;font-size:13px;letter-spacing:.02em;border:1px solid rgba(255,255,255,.25)}#ech .umenu[open]>summary.e-me{background:rgba(255,255,255,.28)}
+#ech .umenu .mnu-p{min-width:220px;color:var(--ink)}#ech .umenu .e-who{display:flex;flex-direction:column;padding:6px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:3px;color:var(--ink);font-size:13px}#ech .umenu .e-who span{color:var(--sub);font-size:12px}
+#ech.navink .umenu .mnu-p,#ech.navink .umenu .mnu-p button{color:var(--ink)}
+@media (max-width:760px){#ech .only-wide{display:none}#ech .e-top{flex-wrap:wrap}#ech .e-brand{flex:1}#ech .e-nav{order:5;flex-basis:100%}#ech .e-srch{flex:1 1 120px;width:auto}}
+#ech .umenu .e-who{margin:0;width:auto;flex-wrap:nowrap;gap:1px}#ech .umenu .e-who span{display:block}
+#ech .mdl .md-form{display:none}#ech .mdl.editing .md-form{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft)}#ech .mdl.editing .md-read{display:none}#ech .md-det{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px}
+#ech .nt-more>summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--acc)}
+#ech .e-brand,#ech .e-nav button,#ech .e-new,#ech .umenu{flex:none}
+@media (max-width:1100px){#ech .e-top{flex-wrap:wrap}#ech .e-nav{order:5;flex-basis:100%}#ech .e-brand{margin-right:auto}}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -469,7 +486,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.18'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.19'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -495,6 +512,9 @@
   const onScroll = () => { const h = root.querySelector('.e-head'); if (!h) return; const st = root.classList.contains('full') ? root.scrollTop > 2 : h.getBoundingClientRect().top - root.getBoundingClientRect().top > 1;
     if (st !== !!S.stuck) { S.stuck = st; h.classList.toggle('stuck', st); } };
   window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  // More menus close when you click anywhere else, or press Esc.
+  document.addEventListener('click', (e) => root.querySelectorAll('details.mnu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') root.querySelectorAll('details.mnu[open]').forEach(d => { d.open = false; }); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !S.me) return;
     if (S.modal) { S.modal = null; render(); }
@@ -803,10 +823,12 @@
   // Who can set a focus, and for what: the work center (NCOIC or admin) and any team you lead or that sits under you.
   const focusTargets = () => [...(isNCOIC() || isAdmin() ? [{ uid: 0, name: 'Whole work center' }] : []),
     ...(hasCol(S.units, 'Settings') ? S.units.filter(u => canEditDash(u.Id)).sort((a, b) => queueUnits(a.Id).length - queueUnits(b.Id).length || String(a.Title).localeCompare(String(b.Title))).map(u => ({ uid: num(u.Id), name: u.Title })) : [])];
-  const focusHtml = (uid) => {
+  const focusHtml = (uid, slim) => {
     const fs = focusList(uid), can = focusTargets().length;
     if (!fs.length) return '';
     const lanes = [...new Set(fs.map(f => f.lane))];
+    // On the queue it is one line that opens up; on Overview it shows in full.
+    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}. ${lanes.length > 1 ? 'These lanes move' : 'This lane moves'} up in your queue.</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
     return `<div class="focus fcs">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)} focus: ${esc(f.lane)}</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}
       <div class="fcfoot"><span>${esc(lanes.join(' and '))} tasks move up in queues while this is on.</span>${can ? '<button type="button" class="btn sm" data-act="focusEd">Change focus</button>' : ''}</div></div>`;
   };
@@ -880,6 +902,8 @@
     return `<div class="f"><label>Checklist${st.length ? ` (${d} of ${st.length})` : ''} <span class="muted" style="font-weight:400">Your own steps. They don't make new tasks.</span></label>
       ${st.map((x, i) => `<div class="red"><input type="checkbox" data-step="${i}" data-tid="${t.Id}" ${x.done ? 'checked' : ''} aria-label="Done" /><span class="grow" style="${x.done ? 'text-decoration:line-through;color:var(--sub)' : ''}">${esc(x.t)}</span><button type="button" class="wt" data-stepx="${i}" data-tid="${t.Id}" aria-label="Remove step">✕</button></div>`).join('')}
       <div class="row"><input id="st-new" class="inp grow" maxlength="200" placeholder="Add a step" /><button type="button" class="btn sm" id="st-add" data-tid="${t.Id}">Add step</button></div></div>`; };
+  // A small pop-up menu. Closes when you click anywhere else (see the listener in 01-core.js).
+  const menuHtml = (inner, big) => `<details class="mnu"><summary class="btn ${big ? '' : 'sm'}" aria-label="More actions" title="More actions">More</summary><div class="mnu-p" role="menu">${inner}</div></details>`;
   const actionBtns = (it, big) => {
     const c = big ? 'btn' : 'btn sm';
     if (it._type === 'task' && it.Kind === 'RFI') {
@@ -890,11 +914,15 @@
       }
       return `<button type="button" class="${c} pri" data-act="openModal" data-id="${it.id}">Answer</button>`;
     }
+    // Done (and Start and Details on the top card) stay in sight. Everything else sits behind More.
+    const t = it._type === 'task' ? taskById(it.id) : null, mine = !testPerson() && !num(it.PriorityRank), keyA = `data-key="${esc(qKey(it))}" data-title="${esc(it.Title)}"`;
+    const more = (!big && it.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
+      (t && canDelegate(t) && nextTier().length ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Pass this down your chain">Hand out</button>` : '') +
+      (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Split this into subtasks for your team">Break down</button>` : '') +
+      (mine ? `<button type="button" class="btn sm" data-act="snooze" ${keyA} title="Snooze until later">Later</button>` : '');
     return `<button type="button" class="${c} pri" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>` +
       (big && it.Status !== 'In Progress' ? `<button type="button" class="${c}" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
-      (it._type === 'task' && canDelegate(taskById(it.id)) && nextTier().length ? `<button type="button" class="${c}" data-act="delegate" data-id="${it.id}" title="Pass this down your chain">Hand out</button>` : '') +
-      (it._type === 'task' && canBreak(taskById(it.id)) ? `<button type="button" class="${c}" data-act="breakdown" data-id="${it.id}" title="Split this into subtasks for your team">Break down</button>` : '') +
-      (it._type === 'task' ? `<button type="button" class="${c}" data-act="openModal" data-id="${it.id}">${big ? 'Details / Block' : 'Details'}</button>` : '');
+      (big && t ? `<button type="button" class="${c}" data-act="openModal" data-id="${it.id}">Details</button>` : '') + (more ? menuHtml(more, big) : '');
   };
 
   /* ===== Views ===== */
@@ -913,17 +941,17 @@
   const renderQueue = () => {
     const { q, blocked, snoozed } = myItems(), top = q[0], rest = q.slice(1), keys = q.filter(x => !num(x.PriorityRank)).map(qKey), own = !testPerson();
     const doneToday = S.tasks.filter(t => num(t.OwnerMemberId) === num(S.me.Id) && t.Status === 'Done' && t.Kind !== 'Personal' && localDay(t.CompletedAt || '') === todayStr());
-    const focus = focusHtml();
+    const focus = focusHtml(0, true);
 
     const topRoll = top && top._type === 'task' ? rollupOf(top.id) : null;
     const hero = top ? `
       <div class="next"${top._type === 'task' ? relAttr(taskById(top.id)) : ''}>
         <div class="nlab">Do this next</div>
-        <h2 class="nt">${esc(top.Title)}</h2>
+        <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>` : esc(top.Title)}</h2>
         <div class="row">${chipFor(top)}${top._type === 'task' ? goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
         ${topRoll ? `<div class="lr"><span>Subtasks</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
         ${top.Details ? `<div class="muted" style="white-space:pre-wrap">${esc(top.Details)}</div>` : ''}
-        <div class="row" style="margin-top:4px;">${actionBtns(top, true)}${own && !num(top.PriorityRank) ? `<button type="button" class="btn" data-act="snooze" data-key="${esc(qKey(top))}" data-title="${esc(top.Title)}" title="Snooze until later">Later</button>` : ''}</div>
+        <div class="row" style="margin-top:4px;">${actionBtns(top, true)}</div>
       </div>` : `<div class="next"><div class="nlab">All caught up</div><h2 class="nt">Nothing in your queue</h2><div class="muted">New work shows up here, most important first.</div></div>`;
 
     const calm = !!P().calm, shown = calm && !S.showAllQ ? rest.slice(0, 4) : rest;
@@ -934,7 +962,7 @@
           <div class="t">${it._type === 'task' ? `<button type="button" class="lnk" data-act="openModal" data-id="${it.id}">${esc(it.Title)}</button>` : esc(it.Title)} ${r ? `<span class="chip t-grn">${r.done}/${r.total}</span>` : ''}</div>
           <div class="row" style="margin-top:4px;">${chipFor(it)}${it._type === 'task' ? goalChips(taskById(it.id)) : ''}${it.Sub ? `<span class="muted">${esc(it.Sub)}</span>` : ''}</div>
         </div>
-        <div class="row">${actionBtns(it, false)}${own && !num(it.PriorityRank) ? `<span class="qmv"><button type="button" class="btn sm" data-qmove="up" data-key="${esc(qKey(it))}" aria-label="Move up" title="Move up" ${keys.indexOf(qKey(it)) > 0 ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-qmove="down" data-key="${esc(qKey(it))}" aria-label="Move down" title="Move down" ${keys.indexOf(qKey(it)) < keys.length - 1 ? '' : 'disabled'}>↓</button></span><button type="button" class="btn sm" data-act="snooze" data-key="${esc(qKey(it))}" data-title="${esc(it.Title)}" title="Snooze until later">Later</button>` : ''}</div>
+        <div class="row">${actionBtns(it, false)}${own && !num(it.PriorityRank) ? `<span class="qmv"><button type="button" class="btn sm" data-qmove="up" data-key="${esc(qKey(it))}" aria-label="Move up" title="Move up" ${keys.indexOf(qKey(it)) > 0 ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-qmove="down" data-key="${esc(qKey(it))}" aria-label="Move down" title="Move down" ${keys.indexOf(qKey(it)) < keys.length - 1 ? '' : 'disabled'}>↓</button></span>` : ''}</div>
       </li>`;
     }).join('')}</ol>` : `<div class="muted">Nothing else queued right now.</div>`;
 
@@ -942,10 +970,10 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${tourCard()}${acctAlertCard()}${bumpCard()}${kudosCard()}${recapCard()}${awayAhead()}
+      ${hero}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
-      ${focus}${hero}
-      <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
+      ${acctAlertCard()}${bumpCard()}${focus}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
+      <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${snoozedCard(snoozed || [])}
       ${blocked.length ? `<div class="card"><h3>Waiting on someone (${blocked.length})</h3>${blocked.map(b => { const bn = blockNote(taskById(b.id)); return `<div class="ch"><span>${esc(b.Title)}<span class="muted" style="display:block;font-size:12.5px">${bn ? esc(bn) : 'No reason given yet. Open it and say what you are waiting on.'}</span></span><button type="button" class="btn sm" data-act="prog" data-type="${b._type}" data-id="${b.id}">Unblock</button></div>`; }).join('')}</div>` : ''}
       ${calm ? '<details class="card"><summary><b>Quick log</b></summary>' : '<div class="card"><div class="ch"><h3>Quick log</h3><span class="muted">Saved to My log</span></div>'}
@@ -965,41 +993,45 @@
   const renderNew = () => {
     const mems = scopedMembers().slice().sort((a, b) => String(a.TeamName + a.Title).localeCompare(b.TeamName + b.Title));
     const wlN = workload();
-    const memOpts = mems.map(m => `<option value="${m.Id}">${esc(m.Title)} (${esc(m.TeamName)})${esc(loadLabel(wlN, m.Id))}</option>`).join('');
+    // You are first and picked, so a task never lands on whoever happens to sort first.
+    const meFirst = [...mems.filter(m => num(m.Id) === num(S.me.Id)), ...mems.filter(m => num(m.Id) !== num(S.me.Id))];
+    const memOpts = meFirst.map(m => `<option value="${m.Id}" ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
-    const parentOpts = `<option value="0">(None — standalone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
+    const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
     const kinds = isNCOIC() ? ['Task', 'Intent', 'Mass', 'RFI'] : ['Task', 'Mass', 'RFI'];
     const kindLabel = { Task: 'Task (person or seat)', Intent: 'Intent (goal to break down)', Mass: 'Task for a whole team', RFI: 'Question (RFI) for a team' };
 
     return `<div class="cols">
       <div class="card">
-        <h3>New Task / Intent / RFI</h3>
+        <h3>New task</h3>
         <div class="fg">
           <div class="f"><label>Type</label><select id="nt-kind" class="sel">${kinds.map(k => `<option value="${k}">${kindLabel[k]}</option>`).join('')}</select></div>
-          <div class="f"><label>Part of Parent Task / Intent</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
+          <div class="f"><label>Part of a bigger task (optional)</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
         </div>
         <div class="f"><label>Title</label><input id="nt-title" class="inp" maxlength="250" placeholder="Short and actionable" /></div>
         <div class="fg">
-          <div class="f" id="nt-owner-wrap"><label>Assign to Person</label><select id="nt-owner" class="sel">${memOpts}</select></div>
-          <div class="f" id="nt-seat-wrap"><label>Or Assign to Seat (auto-routes)</label><select id="nt-seat" class="sel">${seatOpts}</select></div>
-          <div class="f" id="nt-team-wrap" style="display:none"><label>Send to Team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
+          <div class="f" id="nt-owner-wrap"><label>Who does it</label><select id="nt-owner" class="sel">${memOpts}</select></div>
+          <div class="f" id="nt-team-wrap" style="display:none"><label>Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
           <div class="f"><label>Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
           <div class="f"><label>Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-          <div class="f"><label>Effort (pts)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
+          <div class="f"><label title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
           <div class="f"><label>Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
         </div>
-        <div class="f" id="nt-opts-wrap" style="display:none"><label>Answer Buttons (comma-separated for clean tallies)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
+        <div class="f" id="nt-opts-wrap" style="display:none"><label>Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
         <div class="f"><label id="nt-det-lbl">Details</label><textarea id="nt-det" placeholder="Context, links, or definition of done"></textarea></div>
         <div class="row">
-          ${isNCOIC() ? `<label class="row" style="font-size:13px;"><input type="checkbox" id="nt-cc" /> CC / NCOIC priority</label>` : ''}
           <label class="row" style="font-size:13px;"><input type="checkbox" id="nt-cui" /> Contains CUI</label>
-          <label class="row" style="font-size:13px;"><input type="checkbox" id="nt-pin" /> Pin to Status Board</label>
         </div>
+        <div class="muted" style="font-size:12px">Size: 1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big for one person: break it down.</div>
+        <details class="nt-more" id="nt-more"><summary>More options</summary><div class="fg" style="margin-top:8px">
+          <div class="f" id="nt-seat-wrap"><label>Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
+          <div class="row" style="margin-top:6px">${isNCOIC() ? `<label class="row" style="font-size:13px;" title="Marks it as a commander or NCOIC priority, so it sorts higher everywhere"><input type="checkbox" id="nt-cc" /> CC / NCOIC priority</label>` : ''}
+          <label class="row" style="font-size:13px;" title="Shows it on the leaders' Status board"><input type="checkbox" id="nt-pin" /> Pin to Status Board</label></div></details>
         <div class="row"><button type="button" id="nt-save" class="btn pri">Create</button><span class="muted" id="nt-prog"></span></div>
       </div>
 
       <div class="card">
-        <h3>New Multi-Item Checklist</h3>
+        <h3>New checklist for a group</h3>
         <div class="muted">Everyone selected gets each item in their queue. Track rollups on the Status board.</div>
         <div class="f"><label>Checklist title</label><input id="nc-title" class="inp" maxlength="250" placeholder="e.g. Annual CBTs" /></div>
         <div class="fg">
@@ -2028,20 +2060,25 @@ Here is the roster:
     const pDue = parent && parent.DueDate ? String(parent.DueDate).slice(0, 10) : '';
     const cuiLocked = yes(t.IsCUI) && (!boss || (parent && yes(parent.IsCUI)));
 
-    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Task">
-      <div class="ch"><h3>${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+    // Opens as a read view: what it is, quick status buttons, the timeline. Edit shows the full form.
+    const editing = !!S.mdEdit && !isQ && canEdit;
+    return `<div class="veil" id="ech-veil"><div class="modal mdl${editing ? ' editing' : ''}" role="dialog" aria-label="Task">
+      <div class="ch"><h3>${esc(t.Title)}</h3><div class="row">${!isQ && canEdit ? `<button type="button" class="btn sm ${editing ? 'pri' : ''}" id="md-edit" aria-pressed="${editing}">${editing ? 'Stop editing' : 'Edit'}</button>` : ''}<button type="button" class="btn sm" id="md-close">Close</button></div></div>
       ${parent ? `<div class="muted">Part of: <button type="button" class="lnk" data-act="openModal" data-id="${parent.Id}">${esc(parent.Title)}</button></div>` : ''}
       <div class="row">${chipFor(t)}<span class="chip">${esc(t.Status)}</span><span class="muted">${ownerOf(t)}</span></div>
       ${t.Status === 'Blocked' ? `<div class="focus" style="font-size:13px"><b>Blocked:</b> ${blockNote(t) ? esc(blockNote(t)) : 'No reason given. Add a note below saying what it is waiting on.'}</div>` : ''}
       ${roll ? `<div class="lr"><strong>Rollup</strong><div class="bar"><i style="width:${roll.pct}%"></i></div><span>${roll.done}/${roll.total} (${roll.pct}%)</span></div>` : ''}
+      ${t.Details ? `<div class="md-read md-det">${esc(t.Details)}</div>` : ''}
+      ${!isQ && canEdit && isOpen(t.Status) ? `<div class="row md-read">${t.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="task" data-id="${t.Id}">Start</button>` : ''}<button type="button" class="btn sm pri" data-act="done" data-type="task" data-id="${t.Id}">Done</button>${t.Status !== 'Blocked' ? `<button type="button" class="btn sm" id="md-block">It is blocked</button>` : ''}</div>` : ''}
+      ${!isQ && canEdit ? stepsBox(t) : ''}
       ${isQ && mine && isOpen(t.Status) ? `
         <div class="f"><label>Your answer</label><input id="md-ans" class="inp" maxlength="250" placeholder="Type answer..." /></div>
         <div><button type="button" class="btn pri" id="md-answer" data-id="${t.Id}">Send answer</button></div>` : ''}
-      ${!isQ && canEdit ? `
+      ${!isQ && canEdit ? `<div class="md-form">
         <div class="f"><label for="md-title">Title</label><input id="md-title" class="inp" maxlength="250" value="${esc(t.Title)}" /></div>
         <div class="f"><label for="md-det">Details / Impact</label><textarea id="md-det">${esc(t.Details || '')}</textarea></div>
         <div class="fg">
-          <div class="f"><label for="md-stat">Status</label><select id="md-stat" class="sel">${stats.map(st => `<option ${t.Status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
+          <div class="f"><label for="md-stat">Status</label><select id="md-stat" class="sel">${stats.map(st => `<option ${(S.mdBlock ? 'Blocked' : t.Status) === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
           <div class="f"><label for="md-lane">Lane</label><select id="md-lane" class="sel ${boss ? '' : 'ro'}" ${ro}>${laneOpts(t.Lane)}</select></div>
           <div class="f"><label for="md-prio">Priority</label><select id="md-prio" class="sel ${boss ? '' : 'ro'}" ${ro}>${PRIOS.map(p => `<option ${t.Priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
           <div class="f"><label for="md-eff">Effort (pts)</label><select id="md-eff" class="sel ${boss || hasCrew() ? '' : 'ro'}" ${boss || hasCrew() ? '' : 'disabled title="Your supervisor sets the points"'}>${EFFORTS.map(e => `<option value="${e}" ${effortOf(t) === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
@@ -2054,11 +2091,14 @@ Here is the roster:
           ${boss ? `<label style="font-size:13px;"><input type="checkbox" id="md-pin" ${yes(t.IsPinned) ? 'checked' : ''} /> Pin to Board</label>` : ''}
           ${boss && openKids.length ? `<label style="font-size:13px;"><input type="checkbox" id="md-casc" /> Apply due date, lane, and CUI changes to ${openKids.length} open subtask${openKids.length > 1 ? 's' : ''}</label>` : ''}
         </div>
-        ${stepsBox(t)}
         <div class="f"><label for="md-note">Update note</label><input id="md-note" class="inp" maxlength="250" placeholder="Required for Blocked or Cancelled" /></div>
-        <div class="row"><button type="button" class="btn pri" id="md-save" data-id="${t.Id}">Save changes</button><span class="muted">Every change is written to History.</span></div>` : ''}
+        <div class="row"><button type="button" class="btn pri" id="md-save" data-id="${t.Id}">Save changes</button><span class="muted">Every change is written to the timeline.</span></div></div>` : ''}
       ${testOn() ? `<div class="row" style="border-top:1px dashed var(--ambL);padding-top:8px"><span class="chip t-amb">Test mode</span><button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Remove task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span></div>` : ''}
       ${!canEdit && !isQ ? '<div class="muted">You can view this task. Only the person doing it and their leads can change it.</div>' : ''}
+      ${(() => { const gs = goalsFor(t, true); return gs.length ? `<div class="mgoals"><h4>Counts toward</h4>${gs.map(b => { const d = bodyOf(b), ts = wTasks(d), p = b.Kind === 'objective' && ts.length ? Math.round(ts.reduce((a, x) => a + taskPct(x), 0) / ts.length) : null; return `<div class="lr"><span><b>${esc(d.title || WNAME[b.Kind] || '')}</b> <span class="muted">${esc(WNAME[b.Kind] || '')}, ${esc(unitTitle(b.UnitId) || '')}${ts.length > 1 ? `, follows ${ts.length} tasks` : ''}</span></span>${p !== null ? `${bar(p, p >= 100 ? '#4b8f6b' : 'var(--acc)')}<b>${p}%</b>` : ''}</div>`; }).join('')}</div>` : ''; })()}
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"><div class="ch"><h4>Timeline</h4>${effN > 1 ? `<div class="seg" role="group" aria-label="Timeline scope"><button type="button" data-tl="whole" aria-selected="${whole}">Whole effort (${effN} tasks)</button><button type="button" data-tl="one" aria-selected="${!whole}">This task</button></div>` : ''}</div>
+        <div class="row"><input id="md-cmt" class="inp grow" maxlength="1000" placeholder="Add a comment everyone on this ${effN > 1 ? 'effort' : 'task'} can see..." /><button type="button" class="btn sm pri" id="md-cmt-go" data-id="${t.Id}">Comment</button></div>
+        ${hist}</div>
       ${canBreak(t) || (boss && !isQ && t.Kind !== 'Personal') ? `
         <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;">
         <h4>Subtasks (${kids.length})</h4>
@@ -2072,10 +2112,6 @@ Here is the roster:
           <button type="button" class="btn sm" data-act="breakdown" data-id="${t.Id}">Add several</button>
         </div>
         <div class="muted" style="font-size:12px">You can give subtasks to ${assignable().length > 1 ? 'your team and the teams under you' : 'yourself'}.</div>` : ''}
-      ${(() => { const gs = goalsFor(t, true); return gs.length ? `<div class="mgoals"><h4>Counts toward</h4>${gs.map(b => { const d = bodyOf(b), ts = wTasks(d), p = b.Kind === 'objective' && ts.length ? Math.round(ts.reduce((a, x) => a + taskPct(x), 0) / ts.length) : null; return `<div class="lr"><span><b>${esc(d.title || WNAME[b.Kind] || '')}</b> <span class="muted">${esc(WNAME[b.Kind] || '')}, ${esc(unitTitle(b.UnitId) || '')}${ts.length > 1 ? `, follows ${ts.length} tasks` : ''}</span></span>${p !== null ? `${bar(p, p >= 100 ? '#4b8f6b' : 'var(--acc)')}<b>${p}%</b>` : ''}</div>`; }).join('')}</div>` : ''; })()}
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"><div class="ch"><h4>Timeline</h4>${effN > 1 ? `<div class="seg" role="group" aria-label="Timeline scope"><button type="button" data-tl="whole" aria-selected="${whole}">Whole effort (${effN} tasks)</button><button type="button" data-tl="one" aria-selected="${!whole}">This task</button></div>` : ''}</div>
-        <div class="row"><input id="md-cmt" class="inp grow" maxlength="1000" placeholder="Add a comment everyone on this ${effN > 1 ? 'effort' : 'task'} can see..." /><button type="button" class="btn sm pri" id="md-cmt-go" data-id="${t.Id}">Comment</button></div>
-        ${hist}</div>
     </div></div>`;
   };
 
@@ -2424,11 +2460,20 @@ Here is the roster:
       .sort((a, b) => pos(a) - pos(b) || ids.indexOf(num(a.UnitId)) - ids.indexOf(num(b.UnitId)) || num(a.SortOrder) - num(b.SortOrder) || num(a.Id) - num(b.Id))
       .map(b => Object.assign({}, b, { _hid: hid.has(num(b.Id)) }));
   };
+  // Members' Team tab: who is on my team, who leads it, and who is out this week.
+  // Members only see that someone is out, never the reason (Quarters is medical).
+  const teamPeopleCard = () => {
+    const uid = num(S.me.UnitId), lead = unitLead(uid), mates = S.members.filter(m => num(m.UnitId) === uid).sort(byRank), week = [0, 1, 2, 3, 4, 5, 6].map(addDays);
+    const row = (m) => { const now = absOn(m.Id, todayStr())[0], soon = !now && week.map(d => absOn(m.Id, d)[0]).find(Boolean);
+      return `<div class="ch tp-row"><span><button type="button" class="lnk" data-act="prof" data-id="${m.Id}">${esc(m.Title)}</button>${num(m.Id) === num(S.me.Id) ? ' <span class="muted">(you)</span>' : ''}${lead && num(lead.Id) === num(m.Id) ? ' <span class="chip">Lead</span>' : ''}</span>${now ? '<span class="chip t-amb">Out today</span>' : soon ? `<span class="chip">Out from ${esc(fmtDay(startOf(soon)))}</span>` : '<span class="muted" style="font-size:12px">Here this week</span>'}</div>`; };
+    return `<div class="card"><div class="ch"><h3>Your team: ${esc(unitTitle(uid))}</h3>${lead && !mates.some(m => num(m.Id) === num(lead.Id)) ? `<span class="muted">Lead: <button type="button" class="lnk" data-act="prof" data-id="${lead.Id}">${esc(lead.Title)}</button></span>` : ''}</div>
+      ${mates.map(row).join('') || '<div class="muted">Nobody else on this team yet.</div>'}<div class="muted" style="font-size:12px">Who is out comes from the Calendar. Click a name for their details.</div></div>`;
+  };
   const sideCard = (u, can) => {
     const list = sideList(u.Id, true), ids = queueUnits(u.Id);
     return `<div class="card"><div class="ch"><div><h3>Beside the queue for ${esc(u.Title)}</h3><div class="muted">${can ? 'Pick what your people see next to their tasks and in what order. Widgets from teams above you can be hidden unless that team locked them on.' : 'What people on this team see next to their tasks, top to bottom.'}</div></div></div>
       ${list.length ? `<div class="sidelist">${list.map((b, i) => { const d = bodyOf(b), above = num(b.UnitId) !== num(u.Id), locked = above && d.must, hiddenHere = b._hid;
-        return `<div class="sl ${hiddenHere ? 'off' : ''}"><span class="sl-n">${hiddenHere ? '-' : i + 1}</span><div class="grow"><b>${esc(d.title || WNAME[b.Kind] || 'Widget')}</b> <span class="muted">${esc(WNAME[b.Kind] || '')} from ${above ? esc(unitTitle(b.UnitId)) : 'this team'}${locked ? ', locked on' : ''}${hiddenHere ? ', hidden' : ''}</span></div>
+        return `<div class="sq-row ${hiddenHere ? 'off' : ''}"><span class="sl-n">${hiddenHere ? '-' : i + 1}</span><div class="grow"><b>${esc(d.title || WNAME[b.Kind] || 'Widget')}</b> <span class="muted">${esc(WNAME[b.Kind] || '')} from ${above ? esc(unitTitle(b.UnitId)) : 'this team'}${locked ? ', locked on' : ''}${hiddenHere ? ', hidden' : ''}</span></div>
         ${can ? `<button type="button" class="wt" data-sq="up" data-u="${u.Id}" data-id="${b.Id}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="wt" data-sq="down" data-u="${u.Id}" data-id="${b.Id}" aria-label="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button>${above && !locked ? `<button type="button" class="btn sm" data-sqhide="${b.Id}" data-u="${u.Id}">${hiddenHere ? 'Show' : 'Hide'}</button>` : ''}` : ''}</div>`; }).join('')}</div>` : '<div class="muted">Nothing is set to show beside the queue yet.</div>'}
     </div>`;
   };
@@ -2476,11 +2521,11 @@ Here is the roster:
     if (!S.dashUnit || !units.some(u => num(u.Id) === num(S.dashUnit))) S.dashUnit = num((leadUnitsOf(S.me, S.hat).map(id => units.find(u => num(u.Id) === id)).find(Boolean) || units[0]).Id);
     const u = units.find(x => num(x.Id) === num(S.dashUnit)), can = canEditDash(u.Id), edit = S.dashEdit && can;
     const blocks = (S.dash || []).filter(b => num(b.UnitId) === num(u.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || num(a.Id) - num(b.Id));
-    return `<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My queue.' : 'Your team sees this. Widgets marked "on queue" also show next to their queue.') : 'From your leads'}</div></div>
+    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My queue.' : 'Your team sees this. Widgets marked "on queue" also show next to their queue.') : 'From your leads'}</div></div>
         <div class="row">${units.length > 1 ? `<select id="tm-unit" class="sel" style="width:auto" aria-label="Which team board">${units.map(x => `<option value="${x.Id}" ${num(x.Id) === num(u.Id) ? 'selected' : ''}>${esc(x.Title)}</option>`).join('')}</select>` : ''}
         ${can ? `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Team settings</button><button type="button" class="btn ${edit ? 'pri' : ''}" id="tm-edit">${edit ? 'Done editing' : 'Edit board'}</button>` : ''}</div></div>
       <div class="wgrid ${edit ? 'editing' : ''}">${blocks.map(b => widgetHtml(b, { edit })).join('')}${edit ? '<button type="button" class="wadd" data-act="wgal"><b>+</b><span>Add a widget</span></button>' : ''}
-        ${!blocks.length && !edit ? `<div class="wdg empty w-full"><div class="muted">${can ? 'Nothing here yet. Press Edit board to add news, checklists, links, pictures, goals, countdowns or rewards.' : 'Your leads have not added anything yet.'}</div></div>` : ''}</div>      ${sideCard(u, can)}`;
+        ${!blocks.length && !edit ? (can ? `<div class="wdg empty w-full"><div class="muted">Nothing here yet. Press Edit board to add news, checklists, links, pictures, goals, countdowns or rewards.</div></div>` : '<div class="muted w-full" style="font-size:13px">Nothing on this board yet.</div>') : ''}</div>      ${sideCard(u, can)}`;
   };
 
   const renderBlkModal = () => {
@@ -2953,7 +2998,7 @@ Here is the roster:
   const TIPS_M = [['Your queue', 'The top card is the one thing to do next. Your leads\' priorities come first. Use the arrows to put the rest in your own order, or Later to snooze something.'],
     ['From your team', 'The cards on the right come from your leads: news, goals, countdowns. Your own calendar for the day is there too.'],
     ['Calendar and log', 'Put leave and appointments on the Calendar so your supervisor can plan around them. Finished work lands in My log, ready for awards and evaluations. Customize makes this page yours.']];
-  const TIPS_L = [['The Team tab', 'Everything about your people is under Team. Overview shows what needs you. Tasks shows who is doing what, what you handed out, and Priorities. People is your roster and the widgets your team sees.'],
+  const TIPS_L = [['The Team tab', 'Everything about your people is under Team. Overview shows what needs you. Tasks shows who is doing what, what you handed out, and Priorities. Board holds the widgets your team sees.'],
     ['Workload and reports', 'Workload, the weekly report, the status board and coverage are along the top of the Team tab too. Click any number on Overview to see what is behind it.'],
     ['Accountability', 'Turn it on in a team\'s settings, take it each day, and see trends and who is out over the next two weeks.']];
   const tourKey = () => 'ech-tour-' + String((S.realMe || S.me || {}).Email || '').toLowerCase();
@@ -2962,8 +3007,7 @@ Here is the roster:
   const tourCard = () => {
     if (tourDone()) return '';
     const st = tourSteps(), i = Math.min(S.tourStep || 0, st.length - 1);
-    return `<div class="card tour"><div class="ch"><div><span class="muted" style="font-size:12px">Quick tip ${i + 1} of ${st.length}</span><h3>${st[i][0]}</h3></div><button type="button" class="btn sm" id="tour-skip">Skip tips</button></div>
-      <div>${st[i][1]}</div><div><button type="button" class="btn pri" id="tour-next">${i < st.length - 1 ? 'Next tip' : 'Got it'}</button></div></div>`;
+    return `<div class="tour slim"><div><b>Tip ${i + 1} of ${st.length}: ${st[i][0]}.</b> ${st[i][1]}</div><div class="row"><button type="button" class="btn sm pri" id="tour-next">${i < st.length - 1 ? 'Next tip' : 'Got it'}</button><button type="button" class="btn sm" id="tour-skip">Skip tips</button></div></div>`;
   };
 
   /* ===================== Team status (one tab for the lead views) ===================== */
@@ -3006,8 +3050,8 @@ Here is the roster:
   };
 
   // The Team tab: one place for leads, with these pages along the top. Members just get the People page.
-  const statusSubs = () => isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'People'], ['workload', 'Workload'], ['war', 'Weekly report'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower']] : [];
-  const statusSeg = () => `<div class="seg statseg">${statusSubs().map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`;
+  const statusSubs = () => isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Board'], ['workload', 'Workload'], ['war', 'Weekly report'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower']] : [];
+  const statusSeg = (g) => `<div class="seg statseg">${(tabGroups()[g || 'status'] || []).map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`;
 
   /* ===================== Schedule: leave, quarters, appointments ===================== */
   const AWAY = ['Leave', 'Pass', 'TDY', 'Quarters', 'Appointment', 'Training', 'Other'];
@@ -3039,6 +3083,7 @@ Here is the roster:
   const hhmm = (min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
   const time12 = (t) => { const m = toMin(t); if (m === null) return ''; const h = Math.floor(m / 60), mm = m % 60; return `${(h % 12) || 12}${mm ? ':' + pad(mm) : ''}${h < 12 ? 'a' : 'p'}`; };
   const shiftDay = (d, n) => { const x = parseDay(d); x.setDate(x.getDate() + n); return localISO(x); };
+  const calToday = () => { const w = new Date().getDay(); return w === 6 ? addDays(2) : w === 0 ? addDays(1) : todayStr(); };
   const mondayOf = (d) => { const x = parseDay(d), w = x.getDay(); x.setDate(x.getDate() - ((w + 6) % 7)); return localISO(x); };
   const evsFor = (mid, day) => absOn(mid, day).slice().sort((a, b) => (toMin(a.StartTime) ?? -1) - (toMin(b.StartTime) ?? -1));
   const evLabel = (a, mine) => a.Note && (mine || !a.Source) ? a.Note : (CAL_LBL[a.Kind] || a.Kind);
@@ -3101,7 +3146,8 @@ Here is the roster:
   };
   const renderSchedule = () => {
     if (S.missingLists.has(L.absences)) return `<div class="solo"><div class="card"><h3>Calendar</h3><div class="focus" style="font-size:13px">The Ech_Absences list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
-    const view = S.calView || 'week', day = S.calDay || todayStr(), team = isLead() && S.calTeam;
+    // On a Saturday or Sunday the work week view starts on the coming Monday, not the week that just ended.
+    const view = S.calView || 'week', day = S.calDay || (view === 'week' ? calToday() : todayStr()), team = isLead() && S.calTeam;
     const label = view === 'day' ? parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : view === 'week' ? (() => { const m = mondayOf(day), f = shiftDay(m, 4); return `${parseDay(m).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} to ${parseDay(f).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`; })() : 'Coming up';
     return `<div class="calbar">
         <div class="row"><button type="button" class="btn" data-cal="today">Today</button><button type="button" class="btn icon" data-cal="prev" aria-label="Back" ${view === 'list' ? 'disabled' : ''}>‹</button><button type="button" class="btn icon" data-cal="next" aria-label="Forward" ${view === 'list' ? 'disabled' : ''}>›</button><h2 class="cal-lbl">${esc(label)}</h2></div>
@@ -3548,23 +3594,28 @@ Here is the roster:
       <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:4px">${mine.map(g => `<button type="button" class="chip gchip" data-gopen="${g.Id}" style="--c:${COLOR_HEX[g.Color || ''] || COLOR_HEX['']}">${esc(g.Title)}</button>`).join('')}</div></details>`; };
 
   /* ===== Render Shell ===== */
+  // Tabs that hold pages along their top: Team (leads) and Setup (when you have both Work center and Admin).
+  const setupSubs = () => canOrg() && adminView() ? [['org', 'Work center'], ['admin', 'Admin']] : [];
+  const tabGroups = () => ({ status: statusSubs(), setup: setupSubs() });
+  const groupOf = (v) => { const g = tabGroups(); return Object.keys(g).find(k => g[k].some(([x]) => x === v)) || ''; };
+  const lastSub = () => (S.lastSub = S.lastSub || {});
+  const initials = (name) => String(name || '').replace(/^(Brig Gen|Maj Gen|Lt Gen|Lt Col|2d Lt|1st Lt|CMSgt|SMSgt|MSgt|TSgt|SSgt|SrA|A1C|Amn|AB|Capt|Maj|Col|Gen|CIV|CTR)\s+/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
   const navFor = () => {
     const n = [['queue', 'My queue']];
-    if (isLead()) n.push(['status', 'Team'], ['new', 'New']); else n.push(['team', 'Team']);
+    if (isLead()) n.push(['status', 'Team']); else n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
     if (isLead()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
-    if (canOrg()) n.push(['org', 'Work center']);
-    if (adminView()) n.push(['admin', 'Admin']);
     n.push(['log', 'My log']);
+    if (setupSubs().length) n.push(['setup', 'Setup']); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin']);
     return n;
   };
 
   const render = () => {
     S._gi = null;
     const nav = navFor();
-    const subOk = nav.some(([k]) => k === 'status') && statusSubs().some(([k]) => k === S.view);
-    if (!subOk && !nav.some(([k]) => k === S.view)) S.view = 'queue';
+    const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
+    if (!subOk && !nav.some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
     const body = S.q.trim() ? renderSearch() : { groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
     const hats = myAssignments();
     const hatSel = hats.length > 1 ? `<select id="ech-hat" class="e-hat" aria-label="Switch hat"><option value="all" ${S.hat==='all'?'selected':''}>All hats (${hats.length})</option>${hats.map(a => `<option value="${a.PositionId}" ${String(S.hat)===String(a.PositionId)?'selected':''}>${esc(a.PositionName)}</option>`).join('')}</select>` : '';
@@ -3581,14 +3632,20 @@ Here is the roster:
       <div class="e-ban" style="${BAN_GUARD}">UNCLASSIFIED // CUI WHERE MARKED<span class="ban-x">. DO NOT ENTER CLASSIFIED INFORMATION OR PHI</span></div>
       <header class="e-top">
         <div class="e-brand">${LOGO}ECHELON</div>
-        <nav class="e-nav">${nav.map(([k, lbl]) => `<button type="button" data-nav="${k}" ${(S.view===k || (k === 'status' && subOk)) && !S.q.trim()?'aria-current="page"':''}>${lbl}</button>`).join('')}</nav>
+        <nav class="e-nav">${nav.map(([k, lbl]) => `<button type="button" data-nav="${k}" ${(S.view===k || (k === grp && subOk)) && !S.q.trim()?'aria-current="page"':''}>${lbl}</button>`).join('')}</nav>
         <input id="ech-srch" class="e-srch" placeholder="Search tasks..." value="${esc(S.q)}" />
         ${hatSel}${testSel}
-        <div class="e-who"><span>${esc(S.me.Title)} · ${testing && S.testRole && !testPerson() ? esc(S.testRole) + ' (test)' : esc(roleName(S.me, S.hat))}${adminView() ? ' · App admin' : ''}</span>${testBtn}<button type="button" id="ech-theme" aria-pressed="${!!ui.dark}" title="${ui.dark ? 'Light mode' : 'Dark mode'}" aria-label="Dark mode">${ui.dark ? '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3"/></svg>' : '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z"/></svg>'}</button><button type="button" id="ech-full" aria-pressed="${!!ui.full}" title="${ui.full ? 'Exit full screen (Esc)' : 'Full screen'}" aria-label="Full screen">${ui.full ? 'Exit full screen' : '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg>'}</button><button type="button" id="ech-ref" title="Refresh" aria-label="Refresh">↻</button></div>
+        ${isLead() ? `<button type="button" class="e-new" data-nav="new" ${S.view === 'new' && !S.q.trim() ? 'aria-current="page"' : ''} title="New task, checklist or question">+ New</button>` : ''}
+        ${testBtn}
+        <details class="mnu umenu"><summary class="e-me" aria-label="Your menu: ${esc(S.me.Title)}" title="${esc(S.me.Title)}">${esc(initials(S.me.Title))}</summary><div class="mnu-p" role="menu">
+          <div class="e-who"><b>${esc(S.me.Title)}</b><span>${testing && S.testRole && !testPerson() ? esc(S.testRole) + ' (test)' : esc(roleName(S.me, S.hat))}${adminView() ? ' · App admin' : ''}</span></div>
+          <button type="button" class="btn sm" id="ech-theme" aria-pressed="${!!ui.dark}">${ui.dark ? 'Light mode' : 'Dark mode'}</button>
+          <button type="button" class="btn sm only-wide" id="ech-full" aria-pressed="${!!ui.full}">${ui.full ? 'Exit full screen (Esc)' : 'Full screen'}</button>
+          <button type="button" class="btn sm" id="ech-ref">Refresh</button></div></details>
       </header>
       </div>
       ${testBar}
-      <main>${subOk && !S.q.trim() ? statusSeg() : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
+      <main>${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
   };
@@ -3829,7 +3886,7 @@ Here is the roster:
   };
 
   const wireEvents = () => {
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav; S.view = k === 'status' ? (S.lastStatus || 'overview') : k; if (statusSubs().some(([x]) => x === S.view)) S.lastStatus = S.view; S.q = ''; S.modal = null; render(); });
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('ech-theme')) $('ech-theme').onclick = () => { ui.dark = !ui.dark; saveUi(); render(); };
     if ($('ech-full')) $('ech-full').onclick = () => { ui.full = !ui.full; saveUi(); render(); };
@@ -3859,10 +3916,10 @@ Here is the roster:
 
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const act = b.dataset.act, id = num(b.dataset.id), type = b.dataset.type;
-      if (act === 'openModal') { S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
+      if (act === 'openModal') { S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
       if (act === 'goto') { S.view = b.dataset.view; S.modal = null; render(); return; }
       if (act === 'watch') { S.modal = { type: 'watch', id }; render(); return; }
-      if (act === 'wlPerson') { S.view = 'workload'; S.lastStatus = 'workload'; S.wlOpen = id; S.modal = null; render(); return; }
+      if (act === 'wlPerson') { S.view = 'workload'; lastSub().status = 'workload'; S.wlOpen = id; S.modal = null; render(); return; }
       if (act === 'kudos') { S.modal = { type: 'kudos', id }; render(); return; }
       if (act === 'war') { S.modal = { type: 'war', id }; render(); return; }
       if (act === 'bug') { S.modal = { type: 'bug' }; render(); return; }
@@ -4333,6 +4390,8 @@ Here is the roster:
 
     if ($('ech-veil')) $('ech-veil').onclick = (e) => { if (e.target === $('ech-veil')) { S.modal = null; render(); } };
     if ($('md-close')) $('md-close').onclick = () => { S.modal = null; render(); };
+    if ($('md-edit')) $('md-edit').onclick = () => { S.mdEdit = !S.mdEdit; S.mdBlock = false; render(); };
+    if ($('md-block')) $('md-block').onclick = () => { S.mdEdit = true; S.mdBlock = true; render(); const n = $('md-note'); if (n) { n.placeholder = 'What is it waiting on? (required)'; n.focus(); } };
 
     on('md-save', async (btn) => saveTask(num(btn.dataset.id)));
     // Test mode: remove a task (and its subtasks) to the recycle bin. Two clicks so it can't happen by accident.
@@ -4641,7 +4700,7 @@ Here is the roster:
     /* ----- Calendar ----- */
     root.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => {
       const k = b.dataset.cal, step = (S.calView || 'week') === 'day' ? 1 : 7;
-      S.calDay = k === 'today' ? todayStr() : shiftDay(S.calDay || todayStr(), k === 'prev' ? -step : step); render();
+      S.calDay = k === 'today' ? null : shiftDay(S.calDay || ((S.calView || 'week') === 'week' ? calToday() : todayStr()), k === 'prev' ? -step : step); render();
     });
     root.querySelectorAll('[data-calview]').forEach(b => b.onclick = () => { S.calView = b.dataset.calview; render(); });
     root.querySelectorAll('[data-calteam]').forEach(b => b.onclick = () => { S.calTeam = b.dataset.calteam === '1'; render(); });
