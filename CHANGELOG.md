@@ -3,6 +3,9 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.26 (2026-12-14)
+- Who can open Echelon: when the Echelon Users group does not exist yet, the card says so at the top, counts it as one problem, and the button reads Set up access. It no longer blames the page or AppRegistry for something only the missing group causes.
+
 ## v0.0.25 (2026-12-14)
 - Admin has a new card, Who can open Echelon. It checks everything a person on the roster needs: the Echelon Users group, reading the site, the page Echelon is on, the app code (AppRegistry), saving in every Echelon list, and whether each person on the roster is in the group. Fix access sorts out all of it at once.
 - This catches what older versions left behind: lists added after the group was set up (people could open them but not save), AppRegistry locked before the group existed (Echelon would not load for them), a page with its own permissions, profile notes that were not private, and people added to the roster before Echelon gave access or by a lead who could not.

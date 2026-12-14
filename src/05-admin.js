@@ -126,7 +126,8 @@
     return r;
   };
   // How many things are wrong, for the Admin badge.
-  const accIssues = (r = S.acc) => !r || r.loading ? 0 : (!r.group ? 1 : 0) + (r.group && !r.siteRead ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length;
+  // No group yet counts as one problem: everything else follows from it.
+  const accIssues = (r = S.acc) => !r || r.loading || r.err ? 0 : !r.group ? 1 : (!r.siteRead ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length;
   // Only the card and the badge are redrawn when the check finishes, so nothing typed elsewhere on Admin is lost.
   const accRun = async () => {
     S.acc = { loading: true }; try { S.acc = await accCheck(); } catch (e) { S.acc = { err: e.message }; }
@@ -207,19 +208,20 @@
     const ppl = accRoster().length, n = accIssues(r);
     const row = (what, state, note = '') => `<tr><td>${what}</td><td>${state}${note ? ` <span class="muted">${note}</span>` : ''}</td></tr>`;
     return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3>
+      ${r.group ? '' : `<div class="focus" style="font-size:13px">The ${ACCESS_GROUP} group is not set up yet, so nobody but site owners can use Echelon. Set up access creates it and does everything below.</div>`}
       <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the page and the app and save in the Echelon lists. It cannot change pages, the app code or site settings.</div>
       <table class="acc-t"><tbody>
         ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
         ${row('Open the site', r.siteRead ? ok('Yes') : bad('No'))}
-        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : r.page.ok ? '' : 'The page has its own permissions.')}
-        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), r.appRead ? '' : 'AppRegistry has its own permissions and the group is not on it.')}
+        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group && r.page.unique ? 'The page has its own permissions.' : '')}
+        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app && r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : '')}
         ${row(`Save in the Echelon lists (${r.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '')}
         ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.') : ''}
         ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '')}
         ${r.group ? row('Leads can give access', r.group.AllowMembersEditMembership ? '<span class="chip">On</span>' : '<span class="chip">Off</span>', r.group.AllowMembersEditMembership ? 'Anyone in the group can add or remove people in it. Echelon only does that when a lead adds or removes someone.' : 'When a lead adds someone, they get access the next time a site owner opens Echelon.') : ''}
         ${r.extra.length ? row('In the group but not on the roster', `<span class="chip t-amb">${r.extra.length}</span>`, names(r.extra, u => u.Title || u.Email)) : ''}
       </tbody></table>
-      <div class="row"><button type="button" class="btn pri" id="acc-fix" ${n ? '' : 'disabled'}>${n ? `Fix access (${n})` : 'Nothing to fix'}</button><button type="button" class="btn" id="acc-re">Check again</button>
+      <div class="row"><button type="button" class="btn pri" id="acc-fix" ${n ? '' : 'disabled'}>${!r.group ? 'Set up access' : n ? `Fix access (${n})` : 'Nothing to fix'}</button><button type="button" class="btn" id="acc-re">Check again</button>
         ${r.group ? `<button type="button" class="btn" id="acc-leads" data-on="${r.group.AllowMembersEditMembership ? 0 : 1}">${r.group.AllowMembersEditMembership ? 'Only owners give access' : 'Let leads give access'}</button>` : ''}
         ${r.extra.length ? '<button type="button" class="btn" id="acc-drop">Take their access away</button>' : ''}</div>
       ${S.accessNote ? `<div class="muted" id="ac-note">${esc(S.accessNote)}</div>` : ''}
