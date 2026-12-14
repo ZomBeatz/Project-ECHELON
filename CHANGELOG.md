@@ -3,6 +3,11 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.28 (2026-12-14)
+- Roster import: every new person in the preview has a Skip box. When the GAL finds more than one match, "Which one?" also offers "None of these: type an email" and "Skip this person", so one unclear name no longer holds up the whole import. People not in the GAL can still have an email typed in.
+- Overview: numbers that look like buttons now show what they count. In the Teams table, a team's Open, Overdue and Blocked counts open those tasks for that team. On Intents and big tasks, each team chip (like "Systems 2/5") opens that team's parts with each one's status, owner and latest update. The Red, Amber and Green chips on Watch items show only that color; press again to show all.
+- Search: watch items in the results open their details.
+
 ## v0.0.27 (2026-12-14)
 - Site owners are always admins and can always open Echelon, on the roster or not. Before, a site owner who was not on the roster was shut out with "You're not on the Echelon roster yet" as soon as anyone else was on it. That is how an admin lost access right after adding the first person.
 - A site owner who is not on the roster sees a card on My queue with Add me to the roster (pick your team), or Not now. Their name comes from the GAL, as with everyone else.

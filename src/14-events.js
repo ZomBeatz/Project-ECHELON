@@ -199,6 +199,7 @@
     root.querySelectorAll('[data-goal]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const w = root.querySelector(`[data-blk="${b.dataset.goal}"]`); if (!w) return; const g = w.closest('details'); if (g) g.open = true; w.scrollIntoView({ block: 'center', behavior: 'smooth' }); w.classList.add('relhi'); setTimeout(() => w.classList.remove('relhi'), 1600); });
     root.querySelectorAll('.tp-q').forEach(q => q.oninput = () => { const v = q.value.trim().toLowerCase(); root.querySelectorAll(`#${q.dataset.tp} .tp-i`).forEach(l => { l.style.display = !v || l.textContent.toLowerCase().includes(v) || l.querySelector('input').checked ? '' : 'none'; }); });
     root.querySelectorAll('[data-wtask]').forEach(el => { const go = (e) => { if (e.target.closest('button,a,input,label,select,textarea,iframe')) return; S.modal = { type: 'task', id: num(el.dataset.wtask) }; render(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === 'Enter') go(e); }; });
+    root.querySelectorAll('[data-wfil]').forEach(b => b.onclick = () => { S.watchFil = S.watchFil === b.dataset.wfil ? '' : b.dataset.wfil; render(); });
     root.querySelectorAll('[data-drill]').forEach(b => b.onclick = () => { S.drill = b.dataset.drill || null; render(); const d = $('drill'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'nearest' }); });
     root.querySelectorAll('[data-tl]').forEach(b => b.onclick = () => { S.tlWhole = b.dataset.tl === 'whole'; render(); });
     on('md-cmt-go', async (btn) => { const txt = $('md-cmt').value.trim(); if (!txt) return toast('Write a comment first'); await spCreate(L.updates, { Title: COMMENT, TaskId: num(btn.dataset.id), AuthorName: asWho(), Note: txt.slice(0, 1000), CreatedAt: new Date().toISOString() }); await loadAll(); toast('Comment added'); });
@@ -382,7 +383,8 @@
       S.imp.busy = false; S.imp.note = miss ? `${miss} not found in the GAL. Add an email, or they are added without one.` : 'Everyone was found.';
       render();
     });
-    root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.ipick)].pick = el.value; render(); });
+    root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { const p = S.imp.people[num(el.dataset.ipick)]; if (el.value === 'skip') p.skip = true; else p.pick = el.value; render(); });
+    root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });
     root.querySelectorAll('[data-imail]').forEach(el => el.oninput = () => { S.imp.people[num(el.dataset.imail)].email = el.value.trim(); });
     if ($('imp-parent')) $('imp-parent').onchange = () => { S.imp.parent = num($('imp-parent').value); };
     if ($('imp-skip')) $('imp-skip').onchange = () => { S.imp.skip = $('imp-skip').checked; };

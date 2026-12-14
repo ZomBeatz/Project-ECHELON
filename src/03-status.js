@@ -179,13 +179,18 @@
   // Overview tiles open a list of what they count.
   const DRILL = { open: 'Open tasks', overdue: 'Overdue', blocked: 'Blocked', due3: 'Due in 3 days', done: 'Done in the last 7 days', over: 'People overloaded', room: 'People with room', vacant: 'Vacant seats' };
   const lastWord = (t) => { const u = taskTrail(t, false)[0]; return u ? `<b>${esc(u.AuthorName || '')}</b>: ${esc(u.Title === COMMENT ? u.Note : u.Title + (u.Note ? ' ' + u.Note : '')).slice(0, 160)} <span class="muted">${whenTxt(u.CreatedAt || u.Created)}</span>` : '<span class="muted">No updates</span>'; };
-  const drillHtml = (key, sets) => {
-    const x = sets[key]; if (!x) return '';
+  // Keys: a tile ("overdue"), a tile for one team ("overdue@Systems"), or the parts of a big task, for one team ("sub:12@Systems").
+  const drillHtml = (full, sets) => {
+    const at = String(full).indexOf('@'), key = at < 0 ? full : full.slice(0, at), team = at < 0 ? null : full.slice(at + 1);
+    const sub = /^sub:\d+$/.test(key) ? taskById(key.slice(4)) : null;
+    let x = sub ? childrenOf(sub.Id) : sets[key]; if (!x) return '';
+    if (team !== null) x = x.filter(t => (t.TeamName || 'Unassigned') === team);
+    const title = (sub ? `Parts of ${sub.Title}` : DRILL[key]) + (team !== null ? ` in ${team}` : '');
     let body = '';
     if (key === 'vacant') body = x.length ? `<div class="row">${x.map(p => `<span class="chip">${esc(p.Title)} <span class="muted">${esc(unitTitle(p.UnitId))}</span></span>`).join('')}</div>` : '<div class="muted">Every seat is filled.</div>';
     else if (key === 'over' || key === 'room') body = x.length ? `<div class="scroll"><table><thead><tr><th>Person</th><th>Team</th><th>Load</th><th>Open tasks</th></tr></thead><tbody>${x.map(p => `<tr><td><button type="button" class="lnk" data-act="wlPerson" data-id="${p.m.Id}">${esc(p.m.Title)}</button></td><td>${esc(p.m.TeamName || '')}</td><td style="min-width:140px">${bar(Math.min(p.util, 150) / 1.5, p.band.color)} <span class="chip ${p.band.cls}">${p.util}%</span></td><td>${p.tasks.length}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nobody right now.</div>';
     else body = x.length ? `<div class="scroll"><table><thead><tr><th>Task</th><th>Owner</th><th>Status</th><th>Due</th><th>Latest</th></tr></thead><tbody>${x.slice().sort((a, b) => scoreItem(b) - scoreItem(a)).map(t => `<tr><td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button>${num(t.ParentTaskId) ? `<div class="muted" style="font-size:12px">Part of ${esc((effortRoot(t) || {}).Title || '')}</div>` : ''}</td><td>${ownerOf(t)}</td><td>${t.Status === 'Blocked' ? '<span class="chip t-red">Blocked</span>' : esc(t.Status)}</td><td>${dueChip(t)}</td><td style="max-width:360px;font-size:13px">${t.Status === 'Blocked' && blockNote(t) ? `<b>Waiting on:</b> ${esc(blockNote(t))}` : lastWord(t)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nothing here.</div>';
-    return `<div class="card drill" id="drill"><div class="ch"><h3>${esc(DRILL[key])} (${x.length})</h3><button type="button" class="btn sm" data-drill="">Close</button></div>${body}${key !== 'vacant' && key !== 'over' && key !== 'room' && x.length ? '<div class="muted" style="font-size:12px">Open a task to see its whole timeline and add a comment.</div>' : ''}</div>`;
+    return `<div class="card drill" id="drill"><div class="ch"><h3>${esc(title)} (${x.length})</h3><button type="button" class="btn sm" data-drill="">Close</button></div>${body}${key !== 'vacant' && key !== 'over' && key !== 'room' && x.length ? '<div class="muted" style="font-size:12px">Open a task to see its whole timeline and add a comment.</div>' : ''}</div>`;
   };
 
   // "My level" on Overview and Status board: work done by me and my next tier, plus anything I handed out.
@@ -209,9 +214,10 @@
     const tile = (n, label, cls, key) => `<button type="button" class="tile ${n && cls ? cls : ''} ${S.drill === key ? 'is-sel' : ''}" data-drill="${S.drill === key ? '' : key}" aria-pressed="${S.drill === key}" title="Show these"><b>${n}</b><span>${label}</span></button>`;
     const teamRows = wl.teams.map(T => {
       const ot = open.filter(t => (t.TeamName || 'Unassigned') === T.team);
-      return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} people</div></td><td>${ot.length}</td>
-        <td>${ot.filter(late).length ? `<span class="chip t-red">${ot.filter(late).length}</span>` : '0'}</td>
-        <td>${ot.filter(t => t.Status === 'Blocked').length ? `<span class="chip t-red">${ot.filter(t => t.Status === 'Blocked').length}</span>` : '0'}</td>
+      const cnt = (n, k, cls) => n ? `<button type="button" class="chip ${cls}" data-drill="${S.drill === `${k}@${T.team}` ? '' : esc(`${k}@${T.team}`)}" aria-pressed="${S.drill === `${k}@${T.team}`}" title="Show these">${n}</button>` : '0';
+      return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} people</div></td><td>${cnt(ot.length, 'open', '')}</td>
+        <td>${cnt(ot.filter(late).length, 'overdue', 't-red')}</td>
+        <td>${cnt(ot.filter(t => t.Status === 'Blocked').length, 'blocked', 't-red')}</td>
         <td style="min-width:140px">${bar(T.util, T.band.color)}</td><td>${T.pts}/${T.cap} pts</td><td><span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span></td></tr>`;
     }).join('') || '<tr><td colspan="7" class="muted">No teams in scope.</td></tr>';
 
@@ -221,7 +227,7 @@
       kids.forEach(k => { const g = byTeam[k.TeamName || 'Unassigned'] = byTeam[k.TeamName || 'Unassigned'] || [0, 0]; g[1]++; if (k.Status === 'Done') g[0]++; });
       return `<div class="ev"><div class="ch"><div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button> <span class="muted">${ownerOf(t)}</span></div>${dueChip(t)}</div>
         <div class="lr"><span>${r.done}/${r.total} done</span>${bar(r.pct, 'var(--acc)')}<b>${r.pct}%</b></div>
-        ${Object.keys(byTeam).length ? `<div class="row">${Object.entries(byTeam).map(([k, g]) => `<span class="chip ${g[0] === g[1] ? 't-grn' : ''}">${esc(k)} ${g[0]}/${g[1]}</span>`).join('')}</div>` : '<div class="muted">Not broken down yet.</div>'}</div>`;
+        ${Object.keys(byTeam).length ? `<div class="row">${Object.entries(byTeam).map(([k, g]) => `<button type="button" class="chip ${g[0] === g[1] ? 't-grn' : ''}" data-drill="${esc(`sub:${t.Id}@${k}`)}" title="Show ${esc(k)}'s parts">${esc(k)} ${g[0]}/${g[1]}</button>`).join('')}</div>` : '<div class="muted">Not broken down yet.</div>'}</div>`;
     }).join('') || '<div class="muted">No open intents or broken-down tasks. Create an Intent on the New tab, then break it down.</div>';
 
     const trs = trackers();
@@ -232,6 +238,8 @@
 
     const watchLive = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && inScope(w.TeamName || S.me.TeamName));
     const rag = (s) => watchLive.filter(w => w.Severity === s).length;
+    const ragBtn = (s, cls) => `<button type="button" class="chip ${cls}" data-wfil="${s}" aria-pressed="${S.watchFil === s}" title="${S.watchFil === s ? 'Show all' : `Show only ${s}`}">${s} ${rag(s)}</button>`;
+    const watchShown = watchLive.filter(w => !S.watchFil || w.Severity === S.watchFil);
 
     return `
       <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}</div></div>
@@ -257,8 +265,8 @@
             ${vacant.length ? `<div><strong>Vacant:</strong> ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : '<div class="muted">Every seat is filled.</div>'}
             ${ending.map(a => `<div class="muted">${esc(a.MemberName)} covering ${esc(a.PositionName)} ends ${esc(fmtDay(a.EndDate))}</div>`).join('')}
           </div>
-          <div class="card"><h3>Watch items</h3><div class="row"><span class="chip t-red">Red ${rag('Red')}</span><span class="chip t-amb">Amber ${rag('Amber')}</span><span class="chip t-grn">Green ${rag('Green')}</span></div>
-            ${watchLive.slice().sort((a, b) => ['Red', 'Amber', 'Green'].indexOf(a.Severity) - ['Red', 'Amber', 'Green'].indexOf(b.Severity)).map(w => `<div><span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button> <span class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} comment${watchTrail(w.Id).length === 1 ? '' : 's'}` : ''}</span></div>`).join('')}</div>
+          <div class="card"><h3>Watch items</h3><div class="row">${ragBtn('Red', 't-red')}${ragBtn('Amber', 't-amb')}${ragBtn('Green', 't-grn')}</div>
+            ${S.watchFil && !watchShown.length ? `<div class="muted">No ${esc(S.watchFil)} watch items.</div>` : ''}${watchShown.slice().sort((a, b) => ['Red', 'Amber', 'Green'].indexOf(a.Severity) - ['Red', 'Amber', 'Green'].indexOf(b.Severity)).map(w => `<div><span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button> <span class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} comment${watchTrail(w.Id).length === 1 ? '' : 's'}` : ''}</span></div>`).join('')}</div>
         </div>
       </div>`;
   };

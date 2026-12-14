@@ -136,4 +136,21 @@ module.exports = async (h) => {
   ok(lorna && lorna.RoleLevel === 'NCOIC' && declan && declan.TeamName === 'Systems' && mock.lists.Ech_Assignments.items.some(a => a.MemberId === lorna.Id && /NCOIC, Client/.test(a.PositionName) && !a.EndDate), 'import: seat holders get the seat and the right role');
   ok(M().some(m => m.Email === 'dev.quarles.ctr@us.af.mil' && m.Title === 'Dev Quarles (CTR)') && !M().some(m => /Nobody/.test(m.Title)) && M().filter(m => m.Email === 'ashby@us.af.mil').length === 1, 'import: GAL names used, not-found skipped, people already on the roster not doubled');
   await pg.screenshot({ path: path.join(OUT, 'people.png'), fullPage: true });
+
+  // Import: anyone new can be skipped, and when the GAL is unsure (or finds no one) an email can be typed in
+  await pg.click('[data-act=orgTab][data-tab=import]');
+  const imp2 = { echelon: 1, teams: [{ name: 'Night Shift', seats: [], teams: [], people: [{ name: 'Tessa Lindqvist' }, { name: 'SSgt Zed Nobody' }, { name: 'Ivy Unknown' }, { name: 'Colette Pemberton' }] }] };
+  await pg.fill('#imp-json', JSON.stringify(imp2)); await pg.click('#imp-read'); await pg.waitForTimeout(1800);
+  const opts = await pg.$$eval('[data-ipick] option', os => os.map(o => o.value));
+  ok(opts.includes('type') && opts.includes('skip') && (await pg.$$('[data-iskip]')).length >= 3, 'import: each new person has Skip, and "which one?" can type an email or skip');
+  await pg.selectOption('[data-ipick]', 'type'); await pg.fill('[data-imail]', 'tessa.typed@us.af.mil');
+  const irow = (name) => pg.locator('.irow', { hasText: name });
+  await irow('Zed Nobody').locator('[data-iskip]').check(); await irow('Colette Pemberton').locator('[data-iskip]').check();
+  await irow('Ivy Unknown').locator('[data-imail]').fill('ivy.unknown@us.af.mil');
+  ok(!(await pg.isDisabled('#imp-go')) && /Skipped/.test(await pg.textContent('.itree')), 'import: typing an email or skipping clears the "pick first" block');
+  await pg.selectOption('#imp-parent', String(units.wc.Id)); await pg.click('#imp-go'); await pg.waitForTimeout(2500);
+  ok(M().some(m => m.Email === 'tessa.typed@us.af.mil' && m.Title === 'Tessa Lindqvist') && M().some(m => m.Email === 'ivy.unknown@us.af.mil') && !M().some(m => /Nobody/.test(m.Title)) && !M().some(m => /Pemberton/.test(m.Title) && m.TeamName === 'Night Shift'), 'import: typed emails are used and skipped people are left out');
+  const ns = U().find(u => u.Title === 'Night Shift');
+  mock.lists.Ech_Members.items = M().filter(m => !['tessa.typed@us.af.mil', 'ivy.unknown@us.af.mil'].includes(m.Email));
+  if (ns) mock.lists.Ech_Units.items = U().filter(u => u.Id !== ns.Id);
 };

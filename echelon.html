@@ -405,6 +405,7 @@
 #ech .spver{margin-top:4px}
 #ech .spver summary{cursor:pointer;font-weight:600;font-size:13.5px}
 #ech .verl{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+#ech button.chip{cursor:pointer;font-family:inherit;line-height:inherit}#ech button.chip:hover{text-decoration:underline}#ech button.chip[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -565,7 +566,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.27'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.28'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1029,7 +1030,7 @@
       ${sec('People', pHit.length, pHit.map(m => row(`${canProfile(m) ? `<button type="button" class="lnk" data-act="prof" data-id="${m.Id}">${hl(m.Title)}</button>` : `<b>${hl(m.Title)}</b>`} <span class="muted">${hl(unitTitle(m.UnitId))}</span>`, m.Email ? `<a class="muted" href="mailto:${esc(m.Email)}">${hl(m.Email)}</a>` : '')).join(''))}
       ${sec('Groups', gHit.length, gHit.map(g => row(`<button type="button" class="lnk" data-gopen="${g.Id}">${hl(g.Title)}</button>${g.Description ? ` <span class="muted">${snip(g.Description) || esc(String(g.Description).slice(0, 90))}</span>` : ''}`, inGrp(g.Id) ? '<span class="chip">Member</span>' : '')).join(''))}
       ${sec('Group posts', poHit.length, poHit.map(p => row(`<button type="button" class="lnk" data-gopen="${p.GroupId}">${esc(gName(p.GroupId))}</button> <span class="muted">${hl(p.AuthorName)}</span><div class="sr-snip">${snip(p.Body) || esc(String(p.Body).slice(0, 120))}</div>`)).join(''))}
-      ${sec('Watch items', wHit.length, wHit.map(w => row(`<span class="rag rag-${esc(w.Severity)}"></span> <strong>${hl(w.Title)}</strong> <span class="muted">${hl(w.Note)}</span>`)).join(''))}
+      ${sec('Watch items', wHit.length, wHit.map(w => row(`<span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${hl(w.Title)}</strong></button> <span class="muted">${hl(w.Note)}</span>`)).join(''))}
       ${sec('Your calendar', aHit.length, aHit.map(a => row(`<button type="button" class="lnk" data-nav="schedule">${hl(a.Title || a.Kind)}</button> <span class="muted">${esc(fmtDay(a.StartDate))}${a.EndDate && a.EndDate !== a.StartDate ? ' to ' + esc(fmtDay(a.EndDate)) : ''}</span>`)).join(''))}
       ${total ? '' : '<div class="muted">Nothing matches. Search looks at tasks, people, groups, posts in your groups, watch items and your own calendar.</div>'}
     </div></div>`;
@@ -1330,13 +1331,18 @@
   // Overview tiles open a list of what they count.
   const DRILL = { open: 'Open tasks', overdue: 'Overdue', blocked: 'Blocked', due3: 'Due in 3 days', done: 'Done in the last 7 days', over: 'People overloaded', room: 'People with room', vacant: 'Vacant seats' };
   const lastWord = (t) => { const u = taskTrail(t, false)[0]; return u ? `<b>${esc(u.AuthorName || '')}</b>: ${esc(u.Title === COMMENT ? u.Note : u.Title + (u.Note ? ' ' + u.Note : '')).slice(0, 160)} <span class="muted">${whenTxt(u.CreatedAt || u.Created)}</span>` : '<span class="muted">No updates</span>'; };
-  const drillHtml = (key, sets) => {
-    const x = sets[key]; if (!x) return '';
+  // Keys: a tile ("overdue"), a tile for one team ("overdue@Systems"), or the parts of a big task, for one team ("sub:12@Systems").
+  const drillHtml = (full, sets) => {
+    const at = String(full).indexOf('@'), key = at < 0 ? full : full.slice(0, at), team = at < 0 ? null : full.slice(at + 1);
+    const sub = /^sub:\d+$/.test(key) ? taskById(key.slice(4)) : null;
+    let x = sub ? childrenOf(sub.Id) : sets[key]; if (!x) return '';
+    if (team !== null) x = x.filter(t => (t.TeamName || 'Unassigned') === team);
+    const title = (sub ? `Parts of ${sub.Title}` : DRILL[key]) + (team !== null ? ` in ${team}` : '');
     let body = '';
     if (key === 'vacant') body = x.length ? `<div class="row">${x.map(p => `<span class="chip">${esc(p.Title)} <span class="muted">${esc(unitTitle(p.UnitId))}</span></span>`).join('')}</div>` : '<div class="muted">Every seat is filled.</div>';
     else if (key === 'over' || key === 'room') body = x.length ? `<div class="scroll"><table><thead><tr><th>Person</th><th>Team</th><th>Load</th><th>Open tasks</th></tr></thead><tbody>${x.map(p => `<tr><td><button type="button" class="lnk" data-act="wlPerson" data-id="${p.m.Id}">${esc(p.m.Title)}</button></td><td>${esc(p.m.TeamName || '')}</td><td style="min-width:140px">${bar(Math.min(p.util, 150) / 1.5, p.band.color)} <span class="chip ${p.band.cls}">${p.util}%</span></td><td>${p.tasks.length}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nobody right now.</div>';
     else body = x.length ? `<div class="scroll"><table><thead><tr><th>Task</th><th>Owner</th><th>Status</th><th>Due</th><th>Latest</th></tr></thead><tbody>${x.slice().sort((a, b) => scoreItem(b) - scoreItem(a)).map(t => `<tr><td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button>${num(t.ParentTaskId) ? `<div class="muted" style="font-size:12px">Part of ${esc((effortRoot(t) || {}).Title || '')}</div>` : ''}</td><td>${ownerOf(t)}</td><td>${t.Status === 'Blocked' ? '<span class="chip t-red">Blocked</span>' : esc(t.Status)}</td><td>${dueChip(t)}</td><td style="max-width:360px;font-size:13px">${t.Status === 'Blocked' && blockNote(t) ? `<b>Waiting on:</b> ${esc(blockNote(t))}` : lastWord(t)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nothing here.</div>';
-    return `<div class="card drill" id="drill"><div class="ch"><h3>${esc(DRILL[key])} (${x.length})</h3><button type="button" class="btn sm" data-drill="">Close</button></div>${body}${key !== 'vacant' && key !== 'over' && key !== 'room' && x.length ? '<div class="muted" style="font-size:12px">Open a task to see its whole timeline and add a comment.</div>' : ''}</div>`;
+    return `<div class="card drill" id="drill"><div class="ch"><h3>${esc(title)} (${x.length})</h3><button type="button" class="btn sm" data-drill="">Close</button></div>${body}${key !== 'vacant' && key !== 'over' && key !== 'room' && x.length ? '<div class="muted" style="font-size:12px">Open a task to see its whole timeline and add a comment.</div>' : ''}</div>`;
   };
 
   // "My level" on Overview and Status board: work done by me and my next tier, plus anything I handed out.
@@ -1360,9 +1366,10 @@
     const tile = (n, label, cls, key) => `<button type="button" class="tile ${n && cls ? cls : ''} ${S.drill === key ? 'is-sel' : ''}" data-drill="${S.drill === key ? '' : key}" aria-pressed="${S.drill === key}" title="Show these"><b>${n}</b><span>${label}</span></button>`;
     const teamRows = wl.teams.map(T => {
       const ot = open.filter(t => (t.TeamName || 'Unassigned') === T.team);
-      return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} people</div></td><td>${ot.length}</td>
-        <td>${ot.filter(late).length ? `<span class="chip t-red">${ot.filter(late).length}</span>` : '0'}</td>
-        <td>${ot.filter(t => t.Status === 'Blocked').length ? `<span class="chip t-red">${ot.filter(t => t.Status === 'Blocked').length}</span>` : '0'}</td>
+      const cnt = (n, k, cls) => n ? `<button type="button" class="chip ${cls}" data-drill="${S.drill === `${k}@${T.team}` ? '' : esc(`${k}@${T.team}`)}" aria-pressed="${S.drill === `${k}@${T.team}`}" title="Show these">${n}</button>` : '0';
+      return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} people</div></td><td>${cnt(ot.length, 'open', '')}</td>
+        <td>${cnt(ot.filter(late).length, 'overdue', 't-red')}</td>
+        <td>${cnt(ot.filter(t => t.Status === 'Blocked').length, 'blocked', 't-red')}</td>
         <td style="min-width:140px">${bar(T.util, T.band.color)}</td><td>${T.pts}/${T.cap} pts</td><td><span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span></td></tr>`;
     }).join('') || '<tr><td colspan="7" class="muted">No teams in scope.</td></tr>';
 
@@ -1372,7 +1379,7 @@
       kids.forEach(k => { const g = byTeam[k.TeamName || 'Unassigned'] = byTeam[k.TeamName || 'Unassigned'] || [0, 0]; g[1]++; if (k.Status === 'Done') g[0]++; });
       return `<div class="ev"><div class="ch"><div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button> <span class="muted">${ownerOf(t)}</span></div>${dueChip(t)}</div>
         <div class="lr"><span>${r.done}/${r.total} done</span>${bar(r.pct, 'var(--acc)')}<b>${r.pct}%</b></div>
-        ${Object.keys(byTeam).length ? `<div class="row">${Object.entries(byTeam).map(([k, g]) => `<span class="chip ${g[0] === g[1] ? 't-grn' : ''}">${esc(k)} ${g[0]}/${g[1]}</span>`).join('')}</div>` : '<div class="muted">Not broken down yet.</div>'}</div>`;
+        ${Object.keys(byTeam).length ? `<div class="row">${Object.entries(byTeam).map(([k, g]) => `<button type="button" class="chip ${g[0] === g[1] ? 't-grn' : ''}" data-drill="${esc(`sub:${t.Id}@${k}`)}" title="Show ${esc(k)}'s parts">${esc(k)} ${g[0]}/${g[1]}</button>`).join('')}</div>` : '<div class="muted">Not broken down yet.</div>'}</div>`;
     }).join('') || '<div class="muted">No open intents or broken-down tasks. Create an Intent on the New tab, then break it down.</div>';
 
     const trs = trackers();
@@ -1383,6 +1390,8 @@
 
     const watchLive = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && inScope(w.TeamName || S.me.TeamName));
     const rag = (s) => watchLive.filter(w => w.Severity === s).length;
+    const ragBtn = (s, cls) => `<button type="button" class="chip ${cls}" data-wfil="${s}" aria-pressed="${S.watchFil === s}" title="${S.watchFil === s ? 'Show all' : `Show only ${s}`}">${s} ${rag(s)}</button>`;
+    const watchShown = watchLive.filter(w => !S.watchFil || w.Severity === S.watchFil);
 
     return `
       <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}</div></div>
@@ -1408,8 +1417,8 @@
             ${vacant.length ? `<div><strong>Vacant:</strong> ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : '<div class="muted">Every seat is filled.</div>'}
             ${ending.map(a => `<div class="muted">${esc(a.MemberName)} covering ${esc(a.PositionName)} ends ${esc(fmtDay(a.EndDate))}</div>`).join('')}
           </div>
-          <div class="card"><h3>Watch items</h3><div class="row"><span class="chip t-red">Red ${rag('Red')}</span><span class="chip t-amb">Amber ${rag('Amber')}</span><span class="chip t-grn">Green ${rag('Green')}</span></div>
-            ${watchLive.slice().sort((a, b) => ['Red', 'Amber', 'Green'].indexOf(a.Severity) - ['Red', 'Amber', 'Green'].indexOf(b.Severity)).map(w => `<div><span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button> <span class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} comment${watchTrail(w.Id).length === 1 ? '' : 's'}` : ''}</span></div>`).join('')}</div>
+          <div class="card"><h3>Watch items</h3><div class="row">${ragBtn('Red', 't-red')}${ragBtn('Amber', 't-amb')}${ragBtn('Green', 't-grn')}</div>
+            ${S.watchFil && !watchShown.length ? `<div class="muted">No ${esc(S.watchFil)} watch items.</div>` : ''}${watchShown.slice().sort((a, b) => ['Red', 'Amber', 'Green'].indexOf(a.Severity) - ['Red', 'Amber', 'Green'].indexOf(b.Severity)).map(w => `<div><span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button> <span class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} comment${watchTrail(w.Id).length === 1 ? '' : 's'}` : ''}</span></div>`).join('')}</div>
         </div>
       </div>`;
   };
@@ -1857,22 +1866,26 @@ Here is the roster:
         <div class="row"><button type="button" class="btn pri" id="imp-read">Preview</button>${I ? '<button type="button" class="btn" id="imp-clear">Start over</button>' : ''}</div>
       </div>`;
     if (!I || !I.units) return intro;
+    // Each new person can be skipped, and anyone the GAL is unsure about can have an email typed in instead.
+    const mail = (p) => `<input class="inp" data-imail="${p.i}" style="width:210px;height:28px;font-size:12px" placeholder="email (optional)" value="${esc(p.email)}" aria-label="Email for ${esc(p.name)}" />`;
+    const skipBox = (p) => `<label class="row" style="font-size:12px;gap:4px"><input type="checkbox" data-iskip="${p.i}" ${p.skip ? 'checked' : ''} aria-label="Skip ${esc(p.name)}" />Skip</label>`;
     const chip = (p) => p.status === 'roster' ? '<span class="chip t-grn">On roster</span>'
-      : p.status === 'found' ? `<span class="chip t-blue" title="${esc(p.gal.display)}">GAL: ${esc(p.gal.name)}</span>`
-      : p.status === 'pick' ? `<select class="sel" data-ipick="${p.i}" style="width:auto;height:28px;font-size:12px" aria-label="Which ${esc(p.name)}"><option value="">Which one? (${p.cands.length} in the GAL)</option>${p.cands.map((g, k) => `<option value="${k}" ${String(p.pick) === String(k) ? 'selected' : ''}>${esc(g.display)}</option>`).join('')}</select>`
-      : p.status === 'missing' ? `<span class="chip t-amb">Not in the GAL</span><input class="inp" data-imail="${p.i}" style="width:210px;height:28px;font-size:12px" placeholder="email (optional)" value="${esc(p.email)}" aria-label="Email for ${esc(p.name)}" />`
+      : p.skip ? `<span class="chip">Skipped</span>${skipBox(p)}`
+      : p.status === 'found' ? `<span class="chip t-blue" title="${esc(p.gal.display)}">GAL: ${esc(p.gal.name)}</span>${skipBox(p)}`
+      : p.status === 'pick' ? `<select class="sel" data-ipick="${p.i}" style="width:auto;height:28px;font-size:12px" aria-label="Which ${esc(p.name)}"><option value="">Which one? (${p.cands.length} in the GAL)</option>${p.cands.map((g, k) => `<option value="${k}" ${String(p.pick) === String(k) ? 'selected' : ''}>${esc(g.display)}</option>`).join('')}<option value="type" ${p.pick === 'type' ? 'selected' : ''}>None of these: type an email</option><option value="skip">Skip this person</option></select>${p.pick === 'type' ? mail(p) : ''}${skipBox(p)}`
+      : p.status === 'missing' ? `<span class="chip t-amb">Not in the GAL</span>${mail(p)}${skipBox(p)}`
       : '<span class="chip">Checking...</span>';
     const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}</span>${chip(p)}</div>`;
     const tree = I.units.map(u => `<div class="iunit" style="margin-left:${u.depth * 18}px"><div class="irow"><strong>${esc(u.name)}</strong>${S.units.some(x => x.Title.toLowerCase() === u.name.toLowerCase()) ? '<span class="chip">Team exists, will reuse</span>' : '<span class="chip t-blue">New team</span>'}</div>
       ${u.seats.map(st => st.holder ? line(st.holder, st.title) : `<div class="irow muted">${esc(st.title)}: vacant</div>`).join('')}${u.people.map(p => line(p)).join('')}</div>`).join('');
-    const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster').length };
-    const need = I.people.filter(p => p.status === 'pick' && p.pick === '').length;
+    const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster' && !p.skip).length };
+    const need = I.people.filter(p => p.status === 'pick' && p.pick === '' && !p.skip).length;
     return intro + `<div class="card">
         <div class="ch"><h3>Preview</h3><span class="muted">${I.note ? esc(I.note) : ''}</span></div>
         <div class="row" style="font-size:13px"><label for="imp-parent">Put it under</label><select id="imp-parent" class="sel" style="width:auto">${unitOptsFor(I.parent || 0, true)}</select>
           <label class="row"><input type="checkbox" id="imp-skip" ${I.skip ? 'checked' : ''} /> Skip people not found in the GAL</label></div>
         <div class="itree">${tree}</div>
-        <div class="donebar"><span class="muted">${n.u} teams, ${n.s} seats, ${n.p} new people${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first.` : ''}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>Import</button></span></div>
+        <div class="donebar"><span class="muted">${n.u} teams, ${n.s} seats, ${n.p} new people${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>Import</button></span></div>
       </div>`;
   };
 
@@ -1890,10 +1903,12 @@ Here is the roster:
       S.units.push(Object.assign({}, nu, { Title: u.name, ParentUnitId: num(parent) }));
     }
     const unitName = (k) => I.units[k].name;
-    await keepMe(I.people.map(p => p.status === 'pick' ? (p.cands[num(p.pick)] || {}).email : p.gal ? p.gal.email : p.email), unitId[(I.units.find(u => u.parentKey < 0) || {}).key] || top);
+    const typed = (p) => p.status === 'pick' && p.pick === 'type';
+    await keepMe(I.people.filter(p => !p.skip).map(p => typed(p) ? p.email : p.status === 'pick' ? (p.cands[num(p.pick)] || {}).email : p.gal ? p.gal.email : p.email), unitId[(I.units.find(u => u.parentKey < 0) || {}).key] || top);
     for (const p of I.people) {
       if (p.status === 'roster') { memId[p.i] = p.memberId; continue; }
-      if (p.status === 'pick') { p.gal = p.cands[num(p.pick)]; }
+      if (p.skip) continue;
+      if (p.status === 'pick') { p.gal = typed(p) ? null : p.cands[num(p.pick)]; }
       if (p.status === 'missing' && skip) continue;
       const g = p.gal, email = (g ? g.email : String(p.email || '')).toLowerCase().trim();
       const ex = email && onRoster(email); if (ex) { memId[p.i] = num(ex.Id); continue; }
@@ -4559,6 +4574,7 @@ Here is the roster:
     root.querySelectorAll('[data-goal]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const w = root.querySelector(`[data-blk="${b.dataset.goal}"]`); if (!w) return; const g = w.closest('details'); if (g) g.open = true; w.scrollIntoView({ block: 'center', behavior: 'smooth' }); w.classList.add('relhi'); setTimeout(() => w.classList.remove('relhi'), 1600); });
     root.querySelectorAll('.tp-q').forEach(q => q.oninput = () => { const v = q.value.trim().toLowerCase(); root.querySelectorAll(`#${q.dataset.tp} .tp-i`).forEach(l => { l.style.display = !v || l.textContent.toLowerCase().includes(v) || l.querySelector('input').checked ? '' : 'none'; }); });
     root.querySelectorAll('[data-wtask]').forEach(el => { const go = (e) => { if (e.target.closest('button,a,input,label,select,textarea,iframe')) return; S.modal = { type: 'task', id: num(el.dataset.wtask) }; render(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === 'Enter') go(e); }; });
+    root.querySelectorAll('[data-wfil]').forEach(b => b.onclick = () => { S.watchFil = S.watchFil === b.dataset.wfil ? '' : b.dataset.wfil; render(); });
     root.querySelectorAll('[data-drill]').forEach(b => b.onclick = () => { S.drill = b.dataset.drill || null; render(); const d = $('drill'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'nearest' }); });
     root.querySelectorAll('[data-tl]').forEach(b => b.onclick = () => { S.tlWhole = b.dataset.tl === 'whole'; render(); });
     on('md-cmt-go', async (btn) => { const txt = $('md-cmt').value.trim(); if (!txt) return toast('Write a comment first'); await spCreate(L.updates, { Title: COMMENT, TaskId: num(btn.dataset.id), AuthorName: asWho(), Note: txt.slice(0, 1000), CreatedAt: new Date().toISOString() }); await loadAll(); toast('Comment added'); });
@@ -4742,7 +4758,8 @@ Here is the roster:
       S.imp.busy = false; S.imp.note = miss ? `${miss} not found in the GAL. Add an email, or they are added without one.` : 'Everyone was found.';
       render();
     });
-    root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.ipick)].pick = el.value; render(); });
+    root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { const p = S.imp.people[num(el.dataset.ipick)]; if (el.value === 'skip') p.skip = true; else p.pick = el.value; render(); });
+    root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });
     root.querySelectorAll('[data-imail]').forEach(el => el.oninput = () => { S.imp.people[num(el.dataset.imail)].email = el.value.trim(); });
     if ($('imp-parent')) $('imp-parent').onchange = () => { S.imp.parent = num($('imp-parent').value); };
     if ($('imp-skip')) $('imp-skip').onchange = () => { S.imp.skip = $('imp-skip').checked; };

@@ -154,4 +154,26 @@ module.exports = async (h) => {
   const lucas = M().find(m => m.Email === 'paige.mcallister@us.af.mil');
   await tab('org'); await pg.click('[data-act=orgTab][data-tab=people]'); await pg.click(`[data-act=person][data-id="${lucas.Id}"] >> nth=0`); await pg.click('#pm-leave'); await pg.click('#pm-leave-go'); await pg.waitForTimeout(900);
   ok(!g.users.includes('paige.mcallister@us.af.mil'), 'marking someone departed takes away their site access');
+
+  // Overview: numbers that look like buttons show what they count
+  const wl = mock.lists.Ech_WatchItems, wid = wl.items.reduce((a, x) => Math.max(a, x.Id), 0) + 1;
+  wl.items.push({ Id: wid, Title: 'Test red item', OwnerName: 'x', TeamName: M().find(m => m.Email === people.morgan.Email).TeamName, Severity: 'Red', Note: '', ChainOnly: false, Active: true, Modified: new Date().toISOString() });
+  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=overview]'); await wide(); await pg.waitForTimeout(200);
+  const tcell = await pg.$('table [data-drill^="open@"]'), tkey = await tcell.getAttribute('data-drill');
+  await tcell.click(); await pg.waitForTimeout(200);
+  ok((await pg.textContent('#drill')).includes(`Open tasks in ${tkey.slice(5)} (`), 'overview: a team\'s open count shows that team\'s open tasks');
+  const ichip = await pg.$('[data-drill^="sub:"]');
+  if (ichip) { await ichip.click(); await pg.waitForTimeout(200); }
+  ok(!!ichip && /Parts of .+ in .+ \(\d+\)/.test(await pg.textContent('#drill')), 'overview: a team chip on a big task shows that team\'s parts and how far along each is');
+  const wcard = () => pg.locator('.card', { has: pg.locator('h3', { hasText: 'Watch items' }) });
+  const wAll = await wcard().locator('.rag').count();
+  await pg.click('[data-wfil=Amber]'); await pg.waitForTimeout(200);
+  const wAmb = await wcard().locator('.rag-Amber').count();
+  ok(wAmb > 0 && await wcard().locator('.rag').count() === wAmb && wAmb < wAll && await pg.getAttribute('[data-wfil=Amber]', 'aria-pressed') === 'true', 'overview: the Amber chip shows only Amber watch items');
+  await pg.click('[data-wfil=Amber]'); await pg.waitForTimeout(200);
+  ok(await wcard().locator('.rag').count() === wAll, 'overview: pressing it again shows them all');
+  await wcard().locator('[data-act=watch]').first().click(); await pg.waitForTimeout(200);
+  ok(!!(await pg.$('#md-close')), 'overview: a watch item opens its details');
+  await pg.click('#md-close');
+  wl.items = wl.items.filter(x => x.Id !== wid);
 };
