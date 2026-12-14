@@ -12,7 +12,9 @@ Use this to move Echelon from "pasted in" to "a team uses it every day". Tick ea
   - [ ] Check **Who can change the app code**. Only site owners should be able to edit AppRegistry. If it says anyone else can, press **Lock AppRegistry**.
   - [ ] Check that the site Members group is empty, or move those people into Echelon Users (Site settings > People and groups).
 - [ ] Decide on CUI: the banner says "CUI where marked". If your site is not approved for CUI, say so in the first message to the team and do not use the CUI box.
-- [ ] Build the teams in **Work center** (or import a recall roster), then in **Admin** press **Give everyone on the roster access**.
+- [ ] Build the teams in **Work center** (or import a recall roster).
+- [ ] In **Admin**, look at **Who can open Echelon**. Every row should be green. If not, press **Fix access**. It also fixes what older versions left behind (lists added later, people added before Echelon gave access).
+- [ ] Decide whether leads may give access themselves (**Let leads give access**). If it stays off, people a lead adds can get in the next time a site owner opens Echelon.
 - [ ] Open **Admin > Test mode** and look at Echelon as a team lead and as an Airman. Fix anything that looks wrong before the pilot.
 
 ## 2. Pilot with one team (two weeks)

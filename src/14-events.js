@@ -93,7 +93,7 @@
         } else if (act === 'wlSuggest') {
           await moveTask(id, num(b.dataset.to), 'suggested workload move');
         } else if (act === 'restore') {
-          await spUpdate(L.members, id, { DepartedOn: '' }); const rm = S.allMembers.find(x => num(x.Id) === id); if (rm) await accessAdd(rm.Email); await loadAll(); toast('Back on the roster');
+          await spUpdate(L.members, id, { DepartedOn: '' }); const rm = S.allMembers.find(x => num(x.Id) === id); if (rm) await accessAdd(rm.Email); S.acc = null; await loadAll(); toast('Back on the roster');
         } else if (act === 'endCover') {
           await spUpdate(L.assignments, id, { EndDate: addDays(-1) });
           toast('Coverage ended'); await loadAll();
@@ -428,12 +428,7 @@
       const cell = (v) => { const x = String(v ?? ''); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
       saveFile(`echelon-tasks-${stamp()}.csv`, '\ufeff' + [cols.join(','), ...S.tasks.map(t => cols.map(c => cell(t[c])).join(','))].join('\r\n'), 'text/csv');
     });
-    on('ac-sync', async (btn) => {
-      let ok = 0; const bad = [];
-      await pool(S.members.filter(m => /@/.test(m.Email || '')), async (m) => { if (await accessAdd(m.Email)) ok++; else bad.push(m.Title); }, 3, (d, n) => { btn.textContent = `Adding ${d}/${n}...`; });
-      btn.textContent = 'Give everyone on the roster access';
-      toast(bad.length ? `Added ${ok}. Failed: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '...' : ''}. ${S.accessNote}` : `All ${ok} people are in ${ACCESS_GROUP}`);
-    });
+    accWire();
     on('org-dcap-save', async () => {
       const v = num($('org-dcap').value); if (v < 1) return toast('Enter a number of points');
       if (S.settings?.Id) await spUpdate(L.settings, S.settings.Id, { DefaultCapacity: v }); else await spCreate(L.settings, { Title: 'Main', DefaultCapacity: v });
@@ -1085,5 +1080,5 @@
 
   // Counts who uses Echelon (Admin, Usage). One small write per person per day.
   const markSeen = async () => { const me = S.realMe; if (!me || me._boot || !hasCol(S.allMembers, 'LastSeen') || me.LastSeen === todayStr()) return; try { await spUpdate(L.members, me.Id, { LastSeen: todayStr() }); me.LastSeen = todayStr(); } catch (e) {} };
-  loadAll().then(markSeen);
+  loadAll().then(() => { markSeen(); accAuto(); });
 })();

@@ -139,10 +139,11 @@ module.exports = async (h) => {
   const g = mock.groups['Echelon Users'];
   ok(mock.lists.Ech_ProfileNotes.readSecurity === 2 && mock.lists.Ech_ProfileNotes.writeSecurity === 2, 'lists tool: profile notes are private to whoever wrote them');
   ok(g && mock.roles.some(r => r.scope === 'web' && r.principal === g.Id && r.role === 1073741822) && mock.roles.some(r => r.scope === 'Ech_Tasks' && r.role === 1073741823) && !mock.roles.some(r => r.scope === 'AppRegistry') && mock.lists.Ech_Tasks.unique && !mock.lists.AppRegistry.unique, 'lists tool: Echelon Users can read the site and edit only the Ech_ lists (not AppRegistry)');
+  await pg.evaluate(() => sessionStorage.setItem('ech-accauto', '1')); // the automatic grant is tested in the permissions part
   await as(people.morgan.Email); await tab('org'); await pg.click(`${boxOf(tcU.Id)} > .obox-h .oadd`);
   await pg.fill('#gal-q', 'mcallister'); await pg.waitForTimeout(800); await pg.click('#gal-res [data-gal="0"]'); await idle();
   ok(g.users.includes('paige.mcallister@us.af.mil'), 'adding a person also gives them site access');
-  await pg.click('#md-close'); await tab('admin'); await pg.click('#ac-sync'); await pg.waitForTimeout(1200);
+  await pg.click('#md-close'); await tab('admin'); await pg.waitForSelector('#acc-fix:not([disabled])'); await pg.click('#acc-fix'); await pg.waitForTimeout(1500);
   ok(g.users.includes('ashby@us.af.mil') && g.users.includes('calloway@us.af.mil'), 'one button gives everyone on the roster access');
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#bk-json')]);
   const bk = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));

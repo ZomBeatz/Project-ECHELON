@@ -383,7 +383,7 @@ Here is the roster:
       const role = p.seats.map(s => roleFromTitle(s.title)).sort((a, b) => ROLES.indexOf(b) - ROLES.indexOf(a))[0] || 'Member';
       const nm = await spCreate(L.members, { Title: g ? g.name : p.name, Email: email, UnitId: unitId[p.unitKey], TeamName: unitName(p.unitKey), RoleLevel: role });
       memId[p.i] = num(nm.Id); made.p++;
-      await accessAdd(email, g && g.key);
+      await accessAdd(email, g && g.key); S.acc = null;
       const rec = Object.assign({}, nm, { Title: g ? g.name : p.name, Email: email }); S.allMembers.push(rec); S.members.push(rec);
     }
     for (const u of I.units) for (const st of u.seats) {

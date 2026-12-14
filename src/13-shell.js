@@ -1,6 +1,8 @@
   /* ===== Render Shell ===== */
   // Tabs that hold pages along their top: Team (leads) and Setup (when you have both Work center and Admin).
-  const setupSubs = () => canOrg() && adminView() ? [['org', 'Work center'], ['admin', 'Admin']] : [];
+  // Admin shows how many access problems the last check found (Admin > Who can open Echelon).
+  const accBadge = () => { const n = isAdmin() ? accIssues() : 0; return n ? ` <span class="nbadge" title="Access problems">${n}</span>` : ''; };
+  const setupSubs = () => canOrg() && adminView() ? [['org', 'Work center'], ['admin', 'Admin' + accBadge()]] : [];
   const tabGroups = () => ({ status: statusSubs(), setup: setupSubs() });
   const groupOf = (v) => { const g = tabGroups(); return Object.keys(g).find(k => g[k].some(([x]) => x === v)) || ''; };
   const lastSub = () => (S.lastSub = S.lastSub || {});
@@ -12,7 +14,7 @@
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
     if (isLead()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
-    if (setupSubs().length) n.push(['setup', 'Setup']); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin']);
+    if (setupSubs().length) n.push(['setup', 'Setup' + accBadge()]); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
     return n;
   };
 
@@ -220,7 +222,7 @@
     await pool(S.marks.filter(k => num(k.MemberId) === num(id) && k.Status !== 'Done' && k.Status !== 'N/A'), k => spUpdate(L.marks, k.Id, { Status: 'N/A', Note: 'Departed' }), 4);
     if (del) await spRecycle(L.members, num(id), 'Delete person');
     else await spUpdate(L.members, id, { DepartedOn: todayStr() });
-    await accessRemove(m.Email);
+    await accessRemove(m.Email); S.acc = null;
     S.modal = null; await loadAll();
     toast(`${m.Title} ${del ? 'deleted' : 'marked departed'}. ${open.length} open task${open.length === 1 ? '' : 's'} went to ${heir.Title}.`);
   };
@@ -229,7 +231,7 @@
     if (onRoster(g.email)) return toast(`${g.name} is already on the roster`);
     const u = S.units.find(x => num(x.Id) === num(S.modal && S.modal.type === 'addTo' ? S.modal.id : 0)) || S.units[0];
     await spCreate(L.members, { Title: g.name, Email: g.email, UnitId: num(u && u.Id), TeamName: (u && u.Title) || 'Work Center', RoleLevel: 'Member' });
-    await accessAdd(g.email, g.key);
+    await accessAdd(g.email, g.key); S.acc = null;
   };
 
   /* Task editor save: only changed fields are written, each change goes to History with old and new values. */

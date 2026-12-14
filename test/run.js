@@ -66,7 +66,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const snapFile = (f) => path.join(OUT, 'snap-' + f.replace(/\.js$/, '') + '.json');
   const save = async (f) => {
     const st = await pg.evaluate(() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)]).catch(() => ['{}', '{}']);
-    fs.writeFileSync(snapFile(f), JSON.stringify({ lists: mock.lists, user: mock.user, groups: mock.groups, admins: [...mock.admins], roles: mock.roles, recycled: mock.recycled, ls: st[0], ss: st[1], wide: S_wide, url: pg.url(), v: h.v }));
+    fs.writeFileSync(snapFile(f), JSON.stringify({ lists: mock.lists, user: mock.user, groups: mock.groups, page: mock.page, admins: [...mock.admins], roles: mock.roles, recycled: mock.recycled, ls: st[0], ss: st[1], wide: S_wide, url: pg.url(), v: h.v }));
   };
   const restore = async (f) => {
     if (!fs.existsSync(snapFile(f))) throw new Error(`No saved state after ${f}. Run the whole suite once (npm test) first.`);
@@ -76,6 +76,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     Object.assign(mock.user, s.user);
     for (const k of Object.keys(mock.groups)) delete mock.groups[k]; Object.assign(mock.groups, s.groups);
     mock.admins.clear(); s.admins.forEach(a => mock.admins.add(a));
+    if (s.page) Object.assign(mock.page, s.page);
     mock.roles.splice(0, mock.roles.length, ...s.roles); mock.recycled.splice(0, mock.recycled.length, ...s.recycled);
     // The roster objects from seedRoster point at list items: point them at the restored ones.
     const re = (obj, list) => { for (const k of Object.keys(obj)) { const x = ((mock.lists[list] || {}).items || []).find(i => obj[k] && i.Id === obj[k].Id); if (x) obj[k] = x; } };

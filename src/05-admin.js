@@ -77,8 +77,159 @@
     return Object.entries(g).map(([k, o]) => { const [period, unit] = k.split('|'); return { period, unit: num(unit), count: Object.values(o).reduce((a, b) => a + b, 0), by: o }; });
   };
 
+  /* ===== Who can open Echelon =====
+     Everyone on the roster needs to: open the site and the page Echelon is on, read AppRegistry (the app code), and save in every Ech_ list.
+     Older versions can leave gaps: lists added after the group was set up, people added before Echelon gave access, or by a lead who could not. */
+  const ACC_PRIVATE = ['Ech_ProfileNotes'];
+  const apiJ = async (path) => { try { const r = await fetch(`${siteUrl}/_api/${path}`, { headers: H, credentials: 'same-origin' }); return r.ok ? r.json() : null; } catch (e) { return null; } };
+  const lc = (s) => String(s || '').toLowerCase().trim();
+  const rolesOf = (ra, id) => { const a = ((ra && ra.value) || []).find(x => num(x.PrincipalId) === num(id)); return a ? [].concat(a.RoleDefinitionBindings || []) : []; };
+  // Contribute, Design, Full Control, Edit, or a custom role with Edit Items.
+  const canEditRole = (r) => [3, 4, 5, 6].includes(num(r.RoleTypeKind)) || (num((r.BasePermissions || {}).Low) & 4) !== 0;
+  const accGq = `web/sitegroups/getbyname('${ACCESS_GROUP}')`;
+  const accPage = () => `web/getfilebyserverrelativeurl('${decodeURIComponent(location.pathname).replace(/'/g, "''")}')/listitemallfields`;
+  // People who should get in: everyone on the roster who has not left (people arriving later too).
+  const accRoster = () => (S.allMembers || S.members).filter(m => !m.DepartedOn && /@/.test(m.Email || ''));
+  const accWho = async () => {
+    const group = await apiJ(`${accGq}?$select=Id,Title,AllowMembersEditMembership`);
+    const own = await apiJ('web/associatedownergroup/users?$select=Email');
+    const owners = new Set(((own && own.value) || []).map(u => lc(u.Email)));
+    const users = group ? (((await apiJ(`${accGq}/users?$select=Id,Email,LoginName,Title`)) || {}).value || []) : [];
+    const has = (e) => users.some(u => lc(u.Email) === e || lc(u.LoginName).endsWith('|' + e));
+    const seen = new Set(), missing = [];
+    for (const m of accRoster()) { const e = lc(m.Email); if (seen.has(e)) continue; seen.add(e); if (!owners.has(e) && !has(e)) missing.push(m); }
+    const extra = users.filter(u => u.Email && !seen.has(lc(u.Email)) && !owners.has(lc(u.Email)) && ![...seen].some(e => lc(u.LoginName).endsWith('|' + e)));
+    return { group, missing, extra };
+  };
+  const accCheck = async () => {
+    const r = Object.assign({ at: Date.now() }, await accWho());
+    const gid = r.group && r.group.Id;
+    const web = await apiJ('web/roleassignments?$expand=Member,RoleDefinitionBindings');
+    r.siteRead = !!gid && rolesOf(web, gid).length > 0;
+    const info = async (t) => {
+      const q = `web/lists/getbytitle('${t}')`, l = await apiJ(`${q}?$select=HasUniqueRoleAssignments,ReadSecurity`); if (!l) return null;
+      const ra = l.HasUniqueRoleAssignments ? await apiJ(`${q}/roleassignments?$expand=Member,RoleDefinitionBindings`) : web;
+      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? rolesOf(ra, gid) : [] };
+    };
+    r.lists = [];
+    await pool(Object.values(L).filter(t => !S.missingLists.has(t)), async (t) => { const x = await info(t); if (x) r.lists.push(x); }, 4);
+    r.noEdit = r.lists.filter(x => !x.roles.some(canEditRole)).map(x => x.t).sort();
+    r.priv = r.lists.filter(x => ACC_PRIVATE.includes(x.t) && x.readSec !== 2).map(x => x.t);
+    r.app = await info('AppRegistry');
+    r.appRead = !r.app || r.app.roles.length > 0;
+    // The page Echelon is on. If it (or its library) has its own permissions, the group needs Read there too.
+    const pg = await apiJ(`${accPage()}?$select=Id,HasUniqueRoleAssignments`);
+    if (pg) {
+      const ra = await apiJ(`${accPage()}/roleassignments?$expand=Member,RoleDefinitionBindings`);
+      r.page = { unique: !!pg.HasUniqueRoleAssignments, ok: !!gid && rolesOf(ra || web, gid).length > 0 };
+    } else r.page = null;
+    return r;
+  };
+  // How many things are wrong, for the Admin badge.
+  const accIssues = (r = S.acc) => !r || r.loading ? 0 : (!r.group ? 1 : 0) + (r.group && !r.siteRead ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length;
+  // Only the card and the badge are redrawn when the check finishes, so nothing typed elsewhere on Admin is lost.
+  const accRun = async () => {
+    S.acc = { loading: true }; try { S.acc = await accCheck(); } catch (e) { S.acc = { err: e.message }; }
+    const c = root.querySelector('#acc-card'); if (!c) return;
+    const f = document.activeElement && c.contains(document.activeElement) ? document.activeElement.id : '';
+    c.outerHTML = accCard(); accWire(); if (f && $(f)) $(f).focus();
+    root.querySelectorAll('.e-nav [data-nav=setup], .e-nav [data-nav=admin], .statseg [data-nav=admin]').forEach(b => { b.innerHTML = b.innerHTML.replace(/\s*<span class="nbadge"[^>]*>\d+<\/span>/, '') + accBadge(); });
+  };
+  const accWire = () => {
+    on('acc-fix', (btn) => accFix(btn));
+    on('acc-re', () => { S.acc = null; render(); });
+    on('acc-leads', (btn) => accLeads(btn.dataset.on === '1'));
+    on('acc-drop', (btn) => accDrop(btn));
+  };
+
+  const accFix = async (btn) => {
+    const r = S.acc, log = [], step = (t) => { if (btn) btn.textContent = t; };
+    try {
+      let gid = r.group && r.group.Id;
+      if (!gid) {
+        step('Creating the group...');
+        const vb = { Accept: 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose' };
+        const g = await write(`${siteUrl}/_api/web/sitegroups`, { __metadata: { type: 'SP.Group' }, Title: ACCESS_GROUP, Description: 'People on the Echelon roster. Read the site, edit the Echelon lists.' }, vb, `Create ${ACCESS_GROUP}`);
+        gid = num(g && (g.Id || (g.d && g.d.Id))); log.push(`created ${ACCESS_GROUP}`);
+      }
+      const rd = async (k) => num(((await apiJ(`web/roledefinitions/getbytype(${k})`)) || {}).Id);
+      const read = await rd(2), edit = await rd(3);
+      const add = (path, role, what) => write(`${siteUrl}/_api/${path}/roleassignments/addroleassignment(principalid=${gid},roledefid=${role})`, {}, null, what);
+      if (!r.siteRead) { step('Site...'); await add('web', read, 'Let the group read the site'); log.push('can read the site'); }
+      if (r.page && !r.page.ok) {
+        step('Page...');
+        if (r.page.unique) await add(accPage(), read, 'Let the group read the page');
+        else { const lib = await apiJ(`${accPage()}/parentlist?$select=HasUniqueRoleAssignments`); if (lib && lib.HasUniqueRoleAssignments) await add(`${accPage()}/parentlist`, read, 'Let the group read the page library'); }
+        log.push('can open the page');
+      }
+      if (r.app && r.app.unique && !r.app.roles.length) { step('App code...'); await add(`web/lists/getbytitle('AppRegistry')`, read, 'Let the group read AppRegistry'); log.push('can load the app'); }
+      for (const t of r.noEdit) {
+        step(`${t}...`);
+        const x = r.lists.find(l => l.t === t), q = `web/lists/getbytitle('${t}')`;
+        if (!x.unique) await write(`${siteUrl}/_api/${q}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, null, `Separate permissions on ${t}`);
+        await add(q, edit, `Let the group edit ${t}`);
+      }
+      if (r.noEdit.length) log.push(`can save in ${r.noEdit.length} more list${r.noEdit.length > 1 ? 's' : ''}`);
+      for (const t of r.priv) { await write(`${siteUrl}/_api/web/lists/getbytitle('${t}')`, { ReadSecurity: 2, WriteSecurity: 2 }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, `Make ${t} private`); log.push(`${t} private to whoever wrote each note`); }
+      let ok = 0; const bad = [];
+      await pool(r.missing, async (m) => { if (await accessAdd(m.Email)) ok++; else bad.push(m.Title); }, 3, (d, n) => step(`People ${d}/${n}...`));
+      if (ok) log.push(`gave ${ok} ${ok === 1 ? 'person' : 'people'} access`);
+      toast(bad.length ? `Could not give ${bad.slice(0, 4).join(', ')}${bad.length > 4 ? '...' : ''} access. Check their email on the roster.` : log.length ? `Fixed: ${log.join('; ')}` : 'Nothing needed fixing');
+    } catch (e) { toast(`Stopped: ${e.message}. You need to be a site owner.`); }
+    await accRun();
+  };
+  // When a site owner opens Echelon, anyone on the roster who cannot get in yet is given access (once per visit).
+  const accAuto = async () => {
+    if (!isAdmin() || !S.realMe || S.realMe._boot) return;
+    const k = 'ech-accauto'; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+    const w = await accWho(); if (!w.group || !w.missing.length) return;
+    const done = [], bad = [];
+    await pool(w.missing, async (m) => { (await accessAdd(m.Email)) ? done.push(m.Title) : bad.push(m.Title); }, 3);
+    if (done.length) toast(`Gave ${done.length} new ${done.length === 1 ? 'person' : 'people'} on the roster access to Echelon: ${done.slice(0, 3).join(', ')}${done.length > 3 ? '...' : ''}`);
+    if (bad.length) { toast(`Could not give ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? '...' : ''} access. Admin > Who can open Echelon shows why.`); accRun(); }
+  };
+  const accLeads = async (on) => {
+    try { await write(`${siteUrl}/_api/web/sitegroups(${num(S.acc.group.Id)})`, { AllowMembersEditMembership: !!on }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, 'Change who can add people'); toast(on ? 'Leads can now give people access when they add them' : 'Only site owners can give access now'); }
+    catch (e) { toast(`Could not change it: ${e.message}`); }
+    await accRun();
+  };
+  const accDrop = async (btn) => {
+    const x = S.acc.extra; if (!x.length || !confirm(`Take Echelon access away from ${x.map(u => u.Title || u.Email).join(', ')}? They are in ${ACCESS_GROUP} but not on the roster (or marked departed). You can add them back from the roster.`)) return;
+    await pool(x, (u) => { btn.textContent = 'Removing...'; return accessRemove(u.Email, u.LoginName); }, 3);
+    toast(`Took access away from ${x.length}`); await accRun();
+  };
+  const accCard = () => {
+    const r = S.acc;
+    if (!r || r.loading) return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3><div class="muted">Checking the group, the page, the app and every list...</div></div>`;
+    if (r.err) return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3><div class="muted">Could not check: ${esc(r.err)}</div><div class="row"><button type="button" class="btn" id="acc-re">Check again</button></div></div>`;
+    const ok = (t) => `<span class="chip t-grn">${t}</span>`, bad = (t) => `<span class="chip t-red">${t}</span>`;
+    const names = (a, f) => a.slice(0, 8).map(f).map(esc).join(', ') + (a.length > 8 ? ` and ${a.length - 8} more` : '');
+    const ppl = accRoster().length, n = accIssues(r);
+    const row = (what, state, note = '') => `<tr><td>${what}</td><td>${state}${note ? ` <span class="muted">${note}</span>` : ''}</td></tr>`;
+    return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3>
+      <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the page and the app and save in the Echelon lists. It cannot change pages, the app code or site settings.</div>
+      <table class="acc-t"><tbody>
+        ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
+        ${row('Open the site', r.siteRead ? ok('Yes') : bad('No'))}
+        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : r.page.ok ? '' : 'The page has its own permissions.')}
+        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), r.appRead ? '' : 'AppRegistry has its own permissions and the group is not on it.')}
+        ${row(`Save in the Echelon lists (${r.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '')}
+        ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.') : ''}
+        ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '')}
+        ${r.group ? row('Leads can give access', r.group.AllowMembersEditMembership ? '<span class="chip">On</span>' : '<span class="chip">Off</span>', r.group.AllowMembersEditMembership ? 'Anyone in the group can add or remove people in it. Echelon only does that when a lead adds or removes someone.' : 'When a lead adds someone, they get access the next time a site owner opens Echelon.') : ''}
+        ${r.extra.length ? row('In the group but not on the roster', `<span class="chip t-amb">${r.extra.length}</span>`, names(r.extra, u => u.Title || u.Email)) : ''}
+      </tbody></table>
+      <div class="row"><button type="button" class="btn pri" id="acc-fix" ${n ? '' : 'disabled'}>${n ? `Fix access (${n})` : 'Nothing to fix'}</button><button type="button" class="btn" id="acc-re">Check again</button>
+        ${r.group ? `<button type="button" class="btn" id="acc-leads" data-on="${r.group.AllowMembersEditMembership ? 0 : 1}">${r.group.AllowMembersEditMembership ? 'Only owners give access' : 'Let leads give access'}</button>` : ''}
+        ${r.extra.length ? '<button type="button" class="btn" id="acc-drop">Take their access away</button>' : ''}</div>
+      ${S.accessNote ? `<div class="muted" id="ac-note">${esc(S.accessNote)}</div>` : ''}
+      <div class="muted">Version history, locking the app code and new lists are in the <a href="${esc(appUrl('Echelon-Lists'))}">list checker</a>.</div>
+    </div>`;
+  };
+
   const renderAdmin = () => {
     const miss = adminChecks(), site = siteUrl;
+    if (!S.acc) { S.acc = { loading: true }; setTimeout(accRun, 0); }
     return `<div class="ch"><div><h2 style="font-size:21px">Admin</h2><div class="muted">Site owners are Echelon admins. Maintenance tools live here. Running Echelon ${ECH_VERSION}.</div></div></div>
     <div class="cols2">
       <div class="stk">
@@ -86,11 +237,7 @@
           ${miss.length ? `<div class="focus" style="font-size:13px">Missing columns: ${miss.map(esc).join(', ')}. Open the list checker and press Add what's missing.</div>` : '<div class="muted">Everything this version needs looks present. Run the checker after pasting a new version.</div>'}
           <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}" id="ad-lists">Open the list checker</a><span class="muted">Adds missing lists and columns. Never deletes anything.</span></div>
         </div>
-        <div class="card"><h3>Permissions and site access</h3>
-          <div class="muted">The list checker's Permissions section sets up the <b>${ACCESS_GROUP}</b> group: read the site, edit only the Echelon lists, and keeps profile notes private to whoever wrote them.</div>
-          <div class="row"><a class="btn" href="${esc(appUrl('Echelon-Lists'))}">Set up permissions</a><button type="button" id="ac-sync" class="btn">Give everyone on the roster access</button></div>
-          <span id="ac-note" class="muted">${S.accessNote ? esc(S.accessNote) : ''}</span>
-        </div>
+        ${accCard()}
         ${archCard()}
         <div class="card"><h3>Backup</h3>
           <div class="muted">Every Echelon list as one JSON file, or tasks as a CSV for Excel. The file can hold CUI: keep it on DAF365 (your OneDrive or this site), not on a personal device.</div>

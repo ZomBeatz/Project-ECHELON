@@ -57,20 +57,30 @@
   const spCreate = (list, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items`, body, null, `Save to ${list}`);
   const spUpdate = (list, id, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${id})`, body, { 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }, `Update ${list}`);
 
-  /* Site access: people added in Echelon go into the "Echelon Users" SharePoint group (set up by Echelon-Lists > Permissions). */
+  /* Site access: everyone on the roster goes into the "Echelon Users" SharePoint group, which can open the site, the page and the app,
+     and edit the Ech_ lists. Admin > Who can open Echelon checks all of it and fixes what is missing, including what older versions left. */
   const ACCESS_GROUP = 'Echelon Users';
   const loginOf = (email, key) => key && /\|/.test(key) ? key : `i:0#.f|membership|${String(email).toLowerCase().trim()}`;
   const accessAdd = async (email, key) => {
     if (!email || !/@/.test(email)) return false;
     try {
-      await write(`${siteUrl}/_api/web/sitegroups/getbyname('${ACCESS_GROUP}')/users`, { LoginName: loginOf(email, key) }, null, `Add to ${ACCESS_GROUP}`);
+      // Look the person up first, so their real sign-in name is used even when it is not their email.
+      let login = loginOf(email, key);
+      try { const u = await write(`${siteUrl}/_api/web/ensureuser`, { logonName: key && /\|/.test(key) ? key : String(email).trim() }, null, 'Find person'); if (u && u.LoginName) login = u.LoginName; } catch (e) {}
+      await write(`${siteUrl}/_api/web/sitegroups/getbyname('${ACCESS_GROUP}')/users`, { LoginName: login }, null, `Add to ${ACCESS_GROUP}`);
       S.accessNote = ''; return true;
-    } catch (e) { S.accessNote = isAdmin() ? `Could not add them to the ${ACCESS_GROUP} group (${e.message}). Set it up with ?app=Echelon-Lists (Permissions), or give them access in SharePoint.` : `They are on the roster. A site owner still needs to give them access to the site (Admin, Give everyone on the roster access).`; return false; }
+    } catch (e) { S.accessNote = isAdmin() ? `Could not add them to the ${ACCESS_GROUP} group (${e.message}). Admin > Who can open Echelon shows what is wrong and fixes it.` : `They are on the roster. They can open Echelon as soon as a site owner next opens it, since Echelon gives everyone on the roster access then.`; return false; }
   };
-  const accessRemove = async (email) => {
+  const accessRemove = async (email, login) => {
     if (!email || !/@/.test(email)) return;
-    try { await write(`${siteUrl}/_api/web/sitegroups/getbyname('${ACCESS_GROUP}')/users/removeByLoginName(@v)?@v='${encodeURIComponent(loginOf(email))}'`, {}, null, `Remove from ${ACCESS_GROUP}`); } catch (e) {}
+    const gu = `${siteUrl}/_api/web/sitegroups/getbyname('${ACCESS_GROUP}')/users`;
+    try {
+      // Use the sign-in name SharePoint has for them, which is not always their email.
+      if (!login) { const r = await fetch(`${gu}?$select=Email,LoginName`, { headers: H, credentials: 'same-origin' }); const u = r.ok ? ((await r.json()).value || []).find(x => String(x.Email || '').toLowerCase() === String(email).toLowerCase().trim()) : null; login = u && u.LoginName; }
+      await write(`${gu}/removeByLoginName(@v)?@v='${encodeURIComponent(login || loginOf(email))}'`, {}, null, `Remove from ${ACCESS_GROUP}`);
+    } catch (e) {}
   };
+
 
   const pool = async (arr, fn, n = 4, onProg) => {
     let i = 0, done = 0;
@@ -125,7 +135,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.24'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.25'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }

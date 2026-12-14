@@ -12,7 +12,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/02-queue.js` | Scoring, focus (`focusList`, `focusHtml`), `actionBtns`, `renderSearch`, `renderQueue`, `renderNew` |
 | `src/03-status.js` | Status board, Overview (`drillHtml`), timelines (`taskTrail`), Workload, Coverage |
 | `src/04-workcenter.js` | GAL lookup, Work center setup, roster import |
-| `src/05-admin.js` | Admin tab, rank check, archive (`archPlan`) |
+| `src/05-admin.js` | Admin tab, rank check, archive (`archPlan`), who can open Echelon (`accCheck`, `accFix`, `accAuto`) |
 | `src/06-log-modals.js` | My log, `renderModal` dispatch, task modal |
 | `src/07-team.js` | Chain of command, delegation, Tasks page (`renderDelegate`), priorities, team board, widgets (`widgetHtml`), goals (`goalsFor`) |
 | `src/08-look.js` | Profiles, personal look and the look studio (`applyPrefs`, `studioTab`) |

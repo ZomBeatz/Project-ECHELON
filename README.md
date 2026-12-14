@@ -25,7 +25,7 @@ You need to be a site owner, and your tenant needs the Modern Script Editor web 
 2. Add two items: Title `Echelon` with all of [`echelon.html`](echelon.html) in Payload, and Title `Echelon-Lists` with all of [`tools/echelon-lists.html`](tools/echelon-lists.html).
 3. Make a page, add the Modern Script Editor web part, paste [`loader.html`](loader.html) into it, publish.
 4. Open the page with `?app=Echelon-Lists` and press **Add what's missing** (creates the lists), then **Set up Echelon Users access**, **Turn on version history**, and **Lock AppRegistry** if it says anyone besides site owners can change the app code.
-5. Open the page normally, build your teams in **Work center**, add people, and in **Admin** press **Give everyone on the roster access**.
+5. Open the page normally, build your teams in **Work center**, add people, and in **Admin** check **Who can open Echelon** and press **Fix access** if it shows anything red.
 
 Before a team starts using it, go through [docs/GO-LIVE.md](docs/GO-LIVE.md): access, a two-week pilot, and what only the real site can show.
 

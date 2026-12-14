@@ -12,6 +12,13 @@ module.exports = function makeMock(){
   const RD = { 2: { Id: 1073741822, Name: 'Read', RoleTypeKind: 2 }, 3: { Id: 1073741823, Name: 'Contribute', RoleTypeKind: 3 }, 5: { Id: 1073741825, Name: 'Full Control', RoleTypeKind: 5 }, 6: { Id: 1073741826, Name: 'Edit', RoleTypeKind: 6 } };
   const webRA = [{ PrincipalId: 3, Member: { Id: 3, Title: 'Demo Site Owners', PrincipalType: 8 }, RoleDefinitionBindings: [RD[5]] }, { PrincipalId: 5, Member: { Id: 5, Title: 'Demo Site Members', PrincipalType: 8 }, RoleDefinitionBindings: [RD[6]] }, { PrincipalId: 4, Member: { Id: 4, Title: 'Demo Site Visitors', PrincipalType: 8 }, RoleDefinitionBindings: [RD[2]] }];
   const rdById = (id) => Object.values(RD).find(r => r.Id === Number(id)) || { Id: Number(id), Name: 'Role', RoleTypeKind: 0 };
+  const gName = (id) => (Object.entries(groups).find(([k, g]) => g.Id === Number(id)) || ['Group ' + id])[0];
+  // Adds a role for a principal to a list of role assignments (like addroleassignment).
+  const addRA = (arr, pid, rid) => { let a = arr.find(x => x.PrincipalId === Number(pid)); if (!a) { a = { PrincipalId: Number(pid), Member: { Id: Number(pid), Title: gName(pid), PrincipalType: 8 }, RoleDefinitionBindings: [] }; arr.push(a); } if (!a.RoleDefinitionBindings.some(r => r.Id === Number(rid))) a.RoleDefinitionBindings.push(rdById(rid)); };
+  // The site's role assignments: the fixed ones plus what was added at site level.
+  const webRoles = () => { const out = JSON.parse(JSON.stringify(webRA)); roles.filter(r => r.scope === 'web').forEach(r => addRA(out, r.principal, r.role)); return out; };
+  // The page Echelon is on (a Site Pages item). unique: it has its own permissions.
+  const page = { unique: false, ra: [], libUnique: false, libRa: [] };
   // Fake GAL. Display names follow the DoD style: LAST, FIRST MI Rank Service Command Unit/Office.
   const gal = [
     ['MORGAN, ALEX J SSgt USAF ACC 99 XS/SCOO','alex.morgan@us.af.mil','99 XS/SCOO'],
@@ -35,7 +42,7 @@ module.exports = function makeMock(){
     if(!m) return null;
     return {col:m[1], val: m[2]!==undefined ? Number(m[2]) : m[3].replace(/''/g,"'")};
   }
-  return { lists, user, calls, gal, recycled, admins, groups, roles, handle(method,url,body,headers){
+  return { lists, user, calls, gal, recycled, admins, groups, roles, page, handle(method,url,body,headers){
     const u = new URL(url); const p = decodeURIComponent(u.pathname.replace(/^.*\/_api\//,''));
     calls.push(method+' '+p+u.search);
     if(p==='contextinfo') return J(200,{FormDigestValue:'dig'});
@@ -51,14 +58,28 @@ module.exports = function makeMock(){
     }
     if(/^web\/effectivebasepermissions$/i.test(p)) return J(200, admins.has(String(user.Email).toLowerCase()) ? {High:2147483647,Low:4294967295} : {High:432,Low:1011030767 & ~0x20000000});
     if(/^web\/associatedownergroup$/i.test(p)) return J(200,{Id:3,Title:'Demo Site Owners'});
+    if(/^web\/associatedownergroup\/users$/i.test(p)) return J(200,{value:[...admins].map(e=>({Email:e,Title:e}))});
+    if(/^web\/ensureuser$/i.test(p) && method==='POST'){ const e=String(JSON.parse(body).logonName||'').split('|').pop().toLowerCase().trim(); if(!/@/.test(e)) return J(404,{error:{message:{value:'The user does not exist or is not unique.'}}}); return J(200,{Id:500+e.length,Email:e,LoginName:'i:0#.f|membership|'+e,Title:e}); }
+    if(/^web\/roleassignments$/i.test(p)) return J(200,{value:webRoles()});
+    const sg = p.match(/^web\/sitegroups\((\d+)\)$/i);
+    if(sg && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const g=Object.values(groups).find(x=>x.Id===Number(sg[1])); if(!g) return J(404,{}); const b=JSON.parse(body||'{}'); if(b.AllowMembersEditMembership!=null) g.allowEdit=!!b.AllowMembersEditMembership; return {status:204,body:''}; }
+    const pf = p.match(/^web\/getfilebyserverrelativeurl\('[^']*'\)\/listitemallfields(.*)$/i);
+    if(pf){ const r3=pf[1], admin=admins.has(String(user.Email).toLowerCase());
+      if(r3==='') return J(200,{Id:1,HasUniqueRoleAssignments:page.unique});
+      if(/^\/roleassignments$/i.test(r3)) return J(200,{value:page.unique?page.ra:page.libUnique?page.libRa:webRoles()});
+      if(/^\/parentlist$/i.test(r3)) return J(200,{Title:'Site Pages',HasUniqueRoleAssignments:page.libUnique});
+      const pa = r3.match(/^(\/parentlist)?\/roleassignments\/addroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
+      if(pa && method==='POST'){ if(!admin) return J(403,{}); addRA(pa[1]?page.libRa:page.ra, pa[2], pa[3]); roles.push({scope:pa[1]?'pagelib':'page',principal:Number(pa[2]),role:Number(pa[3])}); return {status:200,contentType:'application/json',body:'{}'}; }
+      return J(400,{e:p});
+    }
     if(/^web\/associatedmembergroup\/users$/i.test(p)) return J(200,{value:(groups['Demo Site Members'].users).map(e=>({Email:e,Title:e,LoginName:'i:0#.f|membership|'+e}))});
     if(/^web\/sitegroups$/i.test(p) && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const b=JSON.parse(body); if(groups[b.Title]) return J(409,{}); groups[b.Title]={Id:100+Object.keys(groups).length,users:[]}; return J(201,{Id:groups[b.Title].Id,Title:b.Title}); }
     const gm = p.match(/^web\/sitegroups\/getbyname\('([^']+)'\)(.*)$/i);
     if(gm){ const g=groups[gm[1]]; if(!g) return J(404,{error:{message:{value:'Group cannot be found.'}}}); const r2=gm[2];
-      if(r2==='') return J(200,{Id:g.Id,Title:gm[1]});
-      if(/^\/users$/i.test(r2) && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const e=String(JSON.parse(body).LoginName).split('|').pop().toLowerCase(); if(!g.users.includes(e)) g.users.push(e); return J(201,{Email:e}); }
+      if(r2==='') return J(200,{Id:g.Id,Title:gm[1],AllowMembersEditMembership:!!g.allowEdit});
+      if(/^\/users$/i.test(r2) && method==='POST'){ const me=String(user.Email).toLowerCase(); if(!admins.has(me) && !(g.allowEdit && g.users.includes(me))) return J(403,{}); const e=String(JSON.parse(body).LoginName).split('|').pop().toLowerCase(); if(!g.users.includes(e)) g.users.push(e); return J(201,{Email:e}); }
       if(/^\/users\/removebyloginname/i.test(r2) && method==='POST'){ const e=decodeURIComponent(u.searchParams.get('@v')||'').replace(/'/g,'').split('|').pop().toLowerCase(); g.users=g.users.filter(x=>x!==e); return {status:200,contentType:'application/json',body:'{}'}; }
-      if(/^\/users$/i.test(r2)) return J(200,{value:g.users.map(e=>({Email:e}))});
+      if(/^\/users$/i.test(r2)) return J(200,{value:g.users.map((e,i)=>({Id:200+i,Email:e,Title:e,LoginName:'i:0#.f|membership|'+e}))});
     }
     const rd = p.match(/^web\/roledefinitions\/getbytype\((\d+)\)$/i); if(rd) return J(200,{Id:1073741820+Number(rd[1]),Name:{2:'Read',3:'Contribute'}[rd[1]]||'Role'});
     const ra = p.match(/^web\/roleassignments\/addroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
@@ -68,13 +89,13 @@ module.exports = function makeMock(){
     const L = lists[name], rest=m[2];
     if(!L) return J(404,{error:{message:{value:`List '${m[1]}' does not exist at site.`}}});
     if(rest==='' && method==='POST'){ const b=JSON.parse(body||'{}'); if(b.ReadSecurity) L.readSecurity=b.ReadSecurity; if(b.WriteSecurity) L.writeSecurity=b.WriteSecurity; if(b.EnableVersioning!=null) L.versioning=!!b.EnableVersioning; return {status:204,body:''}; }
-    if(rest==='') return J(200,{Id:'x',Title:name,HasUniqueRoleAssignments:!!L.unique,EnableVersioning:!!L.versioning,ListItemEntityTypeFullName:'SP.Data.'+name+'ListItem'});
-    if(/^\/breakroleinheritance/i.test(rest) && method==='POST'){ if(!L.unique) L.ra=JSON.parse(JSON.stringify(webRA)); L.unique=true; return {status:200,contentType:'application/json',body:'{}'}; }
+    if(rest==='') return J(200,{Id:'x',Title:name,HasUniqueRoleAssignments:!!L.unique,EnableVersioning:!!L.versioning,ReadSecurity:L.readSecurity||1,ListItemEntityTypeFullName:'SP.Data.'+name+'ListItem'});
+    if(/^\/breakroleinheritance/i.test(rest) && method==='POST'){ if(!L.unique) L.ra=webRoles(); L.unique=true; return {status:200,contentType:'application/json',body:'{}'}; }
     const lra = rest.match(/^\/roleassignments\/addroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
     if(lra && method==='POST'){ roles.push({scope:name,principal:Number(lra[1]),role:Number(lra[2])}); if(L.ra){ let a=L.ra.find(x=>x.PrincipalId===Number(lra[1])); if(!a){ a={PrincipalId:Number(lra[1]),Member:{Id:Number(lra[1]),Title:(Object.entries(groups).find(([k,g])=>g.Id===Number(lra[1]))||['Group '+lra[1]])[0],PrincipalType:8},RoleDefinitionBindings:[]}; L.ra.push(a);} if(!a.RoleDefinitionBindings.some(r=>r.Id===Number(lra[2]))) a.RoleDefinitionBindings.push(rdById(lra[2])); } return {status:200,contentType:'application/json',body:'{}'}; }
     const rra = rest.match(/^\/roleassignments\/removeroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
     if(rra && method==='POST'){ if(!L.unique) return J(400,{error:{message:{value:'This list inherits permissions.'}}}); const a=L.ra.find(x=>x.PrincipalId===Number(rra[1])); if(a) a.RoleDefinitionBindings=a.RoleDefinitionBindings.filter(r=>r.Id!==Number(rra[2])); L.ra=L.ra.filter(x=>x.RoleDefinitionBindings.length); return {status:200,contentType:'application/json',body:'{}'}; }
-    if(/^\/roleassignments$/i.test(rest)) return J(200,{value:L.unique?L.ra:webRA});
+    if(/^\/roleassignments$/i.test(rest)) return J(200,{value:L.unique?L.ra:webRoles()});
     const fx = rest.match(/^\/fields\/getbyinternalnameortitle\('([^']+)'\)$/i);
     if(fx && method==='POST'){ const b=JSON.parse(body||'{}'); L.indexed=L.indexed||[]; if(b.Indexed && !L.indexed.includes(fx[1])) L.indexed.push(fx[1]); return {status:204,body:''}; }
     if(fx) return J(200,{InternalName:fx[1],Indexed:(L.indexed||[]).includes(fx[1])});

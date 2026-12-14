@@ -3,6 +3,16 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.25 (2026-12-14)
+- Admin has a new card, Who can open Echelon. It checks everything a person on the roster needs: the Echelon Users group, reading the site, the page Echelon is on, the app code (AppRegistry), saving in every Echelon list, and whether each person on the roster is in the group. Fix access sorts out all of it at once.
+- This catches what older versions left behind: lists added after the group was set up (people could open them but not save), AppRegistry locked before the group existed (Echelon would not load for them), a page with its own permissions, profile notes that were not private, and people added to the roster before Echelon gave access or by a lead who could not.
+- When a site owner opens Echelon, anyone on the roster who still cannot get in is given access, with a message saying who. Setup and Admin show a count when the last check found problems.
+- New switch on that card: Let leads give access. Leads who are not site owners can then give people access the moment they add them. Off by default, because anyone in the group could then add or remove people in it.
+- People are looked up in the directory before they are added to the group, so it also works when someone's sign-in name is not their email.
+- In the group but not on the roster: lists people who still have access after leaving, with a button to take it away (it asks first).
+- List checker: lists it creates are open to Echelon Users right away. It also flags lists and AppRegistry the group cannot reach, and Set up Echelon Users access fixes them.
+- No new lists or columns.
+
 ## v0.0.24 (2026-12-13)
 - Phones: after you open a tab further along the top menu (like Accountability), the menu stays scrolled so you can see which tab you are on.
 - Demo: the top task (Prep the work center for UEI) has a short saved-change history, so you can try History in its details.

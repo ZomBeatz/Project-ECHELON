@@ -1,7 +1,7 @@
 // Tests: SharePoint version history in task details, and the list checker's permission checks.
 // Runs after the parts before it (npm test), or alone from the state they left (npm run test:part -- permissions).
 module.exports = async (h) => {
-  const { pg, ok, as, people, mock, edit, idle, T } = h;
+  const { pg, ok, as, people, mock, edit, idle, T, tab, units, boxOf, M } = h;
 
   // History reads SharePoint's versions, so it also shows edits made outside Echelon
   await as(people.morgan.Email); await pg.click('.e-new');
@@ -32,4 +32,53 @@ module.exports = async (h) => {
   lt = await pg.textContent('body');
   ok(/Site owners only/.test(lt), 'list checker: shows the app code is locked');
   await as(people.morgan.Email);
+  // ----- Who can open Echelon (Admin): the gaps older versions can leave, found and fixed in one place -----
+  const g = mock.groups['Echelon Users'], me = people.morgan.Email;
+  const grpRoles = (ra) => ((ra || []).find(a => a.Member && a.Member.Title === 'Echelon Users') || { RoleDefinitionBindings: [] }).RoleDefinitionBindings.map(r => r.Name);
+  g.users = g.users.filter(e => e !== 'ashby@us.af.mil'); g.users.push('stranger@us.af.mil');           // added before Echelon gave access; someone added by hand
+  const abs = mock.lists.Ech_Absences; abs.unique = false; delete abs.ra;                                   // a list added after the group was set up
+  ar.ra = ar.ra.filter(a => a.Member.Title !== 'Echelon Users');        // app code locked before the group existed
+  Object.assign(mock.page, { unique: true, ra: ar.ra.filter(a => a.Member.Title === 'Demo Site Owners') }); // the page got its own permissions
+  mock.lists.Ech_ProfileNotes.readSecurity = 1;                                                            // created by an old list checker
+  await pg.evaluate(() => sessionStorage.setItem('ech-accauto', '1'));
+  await as(me, '?app=Echelon-Lists'); await pg.waitForTimeout(600);
+  lt = await pg.textContent('body');
+  ok(/can save in every Ech_ list\s*Not in 1\s*Ech_Absences/.test(lt) && /can load the app \(AppRegistry\)\s*No/.test(lt) && !(await pg.$eval('#echl-perm', b => b.disabled)), 'list checker: finds a list and the app code the group cannot reach');
+  await as(me); await tab('admin'); await pg.waitForSelector('#acc-re');
+  let ac = await pg.textContent('#acc-card');
+  ok(/Open the page Echelon is on\s*No/.test(ac) && /Load the app \(AppRegistry\)\s*No/.test(ac) && /Not in 1\s*Ech_Absences/.test(ac) && /Profile notes private\s*No/.test(ac) && /1 cannot get in\s*\S+ Ashby/.test(ac) && /not on the roster\s*1\s*stranger/.test(ac), 'who can open Echelon: shows the page, app code, list, private notes and people problems');
+  ok((await pg.textContent('.e-nav [data-nav=setup]')).includes('5'), 'who can open Echelon: Setup shows how many problems there are');
+  mock.calls.length = 0;
+  await pg.click('#acc-fix'); await pg.waitForTimeout(1500); await pg.waitForSelector('#acc-re');
+  ok(abs.unique && grpRoles(abs.ra).includes('Contribute') && grpRoles(ar.ra).includes('Read') && grpRoles(mock.page.ra).includes('Read') && mock.lists.Ech_ProfileNotes.readSecurity === 2 && g.users.includes('ashby@us.af.mil'), 'fix access: the group can open the page, load the app, save in every list, and everyone on the roster is in it');
+  ok(mock.calls.some(c => /ensureuser/.test(c)) && /Nothing to fix/.test(await pg.textContent('#acc-card')) && !(await pg.$('.e-nav [data-nav=setup] .nbadge')), 'fix access: people are looked up first, then nothing is left to fix');
+  pg.once('dialog', d => d.accept()); await pg.click('#acc-drop'); await pg.waitForTimeout(800);
+  ok(!g.users.includes('stranger@us.af.mil') && g.users.includes('ashby@us.af.mil'), 'fix access: takes access away from people not on the roster, after asking');
+
+  // Leads can give access when they add someone (a group setting), so new people get in right away
+  await pg.waitForSelector('#acc-leads'); await pg.click('#acc-leads'); await pg.waitForTimeout(600);
+  ok(g.allowEdit === true && /Leads can give access\s*On/.test(await pg.textContent('#acc-card')), 'leads can give access: turns on the group setting');
+  const nu = mock.gal.find(x => !M().some(m => String(m.Email).toLowerCase() === x.email));
+  if (!g.users.includes(me)) g.users.push(me); // leads are in the group like everyone else on the roster
+  mock.admins.delete(me);
+  await as(me); await tab('org'); await pg.click(`${boxOf(units.wc.Id)} > .obox-h .oadd`);
+  await pg.fill('#gal-q', nu.email); await pg.waitForTimeout(800); await pg.click('#gal-res [data-gal="0"]'); await idle();
+  ok(g.users.includes(nu.email), 'leads can give access: a lead who is not a site owner adds someone, and they can get in');
+  await pg.click('#md-close').catch(() => {});
+  mock.admins.add(me);
+
+  // A site owner opening Echelon gives access to anyone on the roster who is still missing
+  g.allowEdit = false; g.users = g.users.filter(e => e !== 'brandt@us.af.mil');
+  await pg.evaluate(() => sessionStorage.removeItem('ech-accauto'));
+  await as(me); await pg.waitForTimeout(900);
+  ok(g.users.includes('brandt@us.af.mil') && /Gave 1 new person on the roster access/.test(await pg.textContent('.toast').catch(() => '')), 'a site owner opening Echelon gives anyone on the roster who is missing access');
+
+  // The list checker gives the group new lists as it creates them
+  const saved = mock.lists.Ech_Archive; delete mock.lists.Ech_Archive;
+  await as(me, '?app=Echelon-Lists'); await pg.waitForTimeout(600);
+  await pg.click('#echl-go'); await pg.waitForTimeout(1500);
+  const na = mock.lists.Ech_Archive;
+  ok(na && na.unique && grpRoles(na.ra).includes('Contribute'), 'list checker: a list it creates is open to Echelon Users right away');
+  if (na) { na.items = saved.items; na.versioning = saved.versioning; }
+  await as(me);
 };
