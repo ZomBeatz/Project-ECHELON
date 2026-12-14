@@ -120,14 +120,31 @@
 
   /* ===== Views ===== */
   const renderSearch = () => {
-    const q = S.q.trim().toLowerCase();
-    const tHit = S.tasks.filter(t => inScope(t.TeamName) && (String(t.Title).toLowerCase().includes(q) || String(t.Details).toLowerCase().includes(q) || String(t.OwnerName).toLowerCase().includes(q)));
-    const wHit = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && (String(w.Title).toLowerCase().includes(q) || String(w.Note).toLowerCase().includes(q)));
+    const q = S.q.trim().toLowerCase(), has = (...v) => v.some(x => String(x ?? '').toLowerCase().includes(q));
+    // Shows the match in bold so you can see why something came up.
+    const hl = (s) => { s = String(s ?? ''); const i = s.toLowerCase().indexOf(q); return i < 0 || !q ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); };
+    const snip = (s) => { s = String(s ?? ''); const i = s.toLowerCase().indexOf(q); if (i < 0) return ''; const a = Math.max(0, i - 50); return (a ? '...' : '') + hl(s.slice(a, i + q.length + 70)) + (i + q.length + 70 < s.length ? '...' : ''); };
+    const tHit = S.tasks.filter(t => inScope(t.TeamName) && has(t.Title, t.Details, t.OwnerName))
+      .sort((a, b) => (a.Status === 'Done') - (b.Status === 'Done') || String(a.DueDate || '9').localeCompare(String(b.DueDate || '9'))).slice(0, 60);
+    const wHit = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && has(w.Title, w.Note));
+    const pHit = S.members.filter(m => has(m.Title, m.Email, unitTitle(m.UnitId))).slice(0, 30);
+        const gHit = (S.groups || []).filter(g => grpLive(g)).filter(g => has(g.Title, g.Description));
+    const mineG = new Set(myGroups().map(g => num(g.Id)));
+    const poHit = (S.gposts || []).filter(p => mineG.has(num(p.GroupId)) && has(p.Body, p.AuthorName)).sort((a, b) => String(b.CreatedAt).localeCompare(String(a.CreatedAt))).slice(0, 20);
+    const aHit = (S.absences || []).filter(a => num(a.MemberId) === num(S.me.Id) && has(a.Title, a.Kind, a.Note)).slice(0, 20);
+    const total = tHit.length + wHit.length + pHit.length + gHit.length + poHit.length + aHit.length;
+    const sec = (title, n, rows) => n ? `<div class="sres"><h4>${title} (${n})</h4>${rows}</div>` : '';
+    const row = (left, right = '') => `<div class="ch sr-row"><div class="grow">${left}</div>${right ? `<div>${right}</div>` : ''}</div>`;
+    const gName = (id) => ((S.groups || []).find(g => num(g.Id) === num(id)) || {}).Title || 'Group';
     return `<div class="solo"><div class="card">
-      <div class="ch"><h3>Search results for "${esc(S.q)}" (${tHit.length + wHit.length})</h3><button type="button" class="btn sm" id="srch-clr">Clear search</button></div>
-      ${tHit.map(t => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> <span class="muted">${esc(t.OwnerName)}</span></div><div>${chipFor(t)}</div></div>`).join('')}
-      ${wHit.map(w => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><span class="rag rag-${esc(w.Severity)}"></span> <strong>${esc(w.Title)}</strong> <span class="muted">${esc(w.Note)}</span></div><span class="chip">Watch item</span></div>`).join('')}
-      ${(!tHit.length && !wHit.length) ? '<div class="muted">No matching tasks or watch items.</div>' : ''}
+      <div class="ch"><h3>Search results for "${esc(S.q)}" (${total})</h3><button type="button" class="btn sm" id="srch-clr">Clear search</button></div>
+      ${sec('Tasks', tHit.length, tHit.map(t => row(`<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${hl(t.Title)}</button>${unreadDot(t.Id)} <span class="muted">${hl(t.OwnerName)}</span>${has(t.Details) && !has(t.Title) ? `<div class="muted sr-snip">${snip(t.Details)}</div>` : ''}`, t.Status === 'Done' ? '<span class="chip t-grn">Done</span>' : chipFor(t))).join(''))}
+      ${sec('People', pHit.length, pHit.map(m => row(`${canProfile(m) ? `<button type="button" class="lnk" data-act="prof" data-id="${m.Id}">${hl(m.Title)}</button>` : `<b>${hl(m.Title)}</b>`} <span class="muted">${hl(unitTitle(m.UnitId))}</span>`, m.Email ? `<a class="muted" href="mailto:${esc(m.Email)}">${hl(m.Email)}</a>` : '')).join(''))}
+      ${sec('Groups', gHit.length, gHit.map(g => row(`<button type="button" class="lnk" data-gopen="${g.Id}">${hl(g.Title)}</button>${g.Description ? ` <span class="muted">${snip(g.Description) || esc(String(g.Description).slice(0, 90))}</span>` : ''}`, inGrp(g.Id) ? '<span class="chip">Member</span>' : '')).join(''))}
+      ${sec('Group posts', poHit.length, poHit.map(p => row(`<button type="button" class="lnk" data-gopen="${p.GroupId}">${esc(gName(p.GroupId))}</button> <span class="muted">${hl(p.AuthorName)}</span><div class="sr-snip">${snip(p.Body) || esc(String(p.Body).slice(0, 120))}</div>`)).join(''))}
+      ${sec('Watch items', wHit.length, wHit.map(w => row(`<span class="rag rag-${esc(w.Severity)}"></span> <strong>${hl(w.Title)}</strong> <span class="muted">${hl(w.Note)}</span>`)).join(''))}
+      ${sec('Your calendar', aHit.length, aHit.map(a => row(`<button type="button" class="lnk" data-nav="schedule">${hl(a.Title || a.Kind)}</button> <span class="muted">${esc(fmtDay(a.StartDate))}${a.EndDate && a.EndDate !== a.StartDate ? ' to ' + esc(fmtDay(a.EndDate)) : ''}</span>`)).join(''))}
+      ${total ? '' : '<div class="muted">Nothing matches. Search looks at tasks, people, groups, posts in your groups, watch items and your own calendar.</div>'}
     </div></div>`;
   };
 

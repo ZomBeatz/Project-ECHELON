@@ -92,7 +92,7 @@
   const renderSchedule = () => {
     if (S.missingLists.has(L.absences)) return `<div class="solo"><div class="card"><h3>Calendar</h3><div class="focus" style="font-size:13px">The Ech_Absences list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
     // On a Saturday or Sunday the work week view starts on the coming Monday, not the week that just ended.
-    const view = S.calView || 'week', day = S.calDay || (view === 'week' ? calToday() : todayStr()), team = isLead() && S.calTeam;
+    const view = S.calView || (window.innerWidth < 600 ? 'day' : 'week'), day = S.calDay || (view === 'week' ? calToday() : todayStr()), team = isLead() && S.calTeam;
     const label = view === 'day' ? parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : view === 'week' ? (() => { const m = mondayOf(day), f = shiftDay(m, 4); return `${parseDay(m).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} to ${parseDay(f).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`; })() : 'Coming up';
     return `<div class="calbar">
         <div class="row"><button type="button" class="btn" data-cal="today">Today</button><button type="button" class="btn icon" data-cal="prev" aria-label="Back" ${view === 'list' ? 'disabled' : ''}>‹</button><button type="button" class="btn icon" data-cal="next" aria-label="Forward" ${view === 'list' ? 'disabled' : ''}>›</button><h2 class="cal-lbl">${esc(label)}</h2></div>

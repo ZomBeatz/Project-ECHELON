@@ -379,3 +379,25 @@
 #ech .hp-dl dt{font-weight:600}
 #ech .hp-dl dd{margin:0;color:var(--sub)}
 @media (max-width:560px){#ech .hp-dl{grid-template-columns:1fr}#ech .hp-dl dd{margin-bottom:6px}}
+/* Search results */
+#ech .sres{margin-top:12px}
+#ech .sres h4{margin:0 0 4px}
+#ech .sr-row{padding:6px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+#ech .sr-snip{font-size:12.5px;margin-top:2px}
+#ech mark{background:var(--accT);color:inherit;border-radius:3px;padding:0 1px}
+/* Phones */
+@media (max-width:760px){
+  #ech .statseg{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  #ech .statseg button{flex:none}
+  #ech .e-nav{overflow-x:auto;scrollbar-width:none}
+  #ech .nrow{flex-wrap:wrap}
+  #ech .nrow>.grow{flex-basis:100%}
+  #ech .qwrap{max-width:100%;overflow-x:hidden}
+  #ech .tg-ch{min-width:0}
+}
+@media (max-width:480px){
+  #ech .e-brand{font-size:0;gap:0;flex:none}
+  #ech .e-brand svg{width:26px;height:26px}
+  #ech .e-top{gap:8px}
+  #ech .e-new{padding:7px 10px}
+}

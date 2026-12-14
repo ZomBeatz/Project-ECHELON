@@ -57,6 +57,8 @@
       ${renderModal()}`;
     wireEvents();
     a11yAfter(pre);
+    // On a phone the sub-tab row scrolls: keep the open one in view.
+    { const sg = root.querySelector('.statseg'), on = sg && sg.querySelector('[aria-selected="true"]'); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = Math.max(0, on.offsetLeft - 12); }
   };
 
   /* ===== Writes & Events ===== */

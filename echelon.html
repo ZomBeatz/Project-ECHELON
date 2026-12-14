@@ -380,6 +380,28 @@
 #ech .hp-dl dt{font-weight:600}
 #ech .hp-dl dd{margin:0;color:var(--sub)}
 @media (max-width:560px){#ech .hp-dl{grid-template-columns:1fr}#ech .hp-dl dd{margin-bottom:6px}}
+/* Search results */
+#ech .sres{margin-top:12px}
+#ech .sres h4{margin:0 0 4px}
+#ech .sr-row{padding:6px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+#ech .sr-snip{font-size:12.5px;margin-top:2px}
+#ech mark{background:var(--accT);color:inherit;border-radius:3px;padding:0 1px}
+/* Phones */
+@media (max-width:760px){
+  #ech .statseg{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  #ech .statseg button{flex:none}
+  #ech .e-nav{overflow-x:auto;scrollbar-width:none}
+  #ech .nrow{flex-wrap:wrap}
+  #ech .nrow>.grow{flex-basis:100%}
+  #ech .qwrap{max-width:100%;overflow-x:hidden}
+  #ech .tg-ch{min-width:0}
+}
+@media (max-width:480px){
+  #ech .e-brand{font-size:0;gap:0;flex:none}
+  #ech .e-brand svg{width:26px;height:26px}
+  #ech .e-top{gap:8px}
+  #ech .e-new{padding:7px 10px}
+}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -512,7 +534,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.21'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.22'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -953,14 +975,31 @@
 
   /* ===== Views ===== */
   const renderSearch = () => {
-    const q = S.q.trim().toLowerCase();
-    const tHit = S.tasks.filter(t => inScope(t.TeamName) && (String(t.Title).toLowerCase().includes(q) || String(t.Details).toLowerCase().includes(q) || String(t.OwnerName).toLowerCase().includes(q)));
-    const wHit = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && (String(w.Title).toLowerCase().includes(q) || String(w.Note).toLowerCase().includes(q)));
+    const q = S.q.trim().toLowerCase(), has = (...v) => v.some(x => String(x ?? '').toLowerCase().includes(q));
+    // Shows the match in bold so you can see why something came up.
+    const hl = (s) => { s = String(s ?? ''); const i = s.toLowerCase().indexOf(q); return i < 0 || !q ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); };
+    const snip = (s) => { s = String(s ?? ''); const i = s.toLowerCase().indexOf(q); if (i < 0) return ''; const a = Math.max(0, i - 50); return (a ? '...' : '') + hl(s.slice(a, i + q.length + 70)) + (i + q.length + 70 < s.length ? '...' : ''); };
+    const tHit = S.tasks.filter(t => inScope(t.TeamName) && has(t.Title, t.Details, t.OwnerName))
+      .sort((a, b) => (a.Status === 'Done') - (b.Status === 'Done') || String(a.DueDate || '9').localeCompare(String(b.DueDate || '9'))).slice(0, 60);
+    const wHit = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && has(w.Title, w.Note));
+    const pHit = S.members.filter(m => has(m.Title, m.Email, unitTitle(m.UnitId))).slice(0, 30);
+        const gHit = (S.groups || []).filter(g => grpLive(g)).filter(g => has(g.Title, g.Description));
+    const mineG = new Set(myGroups().map(g => num(g.Id)));
+    const poHit = (S.gposts || []).filter(p => mineG.has(num(p.GroupId)) && has(p.Body, p.AuthorName)).sort((a, b) => String(b.CreatedAt).localeCompare(String(a.CreatedAt))).slice(0, 20);
+    const aHit = (S.absences || []).filter(a => num(a.MemberId) === num(S.me.Id) && has(a.Title, a.Kind, a.Note)).slice(0, 20);
+    const total = tHit.length + wHit.length + pHit.length + gHit.length + poHit.length + aHit.length;
+    const sec = (title, n, rows) => n ? `<div class="sres"><h4>${title} (${n})</h4>${rows}</div>` : '';
+    const row = (left, right = '') => `<div class="ch sr-row"><div class="grow">${left}</div>${right ? `<div>${right}</div>` : ''}</div>`;
+    const gName = (id) => ((S.groups || []).find(g => num(g.Id) === num(id)) || {}).Title || 'Group';
     return `<div class="solo"><div class="card">
-      <div class="ch"><h3>Search results for "${esc(S.q)}" (${tHit.length + wHit.length})</h3><button type="button" class="btn sm" id="srch-clr">Clear search</button></div>
-      ${tHit.map(t => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> <span class="muted">${esc(t.OwnerName)}</span></div><div>${chipFor(t)}</div></div>`).join('')}
-      ${wHit.map(w => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><span class="rag rag-${esc(w.Severity)}"></span> <strong>${esc(w.Title)}</strong> <span class="muted">${esc(w.Note)}</span></div><span class="chip">Watch item</span></div>`).join('')}
-      ${(!tHit.length && !wHit.length) ? '<div class="muted">No matching tasks or watch items.</div>' : ''}
+      <div class="ch"><h3>Search results for "${esc(S.q)}" (${total})</h3><button type="button" class="btn sm" id="srch-clr">Clear search</button></div>
+      ${sec('Tasks', tHit.length, tHit.map(t => row(`<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${hl(t.Title)}</button>${unreadDot(t.Id)} <span class="muted">${hl(t.OwnerName)}</span>${has(t.Details) && !has(t.Title) ? `<div class="muted sr-snip">${snip(t.Details)}</div>` : ''}`, t.Status === 'Done' ? '<span class="chip t-grn">Done</span>' : chipFor(t))).join(''))}
+      ${sec('People', pHit.length, pHit.map(m => row(`${canProfile(m) ? `<button type="button" class="lnk" data-act="prof" data-id="${m.Id}">${hl(m.Title)}</button>` : `<b>${hl(m.Title)}</b>`} <span class="muted">${hl(unitTitle(m.UnitId))}</span>`, m.Email ? `<a class="muted" href="mailto:${esc(m.Email)}">${hl(m.Email)}</a>` : '')).join(''))}
+      ${sec('Groups', gHit.length, gHit.map(g => row(`<button type="button" class="lnk" data-gopen="${g.Id}">${hl(g.Title)}</button>${g.Description ? ` <span class="muted">${snip(g.Description) || esc(String(g.Description).slice(0, 90))}</span>` : ''}`, inGrp(g.Id) ? '<span class="chip">Member</span>' : '')).join(''))}
+      ${sec('Group posts', poHit.length, poHit.map(p => row(`<button type="button" class="lnk" data-gopen="${p.GroupId}">${esc(gName(p.GroupId))}</button> <span class="muted">${hl(p.AuthorName)}</span><div class="sr-snip">${snip(p.Body) || esc(String(p.Body).slice(0, 120))}</div>`)).join(''))}
+      ${sec('Watch items', wHit.length, wHit.map(w => row(`<span class="rag rag-${esc(w.Severity)}"></span> <strong>${hl(w.Title)}</strong> <span class="muted">${hl(w.Note)}</span>`)).join(''))}
+      ${sec('Your calendar', aHit.length, aHit.map(a => row(`<button type="button" class="lnk" data-nav="schedule">${hl(a.Title || a.Kind)}</button> <span class="muted">${esc(fmtDay(a.StartDate))}${a.EndDate && a.EndDate !== a.StartDate ? ' to ' + esc(fmtDay(a.EndDate)) : ''}</span>`)).join(''))}
+      ${total ? '' : '<div class="muted">Nothing matches. Search looks at tasks, people, groups, posts in your groups, watch items and your own calendar.</div>'}
     </div></div>`;
   };
 
@@ -3178,7 +3217,7 @@ Here is the roster:
   const renderSchedule = () => {
     if (S.missingLists.has(L.absences)) return `<div class="solo"><div class="card"><h3>Calendar</h3><div class="focus" style="font-size:13px">The Ech_Absences list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
     // On a Saturday or Sunday the work week view starts on the coming Monday, not the week that just ended.
-    const view = S.calView || 'week', day = S.calDay || (view === 'week' ? calToday() : todayStr()), team = isLead() && S.calTeam;
+    const view = S.calView || (window.innerWidth < 600 ? 'day' : 'week'), day = S.calDay || (view === 'week' ? calToday() : todayStr()), team = isLead() && S.calTeam;
     const label = view === 'day' ? parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : view === 'week' ? (() => { const m = mondayOf(day), f = shiftDay(m, 4); return `${parseDay(m).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} to ${parseDay(f).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`; })() : 'Coming up';
     return `<div class="calbar">
         <div class="row"><button type="button" class="btn" data-cal="today">Today</button><button type="button" class="btn icon" data-cal="prev" aria-label="Back" ${view === 'list' ? 'disabled' : ''}>‹</button><button type="button" class="btn icon" data-cal="next" aria-label="Forward" ${view === 'list' ? 'disabled' : ''}>›</button><h2 class="cal-lbl">${esc(label)}</h2></div>
@@ -3848,6 +3887,8 @@ Here is the roster:
       ${renderModal()}`;
     wireEvents();
     a11yAfter(pre);
+    // On a phone the sub-tab row scrolls: keep the open one in view.
+    { const sg = root.querySelector('.statseg'), on = sg && sg.querySelector('[aria-selected="true"]'); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = Math.max(0, on.offsetLeft - 12); }
   };
 
   /* ===== Writes & Events ===== */

@@ -3,6 +3,10 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.22 (2026-12-13)
+- Search looks at everything you can see: tasks (open first, then done), people, groups, posts in your groups, watch items and your own calendar. Results are grouped, and the words that matched are highlighted.
+- Phones: the top bar is one row (logo, search, New, your menu). The Team sub-tabs scroll on their own instead of pushing the page sideways, and the open one stays in view. The calendar opens on Day. Work to hand out stacks its buttons under the title.
+
 ## v0.0.21 (2026-12-13)
 - Help: press ? (or open your round menu, then Help and shortcuts) for how each page works and what Echelon's words mean: Intent, RFI, Seat, Lane, Size, Focus, Goal, WAR, DEROS and more.
 - Keyboard: / jumps to search. Pop-up windows take focus when they open, keep Tab inside, close with Esc, and hand focus back to what opened them. Arrow keys move through open menus. A focus ring shows where you are, and Skip to main content is the first Tab stop.
