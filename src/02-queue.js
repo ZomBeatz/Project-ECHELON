@@ -126,7 +126,7 @@
     return `<div class="solo"><div class="card">
       <div class="ch"><h3>Search results for "${esc(S.q)}" (${tHit.length + wHit.length})</h3><button type="button" class="btn sm" id="srch-clr">Clear search</button></div>
       ${tHit.map(t => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> <span class="muted">${esc(t.OwnerName)}</span></div><div>${chipFor(t)}</div></div>`).join('')}
-      ${wHit.map(w => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><span class="rag rag-${esc(w.Severity)}"></span> <strong>${esc(w.Title)}</strong> <span class="muted">${esc(w.Note)}</span></div><span class="chip">Watch Item</span></div>`).join('')}
+      ${wHit.map(w => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><span class="rag rag-${esc(w.Severity)}"></span> <strong>${esc(w.Title)}</strong> <span class="muted">${esc(w.Note)}</span></div><span class="chip">Watch item</span></div>`).join('')}
       ${(!tHit.length && !wHit.length) ? '<div class="muted">No matching tasks or watch items.</div>' : ''}
     </div></div>`;
   };

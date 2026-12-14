@@ -21,6 +21,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/11-acct.js` | Accountability, Manpower, moving people |
 | `src/12-groups.js` | Groups, posts, replies, Take it on |
 | `src/12-news.js` | New for you list on My queue (`newsItems`, `newsCard`), unread dots (`unreadDot`, `newsRead`) |
+| `src/13-help.js` | Help window (`helpModal`, glossary), keyboard and screen reader support (`a11yBefore`/`a11yAfter`, menu arrows, `/` and `?`, `announce`) |
 | `src/13-shell.js` | `navFor`, `render` (top bar), `logUpdate`, write helpers |
 | `src/14-events.js` | `wireEvents` (all click handlers) and boot |
 

@@ -17,6 +17,7 @@
   };
 
   const render = () => {
+    const pre = a11yBefore();
     S._gi = null;
     const nav = navFor();
     const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
@@ -33,12 +34,13 @@
 
     applyUi(); applyPrefs();
     root.innerHTML = `
+      <button type="button" class="skip" id="ech-skip">Skip to main content</button>
       <div class="e-head${S.stuck ? ' stuck' : ''}" style="display:block !important;visibility:visible !important;opacity:1 !important;position:sticky !important;top:0 !important">
       <div class="e-ban" style="${BAN_GUARD}">UNCLASSIFIED // CUI WHERE MARKED<span class="ban-x">. DO NOT ENTER CLASSIFIED INFORMATION OR PHI</span></div>
       <header class="e-top">
         <div class="e-brand">${LOGO}ECHELON</div>
         <nav class="e-nav">${nav.map(([k, lbl]) => `<button type="button" data-nav="${k}" ${(S.view===k || (k === grp && subOk)) && !S.q.trim()?'aria-current="page"':''}>${lbl}</button>`).join('')}</nav>
-        <input id="ech-srch" class="e-srch" placeholder="Search tasks..." value="${esc(S.q)}" />
+        <input id="ech-srch" class="e-srch" type="search" placeholder="Search (press /)" aria-label="Search tasks, people, groups and posts" title="Search tasks, people, groups and posts. Press / to jump here." value="${esc(S.q)}" />
         ${hatSel}${testSel}
         ${isLead() ? `<button type="button" class="e-new" data-nav="new" ${S.view === 'new' && !S.q.trim() ? 'aria-current="page"' : ''} title="New task, checklist or question">+ New</button>` : ''}
         ${testBtn}
@@ -46,13 +48,15 @@
           <div class="e-who"><b>${esc(S.me.Title)}</b><span>${testing && S.testRole && !testPerson() ? esc(S.testRole) + ' (test)' : esc(roleName(S.me, S.hat))}${adminView() ? ' · App admin' : ''}</span></div>
           <button type="button" class="btn sm" id="ech-theme" aria-pressed="${!!ui.dark}">${ui.dark ? 'Light mode' : 'Dark mode'}</button>
           <button type="button" class="btn sm only-wide" id="ech-full" aria-pressed="${!!ui.full}">${ui.full ? 'Exit full screen (Esc)' : 'Full screen'}</button>
-          <button type="button" class="btn sm" id="ech-ref">Refresh</button></div></details>
+          <button type="button" class="btn sm" id="ech-ref">Refresh</button>
+          <button type="button" class="btn sm" id="ech-help">Help and shortcuts (?)</button></div></details>
       </header>
       </div>
       ${testBar}
-      <main>${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
+      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
+    a11yAfter(pre);
   };
 
   /* ===== Writes & Events ===== */
@@ -227,7 +231,7 @@
   };
 
   /* Task editor save: only changed fields are written, each change goes to History with old and new values. */
-  const TASK_FIELDS = [['Title', 'Title'], ['Status', 'Status'], ['Lane', 'Lane'], ['Priority', 'Priority'], ['Effort', 'Effort'], ['DueDate', 'Due'], ['IsCUI', 'CUI'], ['IsPinned', 'Pinned'], ['Details', 'Details']];
+  const TASK_FIELDS = [['Title', 'Title'], ['Status', 'Status'], ['Lane', 'Lane'], ['Priority', 'Priority'], ['Effort', 'Size'], ['DueDate', 'Due'], ['IsCUI', 'CUI'], ['IsPinned', 'Pinned'], ['Details', 'Details']];
   const normF = (k, x) => k === 'DueDate' ? String(x || '').slice(0, 10) : (k === 'IsCUI' || k === 'IsPinned') ? yes(x) : k === 'Effort' ? (num(x) || 2) : String(x ?? '');
   const showF = (k, x) => k === 'DueDate' ? (x ? fmtDay(x) : 'none') : (k === 'IsCUI' || k === 'IsPinned') ? (x ? 'yes' : 'no') : k === 'Effort' ? `${x} pts` : (String(x) || '(blank)');
   const saveTask = async (id) => {

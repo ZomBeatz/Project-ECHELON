@@ -3,6 +3,13 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.21 (2026-12-13)
+- Help: press ? (or open your round menu, then Help and shortcuts) for how each page works and what Echelon's words mean: Intent, RFI, Seat, Lane, Size, Focus, Goal, WAR, DEROS and more.
+- Keyboard: / jumps to search. Pop-up windows take focus when they open, keep Tab inside, close with Esc, and hand focus back to what opened them. Arrow keys move through open menus. A focus ring shows where you are, and Skip to main content is the first Tab stop.
+- Screen readers: windows are announced as dialogs with their title, and messages like Saved or Done are read out.
+- Colors: text on buttons stays readable with every theme and accent. Light accents (green, pink, sky blue, amber) now get dark button text, and dark mode's blue is a little deeper.
+- Wording: Size (points) everywhere, sentence case on the Status board and Coverage, and the change log on a task says Size instead of Effort.
+
 ## v0.0.20 (2026-12-13)
 - My queue has a New for you list under Do this next: who gave you a task, commented on your work, sent kudos, or finished, started or got blocked on a task you handed out. Replies to your group posts and urgent notes show too; other group posts are counted per group.
 - Got it clears the list. It shows what happened since your last visit (the last 3 days the first time) and stays the same if you refresh.

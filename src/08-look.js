@@ -141,9 +141,12 @@
     const p = P(), st = root.style, hex = /^#[0-9a-f]{6}$/i.test(p.accent || '') ? p.accent : '';
     if (hex) {
       st.setProperty('--acc', hex);
+      // Text on accent buttons: white, unless dark text is easier to read on this color.
+      { const L = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }).reduce((a, c, i) => a + c * [.2126, .7152, .0722][i], 0); }, a = L(hex);
+        st.setProperty('--accFg', 1.05 / (a + .05) >= 4.5 || 1.05 / (a + .05) >= (a + .05) / (L('#111827') + .05) ? '#ffffff' : '#111827'); }
       st.setProperty('--accT', `color-mix(in srgb, ${hex} ${ui.dark ? 30 : 14}%, ${ui.dark ? '#171e28' : '#ffffff'})`);
       st.setProperty('--accInk', ui.dark ? `color-mix(in srgb, ${hex} 45%, #ffffff)` : `color-mix(in srgb, ${hex} 75%, #000000)`);
-    } else ['--acc', '--accT', '--accInk'].forEach(k => st.removeProperty(k));
+    } else ['--acc', '--accT', '--accInk', '--accFg'].forEach(k => st.removeProperty(k));
     if (hex && p.headerAccent) st.setProperty('--navy', `color-mix(in srgb, ${hex} 70%, #000000)`); else st.removeProperty('--navy');
     st.fontFamily = p.font || '';
     st.zoom = SIZES[p.size] && p.size !== 'M' ? String(SIZES[p.size]) : '';

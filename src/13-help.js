@@ -1,0 +1,91 @@
+  // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
+  const HELP_PAGES = [
+    ['My queue', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
+    ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, Weekly report, Status board, Coverage and Manpower. Members see their team, their lead and who is out.'],
+    ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
+    ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task in your queue.'],
+    ['Accountability', 'Roll call. Leads see who has checked in and who is missing, at the times the team set.'],
+    ['My log', 'Your record of finished work and wins, ready for your weekly report and your evaluation.']
+  ];
+  const HELP_WORDS = [
+    ['Task', 'One piece of work for one person, or for a seat.'],
+    ['Intent', 'A goal from a lead, with the end state they want. It gets broken down into tasks for the people below.'],
+    ['Task for a whole team', 'Sent to everyone on a team. Each person gets their own copy to finish.'],
+    ['RFI', 'Request for information: a question sent to a team. Each person picks an answer.'],
+    ['Seat', 'A job, like team lead or deputy. Work given to a seat follows whoever holds it, so it is not lost when people move.'],
+    ['Lane', 'The kind of work: Mission, Readiness, Training, Equipment, Admin and so on. Focus and the Workload page use it.'],
+    ['Size (points)', 'How big a task is: 1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. Bigger than that, break it down.'],
+    ['Focus', 'A lane your lead moves up in everyone\'s queue until a set date, with a note saying why.'],
+    ['Goal', 'Something a team is working toward. It follows several tasks and shows their combined progress.'],
+    ['CC/NCOIC priority', 'Work the commander or NCOIC marked as a top priority. It goes to the top of queues and the Status board.'],
+    ['Watch item (RAG)', 'Something leaders keep an eye on, rated Red, Amber or Green.'],
+    ['WAR', 'Weekly activity report: the wins and work each team sends up the chain.'],
+    ['Kudos', 'A thank-you for a finished task. It shows in the person\'s queue and log.'],
+    ['Take it on', 'Claim a request posted in a group. It becomes a task in your queue.'],
+    ['DEROS', 'Date eligible for return from overseas: when someone is due to leave the base.'],
+    ['Coverage', 'Who fills a seat while the person who holds it is out.']
+  ];
+  const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
+      <div class="ch"><h3 id="hp-h">How Echelon works</h3><button type="button" class="btn sm" id="hp-close">Close</button></div>
+      <div class="hp-grid">${HELP_PAGES.map(([k, v]) => `<div><b>${esc(k)}</b><p>${esc(v)}</p></div>`).join('')}</div>
+      <h4>Words you will see</h4>
+      <dl class="hp-dl">${HELP_WORDS.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <h4>Keyboard</h4>
+      <dl class="hp-dl"><dt>/</dt><dd>Search everything</dd><dt>?</dt><dd>Open this help</dd><dt>Esc</dt><dd>Close a window or menu</dd><dt>Arrow keys</dt><dd>Move through an open menu</dd></dl>
+    </div></div>`;
+
+  // ----- Keyboard and screen readers -----
+  // Each render replaces the page, so remember what had focus and put it back afterwards.
+  const focusKey = (el) => {
+    if (!el || el === document.body || !root.contains(el)) return '';
+    if (el.id) return '#' + CSS.escape(el.id);
+    const ds = ['act', 'nav', 'id', 'gopen', 'qmove', 'key', 'sub', 'tcard'].filter(k => el.dataset && el.dataset[k] != null);
+    return ds.length ? ds.map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(el.dataset[k])}"]`).join('') : '';
+  };
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+  const a11y = { opener: '', wasModal: false };
+  const a11yBefore = () => ({ key: focusKey(document.activeElement), modal: !!root.querySelector('#ech-veil') });
+  const a11yAfter = (pre) => {
+    const m = root.querySelector('#ech-veil .modal');
+    if (m) {
+      m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+      const h = m.querySelector('h2, h3, h4'); if (h) { if (!h.id) h.id = 'ech-dlg-h'; m.setAttribute('aria-labelledby', h.id); }
+    }
+    if (m && !pre.modal) a11y.opener = pre.key; // a window just opened: remember what opened it
+    const back = !m && pre.modal ? a11y.opener : pre.key;
+    let el = null; try { el = back ? root.querySelector(back) : null; } catch (e) {}
+    if (m && !m.contains(el)) { if (document.activeElement && m.contains(document.activeElement)) return; const h = m.querySelector('[aria-labelledby] h2, h2, h3, h4') || m; h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); return; }
+    if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+  };
+  // Tab stays inside an open window; arrow keys move through an open menu.
+  document.addEventListener('keydown', (e) => {
+    if (!S.me || !root.isConnected) return;
+    const m = root.querySelector('#ech-veil .modal');
+    if (e.key === 'Tab' && m) {
+      const f = [...m.querySelectorAll(FOCUSABLE)].filter(x => x.offsetParent !== null); if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+      return;
+    }
+    const d = e.target && e.target.closest && e.target.closest('details.mnu');
+    if (d && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+      const items = [...d.querySelectorAll('.mnu-p button:not([disabled]), .mnu-p a[href], .mnu-p input, .mnu-p select')].filter(x => x.offsetParent !== null);
+      if (!d.open) { if (e.key !== 'ArrowDown') return; d.open = true; }
+      if (!items.length) return; e.preventDefault();
+      const i = items.indexOf(document.activeElement);
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+      items[n].focus(); return;
+    }
+    if (e.key === 'Escape' && d) { d.open = false; const s = d.querySelector('summary'); if (s) s.focus(); return; }
+    const typing = e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable);
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || m) return;
+    if (e.key === '/') { const s = $('ech-srch'); if (s) { e.preventDefault(); s.focus(); s.select(); } }
+    else if (e.key === '?') { e.preventDefault(); S.modal = { type: 'help' }; render(); }
+  });
+  // Messages like "Saved" are read out by screen readers.
+  const announce = (msg) => {
+    let l = document.getElementById('ech-live');
+    if (!l) { l = document.createElement('div'); l.id = 'ech-live'; l.setAttribute('role', 'status'); l.setAttribute('aria-live', 'polite'); l.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0'; document.body.appendChild(l); }
+    l.textContent = ''; setTimeout(() => { l.textContent = msg; }, 60);
+  };

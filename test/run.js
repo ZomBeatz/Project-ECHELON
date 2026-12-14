@@ -72,6 +72,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     if (!fs.existsSync(snapFile(f))) throw new Error(`No saved state after ${f}. Run the whole suite once (npm test) first.`);
     const s = JSON.parse(fs.readFileSync(snapFile(f), 'utf8'));
     for (const k of Object.keys(mock.lists)) delete mock.lists[k]; Object.assign(mock.lists, s.lists);
+    mock.lists.AppRegistry.items = Object.entries(registry).map(([t, f], i) => ({ Id: i + 1, Title: t, Payload: read(f) })); // always the code just built, never the saved copy
     Object.assign(mock.user, s.user);
     for (const k of Object.keys(mock.groups)) delete mock.groups[k]; Object.assign(mock.groups, s.groups);
     mock.admins.clear(); s.admins.forEach(a => mock.admins.add(a));

@@ -37,7 +37,7 @@
       <div class="card">
         <div class="ch">
           <div><h3>Accomplishments (${done.length})</h3><div class="muted" style="font-size:13px">Everything you finished in these dates, with its impact. Use it for awards, feedback and evaluations.</div></div>
-          <div class="row"><button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy Text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
+          <div class="row"><button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
           <div class="f"><label>From</label><input id="lg-from" type="date" class="inp" value="${esc(S.logFrom)}" /></div>
@@ -53,6 +53,7 @@
   /* ===== Modals (Full Edit, Reassign, Breakdown, RFI, Mark) ===== */
   const renderModal = () => {
     if (!S.modal) return '';
+    if (S.modal.type === 'help') return helpModal();
     if (S.modal.type === 'watch') return renderWatchModal();
     if (S.modal.type === 'person') return renderPersonModal();
     if (S.modal.type === 'bd') return renderBreakdown();
@@ -125,7 +126,7 @@
           <div class="f"><label for="md-stat">Status</label><select id="md-stat" class="sel">${stats.map(st => `<option ${(S.mdBlock ? 'Blocked' : t.Status) === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
           <div class="f"><label for="md-lane">Lane</label><select id="md-lane" class="sel ${boss ? '' : 'ro'}" ${ro}>${laneOpts(t.Lane)}</select></div>
           <div class="f"><label for="md-prio">Priority</label><select id="md-prio" class="sel ${boss ? '' : 'ro'}" ${ro}>${PRIOS.map(p => `<option ${t.Priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-          <div class="f"><label for="md-eff">Effort (pts)</label><select id="md-eff" class="sel ${boss || hasCrew() ? '' : 'ro'}" ${boss || hasCrew() ? '' : 'disabled title="Your supervisor sets the points"'}>${EFFORTS.map(e => `<option value="${e}" ${effortOf(t) === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
+          <div class="f"><label for="md-eff">Size (points)</label><select id="md-eff" class="sel ${boss || hasCrew() ? '' : 'ro'}" ${boss || hasCrew() ? '' : 'disabled title="Your supervisor sets the points"'}>${EFFORTS.map(e => `<option value="${e}" ${effortOf(t) === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
           <div class="f"><label for="md-due">Due${pDue ? ` (by ${esc(fmtDay(pDue))})` : ''}</label><input id="md-due" type="date" class="inp" value="${esc(String(t.DueDate || '').slice(0, 10))}" ${pDue ? `max="${pDue}"` : ''} /></div>
           ${boss ? `<div class="f"><label for="md-owner">Assign to person</label><select id="md-owner" class="sel">${memOpts(t.OwnerMemberId)}</select></div><div class="f"><label for="md-seat">Or seat</label><select id="md-seat" class="sel">${seatOpts}</select></div>` : ''}
         </div>

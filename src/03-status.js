@@ -110,7 +110,7 @@
     // Workload summary (full view on the Workload tab)
     const capRows = wlB.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} <span class="chip ${T.band.cls}">${T.band.label}</span></span></div>`).join('');
 
-    // Watch Items (RAG)
+    // Watch items (RAG)
     const watchLive = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()));
     const watchRows = watchLive.map(w => `<tr>
       <td><span class="rag rag-${esc(w.Severity)}"></span> ${esc(w.Severity)}</td>
@@ -122,7 +122,7 @@
     return `
       ${depthSeg() ? `<div class="ch"><div class="muted">${lv ? 'Showing you, your team and the leads right under you, plus work you handed out.' : 'Showing every team under you.'}</div>${depthSeg()}</div>` : ''}
       ${pinned.length ? `<div class="card"><h4>Pinned (${pinned.length}/5)</h4><div class="row">${pinned.map(p => `<button type="button" class="btn sm" data-act="openModal" data-id="${p.Id}">${esc(p.Title)}</button>`).join('')}</div></div>` : ''}
-      ${due72.length ? `<div class="card"><h4>Due in Next 72 Hours / Overdue (${due72.length})</h4><div class="scroll"><table><thead><tr><th>Title</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>${due72.slice(0, 8).map(t => `<tr><td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button></td><td>${esc(t.OwnerName)}</td><td>${esc(fmtDay(t.DueDate))}</td><td>${esc(t.Status)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      ${due72.length ? `<div class="card"><h4>Due in the next 72 hours or overdue (${due72.length})</h4><div class="scroll"><table><thead><tr><th>Title</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>${due72.slice(0, 8).map(t => `<tr><td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button></td><td>${esc(t.OwnerName)}</td><td>${esc(fmtDay(t.DueDate))}</td><td>${esc(t.Status)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
       ${cards}${detail}
       <div class="card">
         <div class="ch"><h3>Open tasks (${open.length})</h3><select id="sb-lane" class="sel" style="width:auto;">${['All', ...LANES].map(l => `<option ${S.boardLane === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -132,7 +132,7 @@
       <div class="cols">
         <div class="card"><div class="ch"><h3>Workload</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Per person</button></div>${capRows}<div class="muted">${esc(WINDOWS[S.wlWin])}. Select tasks above to move several at once.</div></div>
         <div class="card">
-          <h3>Watch Items (RAG)</h3>
+          <h3>Watch items (RAG)</h3>
           <div class="scroll"><table><thead><tr><th>State</th><th>Item</th><th>Owner</th><th></th></tr></thead><tbody>${watchRows}</tbody></table></div>
           <div class="fg">
             <input id="wi-title" class="inp" placeholder="New watch item..." />
@@ -315,14 +315,14 @@
         ${myPrimary.length ? `<div class="card">
           <h3>Hand off my seat (Leave / TDY)</h3>
           <div class="fg">
-            <div class="f"><label>My Seat</label><select id="ho-pos" class="sel">${myPrimary.map(a => `<option value="${a.PositionId}">${esc(a.PositionName)}</option>`).join('')}</select></div>
-            <div class="f"><label>Acting Member</label><select id="ho-mem" class="sel">${memOpts}</select></div>
+            <div class="f"><label>My seat</label><select id="ho-pos" class="sel">${myPrimary.map(a => `<option value="${a.PositionId}">${esc(a.PositionName)}</option>`).join('')}</select></div>
+            <div class="f"><label>Acting member</label><select id="ho-mem" class="sel">${memOpts}</select></div>
             <div class="f"><label>Until</label><input id="ho-end" type="date" class="inp" value="${addDays(7)}" /></div>
           </div>
           <div><button type="button" id="ho-go" class="btn pri">Hand off seat</button></div>
         </div>` : ''}
         <div class="card">
-          <h3>Seat Coverage</h3>
+          <h3>Seat coverage</h3>
           ${vacant.length ? `<div class="focus" style="font-size:13px">Vacant: ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}
           <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Ends</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
           <h4>Assign coverage</h4>

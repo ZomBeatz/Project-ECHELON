@@ -576,6 +576,9 @@
       prefs = p; S.prefDraft = null; S.modal = null; render(); toast('Your look is saved');
     });
     if ($('q-more')) $('q-more').onclick = () => { S.showAllQ = !S.showAllQ; render(); };
+    if ($('ech-skip')) $('ech-skip').onclick = () => { const m = $('ech-main'); if (m) m.focus(); };
+    if ($('ech-help')) $('ech-help').onclick = () => { S.modal = { type: 'help' }; render(); };
+    if ($('hp-close')) $('hp-close').onclick = () => { S.modal = null; render(); };
     if ($('nw-all')) $('nw-all').onclick = () => { S.newsAll = true; render(); };
     if ($('nw-seen')) $('nw-seen').onclick = () => { newsSeen(); render(); toast('Cleared. Dots stay on tasks until you open them.'); };
 

@@ -10,7 +10,7 @@ module.exports = async (h) => {
   const openTask = async (id) => { await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await wide(); await pg.click(`[data-act=openModal][data-id="${id}"]`); await pg.waitForSelector('#md-close'); await edit(); };
   await as(people.morgan.Email);
   await openTask(editMe.Id); await edit(); await pg.selectOption('#md-eff', '5'); await pg.selectOption('#md-lane', 'Training'); await pg.click('#md-save'); await idle();
-  ok(editMe.Effort === 5 && editMe.Lane === 'Training' && upd(editMe.Id).some(u => /Effort: 2 pts to 5 pts/.test(u.Note) && /Lane: Mission to Training/.test(u.Note)), 'editor saves changes and logs old and new values');
+  ok(editMe.Effort === 5 && editMe.Lane === 'Training' && upd(editMe.Id).some(u => /Size: 2 pts to 5 pts/.test(u.Note) && /Lane: Mission to Training/.test(u.Note)), 'editor saves changes and logs old and new values');
   ok(await pg.isVisible('#ech-undo'), 'editor save offers Undo');
   await openTask(kid.Id); await edit(); await pg.fill('#md-due', day(10)); await pg.click('#md-save'); await pg.waitForTimeout(300);
   ok(kid.DueDate === day(6) && /after the parent/.test(await pg.textContent('.toast')), 'subtask due date cannot be later than its parent');
