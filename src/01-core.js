@@ -57,8 +57,8 @@
   const spCreate = (list, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items`, body, null, `Save to ${list}`);
   const spUpdate = (list, id, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${id})`, body, { 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }, `Update ${list}`);
 
-  /* Site access: everyone on the roster goes into the "Echelon Users" SharePoint group, which can open the site, the page and the app,
-     and edit the Ech_ lists. Admin > Who can open Echelon checks all of it and fixes what is missing, including what older versions left. */
+  /* Site access: everyone on the roster goes into the "Echelon Users" SharePoint group, which can open the Echelon page and the app
+     and edit the Ech_ lists, and nothing else on the site. Admin > Who can open Echelon checks all of it and fixes what is missing, including what older versions left. */
   const ACCESS_GROUP = 'Echelon Users';
   const loginOf = (email, key) => key && /\|/.test(key) ? key : `i:0#.f|membership|${String(email).toLowerCase().trim()}`;
   const accessAdd = async (email, key) => {
@@ -79,6 +79,24 @@
       if (!login) { const r = await fetch(`${gu}?$select=Email,LoginName`, { headers: H, credentials: 'same-origin' }); const u = r.ok ? ((await r.json()).value || []).find(x => String(x.Email || '').toLowerCase() === String(email).toLowerCase().trim()) : null; login = u && u.LoginName; }
       await write(`${gu}/removeByLoginName(@v)?@v='${encodeURIComponent(login || loginOf(email))}'`, {}, null, `Remove from ${ACCESS_GROUP}`);
     } catch (e) {}
+  };
+  // Who is signed in, in every form SharePoint gives: email, UPN, and the end of the login name.
+  const myIds = () => !S.user ? [] : [S.user.Email, S.user.UserPrincipalName, String(S.user.LoginName || '').split('|').pop()].filter(Boolean).map(s => String(s).toLowerCase().trim());
+  const myName = () => (typeof parseGal === 'function' ? parseGal(S.user.Title).name : '') || S.user.Title || myIds()[0] || 'Me';
+  /* Site owners always get in as admins, on the roster or not. Anyone else needs to be on the roster, so the person
+     setting up an empty roster (who is not a site owner) goes on it before anyone else, or adding the first person locks them out. */
+  const joinRoster = async (unitId, role) => {
+    const ids = myIds(); if (!ids.length || S.allMembers.some(m => !m.DepartedOn && ids.includes(String(m.Email || '').toLowerCase().trim()))) return null;
+    const u = S.units.find(x => num(x.Id) === num(unitId)) || S.units.find(x => !num(x.ParentUnitId)) || S.units[0];
+    const body = { Title: myName(), Email: ids[0], UnitId: num(u && u.Id), TeamName: (u && u.Title) || 'Work Center', RoleLevel: role || 'Member' };
+    const rec = Object.assign({}, await spCreate(L.members, body), body);
+    S.allMembers.push(rec); S.members.push(rec);
+    return rec;
+  };
+  const keepMe = (emails, unitId) => {
+    if (!S.realMe || !S.realMe._boot || S.admin) return null;
+    const ids = myIds(); if ((emails || []).some(e => ids.includes(String(e || '').toLowerCase().trim()))) return null;
+    return joinRoster(unitId, 'NCOIC');
   };
 
 
@@ -135,7 +153,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.26'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.27'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -436,16 +454,16 @@
       S.settings = S.settings[0] || null;
       // People marked departed stay in the list for history but drop out of the app.
       S.allMembers = S.members; S.members = S.allMembers.filter(m => !m.DepartedOn && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > todayStr()));
-      const ids = [S.user.Email, S.user.UserPrincipalName, String(S.user.LoginName || '').split('|').pop()].filter(Boolean).map(s => s.toLowerCase());
+      const ids = myIds();
       S.me = S.members.find(m => ids.includes(String(m.Email || '').toLowerCase().trim())) || null;
       if (!S.me) { const early = S.allMembers.find(m => !m.DepartedOn && ids.includes(String(m.Email || '').toLowerCase().trim())); if (early) { S.members.push(early); S.me = early; } }
+      // Site owners always get in as admins, on the roster or not. An empty roster lets the first person in to set things up.
+      // Anyone else not on the roster is stopped here.
+      if (!S.me && (S.admin || !S.members.length)) S.me = { Id: 0, Title: myName(), TeamName: 'Work Center', RoleLevel: 'NCOIC', Email: ids[0], _boot: true, _owner: !!S.admin };
       S.realMe = S.me;
       if (S.me && testPerson()) { const who = S.members.find(m => num(m.Id) === testPerson()); if (who) { S.me = who; S.hat = 'all'; } }
-      // Empty roster: the first person in sets things up as NCOIC. Anyone else not on the roster is stopped here.
-      if (!S.me && !S.members.length) S.me = { Id: 0, Title: S.user.Title, TeamName: 'Work Center', RoleLevel: 'NCOIC', Email: ids[0], _boot: true };
-      if (S.me && S.me._boot) S.realMe = S.me;
       if (!S.me) {
-        root.innerHTML = `<div class="card" style="margin:24px"><h3>You're not on the Echelon roster yet</h3><div class="muted">Ask your NCOIC to add you with this email:</div><div><b>${esc(ids[0] || S.user.Title)}</b></div></div>`;
+        root.innerHTML = `<div class="e-ban" style="${BAN_GUARD}">UNCLASSIFIED // CUI WHERE MARKED<span class="ban-x">. DO NOT ENTER CLASSIFIED INFORMATION OR PHI</span></div><div class="card" style="margin:24px"><h3>You're not on the Echelon roster yet</h3><div class="muted">Ask your NCOIC or a site owner to add you with this email:</div><div><b>${esc(ids[0] || S.user.Title)}</b></div></div>`;
         return;
       }
       if (!S.prefDraft) loadPrefs();

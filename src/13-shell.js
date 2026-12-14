@@ -230,6 +230,7 @@
   const addFromGal = async (g) => {
     if (onRoster(g.email)) return toast(`${g.name} is already on the roster`);
     const u = S.units.find(x => num(x.Id) === num(S.modal && S.modal.type === 'addTo' ? S.modal.id : 0)) || S.units[0];
+    await keepMe([g.email], u && u.Id);
     await spCreate(L.members, { Title: g.name, Email: g.email, UnitId: num(u && u.Id), TeamName: (u && u.Title) || 'Work Center', RoleLevel: 'Member' });
     await accessAdd(g.email, g.key); S.acc = null;
   };

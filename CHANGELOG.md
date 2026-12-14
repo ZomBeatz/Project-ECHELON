@@ -3,6 +3,15 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.27 (2026-12-14)
+- Site owners are always admins and can always open Echelon, on the roster or not. Before, a site owner who was not on the roster was shut out with "You're not on the Echelon roster yet" as soon as anyone else was on it. That is how an admin lost access right after adding the first person.
+- A site owner who is not on the roster sees a card on My queue with Add me to the roster (pick your team), or Not now. Their name comes from the GAL, as with everyone else.
+- Someone setting up an empty roster who is not a site owner goes on the roster (as NCOIC) when they add the first person or import a roster, so they keep access.
+- The "not on the roster" page now shows the classification banner.
+- Echelon Users can now open only Echelon: its page, the app code and the Echelon lists. Typing the address of the home page or any other page is refused. Fix access (Admin > Who can open Echelon) and Set up access (list checker) take away the Read on the whole site that older versions gave, give the page, AppRegistry and every Ech_ list their own permissions with the group on them, then give each one again so SharePoint adds the hidden Limited Access people need to reach them.
+- Who can open Echelon has a new row, Rest of the site, and lists others besides owners who can open every page (such as the site Members and Visitors groups). Echelon does not change those groups.
+- Demo: the Code button in the top bar now says GitHub.
+
 ## v0.0.26 (2026-12-14)
 - Who can open Echelon: when the Echelon Users group does not exist yet, the card says so at the top, counts it as one problem, and the button reads Set up access. It no longer blames the page or AppRegistry for something only the missing group causes.
 

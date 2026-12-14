@@ -148,6 +148,12 @@
     </div></div>`;
   };
 
+  // A site owner who is not on the roster still gets in as an admin. This offers to add them, so work can be handed to them too.
+  const ownerCard = () => {
+    const me = S.realMe; if (!me || !me._owner || S.me !== me || !S.members.length || ui.ownerHide) return '';
+    return `<div class="card" id="own-card"><h3>You are here as a site owner</h3><div class="muted" style="margin-bottom:8px">Site owners always have Admin and Setup. You are not on the roster, so no one can hand you work. Add yourself if you also take tasks.</div>
+      <div class="row"><label for="own-team">Team</label><select id="own-team" class="sel" style="width:auto">${unitOptsFor(0)}</select><button type="button" class="btn pri" id="own-join">Add me to the roster</button><button type="button" class="btn" id="own-hide">Not now</button></div></div>`;
+  };
   const renderQueue = () => {
     const { q, blocked, snoozed } = myItems(), top = q[0], rest = q.slice(1), keys = q.filter(x => !num(x.PriorityRank)).map(qKey), own = !testPerson();
     const doneToday = S.tasks.filter(t => num(t.OwnerMemberId) === num(S.me.Id) && t.Status === 'Done' && t.Kind !== 'Personal' && localDay(t.CompletedAt || '') === todayStr());
@@ -180,7 +186,7 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${hero}
+      ${ownerCard()}${hero}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
       ${acctAlertCard()}${bumpCard()}${focus}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}

@@ -138,7 +138,8 @@ module.exports = async (h) => {
   await pg.click('#echl-perm'); await pg.waitForTimeout(1500);
   const g = mock.groups['Echelon Users'];
   ok(mock.lists.Ech_ProfileNotes.readSecurity === 2 && mock.lists.Ech_ProfileNotes.writeSecurity === 2, 'lists tool: profile notes are private to whoever wrote them');
-  ok(g && mock.roles.some(r => r.scope === 'web' && r.principal === g.Id && r.role === 1073741822) && mock.roles.some(r => r.scope === 'Ech_Tasks' && r.role === 1073741823) && !mock.roles.some(r => r.scope === 'AppRegistry') && mock.lists.Ech_Tasks.unique && !mock.lists.AppRegistry.unique, 'lists tool: Echelon Users can read the site and edit only the Ech_ lists (not AppRegistry)');
+  const gWeb = mock.roles.filter(r => r.scope === 'web' && r.principal === (g && g.Id)).map(r => r.role);
+  ok(g && gWeb.length === 1 && gWeb[0] === 1073741821 && mock.roles.some(r => r.scope === 'Ech_Tasks' && r.role === 1073741823) && mock.roles.some(r => r.scope === 'AppRegistry' && r.role === 1073741822) && !mock.roles.some(r => r.scope === 'AppRegistry' && r.role === 1073741823) && mock.lists.Ech_Tasks.unique && mock.lists.AppRegistry.unique && mock.page.unique && mock.page.ra.some(a => a.PrincipalId === g.Id), 'lists tool: Echelon Users can open only the Echelon page, read the app code and edit the Ech_ lists; the rest of the site stays closed');
   await pg.evaluate(() => sessionStorage.setItem('ech-accauto', '1')); // the automatic grant is tested in the permissions part
   await as(people.morgan.Email); await tab('org'); await pg.click(`${boxOf(tcU.Id)} > .obox-h .oadd`);
   await pg.fill('#gal-q', 'mcallister'); await pg.waitForTimeout(800); await pg.click('#gal-res [data-gal="0"]'); await idle();

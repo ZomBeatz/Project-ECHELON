@@ -10,7 +10,7 @@ Use this to move Echelon from "pasted in" to "a team uses it every day". Tick ea
   - [ ] Press **Set up Echelon Users access**.
   - [ ] Press **Turn on version history**, so every change to every item can be traced and undone.
   - [ ] Check **Who can change the app code**. Only site owners should be able to edit AppRegistry. If it says anyone else can, press **Lock AppRegistry**.
-  - [ ] Check that the site Members group is empty, or move those people into Echelon Users (Site settings > People and groups).
+  - [ ] Check that the site Members group is empty, or move those people into Echelon Users (Site settings > People and groups). Anyone in Members or Visitors can open every page; Echelon Users can open only Echelon.
 - [ ] Decide on CUI: the banner says "CUI where marked". If your site is not approved for CUI, say so in the first message to the team and do not use the CUI box.
 - [ ] Build the teams in **Work center** (or import a recall roster).
 - [ ] In **Admin**, look at **Who can open Echelon**. Every row should be green. If not, press **Fix access**. It also fixes what older versions left behind (lists added later, people added before Echelon gave access).
@@ -40,8 +40,8 @@ Check these on the DAF365 site during the pilot. They cannot be tested in the de
 
 | Who | Can | Cannot |
 | --- | --- | --- |
-| Site owners | Everything: Setup, Admin, test mode, change the app code | |
-| Echelon Users | Read the site; add, edit and delete items in the Ech_ lists | Change pages, AppRegistry (the app code), or site settings |
+| Site owners | Everything: Setup, Admin, test mode, change the app code. They can always open Echelon, on the roster or not | |
+| Echelon Users | Open the Echelon page and load the app; add, edit and delete items in the Ech_ lists | Open the home page or any other page of the site, change pages, AppRegistry (the app code), or site settings |
 | Leads (in Echelon) | Hand out work, see their teams, set focus and goals, roll call | Anything outside the teams they lead |
 
 Echelon hides buttons people should not use, but SharePoint is what actually allows or blocks a change. Anyone in Echelon Users could open an Ech_ list directly and edit an item there. Version history records who did it, and task details show every saved change under **History: every saved change**, including edits made straight in the list. For most teams that is enough. If it is not, keep the pilot small and review History when something looks off.

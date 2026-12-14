@@ -78,12 +78,16 @@
   };
 
   /* ===== Who can open Echelon =====
-     Everyone on the roster needs to: open the site and the page Echelon is on, read AppRegistry (the app code), and save in every Ech_ list.
-     Older versions can leave gaps: lists added after the group was set up, people added before Echelon gave access, or by a lead who could not. */
+     Everyone on the roster needs to: open the page Echelon is on, read AppRegistry (the app code), and save in every Ech_ list.
+     Nothing else: the group has no role on the site itself, so typing the address of the home page or any other page is refused.
+     Each of those has its own permissions, and SharePoint adds a hidden Limited Access role on the site so people can reach them.
+     Older versions can leave gaps: Read on the whole site, lists added after the group was set up, people added before Echelon gave access, or by a lead who could not. */
   const ACC_PRIVATE = ['Ech_ProfileNotes'];
   const apiJ = async (path) => { try { const r = await fetch(`${siteUrl}/_api/${path}`, { headers: H, credentials: 'same-origin' }); return r.ok ? r.json() : null; } catch (e) { return null; } };
   const lc = (s) => String(s || '').toLowerCase().trim();
   const rolesOf = (ra, id) => { const a = ((ra && ra.value) || []).find(x => num(x.PrincipalId) === num(id)); return a ? [].concat(a.RoleDefinitionBindings || []) : []; };
+  // Real roles only, not the hidden Limited Access that SharePoint adds by itself.
+  const realRoles = (ra, id) => rolesOf(ra, id).filter(r => num(r.RoleTypeKind) !== 1 && !r.Hidden);
   // Contribute, Design, Full Control, Edit, or a custom role with Edit Items.
   const canEditRole = (r) => [3, 4, 5, 6].includes(num(r.RoleTypeKind)) || (num((r.BasePermissions || {}).Low) & 4) !== 0;
   const accGq = `web/sitegroups/getbyname('${ACCESS_GROUP}')`;
@@ -105,29 +109,33 @@
     const r = Object.assign({ at: Date.now() }, await accWho());
     const gid = r.group && r.group.Id;
     const web = await apiJ('web/roleassignments?$expand=Member,RoleDefinitionBindings');
-    r.siteRead = !!gid && rolesOf(web, gid).length > 0;
+    // A real role on the site lets the group open every page, not just Echelon's.
+    r.siteOpen = !!gid && realRoles(web, gid).length > 0;
+    // Others besides owners who can open every page. Echelon does not change these; the owner decides.
+    r.others = ((web && web.value) || []).filter(a => num(a.PrincipalId) !== num(gid)).filter(a => { const x = realRoles(web, a.PrincipalId); return x.length && !x.some(y => num(y.RoleTypeKind) === 5); }).map(a => (a.Member && a.Member.Title) || 'Someone');
     const info = async (t) => {
       const q = `web/lists/getbytitle('${t}')`, l = await apiJ(`${q}?$select=HasUniqueRoleAssignments,ReadSecurity`); if (!l) return null;
       const ra = l.HasUniqueRoleAssignments ? await apiJ(`${q}/roleassignments?$expand=Member,RoleDefinitionBindings`) : web;
-      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? rolesOf(ra, gid) : [] };
+      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [] };
     };
     r.lists = [];
     await pool(Object.values(L).filter(t => !S.missingLists.has(t)), async (t) => { const x = await info(t); if (x) r.lists.push(x); }, 4);
-    r.noEdit = r.lists.filter(x => !x.roles.some(canEditRole)).map(x => x.t).sort();
+    // Each list needs its own permissions with the group on it. A list that follows the site would close with the site.
+    r.noEdit = r.lists.filter(x => !x.unique || !x.roles.some(canEditRole)).map(x => x.t).sort();
     r.priv = r.lists.filter(x => ACC_PRIVATE.includes(x.t) && x.readSec !== 2).map(x => x.t);
     r.app = await info('AppRegistry');
-    r.appRead = !r.app || r.app.roles.length > 0;
-    // The page Echelon is on. If it (or its library) has its own permissions, the group needs Read there too.
+    r.appRead = !r.app || (r.app.unique && r.app.roles.length > 0);
+    // The page Echelon is on needs its own permissions with the group on it, the same way.
     const pg = await apiJ(`${accPage()}?$select=Id,HasUniqueRoleAssignments`);
     if (pg) {
       const ra = await apiJ(`${accPage()}/roleassignments?$expand=Member,RoleDefinitionBindings`);
-      r.page = { unique: !!pg.HasUniqueRoleAssignments, ok: !!gid && rolesOf(ra || web, gid).length > 0 };
+      r.page = { unique: !!pg.HasUniqueRoleAssignments, ok: !!gid && !!pg.HasUniqueRoleAssignments && realRoles(ra, gid).length > 0 };
     } else r.page = null;
     return r;
   };
   // How many things are wrong, for the Admin badge.
   // No group yet counts as one problem: everything else follows from it.
-  const accIssues = (r = S.acc) => !r || r.loading || r.err ? 0 : !r.group ? 1 : (!r.siteRead ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length;
+  const accIssues = (r = S.acc) => !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length;
   // Only the card and the badge are redrawn when the check finishes, so nothing typed elsewhere on Admin is lost.
   const accRun = async () => {
     S.acc = { loading: true }; try { S.acc = await accCheck(); } catch (e) { S.acc = { err: e.message }; }
@@ -150,27 +158,32 @@
       if (!gid) {
         step('Creating the group...');
         const vb = { Accept: 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose' };
-        const g = await write(`${siteUrl}/_api/web/sitegroups`, { __metadata: { type: 'SP.Group' }, Title: ACCESS_GROUP, Description: 'People on the Echelon roster. Read the site, edit the Echelon lists.' }, vb, `Create ${ACCESS_GROUP}`);
+        const g = await write(`${siteUrl}/_api/web/sitegroups`, { __metadata: { type: 'SP.Group' }, Title: ACCESS_GROUP, Description: 'People on the Echelon roster. Open the Echelon page, edit the Echelon lists, nothing else on the site.' }, vb, `Create ${ACCESS_GROUP}`);
         gid = num(g && (g.Id || (g.d && g.d.Id))); log.push(`created ${ACCESS_GROUP}`);
       }
       const rd = async (k) => num(((await apiJ(`web/roledefinitions/getbytype(${k})`)) || {}).Id);
       const read = await rd(2), edit = await rd(3);
-      const add = (path, role, what) => write(`${siteUrl}/_api/${path}/roleassignments/addroleassignment(principalid=${gid},roledefid=${role})`, {}, null, what);
-      if (!r.siteRead) { step('Site...'); await add('web', read, 'Let the group read the site'); log.push('can read the site'); }
-      if (r.page && !r.page.ok) {
-        step('Page...');
-        if (r.page.unique) await add(accPage(), read, 'Let the group read the page');
-        else { const lib = await apiJ(`${accPage()}/parentlist?$select=HasUniqueRoleAssignments`); if (lib && lib.HasUniqueRoleAssignments) await add(`${accPage()}/parentlist`, read, 'Let the group read the page library'); }
-        log.push('can open the page');
-      }
-      if (r.app && r.app.unique && !r.app.roles.length) { step('App code...'); await add(`web/lists/getbytitle('AppRegistry')`, read, 'Let the group read AppRegistry'); log.push('can load the app'); }
-      for (const t of r.noEdit) {
-        step(`${t}...`);
-        const x = r.lists.find(l => l.t === t), q = `web/lists/getbytitle('${t}')`;
-        if (!x.unique) await write(`${siteUrl}/_api/${q}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, null, `Separate permissions on ${t}`);
-        await add(q, edit, `Let the group edit ${t}`);
-      }
-      if (r.noEdit.length) log.push(`can save in ${r.noEdit.length} more list${r.noEdit.length > 1 ? 's' : ''}`);
+      const own = (path, what) => write(`${siteUrl}/_api/${path}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, null, `Separate permissions on ${what}`);
+      const pagePath = accPage(), appPath = `web/lists/getbytitle('AppRegistry')`, lp = (t) => `web/lists/getbytitle('${t}')`;
+      // 1. The page, the app code and every list get their own permissions (a copy of the site's), so closing the site leaves them open.
+      if (r.page && !r.page.unique) { step('Page...'); await own(pagePath, 'the page'); }
+      if (r.app && !r.app.unique) { step('App code...'); await own(appPath, 'AppRegistry'); }
+      for (const x of r.lists.filter(l => !l.unique)) { step(`${x.t}...`); await own(lp(x.t), x.t); }
+      // 2. Close the rest of the site. Only from Echelon's own page, so the page is sure to stay open.
+      const closing = r.siteOpen && !!r.page;
+      if (closing) { step('Closing the rest of the site...'); await write(`${siteUrl}/_api/web/roleassignments/getbyprincipalid(${gid})/deleteobject()`, {}, null, 'Close the rest of the site'); log.push('closed the rest of the site to them'); }
+      // 3. Give the group what it needs. After closing, each is given again, so SharePoint adds the Limited Access people need to reach it.
+      const grant = async (path, role, need, what) => {
+        if (!need && !closing) return false;
+        if (closing) await write(`${siteUrl}/_api/${path}/roleassignments/getbyprincipalid(${gid})/deleteobject()`, {}, null, what).catch(() => {});
+        await write(`${siteUrl}/_api/${path}/roleassignments/addroleassignment(principalid=${gid},roledefid=${role})`, {}, null, what);
+        return need;
+      };
+      if (r.page) { step('Page...'); if (await grant(pagePath, read, !r.page.ok, 'Let the group open the page')) log.push('can open the page'); }
+      if (r.app) { step('App code...'); if (await grant(appPath, read, !r.appRead, 'Let the group read AppRegistry')) log.push('can load the app'); }
+      let more = 0;
+      for (const x of r.lists) { step(`${x.t}...`); if (await grant(lp(x.t), edit, r.noEdit.includes(x.t), `Let the group edit ${x.t}`)) more++; }
+      if (more) log.push(`can save in ${more} more list${more > 1 ? 's' : ''}`);
       for (const t of r.priv) { await write(`${siteUrl}/_api/web/lists/getbytitle('${t}')`, { ReadSecurity: 2, WriteSecurity: 2 }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, `Make ${t} private`); log.push(`${t} private to whoever wrote each note`); }
       let ok = 0; const bad = [];
       await pool(r.missing, async (m) => { if (await accessAdd(m.Email)) ok++; else bad.push(m.Title); }, 3, (d, n) => step(`People ${d}/${n}...`));
@@ -181,7 +194,7 @@
   };
   // When a site owner opens Echelon, anyone on the roster who cannot get in yet is given access (once per visit).
   const accAuto = async () => {
-    if (!isAdmin() || !S.realMe || S.realMe._boot) return;
+    if (!S.admin || !S.realMe) return;
     const k = 'ech-accauto'; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
     const w = await accWho(); if (!w.group || !w.missing.length) return;
     const done = [], bad = [];
@@ -209,16 +222,17 @@
     const row = (what, state, note = '') => `<tr><td>${what}</td><td>${state}${note ? ` <span class="muted">${note}</span>` : ''}</td></tr>`;
     return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3>
       ${r.group ? '' : `<div class="focus" style="font-size:13px">The ${ACCESS_GROUP} group is not set up yet, so nobody but site owners can use Echelon. Set up access creates it and does everything below.</div>`}
-      <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the page and the app and save in the Echelon lists. It cannot change pages, the app code or site settings.</div>
+      <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the Echelon page, load the app and save in the Echelon lists, and nothing else: typing the address of the home page or any other page is refused. It cannot change pages, the app code or site settings.</div>
       <table class="acc-t"><tbody>
         ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
-        ${row('Open the site', r.siteRead ? ok('Yes') : bad('No'))}
-        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group && r.page.unique ? 'The page has its own permissions.' : '')}
-        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app && r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : '')}
+        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '')}
+        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '')}
+        ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '')}
         ${row(`Save in the Echelon lists (${r.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '')}
         ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.') : ''}
         ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '')}
         ${r.group ? row('Leads can give access', r.group.AllowMembersEditMembership ? '<span class="chip">On</span>' : '<span class="chip">Off</span>', r.group.AllowMembersEditMembership ? 'Anyone in the group can add or remove people in it. Echelon only does that when a lead adds or removes someone.' : 'When a lead adds someone, they get access the next time a site owner opens Echelon.') : ''}
+        ${r.others.length ? row('Others who can open the whole site', `<span class="chip t-amb">${r.others.length}</span>`, `${names(r.others, x => x)}. Anyone in these can open every page. Echelon does not change them; move people into ${ACCESS_GROUP} in Site permissions if they should only use Echelon.`) : ''}
         ${r.extra.length ? row('In the group but not on the roster', `<span class="chip t-amb">${r.extra.length}</span>`, names(r.extra, u => u.Title || u.Email)) : ''}
       </tbody></table>
       <div class="row"><button type="button" class="btn pri" id="acc-fix" ${n ? '' : 'disabled'}>${!r.group ? 'Set up access' : n ? `Fix access (${n})` : 'Nothing to fix'}</button><button type="button" class="btn" id="acc-re">Check again</button>

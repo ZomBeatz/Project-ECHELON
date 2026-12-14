@@ -373,6 +373,7 @@ Here is the roster:
       S.units.push(Object.assign({}, nu, { Title: u.name, ParentUnitId: num(parent) }));
     }
     const unitName = (k) => I.units[k].name;
+    await keepMe(I.people.map(p => p.status === 'pick' ? (p.cands[num(p.pick)] || {}).email : p.gal ? p.gal.email : p.email), unitId[(I.units.find(u => u.parentKey < 0) || {}).key] || top);
     for (const p of I.people) {
       if (p.status === 'roster') { memId[p.i] = p.memberId; continue; }
       if (p.status === 'pick') { p.gal = p.cands[num(p.pick)]; }

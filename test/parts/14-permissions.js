@@ -40,18 +40,21 @@ module.exports = async (h) => {
   ar.ra = ar.ra.filter(a => a.Member.Title !== 'Echelon Users');        // app code locked before the group existed
   Object.assign(mock.page, { unique: true, ra: ar.ra.filter(a => a.Member.Title === 'Demo Site Owners') }); // the page got its own permissions
   mock.lists.Ech_ProfileNotes.readSecurity = 1;                                                            // created by an old list checker
+  mock.roles.push({ scope: 'web', principal: g.Id, role: 1073741822 });                                     // an old list checker gave Read on the whole site
   await pg.evaluate(() => sessionStorage.setItem('ech-accauto', '1'));
   await as(me, '?app=Echelon-Lists'); await pg.waitForTimeout(600);
   lt = await pg.textContent('body');
   ok(/can save in every Ech_ list\s*Not in 1\s*Ech_Absences/.test(lt) && /can load the app \(AppRegistry\)\s*No/.test(lt) && !(await pg.$eval('#echl-perm', b => b.disabled)), 'list checker: finds a list and the app code the group cannot reach');
   await as(me); await tab('admin'); await pg.waitForSelector('#acc-re');
   let ac = await pg.textContent('#acc-card');
-  ok(/Open the page Echelon is on\s*No/.test(ac) && /Load the app \(AppRegistry\)\s*No/.test(ac) && /Not in 1\s*Ech_Absences/.test(ac) && /Profile notes private\s*No/.test(ac) && /1 cannot get in\s*\S+ Ashby/.test(ac) && /not on the roster\s*1\s*stranger/.test(ac), 'who can open Echelon: shows the page, app code, list, private notes and people problems');
-  ok((await pg.textContent('.e-nav [data-nav=setup]')).includes('5'), 'who can open Echelon: Setup shows how many problems there are');
+  ok(/Open the page Echelon is on\s*No/.test(ac) && /Load the app \(AppRegistry\)\s*No/.test(ac) && /Not in 1\s*Ech_Absences/.test(ac) && /Profile notes private\s*No/.test(ac) && /1 cannot get in\s*\S+ Ashby/.test(ac) && /not on the roster\s*1\s*stranger/.test(ac) && /Rest of the site \(home page, other pages\)\s*Open to them/.test(ac) && /Others who can open the whole site\s*2\s*Demo Site Members, Demo Site Visitors/.test(ac), 'who can open Echelon: shows the page, app code, list, private notes, people, and the rest of the site being open');
+  ok((await pg.textContent('.e-nav [data-nav=setup]')).includes('6'), 'who can open Echelon: Setup shows how many problems there are');
   mock.calls.length = 0;
   await pg.click('#acc-fix'); await pg.waitForTimeout(1500); await pg.waitForSelector('#acc-re');
   ok(abs.unique && grpRoles(abs.ra).includes('Contribute') && grpRoles(ar.ra).includes('Read') && grpRoles(mock.page.ra).includes('Read') && mock.lists.Ech_ProfileNotes.readSecurity === 2 && g.users.includes('ashby@us.af.mil'), 'fix access: the group can open the page, load the app, save in every list, and everyone on the roster is in it');
   ok(mock.calls.some(c => /ensureuser/.test(c)) && /Nothing to fix/.test(await pg.textContent('#acc-card')) && !(await pg.$('.e-nav [data-nav=setup] .nbadge')), 'fix access: people are looked up first, then nothing is left to fix');
+  const gw = mock.roles.filter(r => r.scope === 'web' && r.principal === g.Id).map(r => r.role);
+  ok(gw.length === 1 && gw[0] === 1073741821 && /Closed to them/.test(await pg.textContent('#acc-card')) && mock.page.unique && grpRoles(mock.page.ra).includes('Read'), 'fix access: closes the rest of the site and keeps the page, app and lists open (SharePoint adds Limited Access)');
   pg.once('dialog', d => d.accept()); await pg.click('#acc-drop'); await pg.waitForTimeout(800);
   ok(!g.users.includes('stranger@us.af.mil') && g.users.includes('ashby@us.af.mil'), 'fix access: takes access away from people not on the roster, after asking');
 
@@ -80,5 +83,28 @@ module.exports = async (h) => {
   const na = mock.lists.Ech_Archive;
   ok(na && na.unique && grpRoles(na.ra).includes('Contribute'), 'list checker: a list it creates is open to Echelon Users right away');
   if (na) { na.items = saved.items; na.versioning = saved.versioning; }
+
+  // Site owners always get in as admins, on the roster or not, and can add themselves
+  const title0 = mock.user.Title, owner = 'site.owner@us.af.mil', e0 = h.errs.length;
+  mock.admins.add(owner); mock.user.Title = 'OWNER, SAM T TSgt USAF ACC 99 XS/SCOO';
+  await as(owner); await pg.waitForSelector('#own-card');
+  ok(/You are here as a site owner/.test(await pg.textContent('#own-card')) && !!(await pg.$('.e-nav [data-nav=setup]')), 'site owners: one who is not on the roster still gets in, with Setup and Admin');
+  for (const k of ['status', 'org', 'admin']) { await tab(k); await idle(); }
+  await pg.click('.e-nav [data-nav=queue]'); await pg.waitForSelector('#own-team');
+  ok(h.errs.length === e0 && !!(await pg.$('#acc-card, #own-card')), 'site owners: every page works for one who is not on the roster');
+  await pg.selectOption('#own-team', String(units.wc.Id)); await pg.click('#own-join'); await idle();
+  const orec = M().find(m => m.Email === owner);
+  ok(orec && orec.Title === 'TSgt Sam Owner' && Number(orec.UnitId) === Number(units.wc.Id) && !(await pg.$('#own-card')), 'site owners: Add me to the roster puts them on it under their GAL name');
+  mock.lists.Ech_Members.items = M().filter(m => m.Email !== owner); mock.admins.delete(owner);
+
+  // Someone setting up an empty roster (not a site owner) goes on it when they add the first person, so they keep access
+  const roster0 = mock.lists.Ech_Members.items, setup = 'setup.person@us.af.mil';
+  mock.lists.Ech_Members.items = []; mock.user.Title = 'PERSON, SETUP A MSgt USAF ACC 99 XS/SCOO';
+  await as(setup); await tab('org'); await pg.click(`${boxOf(units.wc.Id)} > .obox-h .oadd`);
+  await pg.fill('#gal-q', nu.email); await pg.waitForTimeout(800); await pg.click('#gal-res [data-gal="0"]'); await idle();
+  await pg.click('#md-close').catch(() => {}); await as(setup);
+  const srec = M().find(m => m.Email === setup);
+  ok(srec && srec.RoleLevel === 'NCOIC' && srec.Title === 'MSgt Setup Person' && M().some(m => m.Email === nu.email) && !/not on the Echelon roster/.test(await pg.textContent('body')), 'setup: the person setting up goes on the roster when they add the first person, so they are not locked out');
+  mock.lists.Ech_Members.items = roster0; mock.user.Title = title0;
   await as(me);
 };

@@ -82,28 +82,36 @@
     }
   };
 
-  /* Permissions: an "Echelon Users" group that can read the site and edit only the Ech_ lists.
-     AppRegistry (the app code), pages, and other lists stay read-only for them. Owners keep full control. */
+  /* Permissions: an "Echelon Users" group that can open only the Echelon page (this page), read AppRegistry (the app code)
+     and edit the Ech_ lists. It has no role on the site itself, so other pages stay closed to them. Each of those has its own
+     permissions, and SharePoint adds a hidden Limited Access role on the site so people can reach them. Owners keep full control. */
   const GROUP = 'Echelon Users';
   const getJ = async (url) => { const r = await fetch(url, { headers: NOMETA, credentials: 'same-origin' }); return r.ok ? r.json() : null; };
-  const perm = { group: null, open: [], noEdit: [], appNoRead: false, members: [], noVer: [], appEdit: [], owners: null };
+  const perm = { group: null, open: [], noEdit: [], appNoRead: false, pageNoRead: false, siteOpen: false, members: [], noVer: [], appEdit: [], owners: null };
+  // This page, as a Site Pages item. The list checker runs on Echelon's own page (?app=Echelon-Lists).
+  const PAGE = `${siteUrl}/_api/web/getfilebyserverrelativeurl('${decodeURIComponent(location.pathname).replace(/'/g, "''")}')/listitemallfields`;
+  // Real roles only, not the hidden Limited Access that SharePoint adds by itself.
+  const realOf = (ra, id) => { const a = ((ra && ra.value) || []).find(x => Number(x.PrincipalId) === Number(id)); return a ? [].concat(a.RoleDefinitionBindings || []).filter(r => Number(r.RoleTypeKind) !== 1 && !r.Hidden) : []; };
   // Version history keeps every saved change with who made it. Echelon's task History reads it.
   const VER_LISTS = () => Object.keys(SCHEMA).concat(['AppRegistry']);
   // A role that lets someone change items: Contribute, Design, Full Control, Edit, or a custom role with Edit Items.
   const canEditRole = (r) => [3, 4, 5, 6].includes(Number(r.RoleTypeKind)) || (Number((r.BasePermissions || {}).Low) & 4) !== 0;
   const checkPerms = async () => {
     perm.group = await getJ(`${siteUrl}/_api/web/sitegroups/getbyname('${GROUP}')`);
-    perm.open = []; perm.noEdit = []; perm.appNoRead = false;
+    perm.open = []; perm.noEdit = []; perm.appNoRead = false; perm.pageNoRead = false; perm.siteOpen = false;
     // Lists added after the group was set up still inherit the site, where the group can only read. Lists with their own permissions need the group on them.
     const gid = perm.group && perm.group.Id;
-    const rolesOn = async (list) => { const ra = await getJ(`${listUrl(list)}/roleassignments?$expand=Member,RoleDefinitionBindings`); const a = ((ra && ra.value) || []).find(x => Number(x.PrincipalId) === Number(gid)); return a ? [].concat(a.RoleDefinitionBindings || []) : []; };
+    const rolesOn = async (list) => realOf(await getJ(`${listUrl(list)}/roleassignments?$expand=Member,RoleDefinitionBindings`), gid);
     for (const list of Object.keys(SCHEMA)) {
       const l = await getJ(`${listUrl(list)}?$select=HasUniqueRoleAssignments`); if (!l) continue;
       if (!l.HasUniqueRoleAssignments) perm.open.push(list);
       else if (gid && !(await rolesOn(list)).some(canEditRole)) perm.noEdit.push(list);
     }
     const app = await getJ(`${listUrl('AppRegistry')}?$select=HasUniqueRoleAssignments`);
-    perm.appNoRead = !!(gid && app && app.HasUniqueRoleAssignments && !(await rolesOn('AppRegistry')).length);
+    perm.appNoRead = !!(gid && app && (!app.HasUniqueRoleAssignments || !(await rolesOn('AppRegistry')).length));
+    const pg = await getJ(`${PAGE}?$select=HasUniqueRoleAssignments`);
+    perm.pageNoRead = !!(gid && pg && (!pg.HasUniqueRoleAssignments || !realOf(await getJ(`${PAGE}/roleassignments?$expand=Member,RoleDefinitionBindings`), gid).length));
+    perm.siteOpen = !!(gid && realOf(await getJ(`${siteUrl}/_api/web/roleassignments?$expand=Member,RoleDefinitionBindings`), gid).length);
     const mg = await getJ(`${siteUrl}/_api/web/associatedmembergroup/users`);
     perm.members = ((mg && mg.value) || []).filter(u => u.Email);
     perm.noVer = [];
@@ -150,20 +158,26 @@
       let gid = perm.group && perm.group.Id;
       if (!gid) {
         btn.textContent = `Creating ${GROUP}...`;
-        const r = await fetch(`${siteUrl}/_api/web/sitegroups`, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'X-RequestDigest': await getDigest() }, VERBOSE), body: JSON.stringify({ __metadata: { type: 'SP.Group' }, Title: GROUP, Description: 'People on the Echelon roster. Read the site, edit the Echelon lists.' }) });
+        const r = await fetch(`${siteUrl}/_api/web/sitegroups`, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'X-RequestDigest': await getDigest() }, VERBOSE), body: JSON.stringify({ __metadata: { type: 'SP.Group' }, Title: GROUP, Description: 'People on the Echelon roster. Open the Echelon page, edit the Echelon lists, nothing else on the site.' }) });
         if (!r.ok) throw new Error(`Create group (${r.status})${r.status === 403 ? ' You need to be a site owner.' : ''}`);
         const j = await r.json(); gid = (j.d || j).Id; log.push(`Created group ${GROUP}`);
       }
       const read = (await getJ(`${siteUrl}/_api/web/roledefinitions/getbytype(2)`)).Id, edit = (await getJ(`${siteUrl}/_api/web/roledefinitions/getbytype(3)`)).Id;
-      await post(`${siteUrl}/_api/web/roleassignments/addroleassignment(principalid=${gid},roledefid=${read})`, {}, 'Give the group Read on the site');
-      log.push(`${GROUP}: Read on the site`);
-      const app = await getJ(`${listUrl('AppRegistry')}?$select=HasUniqueRoleAssignments`);
-      if (app && app.HasUniqueRoleAssignments) { await post(`${listUrl('AppRegistry')}/roleassignments/addroleassignment(principalid=${gid},roledefid=${read})`, {}, 'Let the group read AppRegistry'); log.push(`${GROUP}: Read on AppRegistry, so the app loads`); }
-      for (const list of Object.keys(SCHEMA)) {
+      // No role on the site itself: the group gets this page, the app code and the Echelon lists, each with its own permissions.
+      const own = async (url, what) => { const o = await getJ(`${url}?$select=HasUniqueRoleAssignments`); if (!o) return false; if (!o.HasUniqueRoleAssignments) await post(`${url}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, `Separate permissions on ${what}`); return true; };
+      const lists = [];
+      btn.textContent = 'Separating permissions...';
+      const pageOk = await own(PAGE, 'the Echelon page'), appOk = await own(listUrl('AppRegistry'), 'AppRegistry');
+      for (const list of Object.keys(SCHEMA)) if (await own(listUrl(list), list)) lists.push(list);
+      // An older version gave the group Read on the whole site. Take it away, then give each piece again, so SharePoint adds the Limited Access people need.
+      const closing = perm.siteOpen && pageOk;
+      if (closing) { await post(`${siteUrl}/_api/web/roleassignments/getbyprincipalid(${gid})/deleteobject()`, {}, 'Close the rest of the site'); log.push(`${GROUP}: the rest of the site is closed to them`); }
+      const grant = async (url, role, what) => { if (closing) await post(`${url}/roleassignments/getbyprincipalid(${gid})/deleteobject()`, {}, what).catch(() => {}); await post(`${url}/roleassignments/addroleassignment(principalid=${gid},roledefid=${role})`, {}, what); };
+      if (pageOk) { await grant(PAGE, read, 'Let the group open the Echelon page'); log.push(`${GROUP}: Read on the Echelon page only`); }
+      if (appOk) { await grant(listUrl('AppRegistry'), read, 'Let the group read AppRegistry'); log.push(`${GROUP}: Read on AppRegistry, so the app loads`); }
+      for (const list of lists) {
         btn.textContent = `Setting ${list}...`;
-        const l = await getJ(`${listUrl(list)}?$select=HasUniqueRoleAssignments`); if (!l) continue;
-        if (!l.HasUniqueRoleAssignments) await post(`${listUrl(list)}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, `Separate permissions on ${list}`);
-        await post(`${listUrl(list)}/roleassignments/addroleassignment(principalid=${gid},roledefid=${edit})`, {}, `Give the group Contribute on ${list}`);
+        await grant(listUrl(list), edit, `Give the group Contribute on ${list}`);
         log.push(`${GROUP}: Contribute on ${list}`);
         if (PRIVATE.includes(list)) { await makePrivate(list); log.push(`${list}: each person only sees the items they wrote`); }
       }
@@ -172,16 +186,18 @@
     await start(log.join('\n'));
   };
   const permCard = () => `<div class="card"><b>Permissions (who can touch what)</b>
-      <div class="muted">Echelon adds people to the <b>${GROUP}</b> group when you add them to the roster. That group can read the site and add, edit and delete items in the Ech_ lists only. It cannot change pages, AppRegistry (the app code), site settings, or other lists. Site owners keep full control and are the Echelon admins.</div>
+      <div class="muted">Echelon adds people to the <b>${GROUP}</b> group when you add them to the roster. That group can open this page, load the app, and add, edit and delete items in the Ech_ lists, and nothing else: the home page and other pages stay closed to them. It cannot change pages, AppRegistry (the app code), site settings, or other lists. Site owners keep full control and are the Echelon admins.</div>
       <table><tbody>
         <tr><td>${GROUP} group</td><td>${perm.group ? '<span class="chip ok">Exists</span>' : '<span class="chip bad">Missing</span>'}</td></tr>
         <tr><td>${GROUP} can save in every Ech_ list</td><td>${perm.open.length + perm.noEdit.length ? `<span class="chip bad">Not in ${perm.open.length + perm.noEdit.length}</span> <span class="muted">${esc(perm.open.concat(perm.noEdit).join(', '))}</span>` : '<span class="chip ok">All set</span>'}</td></tr>
-        <tr><td>${GROUP} can load the app (AppRegistry)</td><td>${perm.appNoRead ? '<span class="chip bad">No</span> <span class="muted">AppRegistry has its own permissions and the group is not on it, so Echelon will not load for them.</span>' : '<span class="chip ok">Yes</span>'}</td></tr>
+        <tr><td>${GROUP} can load the app (AppRegistry)</td><td>${perm.appNoRead ? '<span class="chip bad">No</span> <span class="muted">AppRegistry needs its own permissions with the group on it, or Echelon will not load for them.</span>' : '<span class="chip ok">Yes</span>'}</td></tr>
+        <tr><td>${GROUP} can open this page</td><td>${perm.pageNoRead ? '<span class="chip bad">No</span> <span class="muted">This page needs its own permissions with the group on it.</span>' : '<span class="chip ok">Yes</span>'}</td></tr>
+        <tr><td>${GROUP} can open the rest of the site</td><td>${perm.siteOpen ? '<span class="chip bad">Yes</span> <span class="muted">An older version gave the group Read on the whole site, so people can type the address of any page. Set up access closes it and keeps Echelon open.</span>' : '<span class="chip ok">No, only Echelon</span>'}</td></tr>
         <tr><td>Version history on every Echelon list</td><td>${perm.noVer.length ? `<span class="chip bad">Off for ${perm.noVer.length}</span> <span class="muted">${esc(perm.noVer.join(', '))}</span>` : '<span class="chip ok">On</span>'}</td></tr>
         <tr><td>Who can change the app code (AppRegistry)</td><td>${perm.appEdit.length ? `<span class="chip bad">Not only owners</span> <span class="muted">${esc(perm.appEdit.map(a => `${a.name} (${a.roles.map(r => r.Name).join(', ')})`).join('; '))} can change it, so they could change Echelon for everyone.</span>` : '<span class="chip ok">Site owners only</span>'}</td></tr>
         <tr><td>People in the site Members group</td><td>${perm.members.length ? `<span class="chip bad">${perm.members.length}</span> <span class="muted">Members can edit everything on the site. Move them to ${GROUP} in Site settings > People and groups: ${perm.members.slice(0, 8).map(u => esc(u.Email)).join(', ')}${perm.members.length > 8 ? '...' : ''}</span>` : '<span class="chip ok">None</span>'}</td></tr>
       </tbody></table>
-      <div class="row"><button type="button" class="btn" id="echl-perm" ${perm.group && !perm.open.length && !perm.noEdit.length && !perm.appNoRead ? 'disabled' : ''}>Set up ${GROUP} access</button>
+      <div class="row"><button type="button" class="btn" id="echl-perm" ${perm.group && !perm.open.length && !perm.noEdit.length && !perm.appNoRead && !perm.pageNoRead && !perm.siteOpen ? 'disabled' : ''}>Set up ${GROUP} access</button>
         <button type="button" class="btn" id="echl-ver" ${perm.noVer.length ? '' : 'disabled'}>Turn on version history</button>
         <button type="button" class="btn" id="echl-lock" ${perm.appEdit.length ? '' : 'disabled'}>Lock AppRegistry</button></div>
     </div>`;

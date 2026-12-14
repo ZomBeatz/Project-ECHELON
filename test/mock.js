@@ -9,7 +9,7 @@ module.exports = function makeMock(){
   const groups = { 'Demo Site Members': { Id: 5, users: ['calloway@us.af.mil'] } };
   const roles = [];
   // Role assignments as SharePoint returns them with $expand=Member,RoleDefinitionBindings. Lists copy these when inheritance is broken.
-  const RD = { 2: { Id: 1073741822, Name: 'Read', RoleTypeKind: 2 }, 3: { Id: 1073741823, Name: 'Contribute', RoleTypeKind: 3 }, 5: { Id: 1073741825, Name: 'Full Control', RoleTypeKind: 5 }, 6: { Id: 1073741826, Name: 'Edit', RoleTypeKind: 6 } };
+  const RD = { 1: { Id: 1073741821, Name: 'Limited Access', RoleTypeKind: 1, Hidden: true }, 2: { Id: 1073741822, Name: 'Read', RoleTypeKind: 2 }, 3: { Id: 1073741823, Name: 'Contribute', RoleTypeKind: 3 }, 5: { Id: 1073741825, Name: 'Full Control', RoleTypeKind: 5 }, 6: { Id: 1073741826, Name: 'Edit', RoleTypeKind: 6 } };
   const webRA = [{ PrincipalId: 3, Member: { Id: 3, Title: 'Demo Site Owners', PrincipalType: 8 }, RoleDefinitionBindings: [RD[5]] }, { PrincipalId: 5, Member: { Id: 5, Title: 'Demo Site Members', PrincipalType: 8 }, RoleDefinitionBindings: [RD[6]] }, { PrincipalId: 4, Member: { Id: 4, Title: 'Demo Site Visitors', PrincipalType: 8 }, RoleDefinitionBindings: [RD[2]] }];
   const rdById = (id) => Object.values(RD).find(r => r.Id === Number(id)) || { Id: Number(id), Name: 'Role', RoleTypeKind: 0 };
   const gName = (id) => (Object.entries(groups).find(([k, g]) => g.Id === Number(id)) || ['Group ' + id])[0];
@@ -17,6 +17,9 @@ module.exports = function makeMock(){
   const addRA = (arr, pid, rid) => { let a = arr.find(x => x.PrincipalId === Number(pid)); if (!a) { a = { PrincipalId: Number(pid), Member: { Id: Number(pid), Title: gName(pid), PrincipalType: 8 }, RoleDefinitionBindings: [] }; arr.push(a); } if (!a.RoleDefinitionBindings.some(r => r.Id === Number(rid))) a.RoleDefinitionBindings.push(rdById(rid)); };
   // The site's role assignments: the fixed ones plus what was added at site level.
   const webRoles = () => { const out = JSON.parse(JSON.stringify(webRA)); roles.filter(r => r.scope === 'web').forEach(r => addRA(out, r.principal, r.role)); return out; };
+  // Like SharePoint: giving someone a page or list adds a hidden Limited Access role on the site, if they have nothing there.
+  const ensureLA = (pid) => { if (!webRoles().some(a => a.PrincipalId === Number(pid))) roles.push({ scope: 'web', principal: Number(pid), role: RD[1].Id }); };
+  const dropWeb = (pid) => { for (let i = roles.length - 1; i >= 0; i--) if (roles[i].scope === 'web' && roles[i].principal === Number(pid)) roles.splice(i, 1); };
   // The page Echelon is on (a Site Pages item). unique: it has its own permissions.
   const page = { unique: false, ra: [], libUnique: false, libRa: [] };
   // Fake GAL. Display names follow the DoD style: LAST, FIRST MI Rank Service Command Unit/Office.
@@ -61,6 +64,8 @@ module.exports = function makeMock(){
     if(/^web\/associatedownergroup\/users$/i.test(p)) return J(200,{value:[...admins].map(e=>({Email:e,Title:e}))});
     if(/^web\/ensureuser$/i.test(p) && method==='POST'){ const e=String(JSON.parse(body).logonName||'').split('|').pop().toLowerCase().trim(); if(!/@/.test(e)) return J(404,{error:{message:{value:'The user does not exist or is not unique.'}}}); return J(200,{Id:500+e.length,Email:e,LoginName:'i:0#.f|membership|'+e,Title:e}); }
     if(/^web\/roleassignments$/i.test(p)) return J(200,{value:webRoles()});
+    const wd = p.match(/^web\/roleassignments\/getbyprincipalid\((\d+)\)\/deleteobject\(\)$/i);
+    if(wd && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); dropWeb(wd[1]); return {status:200,contentType:'application/json',body:'{}'}; }
     const sg = p.match(/^web\/sitegroups\((\d+)\)$/i);
     if(sg && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const g=Object.values(groups).find(x=>x.Id===Number(sg[1])); if(!g) return J(404,{}); const b=JSON.parse(body||'{}'); if(b.AllowMembersEditMembership!=null) g.allowEdit=!!b.AllowMembersEditMembership; return {status:204,body:''}; }
     const pf = p.match(/^web\/getfilebyserverrelativeurl\('[^']*'\)\/listitemallfields(.*)$/i);
@@ -69,7 +74,10 @@ module.exports = function makeMock(){
       if(/^\/roleassignments$/i.test(r3)) return J(200,{value:page.unique?page.ra:page.libUnique?page.libRa:webRoles()});
       if(/^\/parentlist$/i.test(r3)) return J(200,{Title:'Site Pages',HasUniqueRoleAssignments:page.libUnique});
       const pa = r3.match(/^(\/parentlist)?\/roleassignments\/addroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
-      if(pa && method==='POST'){ if(!admin) return J(403,{}); addRA(pa[1]?page.libRa:page.ra, pa[2], pa[3]); roles.push({scope:pa[1]?'pagelib':'page',principal:Number(pa[2]),role:Number(pa[3])}); return {status:200,contentType:'application/json',body:'{}'}; }
+      if(/^\/breakroleinheritance/i.test(r3) && method==='POST'){ if(!admin) return J(403,{}); if(!page.unique) page.ra=JSON.parse(JSON.stringify(page.libUnique?page.libRa:webRoles())); page.unique=true; return {status:200,contentType:'application/json',body:'{}'}; }
+      const pd = r3.match(/^\/roleassignments\/getbyprincipalid\((\d+)\)\/deleteobject\(\)$/i);
+      if(pd && method==='POST'){ if(!admin) return J(403,{}); if(!page.unique) return J(400,{}); const n=page.ra.length; page.ra=page.ra.filter(x=>x.PrincipalId!==Number(pd[1])); return n===page.ra.length?J(404,{}):{status:200,contentType:'application/json',body:'{}'}; }
+      if(pa && method==='POST'){ if(!admin) return J(403,{}); ensureLA(pa[2]); addRA(pa[1]?page.libRa:page.ra, pa[2], pa[3]); roles.push({scope:pa[1]?'pagelib':'page',principal:Number(pa[2]),role:Number(pa[3])}); return {status:200,contentType:'application/json',body:'{}'}; }
       return J(400,{e:p});
     }
     if(/^web\/associatedmembergroup\/users$/i.test(p)) return J(200,{value:(groups['Demo Site Members'].users).map(e=>({Email:e,Title:e,LoginName:'i:0#.f|membership|'+e}))});
@@ -92,7 +100,9 @@ module.exports = function makeMock(){
     if(rest==='') return J(200,{Id:'x',Title:name,HasUniqueRoleAssignments:!!L.unique,EnableVersioning:!!L.versioning,ReadSecurity:L.readSecurity||1,ListItemEntityTypeFullName:'SP.Data.'+name+'ListItem'});
     if(/^\/breakroleinheritance/i.test(rest) && method==='POST'){ if(!L.unique) L.ra=webRoles(); L.unique=true; return {status:200,contentType:'application/json',body:'{}'}; }
     const lra = rest.match(/^\/roleassignments\/addroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
-    if(lra && method==='POST'){ roles.push({scope:name,principal:Number(lra[1]),role:Number(lra[2])}); if(L.ra){ let a=L.ra.find(x=>x.PrincipalId===Number(lra[1])); if(!a){ a={PrincipalId:Number(lra[1]),Member:{Id:Number(lra[1]),Title:(Object.entries(groups).find(([k,g])=>g.Id===Number(lra[1]))||['Group '+lra[1]])[0],PrincipalType:8},RoleDefinitionBindings:[]}; L.ra.push(a);} if(!a.RoleDefinitionBindings.some(r=>r.Id===Number(lra[2]))) a.RoleDefinitionBindings.push(rdById(lra[2])); } return {status:200,contentType:'application/json',body:'{}'}; }
+    const ld = rest.match(/^\/roleassignments\/getbyprincipalid\((\d+)\)\/deleteobject\(\)$/i);
+    if(ld && method==='POST'){ if(!L.unique) return J(400,{error:{message:{value:'This list inherits permissions.'}}}); const n=L.ra.length; L.ra=L.ra.filter(x=>x.PrincipalId!==Number(ld[1])); return n===L.ra.length?J(404,{}):{status:200,contentType:'application/json',body:'{}'}; }
+    if(lra && method==='POST'){ if(L.unique) ensureLA(lra[1]); roles.push({scope:name,principal:Number(lra[1]),role:Number(lra[2])}); if(L.ra){ let a=L.ra.find(x=>x.PrincipalId===Number(lra[1])); if(!a){ a={PrincipalId:Number(lra[1]),Member:{Id:Number(lra[1]),Title:(Object.entries(groups).find(([k,g])=>g.Id===Number(lra[1]))||['Group '+lra[1]])[0],PrincipalType:8},RoleDefinitionBindings:[]}; L.ra.push(a);} if(!a.RoleDefinitionBindings.some(r=>r.Id===Number(lra[2]))) a.RoleDefinitionBindings.push(rdById(lra[2])); } return {status:200,contentType:'application/json',body:'{}'}; }
     const rra = rest.match(/^\/roleassignments\/removeroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
     if(rra && method==='POST'){ if(!L.unique) return J(400,{error:{message:{value:'This list inherits permissions.'}}}); const a=L.ra.find(x=>x.PrincipalId===Number(rra[1])); if(a) a.RoleDefinitionBindings=a.RoleDefinitionBindings.filter(r=>r.Id!==Number(rra[2])); L.ra=L.ra.filter(x=>x.RoleDefinitionBindings.length); return {status:200,contentType:'application/json',body:'{}'}; }
     if(/^\/roleassignments$/i.test(rest)) return J(200,{value:L.unique?L.ra:webRoles()});
