@@ -1,6 +1,8 @@
   const wireEvents = () => {
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
+    on('upd-go', () => updCheck());
+    root.querySelectorAll('details[data-pbk]').forEach(d => d.ontoggle = () => { S.pbSt = S.pbSt || {}; S.pbSt[d.dataset.pbk] = d.open; });
     // A site owner not on the roster adds themselves.
     on('own-join', async () => { const rec = await joinRoster($('own-team').value); S.acc = null; await loadAll(); toast(rec ? `You are on the roster in ${rec.TeamName}` : 'You are already on the roster'); });
     on('own-hide', async () => { ui.ownerHide = true; saveUi(); render(); toast('Hidden. Work center > People can add you any time.'); });
@@ -68,6 +70,7 @@
       if (act === 'wlOpen') { S.wlOpen = S.wlOpen === id ? 0 : id; render(); return; }
       if (act === 'markModal') { S.modal = { type: 'mark', id }; render(); return; }
       if (act === 'board') { S.boardKey = b.dataset.key; render(); return; }
+      if (act === 'remind') { b.disabled = true; remindAll(b.dataset.key); return; }
       run(async () => {
         if (act === 'done' || act === 'prog' || act === 'reopen') {
           const st = act === 'done' ? 'Done' : act === 'reopen' ? 'Open' : 'In Progress';

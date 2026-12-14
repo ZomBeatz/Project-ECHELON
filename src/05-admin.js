@@ -243,6 +243,30 @@
     </div>`;
   };
 
+  /* Updates: only when asked, reads the public Echelon site's version.json and lists what changed since this version. No Echelon data is sent. */
+  const UPD_URL = 'https://zombeatz.github.io/Project-ECHELON/';
+  const verNum = (v) => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
+  const verNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  const updCheck = async () => {
+    S.upd = { busy: true }; render();
+    try { const r = await fetch(UPD_URL + 'app/version.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.upd = { j: await r.json() }; }
+    catch (e) { S.upd = { err: (e && e.message) || String(e) }; }
+    render(); const u = S.upd; announce(u.err ? 'Could not check for updates.' : verNewer(u.j.version, ECH_VERSION) ? `${u.j.version} is out.` : 'You have the newest version.');
+  };
+  const updCard = () => {
+    const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
+    const body = u.busy ? '<div class="muted">Checking...</div>'
+      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${UPD_URL}" target="_blank" rel="noopener">${UPD_URL}</a></div>`
+      : !j ? ''
+      : !verNewer(j.version, ECH_VERSION) ? `<div class="chip c-green" id="upd-res">You have the newest version, ${esc(ECH_VERSION)}.</div>`
+      : `<div class="focus" id="upd-res" style="font-size:13px"><b>${esc(j.version)} is out.</b> This site runs ${esc(ECH_VERSION)}, ${newer.length} update${newer.length === 1 ? '' : 's'} behind.</div>
+        <div class="upd-list">${newer.map(c => `<div><b>${esc(c.v)}</b>${c.date ? ` <span class="muted">${esc(c.date)}</span>` : ''}<ul>${(c.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>
+        <div class="muted">To update: open the setup page, copy the new echelon.html into the Echelon item in AppRegistry, then open the list checker and press Add what's missing.</div>
+        <div class="row"><a class="btn pri" href="${UPD_URL}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`;
+    return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
+      <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}</div>`;
+  };
+
   const renderAdmin = () => {
     const miss = adminChecks(), site = siteUrl;
     if (!S.acc) { S.acc = { loading: true }; setTimeout(accRun, 0); }
@@ -261,7 +285,7 @@
         </div>
       </div>
       <div class="stk">
-        ${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
+        ${updCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         <div class="card"><h3>Test mode</h3>
           <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>
           <div><button type="button" class="btn ${ui.test ? 'pri' : ''}" id="ad-test">${ui.test ? 'Turn test mode off' : 'Turn test mode on'}</button></div>

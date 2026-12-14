@@ -406,6 +406,8 @@
 #ech .spver summary{cursor:pointer;font-weight:600;font-size:13.5px}
 #ech .verl{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
 #ech button.chip{cursor:pointer;font-family:inherit;line-height:inherit}#ech button.chip:hover{text-decoration:underline}#ech button.chip[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
+#ech .upd-list{max-height:260px;overflow:auto;font-size:13px;margin:6px 0}#ech .upd-list ul{margin:2px 0 8px;padding-left:18px}
+#ech .pbox{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}#ech .pb summary{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 44px auto;gap:10px;align-items:center;font-size:13px;cursor:pointer;padding:3px 0}#ech .pb summary::marker{color:var(--mut)}#ech .pb-in{margin-left:16px;border-left:2px solid var(--line);padding-left:10px}#ech .pb-ppl{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}#ech .pb-ppl li{display:flex;gap:6px;align-items:center}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -566,7 +568,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.28'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.29'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1171,6 +1173,49 @@
     return out;
   };
 
+  /* By team: a checklist's or team task's people placed in the unit tree, from the lowest team holding all of them down.
+     Each team shows % done for everyone under it. Open a team for its sub-teams and the names of who is and isn't done. */
+  const progRows = (tr) => {
+    const by = new Map(), unitByTeam = (team) => num((S.units.find(u => u.Title === team) || {}).Id);
+    if (tr.kind === 'Checklist') tr.marks.forEach(mk => { if (mk.Status === 'N/A') return; const k = num(mk.MemberId), m = S.allMembers.find(x => num(x.Id) === k);
+      const r = by.get(k) || { name: (m && m.Title) || mk.MemberName || '', uid: m ? num(m.UnitId) : unitByTeam(mk.TeamName), done: 0, total: 0, busy: 0 }; r.total++; if (mk.Status === 'Done') r.done++; if (mk.Status === 'In Progress') r.busy++; by.set(k, r); });
+    else tr.ts.forEach(t => { const m = ownerMember(t), k = m ? 'm' + m.Id : 't' + t.Id;
+      const r = by.get(k) || { name: m ? m.Title : (t.OwnerName || 'Unassigned'), uid: m ? num(m.UnitId) : unitByTeam(t.TeamName), done: 0, total: 0, busy: 0, blocked: 0 }; r.total++;
+      if (t.Status === 'Done') r.done++; else if (t.Status === 'Blocked') r.blocked++; else if (t.Status === 'In Progress') r.busy++; by.set(k, r); });
+    return [...by.values()];
+  };
+  const progHtml = (tr) => {
+    const rows = progRows(tr); if (!rows.length) return '';
+    const has = new Map(); rows.forEach(r => { const k = num(r.uid); if (!has.has(k)) has.set(k, []); has.get(k).push(r); });
+    const keep = new Set(); [...has.keys()].forEach(u => { for (let i = 0, x = u; x && i < 40; i++, x = parentOf(x)) keep.add(x); });
+    const kids = (u) => S.units.filter(k => keep.has(num(k.Id)) && num(k.Id) !== num(u) && parentOf(k.Id) === num(u)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b)).map(k => num(k.Id));
+    let roots = [...keep].filter(u => !keep.has(parentOf(u)));
+    while (roots.length === 1 && !(has.get(roots[0]) || []).length && kids(roots[0]).length === 1) roots = kids(roots[0]);
+    const fin = (r) => r.total > 0 && r.done === r.total, cl = tr.kind === 'Checklist';
+    const st = (r) => fin(r) ? ['Done', 't-grn'] : r.blocked ? ['Blocked', 't-red'] : (r.done || r.busy) ? [cl ? `${r.done} of ${r.total}` : 'In progress', 't-amb'] : ['Not started', 't-red'];
+    const person = (r) => { const [l, c] = st(r); return `<li><span>${esc(r.name)}</span><span class="chip ${c}">${esc(l)}</span></li>`; };
+    const line = (name, p, pd, pn) => `<span class="pb-n">${esc(name)}</span><span class="bar"><i style="width:${p}%;${p < 50 ? 'background:#b45309' : ''}"></i></span><b>${p}%</b><span class="muted">${pd} of ${pn} done</span>`;
+    const node = (u, depth) => {
+      const mine = (has.get(u) || []).slice().sort((a, b) => (fin(a) - fin(b)) || a.name.localeCompare(b.name)), ks = kids(u).map(k => node(k, depth + 1));
+      const done = mine.reduce((s, r) => s + r.done, 0) + ks.reduce((s, k) => s + k.done, 0), total = mine.reduce((s, r) => s + r.total, 0) + ks.reduce((s, k) => s + k.total, 0);
+      const pn = mine.length + ks.reduce((s, k) => s + k.pn, 0), pd = mine.filter(fin).length + ks.reduce((s, k) => s + k.pd, 0), p = pct(done, total);
+      return { done, total, pn, pd, html: `<details class="pb" data-pbk="${esc(tr.key + '|' + u)}" ${(k => k in (S.pbSt || {}) ? S.pbSt[k] : depth === 0 && roots.length === 1)(tr.key + '|' + u) ? 'open' : ''}><summary>${line(unitTitle(u) || 'Team', p, pd, pn)}</summary>
+        <div class="pb-in">${ks.map(k => k.html).join('')}${mine.length ? `<ul class="pb-ppl">${mine.map(person).join('')}</ul>` : ''}</div></details>` };
+    };
+    const tops = roots.sort((a, b) => byTitle(S.units.find(x => num(x.Id) === a) || {}, S.units.find(x => num(x.Id) === b) || {})).map(u => node(u, 0)), loose = has.get(0) || [];
+    const waiting = tr.ts ? tr.ts.filter(t => isOpen(t.Status)) : [];
+    return `<div class="pbox"><div class="ch"><h4 style="margin:0">By team</h4>${waiting.length ? `<button type="button" class="btn sm" data-act="remind" data-key="${esc(tr.key)}" ${(S.reminded || {})[tr.key] ? 'disabled' : ''}>${(S.reminded || {})[tr.key] ? 'Reminder sent' : `Remind the ${waiting.length} not done`}</button>` : ''}</div>
+      <div class="muted" style="font-size:12.5px">${cl ? 'Percent is items done. ' : ''}Open a team to see the teams under it and who is and isn't done.</div>
+      ${tops.map(t => t.html).join('')}${loose.length ? `<details class="pb"><summary>${line('No team', pct(loose.reduce((s, r) => s + r.done, 0), loose.reduce((s, r) => s + r.total, 0)), loose.filter(fin).length, loose.length)}</summary><div class="pb-in"><ul class="pb-ppl">${loose.map(person).join('')}</ul></div></details>` : ''}</div>`;
+  };
+  // Remind: a note on each open copy of a team task, so it shows in New for you on their queue.
+  const remindAll = async (key) => {
+    const tr = trackers().find(t => t.key === key); if (!tr || !tr.ts) return;
+    const open = tr.ts.filter(t => isOpen(t.Status));
+    await Promise.all(open.map(t => logUpdate(t.Id, 'Reminder', `${S.me.Title} sent a reminder: this is still open${t.DueDate ? `, due ${fmtDay(t.DueDate)}` : ''}.`)));
+    S.reminded = Object.assign(S.reminded || {}, { [key]: true }); toast(`Reminded ${open.length} ${open.length === 1 ? 'person' : 'people'}`); await loadAll();
+  };
+
   const renderGrid = (tr) => {
     const items = S.items.filter(i => num(i.ChecklistId) === num(tr.c.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder));
     const people = [...new Set(tr.marks.map(m => num(m.MemberId)))];
@@ -1192,7 +1237,7 @@
       const head = `<tr class="tm"><td>${esc(t)} (${tp.length})</td>${items.map(it => { const x = tr.marks.filter(m => num(m.ItemId) === num(it.Id) && tp.includes(num(m.MemberId)) && m.Status !== 'N/A'); return `<td>${x.filter(m => m.Status === 'Done').length}/${x.length}</td>`; }).join('')}<td></td></tr>`;
       return head + tp.map(p => { const r = rate(tr.marks.filter(m => num(m.MemberId) === p)); return `<tr><td>${esc(nameOf(p))}</td>${items.map(it => cell(p, it)).join('')}<td><b>${r}%</b></td></tr>`; }).join('');
     }).join('');
-    return `${rollups ? `<div style="display:flex;flex-direction:column;gap:6px;">${rollups}</div>` : ''}
+    return `${progHtml(tr) || (rollups ? `<div style="display:flex;flex-direction:column;gap:6px;">${rollups}</div>` : '')}
       <div class="scroll"><table class="mx"><thead><tr><th>Member</th>${items.map(i => `<th>${esc(i.Title)}</th>`).join('')}<th>Done</th></tr></thead><tbody>${body}</tbody></table></div>
       <div class="row"><input id="sb-additem" class="inp grow" maxlength="250" placeholder="Add an item for everyone on this checklist" /><button type="button" id="sb-additem-btn" class="btn" data-id="${tr.c.Id}">Add item</button></div>`;
   };
@@ -1223,7 +1268,7 @@
       });
       answers = Object.keys(tally).length ? `<div class="row">${Object.entries(tally).map(([a, n]) => `<span class="chip t-blue">${esc(a)}: ${n}</span>`).join('')}</div>` : '';
     }
-    return `${answers}<div class="qwait">${waiting.length ? `<span class="muted">Waiting on ${waiting.length}:</span> ${waiting.map(posLine).join('')}` : '<span class="muted">Everyone is done.</span>'}</div>
+    return `${answers}${progHtml(tr)}<div class="qwait">${waiting.length ? `<span class="muted">Waiting on ${waiting.length}:</span> ${waiting.map(posLine).join('')}` : '<span class="muted">Everyone is done.</span>'}</div>
       ${tr.kind === 'Question' ? `<div class="scroll"><table><thead><tr><th>Name</th><th>Team</th><th>Answer</th></tr></thead><tbody>${tr.ts.map(t => { const u = updsOf(num(t.Id)).filter(x => /^Answer/.test(x.Title)).pop(); return `<tr><td>${esc(t.OwnerName)}</td><td>${esc(t.TeamName)}</td><td>${t.Status === 'Done' ? esc(u ? u.Note : 'Answered') : '<span class="muted">Waiting</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
   };
 
@@ -2186,6 +2231,30 @@ Here is the roster:
     </div>`;
   };
 
+  /* Updates: only when asked, reads the public Echelon site's version.json and lists what changed since this version. No Echelon data is sent. */
+  const UPD_URL = 'https://zombeatz.github.io/Project-ECHELON/';
+  const verNum = (v) => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
+  const verNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  const updCheck = async () => {
+    S.upd = { busy: true }; render();
+    try { const r = await fetch(UPD_URL + 'app/version.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.upd = { j: await r.json() }; }
+    catch (e) { S.upd = { err: (e && e.message) || String(e) }; }
+    render(); const u = S.upd; announce(u.err ? 'Could not check for updates.' : verNewer(u.j.version, ECH_VERSION) ? `${u.j.version} is out.` : 'You have the newest version.');
+  };
+  const updCard = () => {
+    const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
+    const body = u.busy ? '<div class="muted">Checking...</div>'
+      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${UPD_URL}" target="_blank" rel="noopener">${UPD_URL}</a></div>`
+      : !j ? ''
+      : !verNewer(j.version, ECH_VERSION) ? `<div class="chip c-green" id="upd-res">You have the newest version, ${esc(ECH_VERSION)}.</div>`
+      : `<div class="focus" id="upd-res" style="font-size:13px"><b>${esc(j.version)} is out.</b> This site runs ${esc(ECH_VERSION)}, ${newer.length} update${newer.length === 1 ? '' : 's'} behind.</div>
+        <div class="upd-list">${newer.map(c => `<div><b>${esc(c.v)}</b>${c.date ? ` <span class="muted">${esc(c.date)}</span>` : ''}<ul>${(c.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>
+        <div class="muted">To update: open the setup page, copy the new echelon.html into the Echelon item in AppRegistry, then open the list checker and press Add what's missing.</div>
+        <div class="row"><a class="btn pri" href="${UPD_URL}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`;
+    return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
+      <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}</div>`;
+  };
+
   const renderAdmin = () => {
     const miss = adminChecks(), site = siteUrl;
     if (!S.acc) { S.acc = { loading: true }; setTimeout(accRun, 0); }
@@ -2204,7 +2273,7 @@ Here is the roster:
         </div>
       </div>
       <div class="stk">
-        ${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
+        ${updCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         <div class="card"><h3>Test mode</h3>
           <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>
           <div><button type="button" class="btn ${ui.test ? 'pri' : ''}" id="ad-test">${ui.test ? 'Turn test mode off' : 'Turn test mode on'}</button></div>
@@ -4376,6 +4445,8 @@ Here is the roster:
   const wireEvents = () => {
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
+    on('upd-go', () => updCheck());
+    root.querySelectorAll('details[data-pbk]').forEach(d => d.ontoggle = () => { S.pbSt = S.pbSt || {}; S.pbSt[d.dataset.pbk] = d.open; });
     // A site owner not on the roster adds themselves.
     on('own-join', async () => { const rec = await joinRoster($('own-team').value); S.acc = null; await loadAll(); toast(rec ? `You are on the roster in ${rec.TeamName}` : 'You are already on the roster'); });
     on('own-hide', async () => { ui.ownerHide = true; saveUi(); render(); toast('Hidden. Work center > People can add you any time.'); });
@@ -4443,6 +4514,7 @@ Here is the roster:
       if (act === 'wlOpen') { S.wlOpen = S.wlOpen === id ? 0 : id; render(); return; }
       if (act === 'markModal') { S.modal = { type: 'mark', id }; render(); return; }
       if (act === 'board') { S.boardKey = b.dataset.key; render(); return; }
+      if (act === 'remind') { b.disabled = true; remindAll(b.dataset.key); return; }
       run(async () => {
         if (act === 'done' || act === 'prog' || act === 'reopen') {
           const st = act === 'done' ? 'Done' : act === 'reopen' ? 'Open' : 'In Progress';

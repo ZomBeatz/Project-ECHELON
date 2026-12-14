@@ -28,6 +28,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   await pg.route('**/*', r => {
     const q = r.request();
     if (q.url().includes('/_api/')) return r.fulfill(mock.handle(q.method(), q.url(), q.postData(), q.headers()));
+    if (q.url().endsWith('/app/version.json')) return mock.updInfo ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(mock.updInfo) }) : r.abort();
     return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: page });
   });
 

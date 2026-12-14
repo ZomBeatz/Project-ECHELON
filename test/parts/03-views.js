@@ -176,4 +176,23 @@ module.exports = async (h) => {
   ok(!!(await pg.$('#md-close')), 'overview: a watch item opens its details');
   await pg.click('#md-close');
   wl.items = wl.items.filter(x => x.Id !== wid);
+
+  // Status board: By team shows each team's % done and names, and Remind notes every open copy
+  const ppl = M().filter(m => !m.DepartedOn && [units.ta.Id, units.tb.Id].includes(Number(m.UnitId)));
+  ppl.forEach((m, i) => addTask(Object.assign({ Title: 'Progress tree check', Kind: 'Mass', DueDate: day(4), DelegatedById: people.morgan.Id, DelegatedByName: people.morgan.Title, Status: i === 0 ? 'Done' : 'Open' }, own(m))));
+  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]');
+  await pg.click('[data-act=board]:has-text("Progress tree check")'); await pg.waitForSelector('.pbox');
+  const root = await pg.textContent('.pbox > details.pb[open] > summary');
+  ok(new RegExp(`Work Center.*1 of ${ppl.length} done`).test(root), 'status board: By team starts at the work center with everyone under it');
+  const tbm = ppl.filter(m => Number(m.UnitId) === Number(units.tb.Id)), tbSel = `.pbox details[data-pbk$="|${units.tb.Id}"]`;
+  await pg.click(`${tbSel} > summary`);
+  const tbt = await pg.textContent(tbSel);
+  ok(tbm.length > 0 && tbm.every(m => tbt.includes(m.Title)) && /Not started/.test(tbt), 'status board: opening a team lists who is and is not done');
+  const rem = () => mock.lists.Ech_TaskUpdates.items.filter(u => u.Title === 'Reminder').length, n0 = rem();
+  await pg.click('.pbox [data-act=remind]'); await idle(); await pg.waitForSelector('.pbox');
+  ok(rem() - n0 === ppl.length - 1 && /Reminder sent/.test(await pg.textContent('.pbox')), 'status board: Remind adds a note to every open copy');
+  ok(!!(await pg.$(`${tbSel}[open]`)), 'status board: an opened team stays open after a refresh');
+  await pg.click('[data-act=board]:has-text("Annual CBTs")').catch(() => {}); await idle();
+  ok(!(await pg.$('[data-act=board]:has-text("Annual CBTs")')) || /Percent is items done/.test(await pg.textContent('.pbox')), 'status board: checklists show By team too');
+  mock.lists.Ech_Tasks.items = T().filter(t => t.Title !== 'Progress tree check');
 };

@@ -107,4 +107,15 @@ module.exports = async (h) => {
   ok(srec && srec.RoleLevel === 'NCOIC' && srec.Title === 'MSgt Setup Person' && M().some(m => m.Email === nu.email) && !/not on the Echelon roster/.test(await pg.textContent('body')), 'setup: the person setting up goes on the roster when they add the first person, so they are not locked out');
   mock.lists.Ech_Members.items = roster0; mock.user.Title = title0;
   await as(me);
+  // Check for updates: lists what changed since this version, or says it is the newest, or that the site could not be reached
+  const cur = 'v' + require('../../package.json').version;
+  mock.updInfo = { version: 'v9.9.9', changes: [{ v: 'v9.9.9', date: '2027-01-02', items: ['Newest thing'] }, { v: 'v9.9.8', items: ['Next thing'] }, { v: cur, items: ['This version'] }] };
+  await tab('admin'); await pg.click('#upd-go'); await pg.waitForSelector('#upd-res');
+  const ut = await pg.textContent('#upd-card');
+  ok(/v9\.9\.9 is out/.test(ut) && /2 updates behind/.test(ut) && /Newest thing/.test(ut) && /Next thing/.test(ut) && !/This version/.test(ut), 'updates: Check for updates lists only the changes since this version');
+  mock.updInfo = { version: cur, changes: [{ v: cur, items: ['This version'] }] };
+  await pg.click('#upd-go'); await pg.waitForSelector('#upd-res');
+  ok(/newest version/.test(await pg.textContent('#upd-card')), 'updates: says when this is the newest version');
+  mock.updInfo = null; await pg.click('#upd-go'); await pg.waitForFunction(() => /Could not reach/.test(document.querySelector('#upd-card').textContent));
+  ok(true, 'updates: says when the Echelon site cannot be reached');
 };

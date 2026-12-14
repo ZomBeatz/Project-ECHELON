@@ -25,6 +25,12 @@ try {
 const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const cl = fs.readFileSync(path.join(R, 'CHANGELOG.md'), 'utf8').split(/\n(?=## )/).find(x => x.startsWith('## ' + VERSION)) || '';
 const NEWS = cl.split('\n').slice(1).filter(l => /^\s*- /.test(l)).map(l => `<li class="${/^\s{2,}- /.test(l) ? 'sub' : ''}">${esc(l.replace(/^\s*- /, '')).replace(/`([^`]+)`/g, '<code>$1</code>')}</li>`).join('');
+// version.json: Admin's Check for updates reads this to list what changed since the pasted version.
+const VJ = fs.readFileSync(path.join(R, 'CHANGELOG.md'), 'utf8').split(/\n(?=## )/).filter(x => /^## v\d/.test(x)).slice(0, 40).map(x => {
+  const h = x.match(/^## (v[\d.]+)(?: \(([^)]+)\))?/);
+  return { v: h[1], date: h[2] || '', items: x.split('\n').slice(1).filter(l => /^- /.test(l)).map(l => l.slice(2).replace(/`([^`]+)`/g, '$1')) };
+});
+fs.writeFileSync(path.join(OUT, 'app/version.json'), JSON.stringify({ version: VERSION, changes: VJ }, null, 1));
 console.log('Previous version for Before/After:', PREV || '(none found)');
 const fill = (s) => s.split('{{VERSION}}').join(VERSION).split('{{PREV}}').join(PREV).split('{{NEWS}}').join(NEWS);
 fs.writeFileSync(path.join(OUT, 'index.html'), fill(fs.readFileSync(path.join(R, 'site/index.template.html'), 'utf8')).replace('{{LOADER}}', () => fs.readFileSync(path.join(R, 'loader.html'), 'utf8')));

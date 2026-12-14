@@ -3,6 +3,11 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.29 (2026-12-14)
+- Admin has a new Updates card with a Check for updates button. It asks the public Echelon site which version is newest and lists everything that changed since the version pasted on this site, with a link to the setup page. It only runs when pressed, and no Echelon data is sent. If the network blocks the site, it says so.
+- Status board: checklists and team tasks (like a CBT or a brief everyone must read) have a new By team view. It starts at the lowest team that holds everyone and shows each team's percent done and how many people are finished. Open a team to see the teams under it and each person as Done, In progress, Blocked or Not started.
+- Team tasks have a Remind button for everyone not done. Each open copy gets a reminder note, which shows in New for you on that person's queue.
+
 ## v0.0.28 (2026-12-14)
 - Roster import: every new person in the preview has a Skip box. When the GAL finds more than one match, "Which one?" also offers "None of these: type an email" and "Skip this person", so one unclear name no longer holds up the whole import. People not in the GAL can still have an email typed in.
 - Overview: numbers that look like buttons now show what they count. In the Teams table, a team's Open, Overdue and Blocked counts open those tasks for that team. On Intents and big tasks, each team chip (like "Systems 2/5") opens that team's parts with each one's status, owner and latest update. The Red, Amber and Green chips on Watch items show only that color; press again to show all.

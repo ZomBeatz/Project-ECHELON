@@ -19,6 +19,49 @@
     return out;
   };
 
+  /* By team: a checklist's or team task's people placed in the unit tree, from the lowest team holding all of them down.
+     Each team shows % done for everyone under it. Open a team for its sub-teams and the names of who is and isn't done. */
+  const progRows = (tr) => {
+    const by = new Map(), unitByTeam = (team) => num((S.units.find(u => u.Title === team) || {}).Id);
+    if (tr.kind === 'Checklist') tr.marks.forEach(mk => { if (mk.Status === 'N/A') return; const k = num(mk.MemberId), m = S.allMembers.find(x => num(x.Id) === k);
+      const r = by.get(k) || { name: (m && m.Title) || mk.MemberName || '', uid: m ? num(m.UnitId) : unitByTeam(mk.TeamName), done: 0, total: 0, busy: 0 }; r.total++; if (mk.Status === 'Done') r.done++; if (mk.Status === 'In Progress') r.busy++; by.set(k, r); });
+    else tr.ts.forEach(t => { const m = ownerMember(t), k = m ? 'm' + m.Id : 't' + t.Id;
+      const r = by.get(k) || { name: m ? m.Title : (t.OwnerName || 'Unassigned'), uid: m ? num(m.UnitId) : unitByTeam(t.TeamName), done: 0, total: 0, busy: 0, blocked: 0 }; r.total++;
+      if (t.Status === 'Done') r.done++; else if (t.Status === 'Blocked') r.blocked++; else if (t.Status === 'In Progress') r.busy++; by.set(k, r); });
+    return [...by.values()];
+  };
+  const progHtml = (tr) => {
+    const rows = progRows(tr); if (!rows.length) return '';
+    const has = new Map(); rows.forEach(r => { const k = num(r.uid); if (!has.has(k)) has.set(k, []); has.get(k).push(r); });
+    const keep = new Set(); [...has.keys()].forEach(u => { for (let i = 0, x = u; x && i < 40; i++, x = parentOf(x)) keep.add(x); });
+    const kids = (u) => S.units.filter(k => keep.has(num(k.Id)) && num(k.Id) !== num(u) && parentOf(k.Id) === num(u)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b)).map(k => num(k.Id));
+    let roots = [...keep].filter(u => !keep.has(parentOf(u)));
+    while (roots.length === 1 && !(has.get(roots[0]) || []).length && kids(roots[0]).length === 1) roots = kids(roots[0]);
+    const fin = (r) => r.total > 0 && r.done === r.total, cl = tr.kind === 'Checklist';
+    const st = (r) => fin(r) ? ['Done', 't-grn'] : r.blocked ? ['Blocked', 't-red'] : (r.done || r.busy) ? [cl ? `${r.done} of ${r.total}` : 'In progress', 't-amb'] : ['Not started', 't-red'];
+    const person = (r) => { const [l, c] = st(r); return `<li><span>${esc(r.name)}</span><span class="chip ${c}">${esc(l)}</span></li>`; };
+    const line = (name, p, pd, pn) => `<span class="pb-n">${esc(name)}</span><span class="bar"><i style="width:${p}%;${p < 50 ? 'background:#b45309' : ''}"></i></span><b>${p}%</b><span class="muted">${pd} of ${pn} done</span>`;
+    const node = (u, depth) => {
+      const mine = (has.get(u) || []).slice().sort((a, b) => (fin(a) - fin(b)) || a.name.localeCompare(b.name)), ks = kids(u).map(k => node(k, depth + 1));
+      const done = mine.reduce((s, r) => s + r.done, 0) + ks.reduce((s, k) => s + k.done, 0), total = mine.reduce((s, r) => s + r.total, 0) + ks.reduce((s, k) => s + k.total, 0);
+      const pn = mine.length + ks.reduce((s, k) => s + k.pn, 0), pd = mine.filter(fin).length + ks.reduce((s, k) => s + k.pd, 0), p = pct(done, total);
+      return { done, total, pn, pd, html: `<details class="pb" data-pbk="${esc(tr.key + '|' + u)}" ${(k => k in (S.pbSt || {}) ? S.pbSt[k] : depth === 0 && roots.length === 1)(tr.key + '|' + u) ? 'open' : ''}><summary>${line(unitTitle(u) || 'Team', p, pd, pn)}</summary>
+        <div class="pb-in">${ks.map(k => k.html).join('')}${mine.length ? `<ul class="pb-ppl">${mine.map(person).join('')}</ul>` : ''}</div></details>` };
+    };
+    const tops = roots.sort((a, b) => byTitle(S.units.find(x => num(x.Id) === a) || {}, S.units.find(x => num(x.Id) === b) || {})).map(u => node(u, 0)), loose = has.get(0) || [];
+    const waiting = tr.ts ? tr.ts.filter(t => isOpen(t.Status)) : [];
+    return `<div class="pbox"><div class="ch"><h4 style="margin:0">By team</h4>${waiting.length ? `<button type="button" class="btn sm" data-act="remind" data-key="${esc(tr.key)}" ${(S.reminded || {})[tr.key] ? 'disabled' : ''}>${(S.reminded || {})[tr.key] ? 'Reminder sent' : `Remind the ${waiting.length} not done`}</button>` : ''}</div>
+      <div class="muted" style="font-size:12.5px">${cl ? 'Percent is items done. ' : ''}Open a team to see the teams under it and who is and isn't done.</div>
+      ${tops.map(t => t.html).join('')}${loose.length ? `<details class="pb"><summary>${line('No team', pct(loose.reduce((s, r) => s + r.done, 0), loose.reduce((s, r) => s + r.total, 0)), loose.filter(fin).length, loose.length)}</summary><div class="pb-in"><ul class="pb-ppl">${loose.map(person).join('')}</ul></div></details>` : ''}</div>`;
+  };
+  // Remind: a note on each open copy of a team task, so it shows in New for you on their queue.
+  const remindAll = async (key) => {
+    const tr = trackers().find(t => t.key === key); if (!tr || !tr.ts) return;
+    const open = tr.ts.filter(t => isOpen(t.Status));
+    await Promise.all(open.map(t => logUpdate(t.Id, 'Reminder', `${S.me.Title} sent a reminder: this is still open${t.DueDate ? `, due ${fmtDay(t.DueDate)}` : ''}.`)));
+    S.reminded = Object.assign(S.reminded || {}, { [key]: true }); toast(`Reminded ${open.length} ${open.length === 1 ? 'person' : 'people'}`); await loadAll();
+  };
+
   const renderGrid = (tr) => {
     const items = S.items.filter(i => num(i.ChecklistId) === num(tr.c.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder));
     const people = [...new Set(tr.marks.map(m => num(m.MemberId)))];
@@ -40,7 +83,7 @@
       const head = `<tr class="tm"><td>${esc(t)} (${tp.length})</td>${items.map(it => { const x = tr.marks.filter(m => num(m.ItemId) === num(it.Id) && tp.includes(num(m.MemberId)) && m.Status !== 'N/A'); return `<td>${x.filter(m => m.Status === 'Done').length}/${x.length}</td>`; }).join('')}<td></td></tr>`;
       return head + tp.map(p => { const r = rate(tr.marks.filter(m => num(m.MemberId) === p)); return `<tr><td>${esc(nameOf(p))}</td>${items.map(it => cell(p, it)).join('')}<td><b>${r}%</b></td></tr>`; }).join('');
     }).join('');
-    return `${rollups ? `<div style="display:flex;flex-direction:column;gap:6px;">${rollups}</div>` : ''}
+    return `${progHtml(tr) || (rollups ? `<div style="display:flex;flex-direction:column;gap:6px;">${rollups}</div>` : '')}
       <div class="scroll"><table class="mx"><thead><tr><th>Member</th>${items.map(i => `<th>${esc(i.Title)}</th>`).join('')}<th>Done</th></tr></thead><tbody>${body}</tbody></table></div>
       <div class="row"><input id="sb-additem" class="inp grow" maxlength="250" placeholder="Add an item for everyone on this checklist" /><button type="button" id="sb-additem-btn" class="btn" data-id="${tr.c.Id}">Add item</button></div>`;
   };
@@ -71,7 +114,7 @@
       });
       answers = Object.keys(tally).length ? `<div class="row">${Object.entries(tally).map(([a, n]) => `<span class="chip t-blue">${esc(a)}: ${n}</span>`).join('')}</div>` : '';
     }
-    return `${answers}<div class="qwait">${waiting.length ? `<span class="muted">Waiting on ${waiting.length}:</span> ${waiting.map(posLine).join('')}` : '<span class="muted">Everyone is done.</span>'}</div>
+    return `${answers}${progHtml(tr)}<div class="qwait">${waiting.length ? `<span class="muted">Waiting on ${waiting.length}:</span> ${waiting.map(posLine).join('')}` : '<span class="muted">Everyone is done.</span>'}</div>
       ${tr.kind === 'Question' ? `<div class="scroll"><table><thead><tr><th>Name</th><th>Team</th><th>Answer</th></tr></thead><tbody>${tr.ts.map(t => { const u = updsOf(num(t.Id)).filter(x => /^Answer/.test(x.Title)).pop(); return `<tr><td>${esc(t.OwnerName)}</td><td>${esc(t.TeamName)}</td><td>${t.Status === 'Done' ? esc(u ? u.Note : 'Answered') : '<span class="muted">Waiting</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
   };
 
