@@ -16,6 +16,7 @@ Use this to move Echelon from "pasted in" to "a team uses it every day". Tick ea
 - [ ] In **Admin**, look at **Who can open Echelon**. Every row should be green. If not, press **Fix access**. It also fixes what older versions left behind (lists added later, people added before Echelon gave access).
 - [ ] Decide whether leads may give access themselves (**Let leads give access**). If it stays off, people a lead adds can get in the next time a site owner opens Echelon.
 - [ ] Open **Admin > Test mode** and look at Echelon as a team lead and as an Airman. Fix anything that looks wrong before the pilot.
+- [ ] Try a recall with one team before you need it: **Accountability > Recall**, start one for a small team, answer it from another account, then end it. It only reaches people who open Echelon, so decide who calls the people who do not answer.
 
 ## 2. Pilot with one team (two weeks)
 

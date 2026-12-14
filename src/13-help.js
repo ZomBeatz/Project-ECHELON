@@ -5,6 +5,7 @@
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task in your queue.'],
     ['Accountability', 'Roll call. Leads see who has checked in and who is missing, at the times the team set.'],
+    ['Recall', 'A lead asks everyone in a team and the teams under it to say where they are (or, for an alert, to confirm they read it). A red bar stays on every page until you answer. Leads see who answered on Accountability, Recall.'],
     ['My log', 'Your record of finished work and wins, ready for your weekly report and your evaluation.']
   ];
   const HELP_WORDS = [

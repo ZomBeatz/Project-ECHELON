@@ -115,11 +115,13 @@
     const out = [], seen = new Set(); const walk = (u, d) => { if (seen.has(num(u.Id))) return; seen.add(num(u.Id)); if (!S.members.some(m => subtreeIds(u.Id).includes(num(m.UnitId)))) return; out.push({ u, d }); kidUnits(u.Id).sort(byTitle).forEach(k => walk(k, d + 1)); };
     tops.filter(t => !tops.some(o => o !== t && subtreeIds(o.Id).includes(num(t.Id)))).forEach(t => walk(t, 0)); return out; };
   const renderAcct = () => {
+    if (S.acctTab === 'recall') return renderRecall();
     const units = acctUnits(), mine = isAdmin() ? S.units : S.units.filter(u => leadUnitsOf(S.me, 'all').includes(num(u.Id)));
     if (S.missingLists.has(L.acct)) return `<div class="solo"><div class="card"><h3>Accountability</h3><div class="focus" style="font-size:13px">The Ech_Accountability list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
     if (!units.length) return `<div class="solo"><div class="card"><h3>Accountability</h3>
       <div class="muted">Accountability is not turned on for any team you oversee. Turn it on at the level that takes it. For example, on the work center if the NCOIC takes it for everyone, or on a team if its supervisor does.</div>
-      <div class="row">${mine.slice().sort(byTitle).map(u => `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Set up for ${esc(u.Title)}</button>`).join('') || '<span class="muted">You do not lead a team.</span>'}</div></div></div>`;
+      <div class="row">${mine.slice().sort(byTitle).map(u => `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Set up for ${esc(u.Title)}</button>`).join('') || '<span class="muted">You do not lead a team.</span>'}</div>
+      <div class="row"><button type="button" class="btn" data-actab="recall">Recall and alerts</button><span class="muted">Reach everyone under you fast. Works without accountability turned on.</span></div></div></div>`;
     const tab = S.acctTab || 'take', day = S.acctDay || todayStr();
     const takeable = units.filter(u => canTake(u.Id)), many = units.length > 1;
     const sel = S.acctUnit === 'all' && many ? 'all' : units.some(u => num(u.Id) === num(S.acctUnit)) ? num(S.acctUnit) : num((takeable[0] || (many ? null : units[0]) || {}).Id) || (many ? 'all' : num(units[0].Id));
@@ -131,7 +133,7 @@
     const c = sel === 'all' ? null : acctCfg(sel);
     return `<div class="ch"><div><h2 style="font-size:21px">Accountability</h2><div class="muted">${tab === 'trends' ? 'Trends and the manpower forecast for any team under you.' : sel === 'all' ? 'Every roll call under you, today at a glance.' : `${esc(unitTitle(sel))}: ${c.mode === 'day' ? 'for the whole day' : 'roll call at ' + esc(c.time)}, covers ${acctRoster(sel).filter(m => onBoard(m)).length} people`}</div></div>
       <div class="row">${header}
-      <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Roll call</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button></div>
+      <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Roll call</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="false">Recall</button></div>
       ${sel !== 'all' && tab !== 'trends' ? `<button type="button" class="btn sm" data-act="tset" data-id="${sel}">Settings</button>` : ''}</div></div>
       ${tab === 'trends' ? renderAcctTrends(sc) : `<div class="card"><div class="row"><label for="ac-day"><b>Day</b></label><input type="date" id="ac-day" class="inp" value="${esc(day)}" max="${todayStr()}" style="width:170px" /></div>
         ${sel === 'all' ? '' : canTake(sel) ? renderAcctTake(sel, day) : renderAcctView(sel, day)}</div>${sel === 'all' ? renderAcctAll(units, day) : ''}`}`;

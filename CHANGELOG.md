@@ -3,6 +3,14 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.30 (2026-12-14)
+- New: Recall and alerts, on Accountability > Recall. A lead starts a recall (everyone says Accounted for, En route or Can't make it, with an optional note such as an ETA) or an alert (everyone presses Got it) for a team and every team under it. It asks first, saying how many people it will reach.
+- Everyone it covers sees a red bar at the top of every page of Echelon until they answer. After answering, the bar shrinks to what they said, and they can change it. Echelon checks for new recalls every minute while it is open, and as soon as the tab comes back into view.
+- Leads see a live board: how many answered, a bar for each team under the recall, and every person with their answer, time and note. Chips filter to one answer or No answer. Leads can mark someone they reached by phone (it shows who marked them), copy a summary for email or chat, and end it. Leads above the team see a slim line with how many answered. Ended recalls stay under Earlier.
+- It only reaches people who open Echelon. There is no email, Teams or phone push.
+- Run the list checker after pasting this version: it adds two lists, Ech_Recalls and Ech_RecallReplies. Until then the Recall tab says so and nothing else changes.
+- Demo: a recall exercise from three days ago is on the Recall board.
+
 ## v0.0.29 (2026-12-14)
 - Admin has a new Updates card with a Check for updates button. It asks the public Echelon site which version is newest and lists everything that changed since the version pasted on this site, with a link to the setup page. It only runs when pressed, and no Echelon data is sent. If the network blocks the site, it says so.
 - Status board: checklists and team tasks (like a CBT or a brief everyone must read) have a new By team view. It starts at the lowest team that holds everyone and shows each team's percent done and how many people are finished. Open a team to see the teams under it and each person as Done, In progress, Blocked or Not started.

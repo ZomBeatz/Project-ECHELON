@@ -19,6 +19,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/09-personal.js` | Own order, snooze, kudos, team settings, weekly recap, tips, weekly report (WAR), `statusSubs` |
 | `src/10-calendar.js` | Calendar (Ech_Absences) |
 | `src/11-acct.js` | Accountability, Manpower, moving people |
+| `src/11-recall.js` | Recall and alerts (Ech_Recalls, Ech_RecallReplies): the red bar (`rcBar`), the board, starting one, `rcPoll` (every minute and when the tab comes back) |
 | `src/12-groups.js` | Groups, posts, replies, Take it on |
 | `src/12-news.js` | New for you list on My queue (`newsItems`, `newsCard`), unread dots (`unreadDot`, `newsRead`) |
 | `src/13-help.js` | Help window (`helpModal`, glossary), keyboard and screen reader support (`a11yBefore`/`a11yAfter`, menu arrows, `/` and `?`, `announce`) |

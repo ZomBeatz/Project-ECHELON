@@ -54,7 +54,7 @@
           <button type="button" class="btn sm" id="ech-help">Help and shortcuts (?)</button></div></details>
       </header>
       </div>
-      ${testBar}
+      ${testBar}${rcBar()}
       <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();

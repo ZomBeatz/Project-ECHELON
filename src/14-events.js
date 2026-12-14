@@ -2,6 +2,26 @@
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     on('upd-go', () => updCheck());
+    // Recall and alerts
+    const rcById = (id) => (S.recalls || []).find(x => num(x.Id) === num(id));
+    const rcRead = () => { const d = S.rcDraft || { kind: 'Recall' }; if ($('rc-unit')) { d.unit = num($('rc-unit').value); d.title = $('rc-title').value.trim(); d.det = $('rc-det').value.trim(); } S.rcDraft = d; return d; };
+    root.querySelectorAll('[data-rcans]').forEach(b => b.onclick = async () => { const r = rcById(b.dataset.id); if (!r) return; b.disabled = true;
+      await rcAnswer(r, S.me, b.dataset.rcans, (($('rc-note-' + r.Id) || {}).value || '').trim(), ''); if (S.rcEdit) delete S.rcEdit[r.Id]; toast('Answer sent'); await loadAll(); });
+    root.querySelectorAll('[data-rcedit]').forEach(b => b.onclick = () => { S.rcEdit = Object.assign(S.rcEdit || {}, { [b.dataset.rcedit]: true }); render(); });
+    root.querySelectorAll('[data-rcboard]').forEach(b => b.onclick = () => { S.view = 'acct'; S.acctTab = 'recall'; S.rcOpen = num(b.dataset.rcboard); S.q = ''; render(); const el = root.querySelector('#rc-board-' + S.rcOpen); if (el) el.scrollIntoView({ block: 'start' }); });
+    root.querySelectorAll('[data-rcfil]').forEach(b => b.onclick = () => { S.rcFil = S.rcFil === b.dataset.rcfil ? '' : b.dataset.rcfil; render(); });
+    root.querySelectorAll('[data-rcmark]').forEach(sel => sel.onchange = async () => { const r = rcById(sel.dataset.id), m = S.allMembers.find(x => num(x.Id) === num(sel.dataset.rcmark)); if (!r || !m || !sel.value) return;
+      await rcAnswer(r, m, sel.value, '', S.me.Title); toast(`${m.Title}: ${sel.value}`); await loadAll(); });
+    root.querySelectorAll('[data-rccopy]').forEach(b => b.onclick = async () => { const r = rcById(b.dataset.rccopy); if (!r) return; try { await navigator.clipboard.writeText(rcSummary(r)); toast('Summary copied'); } catch (e) { toast('Copy did not work in this browser'); } });
+    root.querySelectorAll('[data-rcend]').forEach(b => b.onclick = async () => { const r = rcById(b.dataset.rcend); if (!r) return; b.disabled = true;
+      await spUpdate(L.recalls, r.Id, { EndedAt: new Date().toISOString(), EndedByName: asWho() }); S.rcOpen = num(r.Id); toast(`${rcKind(r)} ended`); await loadAll(); });
+    root.querySelectorAll('[data-rckind]').forEach(b => b.onclick = () => { rcRead().kind = b.dataset.rckind; S.rcConfirm = false; render(); });
+    if ($('rc-unit')) $('rc-unit').onchange = () => { rcRead(); S.rcConfirm = false; render(); };
+    on('rc-ask', () => { const d = rcRead(); if (!d.title) { toast('Type a message first'); $('rc-title').focus(); return; } S.rcConfirm = true; render(); });
+    on('rc-no', () => { S.rcConfirm = false; render(); });
+    on('rc-go', async (b) => { const d = rcRead(); if (!d.title) return; b.disabled = true;
+      await spCreate(L.recalls, { Title: d.title.slice(0, 250), Kind: d.kind, UnitId: num(d.unit), Details: d.det || '', StartedById: num(S.me.Id), StartedByName: S.me.Title, StartedAt: new Date().toISOString(), EndedAt: '', EndedByName: '' });
+      S.rcDraft = null; S.rcConfirm = false; S.rcFil = ''; toast(`${d.kind} started`); await loadAll(); });
     root.querySelectorAll('details[data-pbk]').forEach(d => d.ontoggle = () => { S.pbSt = S.pbSt || {}; S.pbSt[d.dataset.pbk] = d.open; });
     // A site owner not on the roster adds themselves.
     on('own-join', async () => { const rec = await joinRoster($('own-team').value); S.acc = null; await loadAll(); toast(rec ? `You are on the roster in ${rec.TeamName}` : 'You are already on the roster'); });
@@ -1089,4 +1109,7 @@
   // Counts who uses Echelon (Admin, Usage). One small write per person per day.
   const markSeen = async () => { const me = S.realMe; if (!me || me._boot || !hasCol(S.allMembers, 'LastSeen') || me.LastSeen === todayStr()) return; try { await spUpdate(L.members, me.Id, { LastSeen: todayStr() }); me.LastSeen = todayStr(); } catch (e) {} };
   loadAll().then(() => { markSeen(); accAuto(); });
+  // Recalls reach people without a reload: check every minute, and whenever the tab comes back into view.
+  setInterval(rcPoll, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rcPoll(); });
 })();

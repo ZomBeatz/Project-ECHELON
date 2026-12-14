@@ -50,11 +50,13 @@
     Ech_Groups: { Description: 'M', Privacy: 'T', OwnerId: 'N', OwnerName: 'T', EndDate: 'T', Color: 'T', Active: 'B', Posting: 'T', Reach: 'T' },
     Ech_GroupPosts: { GroupId: 'N', AuthorId: 'N', AuthorName: 'T', Body: 'M', Urgent: 'B', CreatedAt: 'T', ReplyTo: 'N', Slots: 'N', DueDate: 'T' },
     Ech_GroupMembers: { GroupId: 'N', MemberId: 'N', MemberName: 'T', Role: 'T', Status: 'T', CreatedAt: 'T' },
-    Ech_Archive: { ListName: 'T', Period: 'T', UnitId: 'N', Count: 'N', Summary: 'M', ArchivedBy: 'T' }
+    Ech_Archive: { ListName: 'T', Period: 'T', UnitId: 'N', Count: 'N', Summary: 'M', ArchivedBy: 'T' },
+    Ech_Recalls: { Kind: 'T', UnitId: 'N', Details: 'M', StartedById: 'N', StartedByName: 'T', StartedAt: 'T', EndedAt: 'T', EndedByName: 'T' },
+    Ech_RecallReplies: { RecallId: 'N', MemberId: 'N', MemberName: 'T', UnitId: 'N', Status: 'T', Note: 'T', AnsweredAt: 'T', MarkedBy: 'T' }
   };
   // Lists that grow every day. Echelon asks them only for what changed since the last read (Modified ge ...).
   // Past 5000 items SharePoint refuses that unless Modified is indexed, so the checker adds the index.
-  const INDEXED = ['Ech_Tasks', 'Ech_TaskUpdates', 'Ech_ChecklistMarks', 'Ech_Absences', 'Ech_Accountability', 'Ech_GroupPosts', 'Ech_GroupMembers', 'Ech_ProfileNotes'];
+  const INDEXED = ['Ech_Tasks', 'Ech_TaskUpdates', 'Ech_ChecklistMarks', 'Ech_Absences', 'Ech_Accountability', 'Ech_GroupPosts', 'Ech_GroupMembers', 'Ech_ProfileNotes', 'Ech_RecallReplies'];
   const TYPE_NAME = { T: 'Text', N: 'Number', B: 'Yes/No', M: 'Multi-line' };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||

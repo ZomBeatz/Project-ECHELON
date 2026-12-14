@@ -22,7 +22,9 @@ const SCHEMA = {
   Ech_Groups: ['Description', 'Privacy', 'OwnerId', 'OwnerName', 'EndDate', 'Color', 'Active', 'Posting', 'Reach'],
   Ech_GroupPosts: ['GroupId', 'AuthorId', 'AuthorName', 'Body', 'Urgent', 'CreatedAt', 'ReplyTo', 'Slots', 'DueDate'],
   Ech_GroupMembers: ['GroupId', 'MemberId', 'MemberName', 'Role', 'Status', 'CreatedAt'],
-  Ech_Archive: ['ListName', 'Period', 'UnitId', 'Count', 'Summary', 'ArchivedBy']
+  Ech_Archive: ['ListName', 'Period', 'UnitId', 'Count', 'Summary', 'ArchivedBy'],
+  Ech_Recalls: ['Kind', 'UnitId', 'Details', 'StartedById', 'StartedByName', 'StartedAt', 'EndedAt', 'EndedByName'],
+  Ech_RecallReplies: ['RecallId', 'MemberId', 'MemberName', 'UnitId', 'Status', 'Note', 'AnsweredAt', 'MarkedBy']
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -449,6 +451,20 @@ function seedDemo(mock) {
     prescott: { motto: 'Five nines, written down', accent: '#9a3412', font: 'Georgia, "Times New Roman", serif', fontHead: '"Segoe Print", "Comic Sans MS", cursive', col: { bg: '#f7f1e3', panel: '#fffdf6', ink: '#3b2f22', sub: '#6b5a45', line: '#e3d6bb' }, layers: [{ k: 'pattern', pat: 'hstripes', c1: '#93c5fd', a: 35, z: 28 }, { k: 'pattern', pat: 'noise', c1: '#000000', a: 100, z: 30 }], card: { radius: 4, shadow: 'lifted' }, bgWhere: 'all' }
   });
   Object.entries(LOOK).forEach(([k, v]) => { if (p[k]) p[k].Prefs = JSON.stringify(Object.assign(JSON.parse(p[k].Prefs || '{}'), v)); });
+  // ----- A recall exercise three days ago, ended, so the Recall board has history -----
+  {
+    const t0 = new Date(); t0.setDate(t0.getDate() - 3); t0.setHours(5, 30, 0, 0);
+    const at = (min) => new Date(t0.getTime() + min * 60000).toISOString();
+    const rc = P('Ech_Recalls', { Title: 'Recall exercise. Report to Bldg 401 by 0700.', Kind: 'Recall', UnitId: units.wc.Id, Details: 'Answer here as soon as you see this. Leads call anyone who has not answered by 0545.', StartedById: p.morgan.Id, StartedByName: p.morgan.Title, StartedAt: at(0), EndedAt: at(85), EndedByName: p.morgan.Title });
+    const sub = new Set([units.wc.Id]); for (let i = 0; i < 6; i++) mock.lists.Ech_Units.items.forEach(u => { if (sub.has(u.ParentUnitId)) sub.add(u.Id); });
+    mock.lists.Ech_Members.items.filter(m => sub.has(m.UnitId) && !m.DepartedOn).forEach((m, i) => {
+      const R = (st, min, note, by) => P('Ech_RecallReplies', { Title: `${m.Title}: ${st}`, RecallId: rc.Id, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Status: st, Note: note || '', AnsweredAt: at(min), MarkedBy: by ? by.Title : '' });
+      if (i % 11 === 5) return R("Can't make it", 9 + i % 7, 'On leave, out of state');
+      if (i % 9 === 4) return R('Accounted for', 22 + i % 5, 'Reached by phone', leadOf(m) === m ? p.morgan : leadOf(m));
+      if (i % 4 === 1) R('En route', 4 + i % 6, `ETA 06${pad(10 + (i * 7) % 40)}`);
+      R('Accounted for', 30 + (i * 5) % 50);
+    });
+  }
   mock.lists.Ech_Members.items.forEach((m, i) => { m.LastSeen = i % 7 === 6 ? day(-20) : day(-(i % 4)); });
   return r;
 }

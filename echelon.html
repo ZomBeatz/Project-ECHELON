@@ -408,6 +408,7 @@
 #ech button.chip{cursor:pointer;font-family:inherit;line-height:inherit}#ech button.chip:hover{text-decoration:underline}#ech button.chip[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
 #ech .upd-list{max-height:260px;overflow:auto;font-size:13px;margin:6px 0}#ech .upd-list ul{margin:2px 0 8px;padding-left:18px}
 #ech .pbox{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}#ech .pb summary{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 44px auto;gap:10px;align-items:center;font-size:13px;cursor:pointer;padding:3px 0}#ech .pb summary::marker{color:var(--mut)}#ech .pb-in{margin-left:16px;border-left:2px solid var(--line);padding-left:10px}#ech .pb-ppl{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}#ech .pb-ppl li{display:flex;gap:6px;align-items:center}
+#ech .rcbar{background:#b91c1c;color:#fff;padding:10px 16px;display:flex;flex-direction:column;gap:6px;font-size:14px}#ech .rcbar .rcb-h{font-size:16px}#ech .rcbar .rcb-det{white-space:pre-wrap}#ech .rcbar .rcb-from{font-size:12.5px;opacity:.9}#ech .rcbar .inp{max-width:260px}#ech .rcbar .btn{background:#fff;color:#7f1d1d;border-color:#fff}#ech .rcbar .btn.pri{background:#14532d;color:#fff;border-color:#14532d}#ech .rcbar.rc-ok{background:#fef2f2;color:#7f1d1d;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:6px 16px;border-bottom:1px solid #fecaca}#ech .rcbar.rc-ok .btn{border-color:#fecaca}#ech.dark .rcbar.rc-ok,.dark #ech .rcbar.rc-ok{background:#3b0d0d;color:#fecaca}#ech .rc-team{font-size:13px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -428,7 +429,7 @@
     units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
     tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
     marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
-    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive'
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies'
   };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -568,7 +569,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.29'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.30'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -816,8 +817,8 @@
      In between, lists that grow every day (tasks, updates, roll call...) ask SharePoint only for items
      modified since the last read and merge them in by Id. If SharePoint refuses the filter (a list over
      5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
-  const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch'];
-  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive'];
+  const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies'];
+  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies'];
   const FULL_EVERY = 10 * 60000;
   const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
   // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock
@@ -3754,11 +3755,13 @@ Here is the roster:
     const out = [], seen = new Set(); const walk = (u, d) => { if (seen.has(num(u.Id))) return; seen.add(num(u.Id)); if (!S.members.some(m => subtreeIds(u.Id).includes(num(m.UnitId)))) return; out.push({ u, d }); kidUnits(u.Id).sort(byTitle).forEach(k => walk(k, d + 1)); };
     tops.filter(t => !tops.some(o => o !== t && subtreeIds(o.Id).includes(num(t.Id)))).forEach(t => walk(t, 0)); return out; };
   const renderAcct = () => {
+    if (S.acctTab === 'recall') return renderRecall();
     const units = acctUnits(), mine = isAdmin() ? S.units : S.units.filter(u => leadUnitsOf(S.me, 'all').includes(num(u.Id)));
     if (S.missingLists.has(L.acct)) return `<div class="solo"><div class="card"><h3>Accountability</h3><div class="focus" style="font-size:13px">The Ech_Accountability list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
     if (!units.length) return `<div class="solo"><div class="card"><h3>Accountability</h3>
       <div class="muted">Accountability is not turned on for any team you oversee. Turn it on at the level that takes it. For example, on the work center if the NCOIC takes it for everyone, or on a team if its supervisor does.</div>
-      <div class="row">${mine.slice().sort(byTitle).map(u => `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Set up for ${esc(u.Title)}</button>`).join('') || '<span class="muted">You do not lead a team.</span>'}</div></div></div>`;
+      <div class="row">${mine.slice().sort(byTitle).map(u => `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Set up for ${esc(u.Title)}</button>`).join('') || '<span class="muted">You do not lead a team.</span>'}</div>
+      <div class="row"><button type="button" class="btn" data-actab="recall">Recall and alerts</button><span class="muted">Reach everyone under you fast. Works without accountability turned on.</span></div></div></div>`;
     const tab = S.acctTab || 'take', day = S.acctDay || todayStr();
     const takeable = units.filter(u => canTake(u.Id)), many = units.length > 1;
     const sel = S.acctUnit === 'all' && many ? 'all' : units.some(u => num(u.Id) === num(S.acctUnit)) ? num(S.acctUnit) : num((takeable[0] || (many ? null : units[0]) || {}).Id) || (many ? 'all' : num(units[0].Id));
@@ -3770,7 +3773,7 @@ Here is the roster:
     const c = sel === 'all' ? null : acctCfg(sel);
     return `<div class="ch"><div><h2 style="font-size:21px">Accountability</h2><div class="muted">${tab === 'trends' ? 'Trends and the manpower forecast for any team under you.' : sel === 'all' ? 'Every roll call under you, today at a glance.' : `${esc(unitTitle(sel))}: ${c.mode === 'day' ? 'for the whole day' : 'roll call at ' + esc(c.time)}, covers ${acctRoster(sel).filter(m => onBoard(m)).length} people`}</div></div>
       <div class="row">${header}
-      <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Roll call</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button></div>
+      <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Roll call</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="false">Recall</button></div>
       ${sel !== 'all' && tab !== 'trends' ? `<button type="button" class="btn sm" data-act="tset" data-id="${sel}">Settings</button>` : ''}</div></div>
       ${tab === 'trends' ? renderAcctTrends(sc) : `<div class="card"><div class="row"><label for="ac-day"><b>Day</b></label><input type="date" id="ac-day" class="inp" value="${esc(day)}" max="${todayStr()}" style="width:170px" /></div>
         ${sel === 'all' ? '' : canTake(sel) ? renderAcctTake(sel, day) : renderAcctView(sel, day)}</div>${sel === 'all' ? renderAcctAll(units, day) : ''}`}`;
@@ -3857,6 +3860,119 @@ Here is the roster:
     </div></div>`;
   };
 
+  /* ===================== Recall and alerts (Ech_Recalls, Ech_RecallReplies) =====================
+     A lead starts a recall (everyone says where they are) or an alert (everyone confirms they read it)
+     for a team and every team under it. Everyone it covers sees a red bar on every page until they answer.
+     Leads see who answered, by team, mark people they reached by phone, copy a summary and end it.
+     In Echelon only: no email, Teams or Power Automate. While Echelon is open it checks for new recalls
+     every minute and whenever the tab comes back into view. Answers are never edited: a new answer is a
+     new item, and the newest one counts, so the history stays. */
+  const RC_ANS = { Recall: ['Accounted for', 'En route', "Can't make it"], Alert: ['Got it'] };
+  const RC_CLS = { 'Accounted for': 't-grn', 'Got it': 't-grn', 'En route': 't-amb', "Can't make it": 't-red' };
+  const rcOn = () => !S.missingLists.has(L.recalls) && !S.missingLists.has(L.rreplies);
+  const rcLive = () => (S.recalls || []).filter(r => !r.EndedAt).sort((a, b) => num(b.Id) - num(a.Id));
+  const rcKind = (r) => r.Kind === 'Alert' ? 'Alert' : 'Recall';
+  const rcCovers = (r, m) => !!m && !m._boot && subtreeIds(r.UnitId).includes(num(m.UnitId));
+  const rcPeople = (r) => { const ids = subtreeIds(r.UnitId); return S.allMembers.filter(m => !m.DepartedOn && ids.includes(num(m.UnitId))).sort(byRank); };
+  const rcReply = (r, mid) => (S.rreplies || []).filter(x => num(x.RecallId) === num(r.Id) && num(x.MemberId) === num(mid)).sort((a, b) => num(b.Id) - num(a.Id))[0];
+  // Leads see the board for a recall that touches their area; admins see every one.
+  const rcArea = () => isAdmin() ? null : areaOf(S.me, 'all');
+  const rcSees = (r) => { if (isAdmin() || num(r.StartedById) === num(S.me.Id)) return true; if (!isLead()) return false; const a = rcArea(); return subtreeIds(r.UnitId).some(id => a.has(id)) || a.has(num(r.UnitId)); };
+  const rcMyPeople = (r) => { const a = rcArea(); return !a || num(r.StartedById) === num(S.me.Id) || a.has(num(r.UnitId)) ? rcPeople(r) : rcPeople(r).filter(m => a.has(num(m.UnitId))); };
+  const rcCanEnd = (r) => isAdmin() || num(r.StartedById) === num(S.me.Id) || (isLead() && rcArea().has(num(r.UnitId)));
+  const rcTime = (s) => { const d = new Date(s || ''); if (isNaN(d)) return ''; const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); return localDay(s) === todayStr() ? t : `${fmtDay(s)} ${t}`; };
+  const rcCount = (r, ppl) => { const c = { none: 0 }; ppl.forEach(m => { const a = rcReply(r, m.Id); if (!a) c.none++; else c[a.Status] = (c[a.Status] || 0) + 1; }); return c; };
+
+  const rcAnswer = (r, m, status, note, by) => spCreate(L.rreplies, { Title: `${m.Title}: ${status}`.slice(0, 250), RecallId: num(r.Id), MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Status: status, Note: note || '', AnsweredAt: new Date().toISOString(), MarkedBy: by || '' });
+
+  // The bar at the top of every page.
+  const rcBar = () => {
+    if (!rcOn() || !S.me || S.me._boot) return '';
+    const mine = rcLive().filter(r => rcCovers(r, S.me)), edit = S.rcEdit || {};
+    const bars = mine.map(r => {
+      const a = rcReply(r, S.me.Id), opts = RC_ANS[rcKind(r)], k = rcKind(r);
+      const board = rcSees(r) ? `<button type="button" class="btn sm" data-rcboard="${r.Id}">Open the board</button>` : '';
+      if (a && !edit[r.Id]) return `<div class="rcbar rc-ok" role="status"><span><b>${k}:</b> ${esc(r.Title)}. You answered <b>${esc(a.Status)}</b> at ${esc(rcTime(a.AnsweredAt))}${a.MarkedBy ? ` (marked by ${esc(a.MarkedBy)})` : ''}.</span>
+        <span class="row">${opts.length > 1 ? `<button type="button" class="btn sm" data-rcedit="${r.Id}">Change my answer</button>` : ''}${board}</span></div>`;
+      return `<div class="rcbar" role="alert" id="rc-bar-${r.Id}"><div class="rcb-h"><b>${k.toUpperCase()}</b> ${esc(r.Title)}</div>
+        ${r.Details ? `<div class="rcb-det">${esc(r.Details)}</div>` : ''}<div class="rcb-from">From ${esc(r.StartedByName)} at ${esc(rcTime(r.StartedAt))}. ${k === 'Alert' ? 'Confirm you read it.' : 'Say where you are.'}</div>
+        <div class="row">${k === 'Recall' ? `<input class="inp" id="rc-note-${r.Id}" maxlength="250" placeholder="Note, e.g. ETA 0745" aria-label="Note with your answer" value="${esc(a && edit[r.Id] ? a.Note || '' : '')}" />` : ''}
+        ${opts.map(o => `<button type="button" class="btn ${o === opts[0] ? 'pri' : ''}" data-rcans="${esc(o)}" data-id="${r.Id}">${esc(o)}</button>`).join('')}${board}</div></div>`;
+    });
+    // Leads also see recalls under them that do not cover them, as a slim line.
+    const watch = rcLive().filter(r => !rcCovers(r, S.me) && rcSees(r)).map(r => { const ppl = rcMyPeople(r), c = rcCount(r, ppl);
+      return `<div class="rcbar rc-ok" role="status"><span><b>${rcKind(r)} under way:</b> ${esc(r.Title)} (${esc(unitTitle(r.UnitId))}). ${ppl.length - c.none} of ${ppl.length} answered.</span><span class="row"><button type="button" class="btn sm" data-rcboard="${r.Id}">Open the board</button></span></div>`; });
+    return bars.concat(watch).join('');
+  };
+
+  const rcSummary = (r) => {
+    const ppl = rcMyPeople(r), c = rcCount(r, ppl), names = (st) => ppl.filter(m => { const a = rcReply(r, m.Id); return st ? a && a.Status === st : !a; }).map(m => m.Title);
+    const parts = RC_ANS[rcKind(r)].map(o => `${o} ${c[o] || 0}`).concat([`no answer ${c.none}`]).join(', ');
+    return `${rcKind(r)}: ${r.Title}. ${unitTitle(r.UnitId)}, started ${rcTime(r.StartedAt)} by ${r.StartedByName}${r.EndedAt ? `, ended ${rcTime(r.EndedAt)}` : ''}. ${ppl.length} people: ${parts}.`
+      + (c["Can't make it"] ? ` Can't make it: ${names("Can't make it").join(', ')}.` : '') + (c['En route'] ? ` En route: ${names('En route').join(', ')}.` : '') + (c.none ? ` No answer: ${names('').join(', ')}.` : '');
+  };
+
+  const rcBoard = (r) => {
+    const ppl = rcMyPeople(r), c = rcCount(r, ppl), k = rcKind(r), opts = RC_ANS[k], fil = S.rcFil || '';
+    const chip = (key, lbl, n, cls) => `<button type="button" class="chip ${cls}" data-rcfil="${esc(key)}" aria-pressed="${fil === key}">${esc(lbl)} ${n}</button>`;
+    // Teams: every team under the recall that has people, indented, with how many answered.
+    const ids = new Set(ppl.map(m => num(m.UnitId))), keep = new Set(); ids.forEach(u => { for (let i = 0, x = u; x && i < 40; i++, x = parentOf(x)) keep.add(x); });
+    const rows = []; const walk = (u, d) => { if (!keep.has(u) || d > 12) return; const sub = new Set(subtreeIds(u)), tp = ppl.filter(m => sub.has(num(m.UnitId))), tc = rcCount(r, tp), p = pct(tp.length - tc.none, tp.length);
+      rows.push(`<div class="lr rc-team" style="padding-left:${d * 16}px"><strong>${esc(unitTitle(u))}</strong><div class="bar"><i style="width:${p}%;${p < 50 ? 'background:#b45309' : ''}"></i></div><span>${tp.length - tc.none} of ${tp.length}${tc["Can't make it"] ? `, <b class="red">${tc["Can't make it"]} can't</b>` : ''}</span></div>`);
+      S.units.filter(x => parentOf(x.Id) === u && num(x.Id) !== u).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b)).forEach(x => walk(num(x.Id), d + 1)); };
+    walk(num(r.UnitId), 0);
+    if (!rows.length) [...ids].forEach(u => walk(u, 0));
+    const list = ppl.filter(m => { const a = rcReply(r, m.Id); return !fil || (fil === 'none' ? !a : a && a.Status === fil); });
+    const can = rcCanEnd(r) || isLead();
+    const mark = (m) => `<select class="sel" style="max-width:170px" data-rcmark="${m.Id}" data-id="${r.Id}" aria-label="Mark ${esc(m.Title)}"><option value="">Mark as...</option>${opts.map(o => `<option>${esc(o)}</option>`).join('')}</select>`;
+    const tr = list.map(m => { const a = rcReply(r, m.Id);
+      return `<tr><td>${esc(m.Title)}</td><td>${esc(unitTitle(m.UnitId))}</td><td>${a ? `<span class="chip ${RC_CLS[a.Status] || 't-blue'}">${esc(a.Status)}</span>` : '<span class="chip t-red">No answer</span>'}</td>
+        <td>${a ? esc(rcTime(a.AnsweredAt)) : ''}</td><td>${a ? esc(a.Note || '') + (a.MarkedBy ? ` <span class="muted">(marked by ${esc(a.MarkedBy)})</span>` : '') : ''}</td><td>${can && num(m.Id) !== num(S.me.Id) ? mark(m) : ''}</td></tr>`; }).join('') || `<tr><td colspan="6" class="muted">Nobody here.</td></tr>`;
+    return `<div class="card rc-board" id="rc-board-${r.Id}"><div class="ch"><div><h3>${k}: ${esc(r.Title)}</h3><div class="muted">${esc(unitTitle(r.UnitId))} and every team under it. Started by ${esc(r.StartedByName)} at ${esc(rcTime(r.StartedAt))}${r.EndedAt ? `. Ended ${esc(rcTime(r.EndedAt))}${r.EndedByName ? ` by ${esc(r.EndedByName)}` : ''}` : ''}.</div>${r.Details ? `<div style="font-size:13px">${esc(r.Details)}</div>` : ''}</div>
+        <b style="font-size:20px">${ppl.length - c.none}/${ppl.length}</b></div>
+      <div class="row">${chip('', 'Everyone', ppl.length, 't-blue')}${opts.map(o => chip(o, o, c[o] || 0, RC_CLS[o])).join('')}${chip('none', 'No answer', c.none, 't-red')}</div>
+      <div class="stk" style="gap:5px">${rows.join('')}</div>
+      <div class="scroll"><table><thead><tr><th>Name</th><th>Team</th><th>Answer</th><th>Time</th><th>Note</th><th>${can ? 'Reached another way' : ''}</th></tr></thead><tbody>${tr}</tbody></table></div>
+      <div class="row"><button type="button" class="btn" data-rccopy="${r.Id}">Copy summary</button>${!r.EndedAt && rcCanEnd(r) ? `<button type="button" class="btn" data-rcend="${r.Id}">End ${k.toLowerCase()}</button>` : ''}</div></div>`;
+  };
+
+  const rcStartCard = () => {
+    const scopes = scopeOpts(); if (!scopes.length) return '';
+    const d = S.rcDraft || { kind: 'Recall', unit: num(scopes[0].u.Id), title: '', det: '' }, n = rcPeople({ UnitId: d.unit }).length;
+    return `<div class="card" id="rc-start"><h3>Start a recall or alert</h3>
+      <div class="muted">Everyone in the team you pick, and every team under it, sees a red bar on every page of Echelon until they answer. It only reaches people who open Echelon: call the people who don't answer and mark them here.</div>
+      <div class="seg" role="radiogroup" aria-label="Kind"><button type="button" data-rckind="Recall" aria-selected="${d.kind === 'Recall'}">Recall: everyone says where they are</button><button type="button" data-rckind="Alert" aria-selected="${d.kind === 'Alert'}">Alert: everyone confirms they read it</button></div>
+      <div class="f"><label for="rc-unit">Who</label><select id="rc-unit" class="sel">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === num(d.unit) ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)} and under</option>`).join('')}</select></div>
+      <div class="f"><label for="rc-title">Message</label><input id="rc-title" class="inp" maxlength="200" value="${esc(d.title)}" placeholder="${d.kind === 'Recall' ? 'e.g. Recall exercise. Report to the squadron by 0800.' : 'e.g. Base closed today for weather. Stay home.'}" /></div>
+      <div class="f"><label for="rc-det">Details (optional)</label><textarea id="rc-det" class="inp" rows="2" maxlength="1000">${esc(d.det)}</textarea></div>
+      ${S.rcConfirm ? `<div class="focus" style="font-size:13px">Send this ${d.kind.toLowerCase()} to ${n} ${n === 1 ? 'person' : 'people'} in ${esc(unitTitle(d.unit))}?</div>
+        <div class="row"><button type="button" class="btn pri" id="rc-go">Yes, start it</button><button type="button" class="btn" id="rc-no">Cancel</button></div>`
+        : `<div class="row"><button type="button" class="btn pri" id="rc-ask">Start ${d.kind.toLowerCase()}</button></div>`}</div>`;
+  };
+
+  const renderRecall = () => {
+    const seg = `<div class="seg"><button type="button" data-actab="take" aria-selected="false">Roll call</button><button type="button" data-actab="trends" aria-selected="false">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="true">Recall</button></div>`;
+    const head = `<div class="ch"><div><h2 style="font-size:21px">Recall and alerts</h2><div class="muted">Reach everyone under you fast, see who answered, and follow up on who didn't.</div></div><div class="row">${seg}</div></div>`;
+    if (!rcOn()) return `${head}<div class="solo"><div class="card"><h3>Recall</h3><div class="focus" style="font-size:13px">The Ech_Recalls and Ech_RecallReplies lists are not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to run the list checker.'}</div></div></div>`;
+    const live = rcLive().filter(rcSees), past = (S.recalls || []).filter(r => r.EndedAt && rcSees(r)).sort((a, b) => num(b.Id) - num(a.Id)).slice(0, 5);
+    const pick = S.rcOpen && (S.recalls || []).find(r => num(r.Id) === num(S.rcOpen) && rcSees(r));
+    return `${head}<div class="stk">${live.map(rcBoard).join('')}${pick && pick.EndedAt ? rcBoard(pick) : ''}${rcStartCard()}
+      ${past.length ? `<div class="card"><h3>Earlier</h3>${past.map(r => { const ppl = rcMyPeople(r), c = rcCount(r, ppl); return `<div class="ch gq"><span><button type="button" class="lnk" data-rcboard="${r.Id}">${rcKind(r)}: ${esc(r.Title)}</button> <span class="muted">${esc(unitTitle(r.UnitId))}, ${esc(rcTime(r.StartedAt))}</span></span><span class="muted">${ppl.length - c.none} of ${ppl.length} answered</span></div>`; }).join('')}</div>` : ''}</div>`;
+  };
+
+  // Checks for new recalls and answers without a full reload. Never re-draws while someone is typing.
+  const rcSig = () => JSON.stringify(rcLive().map(r => [r.Id, (S.rreplies || []).filter(x => num(x.RecallId) === num(r.Id)).length]));
+  const rcPoll = async () => {
+    if (!S.me || document.visibilityState === 'hidden' || S.rcBusy || !rcOn()) return;
+    S.rcBusy = true;
+    try {
+      const before = S.rcLast || rcSig();
+      S.recalls = (await fullRead('recalls')).slice().sort((a, b) => num(a.Id) - num(b.Id));
+      if (rcLive().length) S.rreplies = (await (sync.rreplies && !sync.rreplies.noDelta ? deltaRead('rreplies') : fullRead('rreplies'))).slice().sort((a, b) => num(a.Id) - num(b.Id));
+      const now = rcSig(), el = document.activeElement, typing = el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !S.modal;
+      if (now !== before && !typing && !S.modal) { S.rcLast = now; render(); } else if (now === before) S.rcLast = now;
+    } catch (e) {} finally { S.rcBusy = false; }
+  };
   /* ===================== Groups =====================
      Groups sit outside the chain of command: booster club, UCC, a holiday party committee, a short project.
      Public: anyone can join. Private: anyone can see it and ask to join; an owner approves. */
@@ -4057,6 +4173,7 @@ Here is the roster:
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task in your queue.'],
     ['Accountability', 'Roll call. Leads see who has checked in and who is missing, at the times the team set.'],
+    ['Recall', 'A lead asks everyone in a team and the teams under it to say where they are (or, for an alert, to confirm they read it). A red bar stays on every page until you answer. Leads see who answered on Accountability, Recall.'],
     ['My log', 'Your record of finished work and wins, ready for your weekly report and your evaluation.']
   ];
   const HELP_WORDS = [
@@ -4197,7 +4314,7 @@ Here is the roster:
           <button type="button" class="btn sm" id="ech-help">Help and shortcuts (?)</button></div></details>
       </header>
       </div>
-      ${testBar}
+      ${testBar}${rcBar()}
       <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
@@ -4446,6 +4563,26 @@ Here is the roster:
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     on('upd-go', () => updCheck());
+    // Recall and alerts
+    const rcById = (id) => (S.recalls || []).find(x => num(x.Id) === num(id));
+    const rcRead = () => { const d = S.rcDraft || { kind: 'Recall' }; if ($('rc-unit')) { d.unit = num($('rc-unit').value); d.title = $('rc-title').value.trim(); d.det = $('rc-det').value.trim(); } S.rcDraft = d; return d; };
+    root.querySelectorAll('[data-rcans]').forEach(b => b.onclick = async () => { const r = rcById(b.dataset.id); if (!r) return; b.disabled = true;
+      await rcAnswer(r, S.me, b.dataset.rcans, (($('rc-note-' + r.Id) || {}).value || '').trim(), ''); if (S.rcEdit) delete S.rcEdit[r.Id]; toast('Answer sent'); await loadAll(); });
+    root.querySelectorAll('[data-rcedit]').forEach(b => b.onclick = () => { S.rcEdit = Object.assign(S.rcEdit || {}, { [b.dataset.rcedit]: true }); render(); });
+    root.querySelectorAll('[data-rcboard]').forEach(b => b.onclick = () => { S.view = 'acct'; S.acctTab = 'recall'; S.rcOpen = num(b.dataset.rcboard); S.q = ''; render(); const el = root.querySelector('#rc-board-' + S.rcOpen); if (el) el.scrollIntoView({ block: 'start' }); });
+    root.querySelectorAll('[data-rcfil]').forEach(b => b.onclick = () => { S.rcFil = S.rcFil === b.dataset.rcfil ? '' : b.dataset.rcfil; render(); });
+    root.querySelectorAll('[data-rcmark]').forEach(sel => sel.onchange = async () => { const r = rcById(sel.dataset.id), m = S.allMembers.find(x => num(x.Id) === num(sel.dataset.rcmark)); if (!r || !m || !sel.value) return;
+      await rcAnswer(r, m, sel.value, '', S.me.Title); toast(`${m.Title}: ${sel.value}`); await loadAll(); });
+    root.querySelectorAll('[data-rccopy]').forEach(b => b.onclick = async () => { const r = rcById(b.dataset.rccopy); if (!r) return; try { await navigator.clipboard.writeText(rcSummary(r)); toast('Summary copied'); } catch (e) { toast('Copy did not work in this browser'); } });
+    root.querySelectorAll('[data-rcend]').forEach(b => b.onclick = async () => { const r = rcById(b.dataset.rcend); if (!r) return; b.disabled = true;
+      await spUpdate(L.recalls, r.Id, { EndedAt: new Date().toISOString(), EndedByName: asWho() }); S.rcOpen = num(r.Id); toast(`${rcKind(r)} ended`); await loadAll(); });
+    root.querySelectorAll('[data-rckind]').forEach(b => b.onclick = () => { rcRead().kind = b.dataset.rckind; S.rcConfirm = false; render(); });
+    if ($('rc-unit')) $('rc-unit').onchange = () => { rcRead(); S.rcConfirm = false; render(); };
+    on('rc-ask', () => { const d = rcRead(); if (!d.title) { toast('Type a message first'); $('rc-title').focus(); return; } S.rcConfirm = true; render(); });
+    on('rc-no', () => { S.rcConfirm = false; render(); });
+    on('rc-go', async (b) => { const d = rcRead(); if (!d.title) return; b.disabled = true;
+      await spCreate(L.recalls, { Title: d.title.slice(0, 250), Kind: d.kind, UnitId: num(d.unit), Details: d.det || '', StartedById: num(S.me.Id), StartedByName: S.me.Title, StartedAt: new Date().toISOString(), EndedAt: '', EndedByName: '' });
+      S.rcDraft = null; S.rcConfirm = false; S.rcFil = ''; toast(`${d.kind} started`); await loadAll(); });
     root.querySelectorAll('details[data-pbk]').forEach(d => d.ontoggle = () => { S.pbSt = S.pbSt || {}; S.pbSt[d.dataset.pbk] = d.open; });
     // A site owner not on the roster adds themselves.
     on('own-join', async () => { const rec = await joinRoster($('own-team').value); S.acc = null; await loadAll(); toast(rec ? `You are on the roster in ${rec.TeamName}` : 'You are already on the roster'); });
@@ -5533,5 +5670,8 @@ Here is the roster:
   // Counts who uses Echelon (Admin, Usage). One small write per person per day.
   const markSeen = async () => { const me = S.realMe; if (!me || me._boot || !hasCol(S.allMembers, 'LastSeen') || me.LastSeen === todayStr()) return; try { await spUpdate(L.members, me.Id, { LastSeen: todayStr() }); me.LastSeen = todayStr(); } catch (e) {} };
   loadAll().then(() => { markSeen(); accAuto(); });
+  // Recalls reach people without a reload: check every minute, and whenever the tab comes back into view.
+  setInterval(rcPoll, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rcPoll(); });
 })();
 </script>
