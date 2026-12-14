@@ -22,6 +22,8 @@ module.exports = async (h) => {
   await pg.click('[data-nav=status]'); await pg.click('.statseg [data-nav=manpower]').catch(() => {});
   ok(!(await wide()), 'phone: Team pages fit the screen; the sub-tabs scroll on their own');
   ok(await pg.$eval('.statseg [aria-selected="true"]', e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }).catch(() => false), 'phone: the open sub-tab is scrolled into view');
+  await pg.click('[data-nav=acct]');
+  ok(await pg.$eval('.e-nav [aria-current="page"]', e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }), 'phone: the open tab in the top menu stays in view');
   await pg.click('[data-nav=schedule]');
   ok(await pg.$eval('[data-calview=day]', e => e.getAttribute('aria-selected') === 'true'), 'phone: the calendar opens on Day');
   await pg.click('[data-nav=queue]'); await pg.click('.qmain [data-act=openModal]');

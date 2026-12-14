@@ -3,6 +3,10 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.24 (2026-12-13)
+- Phones: after you open a tab further along the top menu (like Accountability), the menu stays scrolled so you can see which tab you are on.
+- Demo: the top task (Prep the work center for UEI) has a short saved-change history, so you can try History in its details.
+
 ## v0.0.23 (2026-12-13)
 - Task details have History: every saved change, who made it and when, read from SharePoint's own version history. It also shows edits made straight in the list, outside Echelon.
 - List checker (?app=Echelon-Lists) checks two more things. Version history: Turn on version history switches it on for every Echelon list and AppRegistry (keeps the last 50 changes of each item). App code: it lists anyone besides site owners who can change AppRegistry, and Lock AppRegistry leaves them read-only, because whoever can edit AppRegistry can change Echelon for everyone.

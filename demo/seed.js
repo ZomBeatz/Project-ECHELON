@@ -130,6 +130,9 @@ function seedDemo(mock) {
   p.ashby.Capacity = 5; // smaller weekly capacity so the Workload tab shows someone overloaded
   const uei = T(p.morgan, { Title: 'Prep the work center for UEI', Kind: 'Intent', Lane: 'Readiness', Priority: 'High', DueDate: day(10), IsCCPriority: true, Effort: 8, IsPinned: true, Details: 'End state: every binder current and every spare counted before the inspection team arrives.' });
   U(uei, 'Created', p.morgan, 'by SSgt Morgan', -3);
+  // A short saved-change history (SharePoint versions), so History in the task's details has something to show
+  { const v = (o, who, hrs, label) => Object.assign({}, uei, o, { VersionLabel: label, IsCurrentVersion: label === '3.0', Created: new Date(Date.now() - hrs * 36e5).toISOString(), Editor: { LookupId: who.Id, LookupValue: who.Title, Email: who.Email } });
+    mock.lists.Ech_Tasks.versions = Object.assign(mock.lists.Ech_Tasks.versions || {}, { [uei.Id]: [v({}, p.morgan, 3, '3.0'), v({ Priority: 'Normal' }, p.hollis, 27, '2.0'), v({ Priority: 'Normal', DueDate: day(14) }, p.morgan, 72, '1.0')] }); }
   const s1 = T(p.calloway, Object.assign({ Title: 'Update continuity binder', Lane: 'Readiness', DueDate: day(5), Status: 'In Progress', ParentTaskId: uei.Id, Effort: 3 }, by(p.morgan)));
   const s2 = T(p.fairbanks, Object.assign({ Title: 'Inventory spare parts cage', Lane: 'Equipment', DueDate: day(7), ParentTaskId: uei.Id, Effort: 5, UnitId: units.tb.Id, Status: 'In Progress' }, by(p.morgan)));
   T(p.ashby, { Title: 'Run the self-inspection checklist', Lane: 'Readiness', Status: 'Done', DueDate: day(-1), CompletedAt: stamp(-1), ParentTaskId: uei.Id });
