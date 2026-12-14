@@ -569,7 +569,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.30'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.31'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1984,6 +1984,7 @@ Here is the roster:
     const col = (rows, c, list) => { if (rows.length && !hasCol(rows, c)) out.push(`${list}.${c}`); };
     col(S.allMembers, 'Capacity', 'Ech_Members'); col(S.allMembers, 'DepartedOn', 'Ech_Members'); col(S.allMembers, 'Prefs', 'Ech_Members'); col(S.allMembers, 'LastSeen', 'Ech_Members');
     col(S.tasks, 'DelegatedById', 'Ech_Tasks'); col(S.tasks, 'PriorityRank', 'Ech_Tasks'); col(S.tasks, 'OnWar', 'Ech_Tasks'); col(S.tasks, 'Customer', 'Ech_Tasks'); col(S.tasks, 'Importance', 'Ech_Tasks');
+    col(S.groups || [], 'TaskBy', 'Ech_Groups'); col(S.groups || [], 'AddBy', 'Ech_Groups');
     if (S.settings) col([S.settings], 'DefaultCapacity', 'Ech_Settings');
     return out;
   };
@@ -3983,6 +3984,11 @@ Here is the roster:
   const grpMembers = (gid) => { const last = {}; gmOf(gid).forEach(x => { if (!last[num(x.MemberId)] || num(x.Id) > num(last[num(x.MemberId)].Id)) last[num(x.MemberId)] = x; }); return Object.values(last); };
   const grpIn = (gid) => grpMembers(gid).filter(x => x.Status === 'Member');
   const ownsGrp = (gid) => adminView() || (inGrp(gid) && (myGm(gid) || {}).Role === 'Owner');
+  // Moderators help run a group: they let people in, remove posts and replies, and remove members. Only owners change settings or roles.
+  const modsGrp = (gid) => ownsGrp(gid) || (inGrp(gid) && (myGm(gid) || {}).Role === 'Moderator');
+  // Group settings an owner picks. Blank means the default: any member hands out group tasks, only owners add people.
+  const canTaskOthers = (g) => g.TaskBy === 'Owners' ? modsGrp(g.Id) : (inGrp(g.Id) || ownsGrp(g.Id));
+  const canAddPeople = (g) => ownsGrp(g.Id) || (g.AddBy === 'All' && inGrp(g.Id));
   const grpTasks = (gid) => S.tasks.filter(t => num(t.GroupId) === num(gid));
   // Who can find a group: everyone, people under one team (Reach = 'unit:ID'), or nobody but its members (Reach = 'hidden').
   const grpVisible = (g) => { const r = String(g.Reach || 'all'); if (r === 'all' || adminView() || myGm(g.Id)) return true; if (r === 'hidden') return false;
@@ -4005,13 +4011,13 @@ Here is the roster:
   };
   const postHtml = (x, g) => {
     const reps = repliesOf(x.Id);
-    return `<div class="gpost ${yes(x.Urgent) ? 'urg' : ''}"><div class="ch"><b>${esc(x.AuthorName)}</b><span class="muted" style="font-size:12px">${yes(x.Urgent) ? '<span class="chip t-red">Urgent</span> ' : ''}${num(x.Slots) ? '<span class="chip t-blue">Open task</span> ' : ''}${whenTxt(x.CreatedAt)}${num(x.AuthorId) === num(S.me.Id) || ownsGrp(g.Id) ? ` <button type="button" class="lnk" data-gact="unpost" data-gid="${g.Id}" data-rid="${x.Id}">Remove</button>` : ''}</span></div>
+    return `<div class="gpost ${yes(x.Urgent) ? 'urg' : ''}"><div class="ch"><b>${esc(x.AuthorName)}</b><span class="muted" style="font-size:12px">${yes(x.Urgent) ? '<span class="chip t-red">Urgent</span> ' : ''}${num(x.Slots) ? '<span class="chip t-blue">Open task</span> ' : ''}${whenTxt(x.CreatedAt)}${num(x.AuthorId) === num(S.me.Id) || modsGrp(g.Id) ? ` <button type="button" class="lnk" data-gact="unpost" data-gid="${g.Id}" data-rid="${x.Id}">Remove</button>` : ''}</span></div>
       <div style="white-space:pre-wrap">${esc(x.Body)}</div>${takeHtml(x, g)}
-      ${reps.length ? `<div class="greps">${reps.map(r => `<div class="grep"><b>${esc(r.AuthorName)}</b> <span class="muted" style="font-size:11.5px">${whenTxt(r.CreatedAt)}</span>${num(r.AuthorId) === num(S.me.Id) || ownsGrp(g.Id) ? ` <button type="button" class="lnk" style="font-size:11.5px" data-gact="unpost" data-gid="${g.Id}" data-rid="${r.Id}">Remove</button>` : ''}<div style="white-space:pre-wrap">${esc(r.Body)}</div></div>`).join('')}</div>` : ''}
+      ${reps.length ? `<div class="greps">${reps.map(r => `<div class="grep"><b>${esc(r.AuthorName)}</b> <span class="muted" style="font-size:11.5px">${whenTxt(r.CreatedAt)}</span>${num(r.AuthorId) === num(S.me.Id) || modsGrp(g.Id) ? ` <button type="button" class="lnk" style="font-size:11.5px" data-gact="unpost" data-gid="${g.Id}" data-rid="${r.Id}">Remove</button>` : ''}<div style="white-space:pre-wrap">${esc(r.Body)}</div></div>`).join('')}</div>` : ''}
       ${canReply(g) ? `<div class="row grep-new"><input id="grr-${x.Id}" class="inp grow" maxlength="1000" placeholder="Reply${yes(x.Urgent) ? ' (e.g. On my way, I have jumper cables)' : ''}..." /><button type="button" class="btn sm" data-gact="reply" data-gid="${g.Id}" data-rid="${x.Id}">Reply</button></div>` : ''}</div>`;
   };
   const myGroups = () => (S.groups || []).filter(g => grpLive(g) && inGrp(g.Id)).sort(byTitle);
-  const grpRequests = () => (S.groups || []).filter(g => grpLive(g) && ownsGrp(g.Id)).flatMap(g => grpMembers(g.Id).filter(x => x.Status === 'Requested').map(x => ({ g, x })));
+  const grpRequests = () => (S.groups || []).filter(g => grpLive(g) && modsGrp(g.Id)).flatMap(g => grpMembers(g.Id).filter(x => x.Status === 'Requested').map(x => ({ g, x })));
   const grpName = (gid) => ((S.groups || []).find(g => num(g.Id) === num(gid)) || {}).Title || 'Group';
   const privChip = (g) => (isAnnounce(g) ? '<span class="chip t-blue">Announcements</span>' : '') + (g.Privacy === 'Private' ? '<span class="chip">Private</span>' : '<span class="chip t-grn">Public</span>') + (reachLabel(g) ? `<span class="chip">${esc(reachLabel(g))}</span>` : '');
   const grpCard = (g, extra) => { const n = grpIn(g.Id).length, open = grpTasks(g.Id).filter(t => isOpen(t.Status)).length;
@@ -4045,20 +4051,24 @@ Here is the roster:
     return `<div class="ch"><div><button type="button" class="lnk" data-gopen="0">‹ All groups</button><h2 style="font-size:21px;margin-top:4px">${esc(g.Title)} ${privChip(g)}</h2>
         <div class="muted">${esc(g.Description || '')}</div><div class="muted" style="font-size:12.5px">Run by ${esc(owners.join(', ') || g.OwnerName || 'nobody yet')}${g.EndDate ? ` · ends ${esc(fmtDay(g.EndDate))}` : ''}</div></div>
       <div class="row">${me ? '' : joinBtn(g)}${own ? `<button type="button" class="btn" data-gact="edit" data-gid="${g.Id}">Edit</button>` : ''}${me ? `<button type="button" class="btn" data-gact="leave" data-gid="${g.Id}">Leave</button>` : ''}</div></div>
-      ${own && reqs.length ? `<div class="card"><h3>Asking to join (${reqs.length})</h3>${reqs.map(r => reqRow(r, false)).join('')}</div>` : ''}
+      ${modsGrp(g.Id) && reqs.length ? `<div class="card"><h3>Asking to join (${reqs.length})</h3>${reqs.map(r => reqRow(r, false)).join('')}</div>` : ''}
       ${canSee && (canPost(g) || postsOf(g.Id).length) ? `<div class="card"><div class="ch"><h3>${isAnnounce(g) ? 'Announcements' : 'Posts'}</h3>${isAnnounce(g) ? '<span class="muted">Only owners post here. Everyone in the group sees it beside their queue.</span>' : ''}</div>
         ${canPost(g) ? `<div class="gpost-new"><textarea id="gp-body" class="inp" rows="2" maxlength="1000" placeholder="${isAnnounce(g) ? 'Share an announcement or a volunteer opportunity' : 'Post to the group'}"></textarea><div class="row"><label class="row" style="font-size:13px"><input type="checkbox" id="gp-urgent" /> Urgent (needs help today)</label><label class="row" style="font-size:13px" title="People can press Take it on. It then shows in their group tasks so they can keep track of it."><input type="checkbox" id="gp-take" /> People can take it on</label><span class="row gp-takeo"><input id="gp-slots" type="number" min="1" max="99" value="1" class="inp" style="width:64px" aria-label="How many people" title="How many people" /><input id="gp-due" type="date" class="inp" style="width:150px" aria-label="By when" /></span><span class="grow"></span><button type="button" class="btn pri" data-gact="post" data-gid="${g.Id}">Post</button></div></div>` : ''}
         ${postsOf(g.Id).slice(0, 15).map(x => postHtml(x, g)).join('') || '<div class="muted">Nothing posted yet.</div>'}</div>` : ''}
       ${!canSee ? `<div class="card"><div class="muted">This group is private. Ask to join and an owner will let you in. ${mem.length} ${mem.length === 1 ? 'person is' : 'people are'} in it.</div></div>` : `<div class="cols2"><div class="stk">
         <div class="card"><div class="ch"><h3>Tasks (${open.length} open${doneN ? `, ${doneN} done` : ''})</h3></div>
-          ${me || own ? `<div class="row gadd"><input id="gt-title" class="inp grow" maxlength="200" placeholder="New task for the group" /><select id="gt-who" class="sel" aria-label="Who">${mem.map(x => `<option value="${x.MemberId}" ${num(x.MemberId) === num(S.me.Id) ? 'selected' : ''}>${esc(x.MemberName)}</option>`).join('')}</select><input id="gt-due" type="date" class="inp" style="width:150px" aria-label="Due" /><button type="button" class="btn pri" data-gact="task" data-gid="${g.Id}">Add</button></div>` : ''}
+          ${me || own ? `<div class="row gadd"><input id="gt-title" class="inp grow" maxlength="200" placeholder="New task for the group" /><select id="gt-who" class="sel" aria-label="Who">${mem.filter(x => canTaskOthers(g) || num(x.MemberId) === num(S.me.Id)).map(x => `<option value="${x.MemberId}" ${num(x.MemberId) === num(S.me.Id) ? 'selected' : ''}>${esc(x.MemberName)}</option>`).join('')}</select><input id="gt-due" type="date" class="inp" style="width:150px" aria-label="Due" /><button type="button" class="btn pri" data-gact="task" data-gid="${g.Id}">Add</button></div>` : ''}
           ${open.map(t => `<div class="ch gq"><span><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> <span class="muted">${esc(t.OwnerName || '')}</span></span>${t.DueDate ? `<span class="chip ${daysLeft(t.DueDate) < 0 ? 't-red' : ''}">${esc(fmtDay(t.DueDate))}</span>` : ''}</div>`).join('') || '<div class="muted">No open tasks.</div>'}
           ${me && !hasCol(S.tasks, 'GroupId') && S.tasks.length ? '<div class="focus" style="font-size:12.5px">Group tasks need the GroupId column on Ech_Tasks. A site owner can add it from Admin, then the list checker.</div>' : ''}</div>
       </div><div class="stk">
-        <div class="card"><h3>Members (${mem.length})</h3>${mem.map(x => `<div class="ch gq"><span>${esc(x.MemberName)} <span class="muted">${esc(teamOfName(x.MemberId))}</span>${x.Role === 'Owner' ? ' <span class="chip">Owner</span>' : ''}</span>${own && num(x.MemberId) !== num(S.me.Id) ? `<span class="row">${x.Role === 'Owner' ? '' : `<button type="button" class="btn sm" data-gact="own" data-gid="${g.Id}" data-rid="${x.Id}">Make owner</button>`}<button type="button" class="btn sm" data-gact="rm" data-gid="${g.Id}" data-rid="${x.Id}">Remove</button></span>` : ''}</div>`).join('')}
-          ${own ? `<div class="row" style="margin-top:8px"><select id="ga-who" class="sel grow" aria-label="Add someone"><option value="">Add someone...</option>${notIn.map(m => `<option value="${m.Id}">${esc(m.Title)}${m.TeamName ? ` (${esc(m.TeamName)})` : ''}</option>`).join('')}</select><button type="button" class="btn" data-gact="add" data-gid="${g.Id}">Add</button></div>` : ''}</div>
+        <div class="card"><h3>Members (${mem.length})</h3>${mem.map(x => `<div class="ch gq"><span>${esc(x.MemberName)} <span class="muted">${esc(teamOfName(x.MemberId))}</span>${x.Role === 'Owner' ? ' <span class="chip">Owner</span>' : x.Role === 'Moderator' ? ' <span class="chip t-blue">Moderator</span>' : ''}</span>${memBtns(g, x, own)}</div>`).join('')}
+          ${canAddPeople(g) ? `<div class="row" style="margin-top:8px"><select id="ga-who" class="sel grow" aria-label="Add someone"><option value="">Add someone...</option>${notIn.map(m => `<option value="${m.Id}">${esc(m.Title)}${m.TeamName ? ` (${esc(m.TeamName)})` : ''}</option>`).join('')}</select><button type="button" class="btn" data-gact="add" data-gid="${g.Id}">Add</button></div>` : ''}</div>
       </div></div>`}`;
   };
+  // Buttons beside a member: owners change roles and remove anyone but themselves; moderators remove plain members.
+  const memBtns = (g, x, own) => { if (num(x.MemberId) === num(S.me.Id)) return ''; const b = (act, lbl) => `<button type="button" class="btn sm" data-gact="${act}" data-gid="${g.Id}" data-rid="${x.Id}">${lbl}</button>`;
+    if (own) return `<span class="row">${x.Role === 'Owner' ? (grpIn(g.Id).filter(y => y.Role === 'Owner').length > 1 ? b('demote', 'Make member') : '') : b('own', 'Make owner') + (x.Role === 'Moderator' ? b('demote', 'Make member') : b('mod', 'Make moderator'))}${b('rm', 'Remove')}</span>`;
+    return modsGrp(g.Id) && !['Owner', 'Moderator'].includes(x.Role) ? `<span class="row">${b('rm', 'Remove')}</span>` : ''; };
   const reachOpts = (g) => { const ids = []; let u = num(S.me.UnitId); for (let i = 0; i < 40 && u; i++) { ids.push(u); u = parentOf(u); }
     const cur = g ? String(g.Reach || '') : ''; if (cur.startsWith('unit:') && !ids.includes(num(cur.slice(5)))) ids.push(num(cur.slice(5)));
     return ids.map(id => `<option value="unit:${id}" ${cur === 'unit:' + id ? 'selected' : ''}>Only people in ${esc(unitTitle(id))}</option>`).join(''); };
@@ -4075,6 +4085,13 @@ Here is the roster:
         <label class="qsw"><input type="radio" name="gr-post" value="All" ${!g || g.Posting !== 'Owners' ? 'checked' : ''} /><span><b>Everyone in the group</b><span class="muted">A club, a project team, a help bulletin.</span></span></label>
         <label class="qsw"><input type="radio" name="gr-post" value="Owners" ${g && g.Posting === 'Owners' ? 'checked' : ''} /><span><b>Only owners (announcements)</b><span class="muted">Members read; owners broadcast. Volunteer opportunities, shirt's notes.</span></span></label></div>
       <div class="f"><label for="gr-reach">Who can find it</label><select id="gr-reach" class="sel"><option value="all">Everyone on Echelon</option>${reachOpts(g)}<option value="hidden" ${g && g.Reach === 'hidden' ? 'selected' : ''}>Nobody. Invite only (owners add people)</option></select></div>
+      <div class="f"><label>Who can hand out group tasks</label>
+        <label class="qsw"><input type="radio" name="gr-task" value="All" ${!g || g.TaskBy !== 'Owners' ? 'checked' : ''} /><span><b>Everyone in the group</b><span class="muted">Any member can give a group task to any other member.</span></span></label>
+        <label class="qsw"><input type="radio" name="gr-task" value="Owners" ${g && g.TaskBy === 'Owners' ? 'checked' : ''} /><span><b>Owners and moderators</b><span class="muted">Members can still add tasks for themselves.</span></span></label></div>
+      <div class="f"><label>Who can add people</label>
+        <label class="qsw"><input type="radio" name="gr-add" value="Owners" ${!g || g.AddBy !== 'All' ? 'checked' : ''} /><span><b>Only owners</b><span class="muted">Others join, or ask to join if it is private.</span></span></label>
+        <label class="qsw"><input type="radio" name="gr-add" value="All" ${g && g.AddBy === 'All' ? 'checked' : ''} /><span><b>Any member</b><span class="muted">Members can add people straight in, even to a private group.</span></span></label></div>
+      <div class="muted" style="font-size:12.5px">Owners can make someone a moderator from the member list. Moderators let people in, remove posts and replies, and remove members.</div>
       <div class="fg"><div class="f"><label for="gr-end">Ends (optional)</label><input id="gr-end" type="date" class="inp" value="${esc(g ? String(g.EndDate || '').slice(0, 10) : '')}" /></div>
         <div class="f"><label>Color</label><div class="sws">${COLORS.map(c => `<button type="button" class="sw ${c0 === c ? 'on' : ''}" data-grc="${c}" style="--c:${COLOR_HEX[c]}" aria-label="${c || 'Plain'}"></button>`).join('')}</div><input type="hidden" id="gr-color" value="${esc(c0)}" /></div></div>
       <div class="row"><button type="button" class="btn pri" id="gr-save" data-id="${g ? g.Id : ''}">${g ? 'Save' : 'Start the group'}</button>${g ? `<button type="button" class="btn" data-gact="close" data-gid="${g.Id}">Close the group</button>` : ''}</div>
@@ -5354,6 +5371,8 @@ Here is the roster:
       else if (act === 'decline') { await spUpdate(L.gmem, rid, { Status: 'Declined' }); toast('Declined'); }
       else if (act === 'rm') { if (!window.confirm(`Remove ${rec.MemberName} from ${g.Title}?`)) return; await spUpdate(L.gmem, rid, { Status: 'Removed', Role: 'Member' }); }
       else if (act === 'own') { await spUpdate(L.gmem, rid, { Role: 'Owner' }); toast(`${rec.MemberName} is now an owner`); }
+      else if (act === 'mod') { await spUpdate(L.gmem, rid, { Role: 'Moderator' }); toast(`${rec.MemberName} is now a moderator`); }
+      else if (act === 'demote') { await spUpdate(L.gmem, rid, { Role: 'Member' }); toast(`${rec.MemberName} is now a member`); }
       else if (act === 'add') { const m = S.members.find(x => num(x.Id) === num($('ga-who').value)); if (!m) return toast('Pick someone'); await gmSet(g, m, { Status: 'Member', Role: 'Member' }); toast(`Added ${m.Title}`); }
       else if (act === 'post') { const body = $('gp-body').value.trim(); if (!body) return toast('Write something first'); if (S.missingLists.has(L.gposts)) return toast('Add the Ech_GroupPosts list first (Admin, list checker)');
         const take = $('gp-take') && $('gp-take').checked, extra = take ? { Slots: Math.max(1, num($('gp-slots').value) || 1), DueDate: $('gp-due').value || '' } : {};
@@ -5372,7 +5391,7 @@ Here is the roster:
       else if (act === 'close') { if (!window.confirm(`Close ${g.Title}? It drops out of everyone's list. Its tasks stay.`)) return; await spUpdate(L.groups, g.Id, { Active: false }); S.modal = null; S.grp = 0; toast('Group closed'); }
       else if (act === 'task') {
         const title = $('gt-title').value.trim(), m = S.members.find(x => num(x.Id) === num($('gt-who').value));
-        if (!title) return toast('Name the task'); if (!m) return toast('Pick who');
+        if (!title) return toast('Name the task'); if (!m) return toast('Pick who'); if (!canTaskOthers(g) && num(m.Id) !== num(S.me.Id)) return toast('In this group only owners and moderators hand out tasks');
         if (S.tasks.length && !hasCol(S.tasks, 'GroupId')) return toast('Add the GroupId column first (Admin, list checker)');
         const t = await spCreate(L.tasks, Object.assign({ Title: title.slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: 'Normal', Status: 'Open', DueDate: $('gt-due').value, Effort: 1, OwnerMemberId: num(m.Id), OwnerName: m.Title, UnitId: num(m.UnitId), TeamName: m.TeamName || '', AssignedSeatId: 0, ParentTaskId: 0, Details: '', CompletedAt: '', GroupId: num(g.Id) }, num(m.Id) === num(S.me.Id) ? {} : dlgCols()));
         if (t && t.Id) await logUpdate(t.Id, 'Created', `in ${g.Title} by ${asWho()}`);
@@ -5385,9 +5404,16 @@ Here is the roster:
       const priv = (root.querySelector('[name=gr-priv]:checked') || {}).value || 'Public';
       const rec = { Title: title.slice(0, 120), Description: $('gr-desc').value.trim(), Privacy: priv, EndDate: $('gr-end').value, Color: $('gr-color').value };
       if (hasCol(S.groups || [], 'Posting') || !(S.groups || []).length) Object.assign(rec, { Posting: (root.querySelector('[name=gr-post]:checked') || {}).value || 'All', Reach: $('gr-reach').value || 'all' });
+      // TaskBy and AddBy came in v0.0.31. Until the list checker adds them, a changed setting is tried on its own, so the rest still saves.
+      const perms = { TaskBy: (root.querySelector('[name=gr-task]:checked') || {}).value || 'All', AddBy: (root.querySelector('[name=gr-add]:checked') || {}).value || 'Owners' };
+      const known = hasCol(S.groups || [], 'TaskBy'), changed = perms.TaskBy !== 'All' || perms.AddBy !== 'Owners';
+      if (known) Object.assign(rec, perms);
+      let gid = id;
       if (id) await spUpdate(L.groups, id, rec);
-      else { const g = await spCreate(L.groups, Object.assign(rec, { OwnerId: num(S.me.Id), OwnerName: S.me.Title, Active: true })); if (g && g.Id) { await spCreate(L.gmem, gmRec(g, S.me, { Role: 'Owner' })); S.grp = num(g.Id); S.view = 'groups'; } }
-      S.modal = null; await loadAll(); toast(id ? 'Saved' : 'Group started');
+      else { const g = await spCreate(L.groups, Object.assign(rec, { OwnerId: num(S.me.Id), OwnerName: S.me.Title, Active: true })); if (g && g.Id) { gid = num(g.Id); await spCreate(L.gmem, gmRec(g, S.me, { Role: 'Owner' })); S.grp = num(g.Id); S.view = 'groups'; } }
+      let note = '';
+      if (!known && changed && gid) { try { await spUpdate(L.groups, gid, perms); } catch (e) { note = '. Who hands out tasks and who adds people need the list checker first (Admin)'; } }
+      S.modal = null; await loadAll(); toast((id ? 'Saved' : 'Group started') + note);
     });
     root.querySelectorAll('.side-grp').forEach(d => d.ontoggle = () => { if ((ui.grpOpen !== false) !== d.open) { ui.grpOpen = d.open; saveUi(); } });
     root.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => { ui.depth = b.dataset.depth; saveUi(); render(); });

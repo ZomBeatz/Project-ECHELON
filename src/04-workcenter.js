@@ -412,6 +412,7 @@ Here is the roster:
     const col = (rows, c, list) => { if (rows.length && !hasCol(rows, c)) out.push(`${list}.${c}`); };
     col(S.allMembers, 'Capacity', 'Ech_Members'); col(S.allMembers, 'DepartedOn', 'Ech_Members'); col(S.allMembers, 'Prefs', 'Ech_Members'); col(S.allMembers, 'LastSeen', 'Ech_Members');
     col(S.tasks, 'DelegatedById', 'Ech_Tasks'); col(S.tasks, 'PriorityRank', 'Ech_Tasks'); col(S.tasks, 'OnWar', 'Ech_Tasks'); col(S.tasks, 'Customer', 'Ech_Tasks'); col(S.tasks, 'Importance', 'Ech_Tasks');
+    col(S.groups || [], 'TaskBy', 'Ech_Groups'); col(S.groups || [], 'AddBy', 'Ech_Groups');
     if (S.settings) col([S.settings], 'DefaultCapacity', 'Ech_Settings');
     return out;
   };

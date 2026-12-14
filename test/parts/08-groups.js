@@ -90,4 +90,26 @@ module.exports = async (h) => {
     await pg.click(`[data-bump=yes][data-id="${ashT.Id}"]`); await idle();
     ok(num(ashT.PriorityRank) === 1 && upd(ashT.Id).some(u => u.Title === 'Move up agreed'), 'supervisor agrees and it goes to the top of their queue');
   } else ok(false, 'expected the ask path for someone two levels down');
+
+  // ----- Group permissions: moderators, who hands out group tasks, who adds people -----
+  for (const f of ['TaskBy', 'AddBy']) if (!mock.lists.Ech_Groups.fields.includes(f)) mock.lists.Ech_Groups.fields.push(f);
+  const gid = GR().reduce((a, x) => Math.max(a, x.Id), 0) + 1;
+  GR().push({ Id: gid, Title: 'Perm Club', Description: '', Privacy: 'Private', OwnerId: people.calloway.Id, OwnerName: people.calloway.Title, EndDate: '', Color: '', Active: true, Posting: 'All', Reach: 'all' });
+  const gmAdd = (m, role, status) => { const r = { Id: GM().reduce((a, x) => Math.max(a, x.Id), 0) + 1, Title: `Perm Club: ${m.Title}`, GroupId: gid, MemberId: m.Id, MemberName: m.Title, Role: role, Status: status || 'Member', CreatedAt: new Date().toISOString() }; GM().push(r); return r; };
+  gmAdd(people.calloway, 'Owner'); const gAsh = gmAdd(people.ashby, 'Member'), gEb = gmAdd(people.eberly, 'Member'), gReq = gmAdd(people.fairbanks, 'Member', 'Requested');
+  const openPerm = async (who) => { await as(who.Email); await pg.click('[data-nav=groups]'); await pg.locator(`[data-gopen="${gid}"]`).first().click(); await idle(); };
+  await openPerm(people.calloway);
+  await pg.click(`[data-gact=mod][data-rid="${gAsh.Id}"]`); await idle();
+  ok(gAsh.Role === 'Moderator' && /Moderator/.test(await pg.textContent('main')), 'group permissions: an owner makes someone a moderator');
+  await pg.click(`[data-gact=edit][data-gid="${gid}"]`); await pg.check('[name=gr-task][value=Owners]'); await pg.check('[name=gr-add][value=All]'); await pg.click('#gr-save'); await idle();
+  const pgr = GR().find(g => g.Id === gid);
+  ok(pgr.TaskBy === 'Owners' && pgr.AddBy === 'All', 'group permissions: owners choose who hands out tasks and who adds people');
+  await openPerm(people.eberly);
+  const ebOpts = await pg.$$eval('#gt-who option', o => o.map(x => Number(x.value)));
+  ok(ebOpts.length === 1 && ebOpts[0] === Number(people.eberly.Id) && !!(await pg.$('#ga-who')) && !(await pg.$('[data-gact=rm]')), 'group permissions: a member adds tasks only for themselves, can add people, and removes nobody');
+  await openPerm(people.ashby);
+  ok(!!(await pg.$(`[data-gact=rm][data-rid="${gEb.Id}"]`)) && !(await pg.$('[data-gact=own]')) && (await pg.$$('#gt-who option')).length > 1, 'group permissions: a moderator can remove members and hand out tasks, not change roles');
+  await pg.click(`[data-gact=approve][data-rid="${gReq.Id}"]`); await idle();
+  ok(gReq.Status === 'Member', 'group permissions: a moderator lets people in');
+  mock.lists.Ech_Groups.items = GR().filter(g => g.Id !== gid); mock.lists.Ech_GroupMembers.items = GM().filter(x => x.GroupId !== gid);
 };

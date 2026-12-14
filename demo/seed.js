@@ -19,7 +19,7 @@ const SCHEMA = {
   Ech_ProfileNotes: ['MemberId', 'UnitId', 'Kind', 'Field', 'Value', 'AuthorName', 'AuthorEmail', 'CreatedAt'],
   Ech_Absences: ['MemberId', 'MemberName', 'Kind', 'StartDate', 'EndDate', 'StartTime', 'EndTime', 'Note', 'AddedBy', 'Source', 'ExtId'],
   Ech_Accountability: ['Day', 'UnitId', 'MemberId', 'MemberName', 'Status', 'ArrivedAt', 'CheckTime', 'TakenBy', 'Note', 'ReportedAt', 'LateTaskId'],
-  Ech_Groups: ['Description', 'Privacy', 'OwnerId', 'OwnerName', 'EndDate', 'Color', 'Active', 'Posting', 'Reach'],
+  Ech_Groups: ['Description', 'Privacy', 'OwnerId', 'OwnerName', 'EndDate', 'Color', 'Active', 'Posting', 'Reach', 'TaskBy', 'AddBy'],
   Ech_GroupPosts: ['GroupId', 'AuthorId', 'AuthorName', 'Body', 'Urgent', 'CreatedAt', 'ReplyTo', 'Slots', 'DueDate'],
   Ech_GroupMembers: ['GroupId', 'MemberId', 'MemberName', 'Role', 'Status', 'CreatedAt'],
   Ech_Archive: ['ListName', 'Period', 'UnitId', 'Count', 'Summary', 'ArchivedBy'],

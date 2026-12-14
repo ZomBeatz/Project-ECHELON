@@ -793,6 +793,8 @@
       else if (act === 'decline') { await spUpdate(L.gmem, rid, { Status: 'Declined' }); toast('Declined'); }
       else if (act === 'rm') { if (!window.confirm(`Remove ${rec.MemberName} from ${g.Title}?`)) return; await spUpdate(L.gmem, rid, { Status: 'Removed', Role: 'Member' }); }
       else if (act === 'own') { await spUpdate(L.gmem, rid, { Role: 'Owner' }); toast(`${rec.MemberName} is now an owner`); }
+      else if (act === 'mod') { await spUpdate(L.gmem, rid, { Role: 'Moderator' }); toast(`${rec.MemberName} is now a moderator`); }
+      else if (act === 'demote') { await spUpdate(L.gmem, rid, { Role: 'Member' }); toast(`${rec.MemberName} is now a member`); }
       else if (act === 'add') { const m = S.members.find(x => num(x.Id) === num($('ga-who').value)); if (!m) return toast('Pick someone'); await gmSet(g, m, { Status: 'Member', Role: 'Member' }); toast(`Added ${m.Title}`); }
       else if (act === 'post') { const body = $('gp-body').value.trim(); if (!body) return toast('Write something first'); if (S.missingLists.has(L.gposts)) return toast('Add the Ech_GroupPosts list first (Admin, list checker)');
         const take = $('gp-take') && $('gp-take').checked, extra = take ? { Slots: Math.max(1, num($('gp-slots').value) || 1), DueDate: $('gp-due').value || '' } : {};
@@ -811,7 +813,7 @@
       else if (act === 'close') { if (!window.confirm(`Close ${g.Title}? It drops out of everyone's list. Its tasks stay.`)) return; await spUpdate(L.groups, g.Id, { Active: false }); S.modal = null; S.grp = 0; toast('Group closed'); }
       else if (act === 'task') {
         const title = $('gt-title').value.trim(), m = S.members.find(x => num(x.Id) === num($('gt-who').value));
-        if (!title) return toast('Name the task'); if (!m) return toast('Pick who');
+        if (!title) return toast('Name the task'); if (!m) return toast('Pick who'); if (!canTaskOthers(g) && num(m.Id) !== num(S.me.Id)) return toast('In this group only owners and moderators hand out tasks');
         if (S.tasks.length && !hasCol(S.tasks, 'GroupId')) return toast('Add the GroupId column first (Admin, list checker)');
         const t = await spCreate(L.tasks, Object.assign({ Title: title.slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: 'Normal', Status: 'Open', DueDate: $('gt-due').value, Effort: 1, OwnerMemberId: num(m.Id), OwnerName: m.Title, UnitId: num(m.UnitId), TeamName: m.TeamName || '', AssignedSeatId: 0, ParentTaskId: 0, Details: '', CompletedAt: '', GroupId: num(g.Id) }, num(m.Id) === num(S.me.Id) ? {} : dlgCols()));
         if (t && t.Id) await logUpdate(t.Id, 'Created', `in ${g.Title} by ${asWho()}`);
@@ -824,9 +826,16 @@
       const priv = (root.querySelector('[name=gr-priv]:checked') || {}).value || 'Public';
       const rec = { Title: title.slice(0, 120), Description: $('gr-desc').value.trim(), Privacy: priv, EndDate: $('gr-end').value, Color: $('gr-color').value };
       if (hasCol(S.groups || [], 'Posting') || !(S.groups || []).length) Object.assign(rec, { Posting: (root.querySelector('[name=gr-post]:checked') || {}).value || 'All', Reach: $('gr-reach').value || 'all' });
+      // TaskBy and AddBy came in v0.0.31. Until the list checker adds them, a changed setting is tried on its own, so the rest still saves.
+      const perms = { TaskBy: (root.querySelector('[name=gr-task]:checked') || {}).value || 'All', AddBy: (root.querySelector('[name=gr-add]:checked') || {}).value || 'Owners' };
+      const known = hasCol(S.groups || [], 'TaskBy'), changed = perms.TaskBy !== 'All' || perms.AddBy !== 'Owners';
+      if (known) Object.assign(rec, perms);
+      let gid = id;
       if (id) await spUpdate(L.groups, id, rec);
-      else { const g = await spCreate(L.groups, Object.assign(rec, { OwnerId: num(S.me.Id), OwnerName: S.me.Title, Active: true })); if (g && g.Id) { await spCreate(L.gmem, gmRec(g, S.me, { Role: 'Owner' })); S.grp = num(g.Id); S.view = 'groups'; } }
-      S.modal = null; await loadAll(); toast(id ? 'Saved' : 'Group started');
+      else { const g = await spCreate(L.groups, Object.assign(rec, { OwnerId: num(S.me.Id), OwnerName: S.me.Title, Active: true })); if (g && g.Id) { gid = num(g.Id); await spCreate(L.gmem, gmRec(g, S.me, { Role: 'Owner' })); S.grp = num(g.Id); S.view = 'groups'; } }
+      let note = '';
+      if (!known && changed && gid) { try { await spUpdate(L.groups, gid, perms); } catch (e) { note = '. Who hands out tasks and who adds people need the list checker first (Admin)'; } }
+      S.modal = null; await loadAll(); toast((id ? 'Saved' : 'Group started') + note);
     });
     root.querySelectorAll('.side-grp').forEach(d => d.ontoggle = () => { if ((ui.grpOpen !== false) !== d.open) { ui.grpOpen = d.open; saveUi(); } });
     root.querySelectorAll('[data-depth]').forEach(b => b.onclick = () => { ui.depth = b.dataset.depth; saveUi(); render(); });

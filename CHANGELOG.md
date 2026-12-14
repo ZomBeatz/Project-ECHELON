@@ -3,6 +3,12 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.31 (2026-12-14)
+- Groups: owners can make someone a moderator (and back to member) from the member list. Moderators let people in, remove posts and replies, and remove members, but cannot change settings or roles. Owners can also turn another owner back into a member when there is more than one owner.
+- Groups have two new settings in Edit. Who can hand out group tasks: everyone in the group (as before) or owners and moderators; members can always add tasks for themselves. Who can add people: only owners (as before) or any member.
+- Private groups already hide their posts, tasks and member list from people outside; only the number of members shows.
+- Run the list checker after pasting this version: it adds two columns to Ech_Groups, TaskBy and AddBy. Until then groups work as before, and a changed setting says it needs the list checker. Admin lists the two columns as missing.
+
 ## v0.0.30 (2026-12-14)
 - New: Recall and alerts, on Accountability > Recall. A lead starts a recall (everyone says Accounted for, En route or Can't make it, with an optional note such as an ETA) or an alert (everyone presses Got it) for a team and every team under it. It asks first, saying how many people it will reach.
 - Everyone it covers sees a red bar at the top of every page of Echelon until they answer. After answering, the bar shrinks to what they said, and they can change it. Echelon checks for new recalls every minute while it is open, and as soon as the tab comes back into view.
