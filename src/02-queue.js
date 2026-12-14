@@ -140,7 +140,7 @@
     const hero = top ? `
       <div class="next"${top._type === 'task' ? relAttr(taskById(top.id)) : ''}>
         <div class="nlab">Do this next</div>
-        <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>` : esc(top.Title)}</h2>
+        <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>${unreadDot(top.id)}` : esc(top.Title)}</h2>
         <div class="row">${chipFor(top)}${top._type === 'task' ? goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
         ${topRoll ? `<div class="lr"><span>Subtasks</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
         ${top.Details ? `<div class="muted" style="white-space:pre-wrap">${esc(top.Details)}</div>` : ''}
@@ -152,7 +152,7 @@
       const r = it._type === 'task' ? rollupOf(it.id) : null;
       return `<li${it._type === 'task' ? relAttr(taskById(it.id)) : ''}><span class="num">${i + 2}</span>
         <div class="grow">
-          <div class="t">${it._type === 'task' ? `<button type="button" class="lnk" data-act="openModal" data-id="${it.id}">${esc(it.Title)}</button>` : esc(it.Title)} ${r ? `<span class="chip t-grn">${r.done}/${r.total}</span>` : ''}</div>
+          <div class="t">${it._type === 'task' ? `<button type="button" class="lnk" data-act="openModal" data-id="${it.id}">${esc(it.Title)}</button>${unreadDot(it.id)}` : esc(it.Title)} ${r ? `<span class="chip t-grn">${r.done}/${r.total}</span>` : ''}</div>
           <div class="row" style="margin-top:4px;">${chipFor(it)}${it._type === 'task' ? goalChips(taskById(it.id)) : ''}${it.Sub ? `<span class="muted">${esc(it.Sub)}</span>` : ''}</div>
         </div>
         <div class="row">${actionBtns(it, false)}${own && !num(it.PriorityRank) ? `<span class="qmv"><button type="button" class="btn sm" data-qmove="up" data-key="${esc(qKey(it))}" aria-label="Move up" title="Move up" ${keys.indexOf(qKey(it)) > 0 ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-qmove="down" data-key="${esc(qKey(it))}" aria-label="Move down" title="Move down" ${keys.indexOf(qKey(it)) < keys.length - 1 ? '' : 'disabled'}>↓</button></span>` : ''}</div>
@@ -164,6 +164,7 @@
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
       ${hero}
+      ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
       ${acctAlertCard()}${bumpCard()}${focus}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>

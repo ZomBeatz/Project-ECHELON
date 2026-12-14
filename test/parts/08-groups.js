@@ -1,0 +1,93 @@
+// Tests: Groups, announcements, reach, blocked reasons, queue order.
+// Runs after the parts before it (npm test), or alone from the state they left (npm run test:part -- groups).
+module.exports = async (h) => {
+  const { pg, b, mock, ok, idle, as, wide, tab, edit, menus, T, MK, task, people, seats, units, read, fs, path, OUT, ROOT, SCHEMA, seedRoster, registry, errs, day, addTask, own, upd, U, M, boxOf, search } = h;
+  // ----- v0.0.10: groups -----
+  const GR = () => mock.lists.Ech_Groups.items, GM = () => mock.lists.Ech_GroupMembers.items;
+  await as(people.calloway.Email); await pg.click('[data-nav=groups]'); await pg.click('[data-gact=new]');
+  await pg.fill('#gr-title', 'Climate Council'); await pg.fill('#gr-desc', 'Talk freely'); await pg.check('[name=gr-priv][value=Private]'); await pg.click('#gr-save'); await idle();
+  const cg = GR().find(g => g.Title === 'Climate Council');
+  ok(cg && cg.Privacy === 'Private' && GM().some(x => x.GroupId === cg.Id && x.MemberId === people.calloway.Id && x.Role === 'Owner' && x.Status === 'Member'), 'groups: start a private group, starter is the owner');
+  await pg.click('[data-gopen="0"]'); await pg.click('[data-gact=new]'); await pg.fill('#gr-title', 'Run Club'); await pg.click('#gr-save'); await idle();
+  await as(people.ashby.Email); await pg.click('[data-nav=groups]');
+  ok(/Climate Council/.test(await pg.textContent('main')) && /Run Club/.test(await pg.textContent('main')), 'groups: everyone can see public and private groups to join');
+  const ccard = (t) => `.gcard:has-text("${t}")`;
+  await pg.click(`${ccard('Run Club')} [data-gact=join]`); await idle();
+  ok(GM().some(x => x.MemberId === people.ashby.Id && x.Status === 'Member' && GR().find(g => g.Id === x.GroupId).Title === 'Run Club'), 'groups: join a public group in one click');
+  await pg.click(`${ccard('Climate Council')} [data-gact=ask]`); await idle();
+  ok(GM().some(x => x.MemberId === people.ashby.Id && x.GroupId === cg.Id && x.Status === 'Requested') && /Requested/.test(await pg.textContent(ccard('Climate Council'))), 'groups: ask to join a private group');
+  await pg.click('[data-gopen="' + cg.Id + '"]');
+  ok(/This group is private/.test(await pg.textContent('main')) && !(await pg.$('#gt-title')), 'groups: private group hides its tasks and members until you are in');
+  await as(people.calloway.Email);
+  ok(/Groups\s*1/.test(await pg.textContent('.e-nav')), 'groups: owner sees a badge for waiting requests');
+  await pg.click('[data-nav=groups]'); await pg.click('[data-gact=approve]'); await idle();
+  ok(GM().filter(x => x.MemberId === people.ashby.Id && x.GroupId === cg.Id).pop().Status === 'Member', 'groups: owner approves the request');
+  await as(people.ashby.Email); await pg.click('[data-nav=groups]'); await pg.click('[data-gopen="' + cg.Id + '"]');
+  await pg.fill('#gt-title', 'Draft survey'); await pg.click('[data-gact=task]'); await idle();
+  const gt = T().find(t => t.Title === 'Draft survey');
+  ok(gt && gt.GroupId === cg.Id && gt.OwnerMemberId === people.ashby.Id, 'groups: members add group tasks');
+  await pg.click('[data-nav=queue]');
+  ok(/Climate Council/.test(await pg.textContent('main')), 'groups: group tasks land on your queue with the group name');
+  pg.once('dialog', d => d.accept()); await pg.click('[data-nav=groups]'); await pg.click('[data-gact=leave]'); await idle();
+  ok(GM().filter(x => x.MemberId === people.ashby.Id && x.GroupId === cg.Id).pop().Status === 'Left', 'groups: leave a group');
+  // ----- v0.0.11: announcement groups, reach, group panel, blocked reasons -----
+  await as(people.calloway.Email); await pg.click('[data-nav=groups]'); await pg.click('[data-gopen="0"]', { timeout: 2000 }).catch(() => {}); await pg.click('[data-gact=new]');
+  await pg.fill('#gr-title', 'Shirt notes'); await pg.check('[name=gr-post][value=Owners]'); await pg.click('#gr-save'); await idle();
+  const an = GR().find(g => g.Title === 'Shirt notes');
+  ok(an && an.Posting === 'Owners' && an.Reach === 'all', 'groups: announcement group (owners post)');
+  await pg.fill('#gp-body', 'Volunteers needed Saturday'); await pg.check('#gp-urgent'); await pg.click('[data-gact=post]'); await idle();
+  ok(mock.lists.Ech_GroupPosts.items.some(x => x.GroupId === an.Id && x.Urgent === true && /Volunteers needed/.test(x.Body)), 'groups: owner posts an urgent announcement');
+  await pg.click('[data-gopen="0"]'); await pg.click('[data-gact=new]'); await pg.fill('#gr-title', 'Secret squirrel'); await pg.selectOption('#gr-reach', 'hidden'); await pg.click('#gr-save'); await idle();
+  await pg.click('[data-gopen="0"]'); await pg.click('[data-gact=new]'); await pg.fill('#gr-title', 'Team A only'); await pg.selectOption('#gr-reach', 'unit:' + units.ta.Id); await pg.click('#gr-save'); await idle();
+  const taM = mock.lists.Ech_Members.items.find(m => m.UnitId === units.ta.Id && m.Id !== people.calloway.Id && !m.DepartedOn);
+  await as(taM.Email); await pg.click('[data-nav=groups]'); await pg.click('[data-gopen="0"]', { timeout: 2000 }).catch(() => {});
+  await pg.click(`.gcard:has-text("Shirt notes") [data-gact=join]`); await idle();
+  let gtxt = await pg.textContent('main');
+  ok(!/Secret squirrel/.test(gtxt) && /Team A only/.test(gtxt), 'groups: invite-only groups stay hidden; team-only groups show to that team');
+  await pg.click(`.gcard [data-gopen="${an.Id}"]`);
+  ok(!(await pg.$('#gp-body')) && /Volunteers needed Saturday/.test(await pg.textContent('main')), 'groups: members read announcements but cannot post');
+  const vpost = mock.lists.Ech_GroupPosts.items.find(x => /Volunteers needed/.test(x.Body));
+  await pg.fill(`#grr-${vpost.Id}`, 'Count me in'); await pg.click(`[data-gact=reply][data-rid="${vpost.Id}"]`); await idle();
+  ok(mock.lists.Ech_GroupPosts.items.some(x => x.ReplyTo === vpost.Id && x.Body === 'Count me in') && /Count me in/.test(await pg.textContent('.greps')), 'groups: members can reply to an announcement');
+  await as(people.calloway.Email); await pg.click('[data-nav=groups]'); await pg.click(`[data-gopen="${an.Id}"]`, { timeout: 2000 }).catch(() => {});
+  if (!(await pg.$('#gp-body'))) { await pg.click('[data-gopen="0"]', { timeout: 2000 }).catch(() => {}); await pg.click(`.gcard [data-gopen="${an.Id}"]`); }
+  await pg.fill('#gp-body', 'Need 1 person to run the coffee table Friday'); await pg.check('#gp-take'); await pg.fill('#gp-slots', '1'); await pg.click('[data-gact=post]'); await idle();
+  const tpost = mock.lists.Ech_GroupPosts.items.find(x => /coffee table/.test(x.Body));
+  ok(tpost && tpost.Slots === 1, 'groups: a post can be an open task people take on');
+  await as(taM.Email); await pg.click('[data-nav=queue]');
+  await pg.click(`.side-grp [data-gact=take][data-rid="${tpost.Id}"]`); await idle();
+  const took = T().find(t => t.FromPostId === tpost.Id);
+  ok(took && took.OwnerMemberId === taM.Id && took.GroupId === an.Id, 'groups: Take it on makes a group task for that person');
+  ok(/You took this/.test(await pg.textContent('.side-grp')) && /coffee table/.test(await pg.textContent('.side-grp')), 'groups: the taken task shows in your group tasks beside the queue');
+  await pg.click('[data-nav=queue]');
+  ok(/Volunteers needed Saturday/.test(await pg.textContent('.side-grp')), 'groups: urgent posts show in the groups panel beside the queue');
+  await as(people.fairbanks.Email); await pg.click('[data-nav=groups]'); await pg.click('[data-gopen="0"]', { timeout: 2000 }).catch(() => {});
+  gtxt = await pg.textContent('main');
+  ok(!/Team A only/.test(gtxt), 'groups: a team-only group does not show to other teams');
+  const gtask = T().find(t => t.Title === 'Draft survey');
+  await as(people.ashby.Email); await pg.click('[data-nav=queue]');
+  ok(!/Draft survey/.test(await pg.textContent('.qmain')), 'groups: group tasks stay out of the main queue');
+  const blk = addTask(Object.assign({ Title: 'Stuck on parts', Status: 'Blocked' }, own(people.eberly)));
+  mock.lists.Ech_TaskUpdates.items.push({ Id: 99990, Title: 'Status: Blocked', TaskId: blk.Id, AuthorName: 'x', Note: 'Status: Open to Blocked. Note: Waiting on supply', CreatedAt: new Date().toISOString() });
+  await as(people.eberly.Email); await pg.click('[data-nav=queue]');
+  ok(/Waiting on supply/.test(await pg.textContent('main')), 'blocked tasks show what they are waiting on');
+  const num = (v) => Number(v) || 0;
+  // ----- queue position and moving work up (replaces Copy Nudge) -----
+  const ashT = addTask(Object.assign({ Title: 'Read the new policy', Kind: 'Mass', DueDate: day(3), DelegatedById: people.morgan.Id, DelegatedByName: people.morgan.Title }, own(people.eberly)));
+  const lqM = mock.lists.Ech_Members.items.find(m => m.Title === 'SrA Lindqvist') || people.brandt;
+  addTask(Object.assign({ Title: 'Read the new policy', Kind: 'Mass', DueDate: day(3), DelegatedById: people.morgan.Id, DelegatedByName: people.morgan.Title }, own(lqM)));
+  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.click('[data-act=board]:has-text("Read the new policy")');
+  const wtxt = await pg.textContent('.qwait');
+  ok(/in their queue/.test(wtxt) && !/Copy Nudge/.test(await pg.textContent('main')), 'tracker: shows where the task sits in each person\'s queue (no Copy Nudge)');
+  const supA = (() => { const rk = { 'Temp Fill': 0, Acting: 1, Primary: 2 }; return mock.lists.Ech_Assignments.items.filter(a => a.UnitId === people.eberly.UnitId && /Supervisor|Lead/.test(a.PositionName) && (!a.EndDate || a.EndDate >= day(0))).sort((x, y) => (rk[x.AssignType] ?? 3) - (rk[y.AssignType] ?? 3))[0]; })();
+  const askBtn = await pg.$(`[data-bumpask="${ashT.Id}"]`), goBtn = await pg.$(`[data-bumpgo="${ashT.Id}"]`);
+  if (askBtn) {
+    pg.once('dialog', d => d.accept('Inspection is Monday')); await askBtn.click(); await idle();
+    ok(upd(ashT.Id).some(u => u.Title === 'Move up request' && /Inspection/.test(u.Note)), 'higher in the chain: asks the supervisor to move it up');
+    const sup = mock.lists.Ech_Members.items.find(m => m.Id === supA.MemberId);
+    await as(sup.Email); await pg.click('[data-nav=queue]');
+    ok(/Asked to move work up/.test(await pg.textContent('main')), 'supervisor sees the request on their queue');
+    await pg.click(`[data-bump=yes][data-id="${ashT.Id}"]`); await idle();
+    ok(num(ashT.PriorityRank) === 1 && upd(ashT.Id).some(u => u.Title === 'Move up agreed'), 'supervisor agrees and it goes to the top of their queue');
+  } else ok(false, 'expected the ask path for someone two levels down');
+};

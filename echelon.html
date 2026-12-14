@@ -354,6 +354,17 @@
 #ech .nt-more>summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--acc)}
 #ech .e-brand,#ech .e-nav button,#ech .e-new,#ech .umenu{flex:none}
 @media (max-width:1100px){#ech .e-top{flex-wrap:wrap}#ech .e-nav{order:5;flex-basis:100%}#ech .e-brand{margin-right:auto}}
+
+/* New for you */
+#ech .nbadge.nb-calm{background:var(--acc,#2563eb)}
+#ech .news .nbadge{background:var(--acc,#2563eb)}
+#ech .nw{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+#ech .nw li{line-height:1.4}
+#ech .nw-who{font-weight:600}
+#ech .nw-at{font-size:12px;margin-left:4px}
+#ech .nw-note{font-size:12.5px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ech .nw-more{font-size:13px;margin-top:8px}
+#ech .udot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc,#2563eb);margin-left:6px;vertical-align:middle;flex:none}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -486,7 +497,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.19'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.20'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -947,7 +958,7 @@
     const hero = top ? `
       <div class="next"${top._type === 'task' ? relAttr(taskById(top.id)) : ''}>
         <div class="nlab">Do this next</div>
-        <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>` : esc(top.Title)}</h2>
+        <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>${unreadDot(top.id)}` : esc(top.Title)}</h2>
         <div class="row">${chipFor(top)}${top._type === 'task' ? goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
         ${topRoll ? `<div class="lr"><span>Subtasks</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
         ${top.Details ? `<div class="muted" style="white-space:pre-wrap">${esc(top.Details)}</div>` : ''}
@@ -959,7 +970,7 @@
       const r = it._type === 'task' ? rollupOf(it.id) : null;
       return `<li${it._type === 'task' ? relAttr(taskById(it.id)) : ''}><span class="num">${i + 2}</span>
         <div class="grow">
-          <div class="t">${it._type === 'task' ? `<button type="button" class="lnk" data-act="openModal" data-id="${it.id}">${esc(it.Title)}</button>` : esc(it.Title)} ${r ? `<span class="chip t-grn">${r.done}/${r.total}</span>` : ''}</div>
+          <div class="t">${it._type === 'task' ? `<button type="button" class="lnk" data-act="openModal" data-id="${it.id}">${esc(it.Title)}</button>${unreadDot(it.id)}` : esc(it.Title)} ${r ? `<span class="chip t-grn">${r.done}/${r.total}</span>` : ''}</div>
           <div class="row" style="margin-top:4px;">${chipFor(it)}${it._type === 'task' ? goalChips(taskById(it.id)) : ''}${it.Sub ? `<span class="muted">${esc(it.Sub)}</span>` : ''}</div>
         </div>
         <div class="row">${actionBtns(it, false)}${own && !num(it.PriorityRank) ? `<span class="qmv"><button type="button" class="btn sm" data-qmove="up" data-key="${esc(qKey(it))}" aria-label="Move up" title="Move up" ${keys.indexOf(qKey(it)) > 0 ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-qmove="down" data-key="${esc(qKey(it))}" aria-label="Move down" title="Move down" ${keys.indexOf(qKey(it)) < keys.length - 1 ? '' : 'disabled'}>↓</button></span>` : ''}</div>
@@ -971,6 +982,7 @@
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
       ${hero}
+      ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
       ${acctAlertCard()}${bumpCard()}${focus}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
@@ -1138,7 +1150,7 @@
       const r = rollupOf(t.Id);
       return `<tr>
         <td><input type="checkbox" data-sel="${t.Id}" ${S.sel.has(num(t.Id)) ? 'checked' : ''} aria-label="Select ${esc(t.Title)}" /></td>
-        <td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button>${r ? ` <span class="chip t-grn">${r.pct}%</span>` : ''}</td>
+        <td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button>${unreadDot(t.Id)}${r ? ` <span class="chip t-grn">${r.pct}%</span>` : ''}</td>
         <td>${num(t.AssignedSeatId) ? 'Seat: ' + esc(seatTitle(t.AssignedSeatId)) : esc(t.OwnerName || 'Unassigned')}</td>
         <td>${esc(t.Lane)}</td><td>${num(t.Effort) || 1}</td><td>${t.Status === 'Blocked' ? '<span class="chip t-red">Blocked</span>' : esc(t.Status)}</td>
         <td>${t.DueDate ? (daysLeft(t.DueDate) < 0 ? '<span class="chip t-red">' + esc(fmtDay(t.DueDate)) + '</span>' : esc(fmtDay(t.DueDate))) : '-'}</td>
@@ -2301,9 +2313,9 @@ Here is the roster:
     const card = (x) => {
       const t = x.t, c = x.c, tot = c.done + c.doing + c.todo + c.blocked + c.late, pct = tot ? Math.round(c.done / tot * 100) : 0, open = S.tcardOpen.has(num(t.Id));
       const pills = (x.whole ? [t] : x.kids).map(k => { const sub = tree(k).map(y => y.k), r = sub.length ? counts(sub) : null;
-        return `<button type="button" class="apill st-${stOf(k)}" data-act="openModal" data-id="${k.Id}" title="${esc(k.Title)}">${dot(k)}<b>${esc(k.OwnerName || '')}</b>${x.whole ? '' : `<span>${esc(shortOf(k.Title, t.Title))}</span>`}${r ? `<em>${r.done}/${sub.length} with their people</em>` : ''}</button>`; }).join('');
+        return `<button type="button" class="apill st-${stOf(k)}" data-act="openModal" data-id="${k.Id}" title="${esc(k.Title)}">${dot(k)}<b>${esc(k.OwnerName || '')}</b>${x.whole ? '' : `<span>${esc(shortOf(k.Title, t.Title))}</span>`}${r ? `<em>${r.done}/${sub.length} with their people</em>` : ''}${unreadDot(k.Id)}</button>`; }).join('');
       return `<div class="tcard ${c.late ? 'has-late' : ''}">
-        <div class="ch"><div class="grow"><button type="button" class="lnk tc-title" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button>
+        <div class="ch"><div class="grow"><button type="button" class="lnk tc-title" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button>${unreadDot(t.Id)}
           <div class="row" style="margin-top:2px">${t.DueDate ? `<span class="chip ${isLate(t) ? 't-red' : ''}">Due ${esc(fmtDay(t.DueDate))}</span>` : ''}${x.whole ? `<span class="muted">Passed to ${esc(t.OwnerName)}</span>` : ''}${fromOf(t) && !x.whole ? `<span class="muted">from ${esc(fromOf(t))}</span>` : ''}${countTxt(c)}</div></div>
           <div class="tprog"><div class="bar"><i style="width:${pct}%;background:#4b8f6b"></i></div><span>${c.done}/${tot} done</span></div></div>
         <div class="apills">${pills}</div>
@@ -3593,6 +3605,80 @@ Here is the roster:
       ${tasks.length ? `<div class="wg-sub">Your group tasks</div>${tasks.map(t => `<div class="ch gq"><span><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button><span class="muted" style="display:block;font-size:11.5px">${esc(grpName(t.GroupId))}${t.DueDate ? ` · ${esc(fmtDay(t.DueDate))}` : ''}</span></span><button type="button" class="btn sm" data-act="done" data-type="task" data-id="${t.Id}">Done</button></div>`).join('')}` : ''}
       <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:4px">${mine.map(g => `<button type="button" class="chip gchip" data-gopen="${g.Id}" style="--c:${COLOR_HEX[g.Color || ''] || COLOR_HEX['']}">${esc(g.Title)}</button>`).join('')}</div></details>`; };
 
+  // ----- New for you: what others did to your work since your last visit -----
+  // No email or Teams alerts, so the queue says what changed. Kept in this browser (localStorage):
+  // last = when you last opened Echelon, read = when you last opened each task.
+  const newsKey = () => 'ech-news-' + num(S.me.Id);
+  const newsStore = () => { try { return JSON.parse(localStorage.getItem(newsKey()) || '{}'); } catch (e) { return {}; } };
+  const newsSave = (o) => { try { localStorage.setItem(newsKey(), JSON.stringify(o)); } catch (e) {} };
+  // The start of this visit's "new" window stays the same across refreshes in one browser tab.
+  const newsSince = () => {
+    const id = num(S.me.Id); if (S._ns && S._ns.id === id) return S._ns.at;
+    let at = null; try { at = sessionStorage.getItem('ech-since-' + id); } catch (e) {}
+    if (!at) {
+      const st = newsStore();
+      at = st.last || new Date(Date.now() - 3 * 864e5).toISOString(); // first visit: the last 3 days
+      if (!st.first) st.first = at;
+      st.last = new Date().toISOString(); newsSave(st);
+      try { sessionStorage.setItem('ech-since-' + id, at); } catch (e) {}
+    }
+    S._ns = { id, at }; return at;
+  };
+  const tms = (s) => { const n = Date.parse(s || ''); return isNaN(n) ? 0 : n; };
+  const byMe = (a) => { a = String(a || ''); return [S.me && S.me.Title, S.realMe && S.realMe.Title].filter(Boolean).some(x => a === x || a.startsWith(x + ' (')); };
+  const agoTxt = (s) => {
+    const m = Math.round((Date.now() - tms(s)) / 60000);
+    if (m < 2) return 'just now'; if (m < 60) return `${m} min ago`;
+    const h = Math.round(m / 60); if (h < 24) return `${h} h ago`;
+    const d = Math.round(h / 24); return d === 1 ? 'yesterday' : `${d} days ago`;
+  };
+  // What each kind of update means to the person who owns the task, or who handed it out.
+  const NEWS_MINE = { Created: 'gave you', Delegated: 'gave you', Reassigned: 'gave you', Comment: 'commented on', Kudos: 'sent you kudos for', Priority: 'changed the priority of', 'Move up agreed': 'agreed to move up', 'Move up declined': 'kept the order of', Edited: 'edited', 'Bulk edit': 'edited' };
+  const NEWS_OUT = { Comment: 'commented on', Answer: 'answered', 'Status: Done': 'finished', 'Status: Blocked': 'is blocked on', 'Status: In Progress': 'started', Returned: 'handed back' };
+  const newsPhrase = (u, t) => {
+    if (!t || byMe(u.AuthorName)) return '';
+    if (num(t.OwnerMemberId) === num(S.me.Id)) return NEWS_MINE[u.Title] || '';
+    if (num(t.DelegatedById) === num(S.me.Id)) return NEWS_OUT[u.Title] || '';
+    return '';
+  };
+  const newsTaskItems = (after) => (S.updates || []).filter(u => num(u.TaskId) && tms(u.CreatedAt) > after)
+    .map(u => { const t = taskById(num(u.TaskId)); const v = newsPhrase(u, t); return v ? { at: u.CreatedAt, who: String(u.AuthorName || 'Someone').replace(/ \(testing as .*\)$/, ''), verb: v, t, note: u.Title === 'Comment' || u.Title === 'Answer' || u.Title === 'Kudos' ? u.Note : '' } : null; })
+    .filter(Boolean);
+  const newsPostItems = (after) => {
+    const mineG = new Set(myGroups().map(g => num(g.Id))), myPosts = new Set((S.gposts || []).filter(p => num(p.AuthorId) === num(S.me.Id)).map(p => num(p.Id)));
+    const grp = (id) => (S.groups || []).find(x => num(x.Id) === num(id)) || {}, out = [], quiet = new Map();
+    (S.gposts || []).filter(p => mineG.has(num(p.GroupId)) && num(p.AuthorId) !== num(S.me.Id) && tms(p.CreatedAt) > after).forEach(p => {
+      // Replies to you and urgent notes get their own line; other posts are counted per group.
+      if (myPosts.has(num(p.ReplyTo))) out.push({ at: p.CreatedAt, who: p.AuthorName || 'Someone', verb: 'replied to your post in', g: grp(p.GroupId), note: p.Body });
+      else if (!num(p.ReplyTo) && yes(p.Urgent)) out.push({ at: p.CreatedAt, who: p.AuthorName || 'Someone', verb: 'posted an urgent note in', g: grp(p.GroupId), note: p.Body });
+      else if (!num(p.ReplyTo)) { const k = num(p.GroupId), q = quiet.get(k) || { n: 0, at: '', who: p.AuthorName }; q.n++; if (tms(p.CreatedAt) > tms(q.at)) { q.at = p.CreatedAt; q.who = p.AuthorName; } quiet.set(k, q); }
+    });
+    quiet.forEach((q, k) => out.push({ low: 1, at: q.at, who: q.n > 1 ? `${q.n} new posts` : (q.who || 'Someone'), verb: q.n > 1 ? 'in' : 'posted in', g: grp(k), note: '' }));
+    return out;
+  };
+  const newsItems = () => { if (!S.me) return []; const after = tms(newsSince()); return newsTaskItems(after).concat(newsPostItems(after)).sort((a, b) => (a.low || 0) - (b.low || 0) || tms(b.at) - tms(a.at)); }; // your work, replies and urgent notes first; group chatter last
+
+  // A dot on tasks with news you have not opened yet.
+  const newsRead = (tid) => { const st = newsStore(); st.read = st.read || {}; st.read[num(tid)] = new Date().toISOString(); const ks = Object.keys(st.read); if (ks.length > 400) ks.sort((a, b) => st.read[a].localeCompare(st.read[b])).slice(0, ks.length - 400).forEach(k => delete st.read[k]); newsSave(st); S._unr = null; };
+  const unreadSet = () => {
+    if (S._unr && S._unr.u === S.updates && S._unr.id === num(S.me.Id)) return S._unr.set;
+    newsSince(); const st = newsStore(), read = st.read || {}, first = tms(st.first), set = new Set();
+    (S.updates || []).forEach(u => { const tid = num(u.TaskId); if (!tid || set.has(tid) || tms(u.CreatedAt) <= Math.max(first, tms(read[tid]))) return; if (newsPhrase(u, taskById(tid))) set.add(tid); });
+    S._unr = { u: S.updates, id: num(S.me.Id), set }; return set;
+  };
+  const unreadDot = (tid) => S.me && unreadSet().has(num(tid)) ? '<span class="udot" title="New since you last opened it" role="img" aria-label="New activity"></span>' : '';
+
+  const newsCard = () => {
+    const all = newsItems(); if (!all.length) return '';
+    const line = (x) => `<li><span class="nw-who">${esc(x.who)}</span> ${esc(x.verb)} ${x.t ? `<button type="button" class="lnk" data-act="openModal" data-id="${x.t.Id}">${esc(x.t.Title)}</button>` : `<button type="button" class="lnk" data-gopen="${num(x.g.Id)}">${esc(x.g.Title || 'a group')}</button>`}
+      <span class="muted nw-at">${agoTxt(x.at)}</span>${x.note ? `<div class="muted nw-note">${esc(String(x.note).slice(0, 140))}</div>` : ''}</li>`;
+    const top = S.newsAll ? all : all.slice(0, 4), more = all.length - top.length;
+    return `<section class="card news" aria-label="New for you"><div class="ch"><h3>New for you <span class="nbadge">${all.length}</span></h3><button type="button" class="btn sm" id="nw-seen" title="Clear this list. Dots stay on tasks until you open them.">Got it</button></div>
+      <ul class="nw">${top.map(line).join('')}</ul>
+      ${more ? `<button type="button" class="lnk nw-more" id="nw-all">Show ${more} more</button>` : ''}</section>`;
+  };
+  const newsSeen = () => { const id = num(S.me.Id), at = new Date().toISOString(); try { sessionStorage.setItem('ech-since-' + id, at); } catch (e) {} S._ns = { id, at }; S.newsAll = false; };
+
   /* ===== Render Shell ===== */
   // Tabs that hold pages along their top: Team (leads) and Setup (when you have both Work center and Admin).
   const setupSubs = () => canOrg() && adminView() ? [['org', 'Work center'], ['admin', 'Admin']] : [];
@@ -3601,7 +3687,7 @@ Here is the roster:
   const lastSub = () => (S.lastSub = S.lastSub || {});
   const initials = (name) => String(name || '').replace(/^(Brig Gen|Maj Gen|Lt Gen|Lt Col|2d Lt|1st Lt|CMSgt|SMSgt|MSgt|TSgt|SSgt|SrA|A1C|Amn|AB|Capt|Maj|Col|Gen|CIV|CTR)\s+/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
   const navFor = () => {
-    const n = [['queue', 'My queue']];
+    const nn = S.view === 'queue' ? 0 : newsItems().length, n = [['queue', nn ? `My queue <span class="nbadge nb-calm" title="New for you">${nn}</span>` : 'My queue']];
     if (isLead()) n.push(['status', 'Team']); else n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
@@ -3916,7 +4002,7 @@ Here is the roster:
 
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const act = b.dataset.act, id = num(b.dataset.id), type = b.dataset.type;
-      if (act === 'openModal') { S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
+      if (act === 'openModal') { newsRead(id); S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
       if (act === 'goto') { S.view = b.dataset.view; S.modal = null; render(); return; }
       if (act === 'watch') { S.modal = { type: 'watch', id }; render(); return; }
       if (act === 'wlPerson') { S.view = 'workload'; lastSub().status = 'workload'; S.wlOpen = id; S.modal = null; render(); return; }
@@ -4463,6 +4549,8 @@ Here is the roster:
       prefs = p; S.prefDraft = null; S.modal = null; render(); toast('Your look is saved');
     });
     if ($('q-more')) $('q-more').onclick = () => { S.showAllQ = !S.showAllQ; render(); };
+    if ($('nw-all')) $('nw-all').onclick = () => { S.newsAll = true; render(); };
+    if ($('nw-seen')) $('nw-seen').onclick = () => { newsSeen(); render(); toast('Cleared. Dots stay on tasks until you open them.'); };
 
     /* ----- Tips ----- */
     const endTour = () => { S.tourOff = true; try { localStorage.setItem(tourKey(), '1'); } catch (e) {} render(); savePrefsNow({ tour: 1 }).catch(() => {}); };

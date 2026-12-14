@@ -29,7 +29,7 @@
 
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const act = b.dataset.act, id = num(b.dataset.id), type = b.dataset.type;
-      if (act === 'openModal') { S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
+      if (act === 'openModal') { newsRead(id); S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
       if (act === 'goto') { S.view = b.dataset.view; S.modal = null; render(); return; }
       if (act === 'watch') { S.modal = { type: 'watch', id }; render(); return; }
       if (act === 'wlPerson') { S.view = 'workload'; lastSub().status = 'workload'; S.wlOpen = id; S.modal = null; render(); return; }
@@ -576,6 +576,8 @@
       prefs = p; S.prefDraft = null; S.modal = null; render(); toast('Your look is saved');
     });
     if ($('q-more')) $('q-more').onclick = () => { S.showAllQ = !S.showAllQ; render(); };
+    if ($('nw-all')) $('nw-all').onclick = () => { S.newsAll = true; render(); };
+    if ($('nw-seen')) $('nw-seen').onclick = () => { newsSeen(); render(); toast('Cleared. Dots stay on tasks until you open them.'); };
 
     /* ----- Tips ----- */
     const endTour = () => { S.tourOff = true; try { localStorage.setItem(tourKey(), '1'); } catch (e) {} render(); savePrefsNow({ tour: 1 }).catch(() => {}); };

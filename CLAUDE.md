@@ -20,13 +20,15 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/10-calendar.js` | Calendar (Ech_Absences) |
 | `src/11-acct.js` | Accountability, Manpower, moving people |
 | `src/12-groups.js` | Groups, posts, replies, Take it on |
+| `src/12-news.js` | New for you list on My queue (`newsItems`, `newsCard`), unread dots (`unreadDot`, `newsRead`) |
 | `src/13-shell.js` | `navFor`, `render` (top bar), `logUpdate`, write helpers |
 | `src/14-events.js` | `wireEvents` (all click handlers) and boot |
 
-Other files: `tools/echelon-lists.html` (list checker; its SCHEMA must match `demo/seed.js`), `demo/seed.js` (demo data, no real names), `test/mock.js` (fake SharePoint), `test/run.js` (Playwright tests), `site/` (GitHub Pages demo).
+Other files: `tools/echelon-lists.html` (list checker; its SCHEMA must match `demo/seed.js`), `demo/seed.js` (demo data, no real names), `test/mock.js` (fake SharePoint), `test/run.js` (test runner and helpers), `test/parts/` (the tests, by area), `site/` (GitHub Pages demo).
 
 ## Test and ship
-- Test: `CHROME=/usr/bin/chromium npm test 2>&1 | grep -E "FAIL|ALL PASSED|rror:"`. It builds first and must end with ALL PASSED.
+- Test: `CHROME=/usr/bin/chromium npm test 2>&1 | grep -E "FAIL|ALL PASSED|rror"`. It builds first and must end with ALL PASSED. It takes about 5 minutes.
+- Tests live in `test/parts/NN-area.js` (shared helpers in `test/run.js`). While working on one area, run just that part: `CHROME=/usr/bin/chromium npm run test:part -- groups`. It starts from the state saved by the last full run (in `test/out/`), so run the full suite once first and again before pushing. New tests go at the end of the matching part, or in a new part at the end.
 - Every pushed change bumps the last version number in three places: `ECH_VERSION` in `src/01-core.js`, `package.json`, and a new entry at the top of `CHANGELOG.md`.
 - Build the demo with `node scripts/build-site.js`. It also builds the previous version for the demo's Before/After switch.
 - Before every commit, run `git status`. Nothing from `private/`, `archive/` or `HANDOFF*.md` may be staged.

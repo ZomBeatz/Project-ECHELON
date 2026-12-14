@@ -91,7 +91,7 @@
       const r = rollupOf(t.Id);
       return `<tr>
         <td><input type="checkbox" data-sel="${t.Id}" ${S.sel.has(num(t.Id)) ? 'checked' : ''} aria-label="Select ${esc(t.Title)}" /></td>
-        <td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button>${r ? ` <span class="chip t-grn">${r.pct}%</span>` : ''}</td>
+        <td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button>${unreadDot(t.Id)}${r ? ` <span class="chip t-grn">${r.pct}%</span>` : ''}</td>
         <td>${num(t.AssignedSeatId) ? 'Seat: ' + esc(seatTitle(t.AssignedSeatId)) : esc(t.OwnerName || 'Unassigned')}</td>
         <td>${esc(t.Lane)}</td><td>${num(t.Effort) || 1}</td><td>${t.Status === 'Blocked' ? '<span class="chip t-red">Blocked</span>' : esc(t.Status)}</td>
         <td>${t.DueDate ? (daysLeft(t.DueDate) < 0 ? '<span class="chip t-red">' + esc(fmtDay(t.DueDate)) + '</span>' : esc(fmtDay(t.DueDate))) : '-'}</td>

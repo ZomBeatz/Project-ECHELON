@@ -134,6 +134,7 @@ function seedDemo(mock) {
   const s2 = T(p.fairbanks, Object.assign({ Title: 'Inventory spare parts cage', Lane: 'Equipment', DueDate: day(7), ParentTaskId: uei.Id, Effort: 5, UnitId: units.tb.Id, Status: 'In Progress' }, by(p.morgan)));
   T(p.ashby, { Title: 'Run the self-inspection checklist', Lane: 'Readiness', Status: 'Done', DueDate: day(-1), CompletedAt: stamp(-1), ParentTaskId: uei.Id });
   U(s1, 'Status: In Progress', p.calloway, 'Halfway through the recall section', -1);
+  P('Ech_TaskUpdates', { Title: 'Comment', TaskId: s1.Id, AuthorName: p.calloway.Title, Note: 'Recall roster section is done. Waiting on two phone numbers from the orderly room.', CreatedAt: new Date(Date.now() - 3 * 36e5).toISOString() });
 
   const s3 = T(p.dunmore, Object.assign({ Title: 'Radio room inspection prep', Lane: 'Readiness', DueDate: day(6), ParentTaskId: uei.Id, Status: 'In Progress', Effort: 5 }, by(p.morgan)));
   T(p.galloway, Object.assign({ Title: 'Radio room inspection prep: COMSEC binder', DueDate: day(4), ParentTaskId: s3.Id }, by(p.dunmore), done(2)));

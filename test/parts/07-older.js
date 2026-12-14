@@ -1,0 +1,82 @@
+// Tests: WAR, team lead seat, rank check, care depth, checklists.
+// Runs after the parts before it (npm test), or alone from the state they left (npm run test:part -- older).
+module.exports = async (h) => {
+  const { pg, b, mock, ok, idle, as, wide, tab, edit, menus, T, MK, task, people, seats, units, read, fs, path, OUT, ROOT, SCHEMA, seedRoster, registry, errs, day, addTask, own, upd, U, M, boxOf, search } = h;
+  // ----- v0.0.4: WAR, team lead seat, rank check, usage, report a problem -----
+  await as(people.ashby.Email); await pg.click('[data-nav=log]');
+  await pg.fill('#lg-title', 'Fixed the CC printer'); await pg.fill('#lg-det', 'Staff meeting slides printed on time'); await pg.fill('#lg-cust', 'Squadron CC'); await pg.selectOption('#lg-lvl', 'High'); await pg.click('#lg-add'); await idle();
+  const wr = T().find(t => t.Title === 'Fixed the CC printer');
+  ok(wr && wr.OnWar === true && wr.Customer === 'Squadron CC' && wr.Importance === 'High', 'WAR: log entry saved with customer, impact and importance');
+  await pg.click(`[data-act=war][data-id="${wr.Id}"]`); await pg.selectOption('#wr-l', 'Critical'); await pg.click('#wr-save'); await idle();
+  ok(wr.Importance === 'Critical', 'WAR: edit an entry from My log');
+  await as(people.calloway.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=war]');
+  ok(/Squadron CC[\s\S]*Fixed the CC printer[\s\S]*Critical/.test(await pg.textContent('.wtab')) && (await pg.$$eval('.statseg', x => x.length)) === 1, 'WAR: the lead sees the week for their area');
+  const posTL = mock.lists.Ech_Positions.items.length + 1;
+  mock.lists.Ech_Positions.items.push({ Id: posTL, Title: 'Team lead, Team A', UnitId: units.ta.Id, SeatType: 'TeamLead', IsLead: true });
+  mock.lists.Ech_Assignments.items.push({ Id: mock.lists.Ech_Assignments.items.length + 100, Title: 'TL', PositionId: posTL, PositionName: 'Team lead, Team A', UnitId: units.ta.Id, MemberId: people.ashby.Id, MemberName: people.ashby.Title, AssignType: 'Primary', EndDate: '' });
+  await as(people.ashby.Email);
+  ok(/Team lead/.test(await pg.textContent('.e-who')) && await pg.isVisible('[data-nav=status]'), 'team lead seat: hands out work, labelled Team lead, not Supervisor');
+  await as(people.morgan.Email); await tab('admin');
+  ok(!/Usage/.test(await pg.textContent('main')) && !(await pg.$('#us-send')), 'Admin: usage and stats email are hidden for now');
+  mock.gal.find(g => g.email === 'ashby@us.af.mil').display = 'ASHBY, HAL A SrA USAF ACC 99 XS/SCOO';
+  await pg.click('#rk-go'); await pg.waitForSelector('[data-rkfix], .card:has-text("Everyone matches")', { timeout: 15000 });
+  const rk = await pg.textContent('main');
+  ok(/Ashby[\s\S]*SrA/.test(rk), 'rank check: finds a promotion in the address book');
+  const rvId = people.ashby.Id; await pg.click(`[data-rkfix="${rvId}"]`); await idle();
+  ok(/^SrA /.test(M().find(m => m.Id === rvId).Title), 'rank check: update puts the new rank on the name');
+  ok(/v0\.0\.\d+/.test(await pg.textContent('.efoot')) && !(await pg.$('.efoot [data-act=bug]')), 'footer shows the version; Report a problem is hidden for now');
+  // ----- v0.0.6: an NCOIC (not a site owner) edits their own work center -----
+  const UN = mock.lists.Ech_Units.items, flightU = { Id: UN.reduce((n, u) => Math.max(n, u.Id), 0) + 1, Title: 'Flight HQ', SortOrder: 0 };
+  UN.push(flightU); const wcParent = units.wc.ParentUnitId; units.wc.ParentUnitId = flightU.Id;
+  mock.admins.delete(people.morgan.Email);
+  await as(people.morgan.Email);
+  ok(await pg.isVisible('[data-nav=org]') && !(await pg.$('[data-nav=admin]')), 'NCOIC (not a site owner) gets the Work center tab, not Admin');
+  ok(/NCOIC/.test(await pg.textContent('.e-who')) && !/App admin/.test(await pg.textContent('.e-who')), 'header: NCOIC and app admin are separate labels');
+  await tab('org');
+  const orgTxt = await pg.textContent('main');
+  ok(/Your area/.test(orgTxt) && /Team A/.test(orgTxt) && !/Flight HQ/.test(orgTxt) && !(await pg.$('[data-tab=import]')), 'NCOIC sees only their area, no import or table tools');
+  await pg.click(`[data-act=addTo][data-id="${units.wc.Id}"]`); await pg.click('[data-act=addMode][data-mode=team]');
+  ok(await pg.isDisabled('#at-tparent') && !(await pg.$('#at-del')), 'NCOIC cannot move or delete the top of their area');
+  await pg.click('#md-close');
+  await pg.click(`[data-act=addTo][data-id="${units.tb.Id}"]`); await pg.click('[data-act=addMode][data-mode=team]');
+  const tbOpts = await pg.$$eval('#at-tparent option', o => o.map(x => x.textContent));
+  ok(!tbOpts.some(t => /Flight HQ|Top level/.test(t)) && !!(await pg.$('#at-del')), 'NCOIC can move teams only inside their area, and delete teams under them');
+  await pg.fill('#at-tname', 'Team Bravo 2'); await pg.click('#at-team-go'); await idle();
+  ok(units.tb.Title === 'Team Bravo 2', 'NCOIC renames a team in their area');
+  mock.admins.add(people.morgan.Email); units.wc.ParentUnitId = wcParent; UN.splice(UN.indexOf(flightU), 1);
+  // ----- v0.0.9: care depth, recap, training never moved, widget picker -----
+  await as(people.morgan.Email); await tab('delegate'); await pg.click('[data-depth=mine]');
+  const mineTxt = await pg.textContent('.pboard');
+  ok(/Calloway/.test(mineTxt) && !/Ashby/.test(mineTxt), 'Team tasks, My level: the leads under me, not their people');
+  await pg.click('[data-depth=all]');
+  ok(/Ashby/.test(await pg.textContent('.pboard')), 'Team tasks, Everyone below: the whole area');
+  const cbt = T()[0]; const trainT = { Id: T().reduce((n, t) => Math.max(n, t.Id), 0) + 1, Title: 'Finish Cyber Awareness CBT', Kind: 'Task', Lane: 'Training', Status: 'Done', OwnerMemberId: people.ashby.Id, OwnerName: people.ashby.Title, DelegatedById: people.morgan.Id, DelegatedByName: people.morgan.Title, CompletedAt: new Date().toISOString(), DueDate: day(0), UnitId: units.ta.Id, TeamName: 'Team A' };
+  T().push(trainT);
+  await as(people.morgan.Email); await pg.click('[data-nav=log]'); await pg.click('#lg-week');
+  ok(!/Led A1C Ashby to complete Finish Cyber Awareness CBT/.test(await pg.textContent('main')), 'recap: no credit for "leading" someone through a CBT');
+  T().splice(T().indexOf(trainT), 1);
+  const rfiT = Object.assign({}, trainT, { Id: trainT.Id + 1, Title: 'Attending the potluck?', Kind: 'RFI', Lane: 'Admin', OwnerMemberId: people.morgan.Id, OwnerName: people.morgan.Title, DelegatedById: 0 }); T().push(rfiT);
+  await as(people.morgan.Email); await pg.click('[data-nav=log]'); await pg.click('#lg-week');
+  ok(!/Attending the potluck/.test(await pg.textContent('main')), 'recap and log: answering a question (RFI) is not an accomplishment');
+  T().splice(T().indexOf(rfiT), 1);
+  await tab('team'); if (!(await pg.$('.wgrid.editing'))) await pg.click('#tm-edit'); await pg.click('[data-act=wgal]');
+  ok(await pg.$$eval('[data-tpl]', x => x.length) >= 6 && /Share information/.test(await pg.textContent('.modal')) && /Track progress/.test(await pg.textContent('.modal')), 'widget picker: examples first, then blank widgets grouped by purpose');
+  await pg.click('[data-tpl="4"]');
+  ok(await pg.$$eval('#re-rows .red', x => x.length) === 3 && /Quick links/.test(await pg.textContent('#bk-prev')), 'widget editor: example filled in, links as rows, live preview');
+  await pg.fill('#bk-title', 'Our links'); await pg.click('#re-add'); await pg.fill('#re-rows .red:last-child .re-l', 'Help desk'); await pg.fill('#re-rows .red:last-child .re-u', 'https://help.example.mil');
+  ok(/Our links/.test(await pg.textContent('#bk-prev')) && /Help desk/.test(await pg.textContent('#bk-prev')), 'widget editor: preview updates as you type');
+  await pg.click('[data-bksz=full]'); await pg.click('[data-bkc=green]'); await pg.click('#bk-save'); await idle();
+  const nw = mock.lists.Ech_DashBlocks.items.find(b => b.Title === 'Our links');
+  ok(nw && nw.Width === 'full' && nw.Color === 'green' && JSON.parse(nw.Body).links.length === 4, 'widget editor: size, color and rows save');
+  // ----- v0.0.11: only people with someone under them break tasks down; everyone gets a checklist -----
+  const myT = addTask(Object.assign({ Title: 'Eberly solo task', Effort: 3 }, own(people.eberly)));
+  const openViaSearch = async (t) => { await search(t.Title); await pg.click(`main [data-act=openModal][data-id="${t.Id}"]`); await pg.waitForTimeout(200); };
+  await as(people.eberly.Email); await openViaSearch(myT);
+  ok(!(await pg.$('#sub-title')) && await pg.$eval('#md-eff', e => e.disabled) && !(await pg.$('#md-owner')), 'an Airman with nobody under them cannot break a task down, change its points or reassign it');
+  await pg.fill('#st-new', 'Find the spare'); await pg.click('#st-add'); await idle(); await pg.fill('#st-new', 'Swap it'); await pg.click('#st-add'); await idle();
+  await pg.check('[data-step="0"]'); await idle();
+  ok(/1 of 2/.test(await pg.textContent('.modal')) && !/\[\{/.test(await pg.textContent('.modal')) && T().filter(t => t.ParentTaskId === myT.Id).length === 0, 'checklist: steps on your own task, no new tasks, not in history');
+  await pg.click('#md-close'); await pg.fill('#ech-srch', ''); await as(people.calloway.Email); await openViaSearch(myT);
+  ok(!!(await pg.$('#sub-title')) && !(await pg.$eval('#md-eff', e => e.disabled)), 'a supervisor can break it down and set points');
+  await pg.click('#md-close'); await pg.fill('#ech-srch', ''); await pg.keyboard.press('Enter');
+};

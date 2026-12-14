@@ -3,6 +3,13 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.20 (2026-12-13)
+- My queue has a New for you list under Do this next: who gave you a task, commented on your work, sent kudos, or finished, started or got blocked on a task you handed out. Replies to your group posts and urgent notes show too; other group posts are counted per group.
+- Got it clears the list. It shows what happened since your last visit (the last 3 days the first time) and stays the same if you refresh.
+- A small blue dot marks tasks with news you have not opened yet, on My queue and the Team pages. Opening the task clears it.
+- The My queue tab shows how many new things are waiting while you are on another page.
+- Tests: split into 11 areas in `test/parts/`. `npm run test:part -- groups` runs one area alone from the state the full run left, in under a minute.
+
 ## v0.0.19 (2026-12-13)
 - My queue: Do this next is now the first thing on the page, on phones too. Notices (roll call alerts, Focus, time away, tips) sit under it, and Focus is one line you can open.
 - Queue rows show Done and the move arrows. Start, Hand out, Break down and Later are under More. Click a task's name for its details.

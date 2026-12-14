@@ -184,9 +184,9 @@
     const card = (x) => {
       const t = x.t, c = x.c, tot = c.done + c.doing + c.todo + c.blocked + c.late, pct = tot ? Math.round(c.done / tot * 100) : 0, open = S.tcardOpen.has(num(t.Id));
       const pills = (x.whole ? [t] : x.kids).map(k => { const sub = tree(k).map(y => y.k), r = sub.length ? counts(sub) : null;
-        return `<button type="button" class="apill st-${stOf(k)}" data-act="openModal" data-id="${k.Id}" title="${esc(k.Title)}">${dot(k)}<b>${esc(k.OwnerName || '')}</b>${x.whole ? '' : `<span>${esc(shortOf(k.Title, t.Title))}</span>`}${r ? `<em>${r.done}/${sub.length} with their people</em>` : ''}</button>`; }).join('');
+        return `<button type="button" class="apill st-${stOf(k)}" data-act="openModal" data-id="${k.Id}" title="${esc(k.Title)}">${dot(k)}<b>${esc(k.OwnerName || '')}</b>${x.whole ? '' : `<span>${esc(shortOf(k.Title, t.Title))}</span>`}${r ? `<em>${r.done}/${sub.length} with their people</em>` : ''}${unreadDot(k.Id)}</button>`; }).join('');
       return `<div class="tcard ${c.late ? 'has-late' : ''}">
-        <div class="ch"><div class="grow"><button type="button" class="lnk tc-title" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button>
+        <div class="ch"><div class="grow"><button type="button" class="lnk tc-title" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button>${unreadDot(t.Id)}
           <div class="row" style="margin-top:2px">${t.DueDate ? `<span class="chip ${isLate(t) ? 't-red' : ''}">Due ${esc(fmtDay(t.DueDate))}</span>` : ''}${x.whole ? `<span class="muted">Passed to ${esc(t.OwnerName)}</span>` : ''}${fromOf(t) && !x.whole ? `<span class="muted">from ${esc(fromOf(t))}</span>` : ''}${countTxt(c)}</div></div>
           <div class="tprog"><div class="bar"><i style="width:${pct}%;background:#4b8f6b"></i></div><span>${c.done}/${tot} done</span></div></div>
         <div class="apills">${pills}</div>

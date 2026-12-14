@@ -8,6 +8,10 @@ module.exports = function makeMock(){
   const admins = new Set(['alex.morgan@us.af.mil']);
   const groups = { 'Demo Site Members': { Id: 5, users: ['calloway@us.af.mil'] } };
   const roles = [];
+  // Role assignments as SharePoint returns them with $expand=Member,RoleDefinitionBindings. Lists copy these when inheritance is broken.
+  const RD = { 2: { Id: 1073741826, Name: 'Read', RoleTypeKind: 2 }, 3: { Id: 1073741827, Name: 'Contribute', RoleTypeKind: 3 }, 5: { Id: 1073741829, Name: 'Full Control', RoleTypeKind: 5 }, 6: { Id: 1073741830, Name: 'Edit', RoleTypeKind: 6 } };
+  const webRA = [{ PrincipalId: 3, Member: { Id: 3, Title: 'Demo Site Owners', PrincipalType: 8 }, RoleDefinitionBindings: [RD[5]] }, { PrincipalId: 5, Member: { Id: 5, Title: 'Demo Site Members', PrincipalType: 8 }, RoleDefinitionBindings: [RD[6]] }, { PrincipalId: 4, Member: { Id: 4, Title: 'Demo Site Visitors', PrincipalType: 8 }, RoleDefinitionBindings: [RD[2]] }];
+  const rdById = (id) => Object.values(RD).find(r => r.Id === Number(id)) || { Id: Number(id), Name: 'Role', RoleTypeKind: 0 };
   // Fake GAL. Display names follow the DoD style: LAST, FIRST MI Rank Service Command Unit/Office.
   const gal = [
     ['MORGAN, ALEX J SSgt USAF ACC 99 XS/SCOO','alex.morgan@us.af.mil','99 XS/SCOO'],
@@ -46,6 +50,7 @@ module.exports = function makeMock(){
       return /verbose/.test(headers.accept||'')?J(200,{d:{ClientPeoplePickerSearchUser:str}}):J(200,{value:str});
     }
     if(/^web\/effectivebasepermissions$/i.test(p)) return J(200, admins.has(String(user.Email).toLowerCase()) ? {High:2147483647,Low:4294967295} : {High:432,Low:1011030767 & ~0x20000000});
+    if(/^web\/associatedownergroup$/i.test(p)) return J(200,{Id:3,Title:'Demo Site Owners'});
     if(/^web\/associatedmembergroup\/users$/i.test(p)) return J(200,{value:(groups['Demo Site Members'].users).map(e=>({Email:e,Title:e,LoginName:'i:0#.f|membership|'+e}))});
     if(/^web\/sitegroups$/i.test(p) && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const b=JSON.parse(body); if(groups[b.Title]) return J(409,{}); groups[b.Title]={Id:100+Object.keys(groups).length,users:[]}; return J(201,{Id:groups[b.Title].Id,Title:b.Title}); }
     const gm = p.match(/^web\/sitegroups\/getbyname\('([^']+)'\)(.*)$/i);
@@ -62,11 +67,14 @@ module.exports = function makeMock(){
     const name = Object.keys(lists).find(k=>k.toLowerCase()===m[1].toLowerCase());
     const L = lists[name], rest=m[2];
     if(!L) return J(404,{error:{message:{value:`List '${m[1]}' does not exist at site.`}}});
-    if(rest==='' && method==='POST'){ const b=JSON.parse(body||'{}'); if(b.ReadSecurity) L.readSecurity=b.ReadSecurity; if(b.WriteSecurity) L.writeSecurity=b.WriteSecurity; return {status:204,body:''}; }
-    if(rest==='') return J(200,{Id:'x',Title:name,HasUniqueRoleAssignments:!!L.unique,ListItemEntityTypeFullName:'SP.Data.'+name+'ListItem'});
-    if(/^\/breakroleinheritance/i.test(rest) && method==='POST'){ L.unique=true; return {status:200,contentType:'application/json',body:'{}'}; }
+    if(rest==='' && method==='POST'){ const b=JSON.parse(body||'{}'); if(b.ReadSecurity) L.readSecurity=b.ReadSecurity; if(b.WriteSecurity) L.writeSecurity=b.WriteSecurity; if(b.EnableVersioning!=null) L.versioning=!!b.EnableVersioning; return {status:204,body:''}; }
+    if(rest==='') return J(200,{Id:'x',Title:name,HasUniqueRoleAssignments:!!L.unique,EnableVersioning:!!L.versioning,ListItemEntityTypeFullName:'SP.Data.'+name+'ListItem'});
+    if(/^\/breakroleinheritance/i.test(rest) && method==='POST'){ if(!L.unique) L.ra=JSON.parse(JSON.stringify(webRA)); L.unique=true; return {status:200,contentType:'application/json',body:'{}'}; }
     const lra = rest.match(/^\/roleassignments\/addroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
-    if(lra && method==='POST'){ roles.push({scope:name,principal:Number(lra[1]),role:Number(lra[2])}); return {status:200,contentType:'application/json',body:'{}'}; }
+    if(lra && method==='POST'){ roles.push({scope:name,principal:Number(lra[1]),role:Number(lra[2])}); if(L.ra){ let a=L.ra.find(x=>x.PrincipalId===Number(lra[1])); if(!a){ a={PrincipalId:Number(lra[1]),Member:{Id:Number(lra[1]),Title:(Object.entries(groups).find(([k,g])=>g.Id===Number(lra[1]))||['Group '+lra[1]])[0],PrincipalType:8},RoleDefinitionBindings:[]}; L.ra.push(a);} if(!a.RoleDefinitionBindings.some(r=>r.Id===Number(lra[2]))) a.RoleDefinitionBindings.push(rdById(lra[2])); } return {status:200,contentType:'application/json',body:'{}'}; }
+    const rra = rest.match(/^\/roleassignments\/removeroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
+    if(rra && method==='POST'){ if(!L.unique) return J(400,{error:{message:{value:'This list inherits permissions.'}}}); const a=L.ra.find(x=>x.PrincipalId===Number(rra[1])); if(a) a.RoleDefinitionBindings=a.RoleDefinitionBindings.filter(r=>r.Id!==Number(rra[2])); L.ra=L.ra.filter(x=>x.RoleDefinitionBindings.length); return {status:200,contentType:'application/json',body:'{}'}; }
+    if(/^\/roleassignments$/i.test(rest)) return J(200,{value:L.unique?L.ra:webRA});
     const fx = rest.match(/^\/fields\/getbyinternalnameortitle\('([^']+)'\)$/i);
     if(fx && method==='POST'){ const b=JSON.parse(body||'{}'); L.indexed=L.indexed||[]; if(b.Indexed && !L.indexed.includes(fx[1])) L.indexed.push(fx[1]); return {status:204,body:''}; }
     if(fx) return J(200,{InternalName:fx[1],Indexed:(L.indexed||[]).includes(fx[1])});
@@ -77,9 +85,12 @@ module.exports = function makeMock(){
     const full = (it)=>{ const o={}; L.fields.forEach(f=>{ o[f]=null; }); return Object.assign(o,it); };
     const rc = rest.match(/^\/items\((\d+)\)\/recycle\(\)$/);
     if(rc && method==='POST'){ const i=L.items.findIndex(x=>x.Id==rc[1]); if(i<0) return J(404,{}); recycled.push(Object.assign({list:name},L.items[i])); L.items.splice(i,1); return J(200,{value:'guid'}); }
+    const ver = (it)=>{ L.versions=L.versions||{}; const vs=L.versions[it.Id]=L.versions[it.Id]||[]; vs.forEach(v=>{ v.IsCurrentVersion=false; }); vs.unshift(Object.assign({},it,{VersionLabel:(vs.length+1)+'.0',IsCurrentVersion:true,Created:new Date().toISOString(),Editor:{LookupId:user.Id,LookupValue:user.Title,Email:user.Email}})); };
+    const vm = rest.match(/^\/items\((\d+)\)\/versions$/);
+    if(vm) return J(200,{value:((L.versions||{})[vm[1]]||[]).map(full)});
     const im = rest.match(/^\/items\((\d+)\)$/);
-    if(im){ const it=L.items.find(i=>i.Id==im[1]); if(!it) return J(404,{}); if(method!=='POST') return J(200,full(it)); const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; Object.assign(it,b,{Modified:new Date().toISOString()}); return {status:204,body:''}; }
-    if(rest.startsWith('/items') && method==='POST'){ const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; const id=L.items.reduce((a,i)=>Math.max(a,i.Id),0)+1; const it=Object.assign({},b,{Id:id,Created:new Date().toISOString(),Modified:new Date().toISOString()}); L.items.push(it); return J(201,it); }
+    if(im){ const it=L.items.find(i=>i.Id==im[1]); if(!it) return J(404,{}); if(method!=='POST') return J(200,full(it)); const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; Object.assign(it,b,{Modified:new Date().toISOString()}); ver(it); return {status:204,body:''}; }
+    if(rest.startsWith('/items') && method==='POST'){ const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; const id=L.items.reduce((a,i)=>Math.max(a,i.Id),0)+1; const it=Object.assign({},b,{Id:id,Created:new Date().toISOString(),Modified:new Date().toISOString()}); L.items.push(it); ver(it); return J(201,it); }
     if(rest.startsWith('/items')){
       // Like SharePoint Online: pages of at most 5000 in Id order, with odata.nextLink to the next page.
       let v=L.items.slice().sort((a,b)=>a.Id-b.Id);
