@@ -338,3 +338,29 @@
     </div>`;
   };
 
+
+  // ----- Every saved change: SharePoint's own version history for a task -----
+  // Shows who saved what and when, including edits made straight in the list, outside Echelon.
+  const VER_F = [['Title', 'Title'], ['Status', 'Status'], ['OwnerName', 'Owner'], ['DueDate', 'Due'], ['Priority', 'Priority'], ['Lane', 'Lane'], ['Effort', 'Size'], ['PriorityRank', 'Order'], ['IsCUI', 'CUI'], ['Details', 'Details']];
+  const verLoad = async (id) => {
+    S.ver = { id: num(id), rows: null };
+    try {
+      const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${L.tasks}')/items(${num(id)})/versions?$top=100`, { headers: H, credentials: 'same-origin' });
+      if (!r.ok) throw new Error(`SharePoint said ${r.status}`);
+      S.ver = { id: num(id), rows: (await r.json()).value || [] };
+    } catch (e) { S.ver = { id: num(id), err: e.message }; }
+  };
+  const verVal = (k, v) => k === 'DueDate' ? (v ? fmtDay(v) : 'none') : k === 'IsCUI' ? (yes(v) ? 'yes' : 'no') : (v === null || v === undefined || v === '' ? 'none' : String(v));
+  const verWhen = (s) => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const verHtml = (id) => {
+    const v = S.ver && S.ver.id === num(id) ? S.ver : null;
+    if (!v || (!v.rows && !v.err)) return '<div class="muted">Loading...</div>';
+    if (v.err) return `<div class="muted">Could not read the history (${esc(v.err)}).</div>`;
+    const rows = v.rows.slice().sort((a, b) => parseFloat(b.VersionLabel) - parseFloat(a.VersionLabel));
+    const out = rows.map((x, i) => {
+      const p = rows[i + 1], who = (x.Editor && (x.Editor.LookupValue || x.Editor.Title)) || 'Someone';
+      const ch = p ? VER_F.filter(([k]) => verVal(k, x[k]) !== verVal(k, p[k])).map(([k, n]) => k === 'Details' ? 'changed the details' : `${n}: ${verVal(k, p[k])} to ${verVal(k, x[k])}`) : ['saved it for the first time'];
+      return ch.length ? `<li><span class="muted">${esc(verWhen(x.Created))}</span> <b>${esc(who)}</b>: ${esc(ch.join('; '))}</li>` : '';
+    }).join('');
+    return `<ul class="verl">${out}</ul>${rows.length < 2 ? '<div class="muted" style="font-size:12.5px">Changes show here once someone saves it again. If they never do, version history may be off for Ech_Tasks: a site owner turns it on in the list checker.</div>' : ''}`;
+  };

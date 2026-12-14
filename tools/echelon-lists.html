@@ -86,13 +86,53 @@
      AppRegistry (the app code), pages, and other lists stay read-only for them. Owners keep full control. */
   const GROUP = 'Echelon Users';
   const getJ = async (url) => { const r = await fetch(url, { headers: NOMETA, credentials: 'same-origin' }); return r.ok ? r.json() : null; };
-  const perm = { group: null, open: [], members: [] };
+  const perm = { group: null, open: [], members: [], noVer: [], appEdit: [], owners: null };
+  // Version history keeps every saved change with who made it. Echelon's task History reads it.
+  const VER_LISTS = () => Object.keys(SCHEMA).concat(['AppRegistry']);
+  // A role that lets someone change items: Contribute, Design, Full Control, Edit, or a custom role with Edit Items.
+  const canEditRole = (r) => [3, 4, 5, 6].includes(Number(r.RoleTypeKind)) || (Number((r.BasePermissions || {}).Low) & 4) !== 0;
   const checkPerms = async () => {
     perm.group = await getJ(`${siteUrl}/_api/web/sitegroups/getbyname('${GROUP}')`);
     perm.open = [];
     for (const list of Object.keys(SCHEMA)) { const l = await getJ(`${listUrl(list)}?$select=HasUniqueRoleAssignments`); if (l && !l.HasUniqueRoleAssignments) perm.open.push(list); }
     const mg = await getJ(`${siteUrl}/_api/web/associatedmembergroup/users`);
     perm.members = ((mg && mg.value) || []).filter(u => u.Email);
+    perm.noVer = [];
+    for (const list of VER_LISTS()) { const l = await getJ(`${listUrl(list)}?$select=EnableVersioning`); if (l && !l.EnableVersioning) perm.noVer.push(list); }
+    // Anyone besides the site owners who can change AppRegistry can change the app's code for everyone.
+    perm.owners = await getJ(`${siteUrl}/_api/web/associatedownergroup?$select=Id,Title`);
+    const ra = await getJ(`${listUrl('AppRegistry')}/roleassignments?$expand=Member,RoleDefinitionBindings`);
+    perm.appEdit = ((ra && ra.value) || []).filter(a => !(perm.owners && Number(a.PrincipalId) === Number(perm.owners.Id)))
+      .map(a => ({ id: a.PrincipalId, name: (a.Member && a.Member.Title) || `Id ${a.PrincipalId}`, roles: [].concat(a.RoleDefinitionBindings || []).filter(canEditRole) }))
+      .filter(a => a.roles.length);
+  };
+  const turnOnVersions = async () => {
+    const btn = root.querySelector('#echl-ver'); btn.disabled = true; const log = [];
+    try {
+      for (const list of perm.noVer) {
+        btn.textContent = `Turning on ${list}...`;
+        await post(listUrl(list), { __metadata: { type: 'SP.List' }, EnableVersioning: true, MajorVersionLimit: 50 }, `Turn on version history for ${list}`, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' });
+        log.push(`${list}: version history on (keeps the last 50 changes of each item)`);
+      }
+      log.push('Done.');
+    } catch (e) { console.error(e); log.push('STOPPED: ' + e.message); }
+    await start(log.join('\n'));
+  };
+  const lockApp = async () => {
+    if (!confirm(`Only site owners will be able to change AppRegistry (the app code). ${perm.appEdit.map(a => a.name).join(', ')} will still be able to read it, so Echelon keeps working for them. Go ahead?`)) return;
+    const btn = root.querySelector('#echl-lock'); btn.disabled = true; const log = [];
+    try {
+      const l = await getJ(`${listUrl('AppRegistry')}?$select=HasUniqueRoleAssignments`);
+      if (l && !l.HasUniqueRoleAssignments) await post(`${listUrl('AppRegistry')}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, 'Separate permissions on AppRegistry');
+      const read = (await getJ(`${siteUrl}/_api/web/roledefinitions/getbytype(2)`)).Id;
+      for (const a of perm.appEdit) {
+        for (const r of a.roles) await post(`${listUrl('AppRegistry')}/roleassignments/removeroleassignment(principalid=${a.id},roledefid=${r.Id})`, {}, `Take ${r.Name} on AppRegistry away from ${a.name}`);
+        await post(`${listUrl('AppRegistry')}/roleassignments/addroleassignment(principalid=${a.id},roledefid=${read})`, {}, `Give ${a.name} Read on AppRegistry`);
+        log.push(`AppRegistry: ${a.name} can read it, not change it`);
+      }
+      log.push('Done. People in the site Members group can still edit site pages, including the page that loads Echelon. Moving them to Echelon Users closes that too.');
+    } catch (e) { console.error(e); log.push('STOPPED: ' + e.message); }
+    await start(log.join('\n'));
   };
   const applyPerms = async () => {
     const btn = root.querySelector('#echl-perm'); btn.disabled = true;
@@ -125,9 +165,13 @@
       <table><tbody>
         <tr><td>${GROUP} group</td><td>${perm.group ? '<span class="chip ok">Exists</span>' : '<span class="chip bad">Missing</span>'}</td></tr>
         <tr><td>Ech_ lists with their own permissions</td><td>${perm.open.length ? `<span class="chip bad">${perm.open.length} still inherit the site</span>` : '<span class="chip ok">All set</span>'}</td></tr>
+        <tr><td>Version history on every Echelon list</td><td>${perm.noVer.length ? `<span class="chip bad">Off for ${perm.noVer.length}</span> <span class="muted">${esc(perm.noVer.join(', '))}</span>` : '<span class="chip ok">On</span>'}</td></tr>
+        <tr><td>Who can change the app code (AppRegistry)</td><td>${perm.appEdit.length ? `<span class="chip bad">Not only owners</span> <span class="muted">${esc(perm.appEdit.map(a => `${a.name} (${a.roles.map(r => r.Name).join(', ')})`).join('; '))} can change it, so they could change Echelon for everyone.</span>` : '<span class="chip ok">Site owners only</span>'}</td></tr>
         <tr><td>People in the site Members group</td><td>${perm.members.length ? `<span class="chip bad">${perm.members.length}</span> <span class="muted">Members can edit everything on the site. Move them to ${GROUP} in Site settings > People and groups: ${perm.members.slice(0, 8).map(u => esc(u.Email)).join(', ')}${perm.members.length > 8 ? '...' : ''}</span>` : '<span class="chip ok">None</span>'}</td></tr>
       </tbody></table>
-      <div class="row"><button type="button" class="btn" id="echl-perm" ${perm.group && !perm.open.length ? 'disabled' : ''}>Set up ${GROUP} access</button></div>
+      <div class="row"><button type="button" class="btn" id="echl-perm" ${perm.group && !perm.open.length ? 'disabled' : ''}>Set up ${GROUP} access</button>
+        <button type="button" class="btn" id="echl-ver" ${perm.noVer.length ? '' : 'disabled'}>Turn on version history</button>
+        <button type="button" class="btn" id="echl-lock" ${perm.appEdit.length ? '' : 'disabled'}>Lock AppRegistry</button></div>
     </div>`;
 
   // Profile notes: people can only read and edit the items they wrote (site owners see all).
@@ -184,6 +228,8 @@
     root.querySelector('#echl-re').onclick = () => start('');
     root.querySelector('#echl-go').onclick = apply;
     const pb = root.querySelector('#echl-perm'); if (pb) pb.onclick = applyPerms;
+    const vb = root.querySelector('#echl-ver'); if (vb) vb.onclick = turnOnVersions;
+    const lb = root.querySelector('#echl-lock'); if (lb) lb.onclick = lockApp;
   };
 
   const apply = async () => {

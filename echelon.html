@@ -402,6 +402,9 @@
   #ech .e-top{gap:8px}
   #ech .e-new{padding:7px 10px}
 }
+#ech .spver{margin-top:4px}
+#ech .spver summary{cursor:pointer;font-weight:600;font-size:13.5px}
+#ech .verl{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -534,7 +537,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.22'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.23'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -822,6 +825,7 @@
   const spRecycle = async (list, id, what) => { await write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})/recycle()`, {}, null, what || 'Remove'); forget(list, id); };
 
   const loadAll = async (opts = {}) => {
+    S.ver = null; // task history is read again after any save
     try {
       if (!S.user || opts.full) {
       const uRes = await fetch(`${siteUrl}/_api/web/currentuser`, { headers: H, credentials: 'same-origin' });
@@ -1451,6 +1455,32 @@
     </div>`;
   };
 
+
+  // ----- Every saved change: SharePoint's own version history for a task -----
+  // Shows who saved what and when, including edits made straight in the list, outside Echelon.
+  const VER_F = [['Title', 'Title'], ['Status', 'Status'], ['OwnerName', 'Owner'], ['DueDate', 'Due'], ['Priority', 'Priority'], ['Lane', 'Lane'], ['Effort', 'Size'], ['PriorityRank', 'Order'], ['IsCUI', 'CUI'], ['Details', 'Details']];
+  const verLoad = async (id) => {
+    S.ver = { id: num(id), rows: null };
+    try {
+      const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${L.tasks}')/items(${num(id)})/versions?$top=100`, { headers: H, credentials: 'same-origin' });
+      if (!r.ok) throw new Error(`SharePoint said ${r.status}`);
+      S.ver = { id: num(id), rows: (await r.json()).value || [] };
+    } catch (e) { S.ver = { id: num(id), err: e.message }; }
+  };
+  const verVal = (k, v) => k === 'DueDate' ? (v ? fmtDay(v) : 'none') : k === 'IsCUI' ? (yes(v) ? 'yes' : 'no') : (v === null || v === undefined || v === '' ? 'none' : String(v));
+  const verWhen = (s) => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const verHtml = (id) => {
+    const v = S.ver && S.ver.id === num(id) ? S.ver : null;
+    if (!v || (!v.rows && !v.err)) return '<div class="muted">Loading...</div>';
+    if (v.err) return `<div class="muted">Could not read the history (${esc(v.err)}).</div>`;
+    const rows = v.rows.slice().sort((a, b) => parseFloat(b.VersionLabel) - parseFloat(a.VersionLabel));
+    const out = rows.map((x, i) => {
+      const p = rows[i + 1], who = (x.Editor && (x.Editor.LookupValue || x.Editor.Title)) || 'Someone';
+      const ch = p ? VER_F.filter(([k]) => verVal(k, x[k]) !== verVal(k, p[k])).map(([k, n]) => k === 'Details' ? 'changed the details' : `${n}: ${verVal(k, p[k])} to ${verVal(k, x[k])}`) : ['saved it for the first time'];
+      return ch.length ? `<li><span class="muted">${esc(verWhen(x.Created))}</span> <b>${esc(who)}</b>: ${esc(ch.join('; '))}</li>` : '';
+    }).join('');
+    return `<ul class="verl">${out}</ul>${rows.length < 2 ? '<div class="muted" style="font-size:12.5px">Changes show here once someone saves it again. If they never do, version history may be off for Ech_Tasks: a site owner turns it on in the list checker.</div>' : ''}`;
+  };
   /* ===== GAL lookup through SharePoint's people picker (stays inside the tenant) ===== */
   // DoD GAL display names look like "ASHBY, IRIS A SSgt USAF ACC 99 XS/SCOO". We turn that into "SSgt Iris Ashby".
   const RANKS = ['Brig Gen', 'Maj Gen', 'Lt Gen', 'Lt Col', '2d Lt', '2nd Lt', '1st Lt', 'CMSgt', 'SMSgt', 'MSgt', 'TSgt', 'SSgt', 'SrA', 'A1C', 'Amn', 'AB', 'Capt', 'Maj', 'Col', 'Gen', 'CIV', 'CTR'];
@@ -2166,6 +2196,7 @@ Here is the roster:
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"><div class="ch"><h4>Timeline</h4>${effN > 1 ? `<div class="seg" role="group" aria-label="Timeline scope"><button type="button" data-tl="whole" aria-selected="${whole}">Whole effort (${effN} tasks)</button><button type="button" data-tl="one" aria-selected="${!whole}">This task</button></div>` : ''}</div>
         <div class="row"><input id="md-cmt" class="inp grow" maxlength="1000" placeholder="Add a comment everyone on this ${effN > 1 ? 'effort' : 'task'} can see..." /><button type="button" class="btn sm pri" id="md-cmt-go" data-id="${t.Id}">Comment</button></div>
         ${hist}</div>
+      <details class="spver" id="md-ver" data-id="${t.Id}"${S.verOpen === num(t.Id) ? ' open' : ''}><summary>History: every saved change</summary><div id="md-ver-body">${verHtml(t.Id)}</div></details>
       ${canBreak(t) || (boss && !isQ && t.Kind !== 'Personal') ? `
         <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;">
         <h4>Subtasks (${kids.length})</h4>
@@ -4157,7 +4188,7 @@ Here is the roster:
 
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const act = b.dataset.act, id = num(b.dataset.id), type = b.dataset.type;
-      if (act === 'openModal') { newsRead(id); S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
+      if (act === 'openModal') { newsRead(id); S.verOpen = 0; S.ver = null; S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
       if (act === 'goto') { S.view = b.dataset.view; S.modal = null; render(); return; }
       if (act === 'watch') { S.modal = { type: 'watch', id }; render(); return; }
       if (act === 'wlPerson') { S.view = 'workload'; lastSub().status = 'workload'; S.wlOpen = id; S.modal = null; render(); return; }
@@ -4707,6 +4738,8 @@ Here is the roster:
     if ($('ech-skip')) $('ech-skip').onclick = () => { const m = $('ech-main'); if (m) m.focus(); };
     if ($('ech-help')) $('ech-help').onclick = () => { S.modal = { type: 'help' }; render(); };
     if ($('hp-close')) $('hp-close').onclick = () => { S.modal = null; render(); };
+    const mver = $('md-ver');
+    if (mver) mver.ontoggle = async () => { if (!mver.open) { S.verOpen = 0; return; } const id = num(mver.dataset.id); S.verOpen = id; if (!S.ver || S.ver.id !== id || S.ver.err) { await verLoad(id); const vb = $('md-ver-body'); if (vb) vb.innerHTML = verHtml(id); } };
     if ($('nw-all')) $('nw-all').onclick = () => { S.newsAll = true; render(); };
     if ($('nw-seen')) $('nw-seen').onclick = () => { newsSeen(); render(); toast('Cleared. Dots stay on tasks until you open them.'); };
 

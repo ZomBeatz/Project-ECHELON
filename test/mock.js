@@ -9,7 +9,7 @@ module.exports = function makeMock(){
   const groups = { 'Demo Site Members': { Id: 5, users: ['calloway@us.af.mil'] } };
   const roles = [];
   // Role assignments as SharePoint returns them with $expand=Member,RoleDefinitionBindings. Lists copy these when inheritance is broken.
-  const RD = { 2: { Id: 1073741826, Name: 'Read', RoleTypeKind: 2 }, 3: { Id: 1073741827, Name: 'Contribute', RoleTypeKind: 3 }, 5: { Id: 1073741829, Name: 'Full Control', RoleTypeKind: 5 }, 6: { Id: 1073741830, Name: 'Edit', RoleTypeKind: 6 } };
+  const RD = { 2: { Id: 1073741822, Name: 'Read', RoleTypeKind: 2 }, 3: { Id: 1073741823, Name: 'Contribute', RoleTypeKind: 3 }, 5: { Id: 1073741825, Name: 'Full Control', RoleTypeKind: 5 }, 6: { Id: 1073741826, Name: 'Edit', RoleTypeKind: 6 } };
   const webRA = [{ PrincipalId: 3, Member: { Id: 3, Title: 'Demo Site Owners', PrincipalType: 8 }, RoleDefinitionBindings: [RD[5]] }, { PrincipalId: 5, Member: { Id: 5, Title: 'Demo Site Members', PrincipalType: 8 }, RoleDefinitionBindings: [RD[6]] }, { PrincipalId: 4, Member: { Id: 4, Title: 'Demo Site Visitors', PrincipalType: 8 }, RoleDefinitionBindings: [RD[2]] }];
   const rdById = (id) => Object.values(RD).find(r => r.Id === Number(id)) || { Id: Number(id), Name: 'Role', RoleTypeKind: 0 };
   // Fake GAL. Display names follow the DoD style: LAST, FIRST MI Rank Service Command Unit/Office.

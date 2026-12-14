@@ -29,7 +29,7 @@
 
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const act = b.dataset.act, id = num(b.dataset.id), type = b.dataset.type;
-      if (act === 'openModal') { newsRead(id); S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
+      if (act === 'openModal') { newsRead(id); S.verOpen = 0; S.ver = null; S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
       if (act === 'goto') { S.view = b.dataset.view; S.modal = null; render(); return; }
       if (act === 'watch') { S.modal = { type: 'watch', id }; render(); return; }
       if (act === 'wlPerson') { S.view = 'workload'; lastSub().status = 'workload'; S.wlOpen = id; S.modal = null; render(); return; }
@@ -579,6 +579,8 @@
     if ($('ech-skip')) $('ech-skip').onclick = () => { const m = $('ech-main'); if (m) m.focus(); };
     if ($('ech-help')) $('ech-help').onclick = () => { S.modal = { type: 'help' }; render(); };
     if ($('hp-close')) $('hp-close').onclick = () => { S.modal = null; render(); };
+    const mver = $('md-ver');
+    if (mver) mver.ontoggle = async () => { if (!mver.open) { S.verOpen = 0; return; } const id = num(mver.dataset.id); S.verOpen = id; if (!S.ver || S.ver.id !== id || S.ver.err) { await verLoad(id); const vb = $('md-ver-body'); if (vb) vb.innerHTML = verHtml(id); } };
     if ($('nw-all')) $('nw-all').onclick = () => { S.newsAll = true; render(); };
     if ($('nw-seen')) $('nw-seen').onclick = () => { newsSeen(); render(); toast('Cleared. Dots stay on tasks until you open them.'); };
 

@@ -401,3 +401,6 @@
   #ech .e-top{gap:8px}
   #ech .e-new{padding:7px 10px}
 }
+#ech .spver{margin-top:4px}
+#ech .spver summary{cursor:pointer;font-weight:600;font-size:13.5px}
+#ech .verl{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}

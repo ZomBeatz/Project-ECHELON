@@ -3,6 +3,12 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.23 (2026-12-13)
+- Task details have History: every saved change, who made it and when, read from SharePoint's own version history. It also shows edits made straight in the list, outside Echelon.
+- List checker (?app=Echelon-Lists) checks two more things. Version history: Turn on version history switches it on for every Echelon list and AppRegistry (keeps the last 50 changes of each item). App code: it lists anyone besides site owners who can change AppRegistry, and Lock AppRegistry leaves them read-only, because whoever can edit AppRegistry can change Echelon for everyone.
+- New docs/GO-LIVE.md: a checklist for going live (access, a two-week pilot with one team, what only the real site can show, how to roll back). The README and setup page list the new list checker steps.
+- No new lists or columns.
+
 ## v0.0.22 (2026-12-13)
 - Search looks at everything you can see: tasks (open first, then done), people, groups, posts in your groups, watch items and your own calendar. Results are grouped, and the words that matched are highlighted.
 - Phones: the top bar is one row (logo, search, New, your menu). The Team sub-tabs scroll on their own instead of pushing the page sideways, and the open one stays in view. The calendar opens on Day. Work to hand out stacks its buttons under the title.

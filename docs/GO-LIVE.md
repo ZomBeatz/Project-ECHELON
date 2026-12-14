@@ -1,0 +1,50 @@
+# Go-live checklist
+
+Use this to move Echelon from "pasted in" to "a team uses it every day". Tick each box in order. Nothing here needs Teams, Power Automate or outside hosting.
+
+## 1. Before anyone else sees it (site owner, about 30 minutes)
+
+- [ ] Paste the newest `echelon.html` into the `Echelon` item in AppRegistry. Refresh the page and check the version in Admin matches the top of [CHANGELOG.md](../CHANGELOG.md).
+- [ ] Open the page with `?app=Echelon-Lists`:
+  - [ ] Press **Add what's missing** until every list and column shows OK.
+  - [ ] Press **Set up Echelon Users access**.
+  - [ ] Press **Turn on version history**, so every change to every item can be traced and undone.
+  - [ ] Check **Who can change the app code**. Only site owners should be able to edit AppRegistry. If it says anyone else can, press **Lock AppRegistry**.
+  - [ ] Check that the site Members group is empty, or move those people into Echelon Users (Site settings > People and groups).
+- [ ] Decide on CUI: the banner says "CUI where marked". If your site is not approved for CUI, say so in the first message to the team and do not use the CUI box.
+- [ ] Build the teams in **Work center** (or import a recall roster), then in **Admin** press **Give everyone on the roster access**.
+- [ ] Open **Admin > Test mode** and look at Echelon as a team lead and as an Airman. Fix anything that looks wrong before the pilot.
+
+## 2. Pilot with one team (two weeks)
+
+- [ ] Pick one team lead who wants it. Give them 10 minutes: My queue, New task, the Team tab, Calendar.
+- [ ] Send the team the page link and one line: "Your tasks are here now. Press ? on the page for help."
+- [ ] Day 1: the lead hands out real work through Echelon, not email.
+- [ ] Day 3: ask the lead who has not opened it yet, and why.
+- [ ] End of week 1: ask the team three questions: What do you use? What do you skip? What is confusing?
+- [ ] End of week 2: decide to keep, change, or stop. Write down why.
+
+## 3. Things only the real site can show
+
+Check these on the DAF365 site during the pilot. They cannot be tested in the demo.
+
+- [ ] The top bar stays at the top while scrolling inside the SharePoint page.
+- [ ] Edge at 125% zoom: the top bar, the task window and the tables fit.
+- [ ] A phone (Edge or the SharePoint app): My queue, a task's details, Calendar.
+- [ ] Lists over 5,000 items: after a few months, Ech_TaskUpdates grows fastest. Admin > Old records moves old items to Ech_Archive.
+- [ ] Load time: note how long the first load takes for a lead, so you can tell later if it gets slower.
+
+## 4. Who can do what (summary)
+
+| Who | Can | Cannot |
+| --- | --- | --- |
+| Site owners | Everything: Setup, Admin, test mode, change the app code | |
+| Echelon Users | Read the site; add, edit and delete items in the Ech_ lists | Change pages, AppRegistry (the app code), or site settings |
+| Leads (in Echelon) | Hand out work, see their teams, set focus and goals, roll call | Anything outside the teams they lead |
+
+Echelon hides buttons people should not use, but SharePoint is what actually allows or blocks a change. Anyone in Echelon Users could open an Ech_ list directly and edit an item there. Version history records who did it, and task details show every saved change under **History: every saved change**, including edits made straight in the list. For most teams that is enough. If it is not, keep the pilot small and review History when something looks off.
+
+## 5. When something breaks
+
+- Press F12, open Console, and copy any red lines. Send them with a screenshot of the page.
+- Paste the previous `echelon.html` back into AppRegistry to roll back. Lists are only ever added to, so an older version still works with newer lists.
