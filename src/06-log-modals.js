@@ -94,7 +94,7 @@
     const parent = num(t.ParentTaskId) ? taskById(t.ParentTaskId) : null;
     const roll = rollupOf(t.Id);
     const wl = boss ? workload() : null;
-    const memOpts = (sel) => assignable().slice().sort(byRank).map(m => `<option value="${m.Id}" ${num(m.Id) === num(sel) ? 'selected' : ''}>${esc(m.Title)}${wl ? esc(loadLabel(wl, m.Id)) : ''}</option>`).join('');
+    const memOpts = (sel) => assignable().slice().sort(byRank).map(m => `<option value="${m.Id}"${farAttr(m, sel)} ${num(m.Id) === num(sel) ? 'selected' : ''}>${esc(m.Title)}${wl ? esc(loadLabel(wl, m.Id)) : ''}</option>`).join('');
     const seatOpts = `<option value="0">(Person-owned)</option>` + S.positions.map(p => `<option value="${p.Id}" ${num(p.Id) === num(t.AssignedSeatId) ? 'selected' : ''}>Seat: ${esc(p.Title)}</option>`).join('');
     const effN = effortTasks(effortRoot(t)).length, whole = effN > 1 && S.tlWhole !== false;
     const hist = trailHtml(taskTrail(t, whole), whole);
@@ -128,7 +128,7 @@
           <div class="f"><label for="md-prio">Priority</label><select id="md-prio" class="sel ${boss ? '' : 'ro'}" ${ro}>${PRIOS.map(p => `<option ${t.Priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
           <div class="f"><label for="md-eff">Size (points)</label><select id="md-eff" class="sel ${boss || hasCrew() ? '' : 'ro'}" ${boss || hasCrew() ? '' : 'disabled title="Your supervisor sets the points"'}>${EFFORTS.map(e => `<option value="${e}" ${effortOf(t) === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
           <div class="f"><label for="md-due">Due${pDue ? ` (by ${esc(fmtDay(pDue))})` : ''}</label><input id="md-due" type="date" class="inp" value="${esc(String(t.DueDate || '').slice(0, 10))}" ${pDue ? `max="${pDue}"` : ''} /></div>
-          ${boss ? `<div class="f"><label for="md-owner">Assign to person</label><select id="md-owner" class="sel">${memOpts(t.OwnerMemberId)}</select></div><div class="f"><label for="md-seat">Or seat</label><select id="md-seat" class="sel">${seatOpts}</select></div>` : ''}
+          ${boss ? `<div class="f"><label for="md-owner">Assign to person</label><select id="md-owner" class="sel">${memOpts(t.OwnerMemberId)}</select>${ownToggle('md-ownall')}</div><div class="f"><label for="md-seat">Or seat</label><select id="md-seat" class="sel">${seatOpts}</select></div>` : ''}
         </div>
         ${effortOf(t) >= 13 && !kids.length ? '<div class="muted">13 points is a lot for one task. Think about breaking it down below.</div>' : ''}
         <div class="row">

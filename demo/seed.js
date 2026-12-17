@@ -13,7 +13,7 @@ const SCHEMA = {
   Ech_Checklists: ['UnitId', 'Lane', 'DueDate', 'Audience', 'Active'],
   Ech_ChecklistItems: ['ChecklistId', 'SortOrder'],
   Ech_ChecklistMarks: ['ChecklistId', 'ChecklistTitle', 'ItemId', 'ItemName', 'MemberId', 'MemberName', 'UnitId', 'TeamName', 'Lane', 'DueDate', 'Status', 'Note'],
-  Ech_Settings: ['FocusLane', 'FocusNote', 'FocusUntil', 'TestMode', 'DefaultCapacity'],
+  Ech_Settings: ['FocusLane', 'FocusNote', 'FocusUntil', 'TestMode', 'DefaultCapacity', 'Config'],
   Ech_WatchItems: ['OwnerName', 'TeamName', 'Severity', 'Note', 'NextCheck', 'ChainOnly', 'Active'],
   Ech_DashBlocks: ['UnitId', 'Kind', 'Body', 'SortOrder', 'Width', 'Color', 'Pinned', 'DueDate', 'UpdatedBy'],
   Ech_ProfileNotes: ['MemberId', 'UnitId', 'Kind', 'Field', 'Value', 'AuthorName', 'AuthorEmail', 'CreatedAt'],
@@ -206,7 +206,7 @@ function seedDemo(mock) {
     UnitId: m.UnitId, TeamName: m.TeamName, Lane: 'Training', DueDate: cl.DueDate, Status: (mi + ii) % 3 === 0 ? 'Done' : (mi + ii) % 4 === 1 ? 'In Progress' : 'Open', Note: mi === 2 && ii === 2 ? 'Mask fitting on the 15th' : ''
   })));
 
-  P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15 });
+  P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15, Config: JSON.stringify({ feedback: 'https://github.com/ZomBeatz/Project-ECHELON/issues' }) });
   units.wc.Settings = JSON.stringify({ recapDay: 5, acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' } });
   const A = (m, o) => P('Ech_Absences', Object.assign({ Title: o.Kind + ': ' + m.Title, MemberId: m.Id, MemberName: m.Title, EndDate: o.StartDate, StartTime: '', EndTime: '', Note: '', AddedBy: m.Title }, o));
   A(p.fairbanks, { Kind: 'Leave', StartDate: day(3), EndDate: day(9), Note: 'Holiday leave' });

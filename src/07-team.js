@@ -396,6 +396,14 @@
     return `<div class="f"><label>${kind === 'list' ? 'Items' : 'Links'}</label><div id="re-rows" data-kind="${kind}">${(rows.length ? rows : [{}]).map(one).join('')}</div>
       <div><button type="button" class="btn sm" id="re-add">+ Add ${kind === 'list' ? 'item' : 'link'}</button></div><template id="re-tpl">${one({})}</template></div>`;
   };
+  // A widget much taller than the ones beside it gets the whole row, so small ones are not stretched next to it.
+  const fitWidgets = () => root.querySelectorAll('.wgrid:not(.editing)').forEach(g => {
+    const ws = [...g.querySelectorAll('.wdg[data-blk]:not(.w-full)')]; if (ws.length < 2) return;
+    ws.forEach(w => w.classList.remove('w-big')); g.style.alignItems = 'start';
+    const rows = new Map(); ws.forEach(w => { const k = w.offsetTop; rows.set(k, (rows.get(k) || []).concat([[w, w.offsetHeight]])); });
+    g.style.alignItems = '';
+    rows.forEach(r => { if (r.length < 2) return; r.forEach(([w, h]) => { const o = Math.max(...r.filter(x => x[0] !== w).map(x => x[1])); if (h > 360 && h > 2 * o) w.classList.add('w-big'); }); });
+  });
   const WSIZES = [['third', 'Small'], ['half', 'Medium'], ['full', 'Large']];
   const COLOR_HEX = { '': '#cbd5e1', blue: '#3b82f6', green: '#4b8f6b', amber: '#d97706', red: '#dc2626', purple: '#7c3aed', navy: '#1e3a8a' };
   const renderTeam = () => {

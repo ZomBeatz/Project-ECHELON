@@ -175,7 +175,7 @@
 #ech.dark .wc-blue{--wc2:#93b4f8}#ech.dark .wc-green{--wc2:#86c9a3}#ech.dark .wc-amber{--wc2:#f5c26b}#ech.dark .wc-red{--wc2:#f19a9a}#ech.dark .wc-purple{--wc2:#c4b0fb}#ech.dark .wc-navy{--wc:#4f86f7;--wc2:#a9c2fb}
 #ech .wdg.empty{align-items:center;justify-content:center;text-align:center;min-height:90px}
 #ech .wgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;align-items:start}
-#ech .wgrid .wdg.w-third{grid-column:span 2}#ech .wgrid .wdg.w-half{grid-column:span 3}#ech .wgrid .wdg.w-full{grid-column:span 6}
+#ech .wgrid .wdg.w-third{grid-column:span 2}#ech .wgrid .wdg.w-half{grid-column:span 3}#ech .wgrid .wdg.w-full,#ech .wgrid .wdg.w-big{grid-column:span 6}
 #ech .wgrid.editing .wdg{outline:1px dashed color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
 #ech .wadd{grid-column:span 2;min-height:150px;border:2px dashed var(--line);border-radius:12px;background:transparent;cursor:pointer;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-weight:600}
 #ech .wadd b{font-size:30px;font-weight:400;line-height:1}#ech .wadd:hover{border-color:var(--acc);color:var(--acc)}
@@ -570,7 +570,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.32'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.33'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -726,6 +726,10 @@
 
   /* ===== Workload: effort points on open leaf tasks vs. weekly capacity (spec section 10) ===== */
   const hasCol = (arr, c) => arr.some(x => Object.prototype.hasOwnProperty.call(x, c));
+  // Settings for the whole site (Ech_Settings.Config, JSON): feedback link, GAL unit, access checks to ignore.
+  const orgCfg = () => { try { return JSON.parse((S.settings && S.settings.Config) || '{}') || {}; } catch (e) { return {}; } };
+  const orgCfgOk = () => !S.settings || hasCol([S.settings], 'Config');
+  const galUnit = () => { let v = orgCfg().galUnit || ''; if (!v) try { v = localStorage.getItem('ech-galunit') || ''; } catch (e) {} return v; };
   const defaultCap = () => num(S.settings && S.settings.DefaultCapacity) || CAP_LIMIT;
   const capOf = (m) => num(m && m.Capacity) || defaultCap();
   const bandOf = (u) => u < 50 ? { label: 'Available', cls: 't-grn', color: '#16a34a' }
@@ -857,6 +861,15 @@
   const forget = (list, id) => { const k = Object.keys(L).find(x => L[x] === list); if (k && sync[k]) sync[k].rows.delete(num(id)); };
   const spRecycle = async (list, id, what) => { await write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})/recycle()`, {}, null, what || 'Remove'); forget(list, id); };
 
+  // Picks up what others saved, every 2 minutes and when the tab comes back.
+  // Skipped while a pop-up is open, something is being saved, or anything on the page has been typed in or ticked.
+  const edited = () => [...root.querySelectorAll('input, textarea, select')].some(x => x.type === 'checkbox' || x.type === 'radio' ? x.checked !== x.defaultChecked : x.tagName === 'SELECT' ? [...x.options].some(o => o.selected !== o.defaultSelected) && x.selectedIndex > 0 : x.value !== x.defaultValue);
+  const bgRefresh = async () => {
+    if (!S.me || S.busy || S.bgBusy || S.modal || document.visibilityState === 'hidden' || Date.now() - (S.loadedAt || 0) < 60000) return;
+    const el = document.activeElement; if (el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    if (edited()) return;
+    S.bgBusy = true; try { await loadAll({ bg: true }); } finally { S.bgBusy = false; }
+  };
   const loadAll = async (opts = {}) => {
     S.ver = null; // task history is read again after any save
     try {
@@ -867,7 +880,10 @@
       // Admin = can manage the site (site owners). ManageWeb is permission bit 30 (Low word, 0x20000000).
       try { const pr = await fetch(`${siteUrl}/_api/web/effectiveBasePermissions`, { headers: H, credentials: 'same-origin' }); if (pr.ok) { const pj = await pr.json(); const low = num((pj.Low ?? (pj.d && pj.d.EffectiveBasePermissions && pj.d.EffectiveBasePermissions.Low)) || 0); S.admin = (low & 0x20000000) !== 0; } } catch (e) { S.admin = false; }
       }
+      const sig = () => Object.keys(L).map(k => `${(S[k] || []).length}.${(sync[k] || {}).mark || ''}`).join();
+      const was = opts.bg ? sig() : '';
       await syncLists(opts.full);
+      const same = opts.bg && sig() === was;
       S.settings = S.settings[0] || null;
       // People marked departed stay in the list for history but drop out of the app.
       S.allMembers = S.members; S.members = S.allMembers.filter(m => !m.DepartedOn && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > todayStr()));
@@ -885,8 +901,11 @@
         return;
       }
       if (!S.prefDraft) loadPrefs();
-      render();
+      S.loadedAt = Date.now();
+      if (same) return;
+      const y = window.scrollY; render(); if (opts.bg) window.scrollTo(0, y);
     } catch (e) {
+      if (opts.bg) return;
       root.innerHTML = `<div style="padding:24px;color:#9b1c1c;"><strong>Echelon load error:</strong> ${esc(e.message)}</div>`;
     }
   };
@@ -1112,12 +1131,19 @@
         <div class="aud-list">${ppl.map(m => `<label class="row"><input type="checkbox" data-audp="${m.Id}" data-pfx="${pfx}" data-type="${esc(typeOf(m))}" checked /> ${esc(m.Title)} <span class="muted">${esc(m.TeamName || '')}, ${esc(typeOf(m))}</span></label>`).join('') || '<span class="muted">Nobody on this team.</span>'}</div></details></div>`; };
   const audPicked = (pfx, team) => { const on = new Set([...root.querySelectorAll(`[data-audp][data-pfx="${pfx}"]:checked`)].map(b => num(b.dataset.audp))); return audience(team).filter(m => on.has(num(m.Id))); };
 
+  // Who you hand work to: you and the people directly under you. "Show everyone under me" lists the rest.
+  const ownAll = () => { try { return localStorage.getItem('ech-ownall') === '1'; } catch (e) { return false; } };
+  const directsOf = (me = S.me) => !num(me && me.Id) ? [] : S.members.filter(m => num(m.Id) !== num(me.Id) && num((supOf(m) || {}).Id) === num(me.Id));
+  // Everyone else stays in the list, hidden until the box is ticked, so ticking it never redraws the form.
+  const ownFar = (m, keep = 0) => { const d = directsOf(); return !!d.length && num(m.Id) !== num(S.me.Id) && num(m.Id) !== num(keep) && !d.some(x => num(x.Id) === num(m.Id)); };
+  const farAttr = (m, keep) => ownFar(m, keep) ? ` data-far="1" ${ownAll() ? '' : 'hidden'}` : '';
+  const ownToggle = (id) => directsOf().length ? `<label class="row muted" style="font-size:12px;gap:4px"><input type="checkbox" id="${id}" data-ownall="1" ${ownAll() ? 'checked' : ''} /> Show everyone under me</label>` : '';
   const renderNew = () => {
     const mems = scopedMembers().slice().sort((a, b) => String(a.TeamName + a.Title).localeCompare(b.TeamName + b.Title));
     const wlN = workload();
     // You are first and picked, so a task never lands on whoever happens to sort first.
     const meFirst = [...mems.filter(m => num(m.Id) === num(S.me.Id)), ...mems.filter(m => num(m.Id) !== num(S.me.Id))];
-    const memOpts = meFirst.map(m => `<option value="${m.Id}" ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
+    const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m)} ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
     const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
     const kinds = isNCOIC() ? ['Task', 'Intent', 'Mass', 'RFI'] : ['Task', 'Mass', 'RFI'];
@@ -1132,7 +1158,7 @@
         </div>
         <div class="f"><label>Title</label><input id="nt-title" class="inp" maxlength="250" placeholder="Short and actionable" /></div>
         <div class="fg">
-          <div class="f" id="nt-owner-wrap"><label>Who does it</label><select id="nt-owner" class="sel">${memOpts}</select></div>
+          <div class="f" id="nt-owner-wrap"><label>Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
           <div class="f" id="nt-team-wrap" style="display:none"><label>Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
           <div class="f"><label>Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
           <div class="f"><label>Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
@@ -1617,6 +1643,9 @@
       return { email, key: e.Key || '', display: e.DisplayText || '', dept: ed.Department || '', name: parseGal(e.DisplayText).name };
     }).filter(g => /@/.test(g.email));
   };
+  // Is this GAL entry in your unit? Looks for the unit (from Import roster) in the GAL name and office, ignoring spaces and dots.
+  const flat = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const inGalUnit = (g) => { const us = galUnit().split(',').map(flat).filter(Boolean); if (!us.length) return false; const hay = flat(g.display) + '|' + flat(g.dept); return us.some(u => hay.includes(u)); };
   const onRoster = (email) => S.allMembers.find(m => String(m.Email || '').toLowerCase().trim() === String(email).toLowerCase().trim());
 
   /* ===== Work center setup (NCOIC): People board, Teams and seats, Settings ===== */
@@ -1909,6 +1938,7 @@ Here is the roster:
       let same = [];
       for (const q of tries) { same = (await galSearch(q).catch(() => [])).filter(fits); if (same.length) break; }
       if (same.length > 1 && n.rank) { const r = same.filter(g => rankOf(g.name) === n.rank); if (r.length === 1) same = r; }
+      if (same.length > 1) { const u = same.filter(inGalUnit); if (u.length) same = u; }
       const have = same.map(g => onRoster(g.email)).find(Boolean);
       if (have && same.length === 1) { p.status = 'roster'; p.memberId = num(have.Id); p.gal = same[0]; }
       else if (same.length === 1) { p.status = 'found'; p.gal = same[0]; p.email = same[0].email; }
@@ -1925,6 +1955,7 @@ Here is the roster:
         <details><summary>Show the GenAI prompt</summary><textarea id="imp-prompt" readonly style="height:220px;font-family:ui-monospace,monospace;font-size:12px">${esc(IMPORT_PROMPT)}</textarea></details>
         <div class="row"><button type="button" class="btn" id="imp-copy">Copy the GenAI prompt</button><span class="muted">The prompt tells GenAI to leave out phone numbers, addresses and other personal details.</span></div>
         <div class="f"><label for="imp-json">GenAI's JSON answer</label><textarea id="imp-json" style="height:160px;font-family:ui-monospace,monospace;font-size:12px" placeholder='{ "echelon": 1, "teams": [ ... ] }'>${esc(I ? I.text : '')}</textarea></div>
+        <div class="f"><label for="imp-unit">Your unit as it shows in GAL names (optional)</label><input id="imp-unit" class="inp" style="max-width:320px" placeholder="e.g. 52 CS" value="${esc(galUnit())}" /><div class="muted" style="font-size:12px">When the GAL has more than one person with a name, the one whose GAL name has this in it is picked. Separate more than one with commas.</div></div>
         <div class="row"><button type="button" class="btn pri" id="imp-read">Preview</button>${I ? '<button type="button" class="btn" id="imp-clear">Start over</button>' : ''}</div>
       </div>`;
     if (!I || !I.units) return intro;
@@ -2001,7 +2032,7 @@ Here is the roster:
     col(S.allMembers, 'Capacity', 'Ech_Members'); col(S.allMembers, 'DepartedOn', 'Ech_Members'); col(S.allMembers, 'Prefs', 'Ech_Members'); col(S.allMembers, 'LastSeen', 'Ech_Members');
     col(S.tasks, 'DelegatedById', 'Ech_Tasks'); col(S.tasks, 'PriorityRank', 'Ech_Tasks'); col(S.tasks, 'OnWar', 'Ech_Tasks'); col(S.tasks, 'Customer', 'Ech_Tasks'); col(S.tasks, 'Importance', 'Ech_Tasks');
     col(S.groups || [], 'TaskBy', 'Ech_Groups'); col(S.groups || [], 'AddBy', 'Ech_Groups');
-    if (S.settings) col([S.settings], 'DefaultCapacity', 'Ech_Settings');
+    if (S.settings) { col([S.settings], 'DefaultCapacity', 'Ech_Settings'); col([S.settings], 'Config', 'Ech_Settings'); }
     return out;
   };
   /* ===================== Rank check (promotions) ===================== */
@@ -2139,9 +2170,31 @@ Here is the roster:
     } else r.page = null;
     return r;
   };
+  // Problems an admin chose to ignore (they cannot be fixed here). Ignored ones are left out of the count and of Fix access.
+  const accIgn = () => new Set(orgCfg().accIgnore || []);
+  const accEff = (r) => {
+    if (!r || r.loading || r.err || !r.group) return r;
+    const ig = accIgn(), em = (m) => 'person:' + String(m.Email || '').toLowerCase();
+    return Object.assign({}, r, {
+      siteOpen: r.siteOpen && !ig.has('site'),
+      page: r.page && ig.has('page') ? Object.assign({}, r.page, { ok: true, unique: true }) : r.page,
+      app: r.app && ig.has('app') ? Object.assign({}, r.app, { unique: true }) : r.app, appRead: r.appRead || ig.has('app'),
+      lists: r.lists.filter(x => !ig.has('list:' + x.t)), noEdit: r.noEdit.filter(t => !ig.has('list:' + t)),
+      priv: r.priv.filter(t => !ig.has('priv:' + t)), missing: r.missing.filter(m => !ig.has(em(m)))
+    });
+  };
+  const accIgnored = (r) => { const ig = accIgn(), out = [];
+    if (!r || !r.group) return out;
+    if (r.siteOpen && ig.has('site')) out.push(['site', 'Rest of the site open']);
+    if (r.page && !r.page.ok && ig.has('page')) out.push(['page', 'Opening the page']);
+    if (!r.appRead && ig.has('app')) out.push(['app', 'Loading the app']);
+    r.noEdit.filter(t => ig.has('list:' + t)).forEach(t => out.push(['list:' + t, `Saving in ${t}`]));
+    r.priv.filter(t => ig.has('priv:' + t)).forEach(t => out.push(['priv:' + t, `${t} private`]));
+    r.missing.filter(m => ig.has('person:' + String(m.Email || '').toLowerCase())).forEach(m => out.push(['person:' + String(m.Email || '').toLowerCase(), `${m.Title} getting in`]));
+    return out; };
   // How many things are wrong, for the Admin badge.
   // No group yet counts as one problem: everything else follows from it.
-  const accIssues = (r = S.acc) => !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length;
+  const accIssues = (r0 = S.acc) => { const r = accEff(r0); return !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length; };
   // Only the card and the badge are redrawn when the check finishes, so nothing typed elsewhere on Admin is lost.
   const accRun = async () => {
     S.acc = { loading: true }; try { S.acc = await accCheck(); } catch (e) { S.acc = { err: e.message }; }
@@ -2155,10 +2208,18 @@ Here is the roster:
     on('acc-re', () => { S.acc = null; render(); });
     on('acc-leads', (btn) => accLeads(btn.dataset.on === '1'));
     on('acc-drop', (btn) => accDrop(btn));
+    root.querySelectorAll('[data-accign]').forEach(b => b.onclick = () => run(async () => {
+      const keys = b.dataset.accign.split('|').filter(Boolean), ig = accIgn(), off = b.dataset.off === '1';
+      keys.forEach(k => off ? ig.delete(k) : ig.add(k));
+      await saveOrgCfg({ accIgnore: [...ig].slice(0, 300) });
+      const c = root.querySelector('#acc-card'); if (c) { c.outerHTML = accCard(); accWire(); }
+      root.querySelectorAll('.e-nav [data-nav=setup], .e-nav [data-nav=admin], .statseg [data-nav=admin]').forEach(x => { x.innerHTML = x.innerHTML.replace(/\s*<span class="nbadge"[^>]*>\d+<\/span>/, '') + accBadge(); });
+      toast(off ? 'Checking it again' : `Ignoring ${keys.length === 1 ? 'it' : keys.length + ' items'}`);
+    }, b));
   };
 
   const accFix = async (btn) => {
-    const r = S.acc, log = [], step = (t) => { if (btn) btn.textContent = t; };
+    const r = accEff(S.acc), log = [], step = (t) => { if (btn) btn.textContent = t; };
     try {
       let gid = r.group && r.group.Id;
       if (!gid) {
@@ -2202,7 +2263,7 @@ Here is the roster:
   const accAuto = async () => {
     if (!S.admin || !S.realMe) return;
     const k = 'ech-accauto'; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
-    const w = await accWho(); if (!w.group || !w.missing.length) return;
+    const w = await accWho(); if (w.group) { const ig = accIgn(); w.missing = w.missing.filter(m => !ig.has('person:' + String(m.Email || '').toLowerCase())); } if (!w.group || !w.missing.length) return;
     const done = [], bad = [];
     await pool(w.missing, async (m) => { (await accessAdd(m.Email)) ? done.push(m.Title) : bad.push(m.Title); }, 3);
     if (done.length) toast(`Gave ${done.length} new ${done.length === 1 ? 'person' : 'people'} on the roster access to Echelon: ${done.slice(0, 3).join(', ')}${done.length > 3 ? '...' : ''}`);
@@ -2219,27 +2280,30 @@ Here is the roster:
     toast(`Took access away from ${x.length}`); await accRun();
   };
   const accCard = () => {
-    const r = S.acc;
+    const raw = S.acc, r = accEff(raw);
     if (!r || r.loading) return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3><div class="muted">Checking the group, the page, the app and every list...</div></div>`;
     if (r.err) return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3><div class="muted">Could not check: ${esc(r.err)}</div><div class="row"><button type="button" class="btn" id="acc-re">Check again</button></div></div>`;
     const ok = (t) => `<span class="chip t-grn">${t}</span>`, bad = (t) => `<span class="chip t-red">${t}</span>`;
     const names = (a, f) => a.slice(0, 8).map(f).map(esc).join(', ') + (a.length > 8 ? ` and ${a.length - 8} more` : '');
     const ppl = accRoster().length, n = accIssues(r);
-    const row = (what, state, note = '') => `<tr><td>${what}</td><td>${state}${note ? ` <span class="muted">${note}</span>` : ''}</td></tr>`;
+    const ignB = (keys) => r.group && orgCfgOk() && keys.length ? ` <button type="button" class="lnk" data-accign="${esc(keys.join('|'))}" title="Stop counting this as a problem, for example when only IT can fix it">Ignore</button>` : '';
+    const row = (what, state, note = '', keys = []) => `<tr><td>${what}</td><td>${state}${note ? ` <span class="muted">${note}</span>` : ''}${ignB(keys)}</td></tr>`;
+    const igd = accIgnored(raw);
     return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3>
       ${r.group ? '' : `<div class="focus" style="font-size:13px">The ${ACCESS_GROUP} group is not set up yet, so nobody but site owners can use Echelon. Set up access creates it and does everything below.</div>`}
       <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the Echelon page, load the app and save in the Echelon lists, and nothing else: typing the address of the home page or any other page is refused. It cannot change pages, the app code or site settings.</div>
       <table class="acc-t"><tbody>
         ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
-        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '')}
-        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '')}
-        ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '')}
-        ${row(`Save in the Echelon lists (${r.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '')}
-        ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.') : ''}
-        ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '')}
+        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '', r.page && !r.page.ok ? ['page'] : [])}
+        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
+        ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '', r.siteOpen ? ['site'] : [])}
+        ${row(`Save in the Echelon lists (${raw.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '', r.noEdit.map(t => 'list:' + t))}
+        ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.', r.priv.map(t => 'priv:' + t)) : ''}
+        ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '', r.missing.map(m => 'person:' + String(m.Email || '').toLowerCase()))}
         ${r.group ? row('Leads can give access', r.group.AllowMembersEditMembership ? '<span class="chip">On</span>' : '<span class="chip">Off</span>', r.group.AllowMembersEditMembership ? 'Anyone in the group can add or remove people in it. Echelon only does that when a lead adds or removes someone.' : 'When a lead adds someone, they get access the next time a site owner opens Echelon.') : ''}
         ${r.others.length ? row('Others who can open the whole site', `<span class="chip t-amb">${r.others.length}</span>`, `${names(r.others, x => x)}. Anyone in these can open every page. Echelon does not change them; move people into ${ACCESS_GROUP} in Site permissions if they should only use Echelon.`) : ''}
         ${r.extra.length ? row('In the group but not on the roster', `<span class="chip t-amb">${r.extra.length}</span>`, names(r.extra, u => u.Title || u.Email)) : ''}
+        ${igd.length ? row(`Ignored (${igd.length})`, '<span class="chip">Not counted</span>', names(igd, x => x[1]) + ` <button type="button" class="lnk" data-accign="${esc(igd.map(x => x[0]).join('|'))}" data-off="1">Check these again</button>`) : ''}
       </tbody></table>
       <div class="row"><button type="button" class="btn pri" id="acc-fix" ${n ? '' : 'disabled'}>${!r.group ? 'Set up access' : n ? `Fix access (${n})` : 'Nothing to fix'}</button><button type="button" class="btn" id="acc-re">Check again</button>
         ${r.group ? `<button type="button" class="btn" id="acc-leads" data-on="${r.group.AllowMembersEditMembership ? 0 : 1}">${r.group.AllowMembersEditMembership ? 'Only owners give access' : 'Let leads give access'}</button>` : ''}
@@ -2309,9 +2373,14 @@ Here is the roster:
     </div>`;
   };
 
+  const fbUrl = () => { const u = String(orgCfg().feedback || '').trim(); return /^(https:\/\/|mailto:)/i.test(u) ? u : ''; };
   const renderOrgSettings = () => {
     const dcapCol = !S.settings || hasCol([S.settings], 'DefaultCapacity');
-    return `<div class="card"><h3>Default weekly capacity</h3>
+    return `<div class="card"><h3>Feedback button</h3>
+      <div class="muted">A link to a form, list or mailbox for feedback. When set, everyone sees Send feedback at the bottom of every page and in Help.</div>
+      ${orgCfgOk() ? `<div class="row"><input id="org-fb" class="inp" style="flex:1;min-width:220px" placeholder="https://... or mailto:..." value="${esc(orgCfg().feedback || '')}" aria-label="Feedback link" /><button type="button" id="org-fb-save" class="btn pri">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}
+    </div>
+    <div class="card"><h3>Default weekly capacity</h3>
       <div class="muted">Effort points one person can carry in a week. Used for anyone without their own number.</div>
       ${dcapCol ? `<div class="row"><input id="org-dcap" class="inp" type="number" min="1" max="99" style="width:100px" value="${defaultCap()}" aria-label="Default capacity" /><button type="button" id="org-dcap-save" class="btn pri">Save</button></div>` : '<div class="focus" style="font-size:13px">The DefaultCapacity column is missing from Ech_Settings. Add it with the list checker. Until then the default is ' + CAP_LIMIT + '.</div>'}
     </div>`;
@@ -2447,7 +2516,7 @@ Here is the roster:
     const parent = num(t.ParentTaskId) ? taskById(t.ParentTaskId) : null;
     const roll = rollupOf(t.Id);
     const wl = boss ? workload() : null;
-    const memOpts = (sel) => assignable().slice().sort(byRank).map(m => `<option value="${m.Id}" ${num(m.Id) === num(sel) ? 'selected' : ''}>${esc(m.Title)}${wl ? esc(loadLabel(wl, m.Id)) : ''}</option>`).join('');
+    const memOpts = (sel) => assignable().slice().sort(byRank).map(m => `<option value="${m.Id}"${farAttr(m, sel)} ${num(m.Id) === num(sel) ? 'selected' : ''}>${esc(m.Title)}${wl ? esc(loadLabel(wl, m.Id)) : ''}</option>`).join('');
     const seatOpts = `<option value="0">(Person-owned)</option>` + S.positions.map(p => `<option value="${p.Id}" ${num(p.Id) === num(t.AssignedSeatId) ? 'selected' : ''}>Seat: ${esc(p.Title)}</option>`).join('');
     const effN = effortTasks(effortRoot(t)).length, whole = effN > 1 && S.tlWhole !== false;
     const hist = trailHtml(taskTrail(t, whole), whole);
@@ -2481,7 +2550,7 @@ Here is the roster:
           <div class="f"><label for="md-prio">Priority</label><select id="md-prio" class="sel ${boss ? '' : 'ro'}" ${ro}>${PRIOS.map(p => `<option ${t.Priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
           <div class="f"><label for="md-eff">Size (points)</label><select id="md-eff" class="sel ${boss || hasCrew() ? '' : 'ro'}" ${boss || hasCrew() ? '' : 'disabled title="Your supervisor sets the points"'}>${EFFORTS.map(e => `<option value="${e}" ${effortOf(t) === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
           <div class="f"><label for="md-due">Due${pDue ? ` (by ${esc(fmtDay(pDue))})` : ''}</label><input id="md-due" type="date" class="inp" value="${esc(String(t.DueDate || '').slice(0, 10))}" ${pDue ? `max="${pDue}"` : ''} /></div>
-          ${boss ? `<div class="f"><label for="md-owner">Assign to person</label><select id="md-owner" class="sel">${memOpts(t.OwnerMemberId)}</select></div><div class="f"><label for="md-seat">Or seat</label><select id="md-seat" class="sel">${seatOpts}</select></div>` : ''}
+          ${boss ? `<div class="f"><label for="md-owner">Assign to person</label><select id="md-owner" class="sel">${memOpts(t.OwnerMemberId)}</select>${ownToggle('md-ownall')}</div><div class="f"><label for="md-seat">Or seat</label><select id="md-seat" class="sel">${seatOpts}</select></div>` : ''}
         </div>
         ${effortOf(t) >= 13 && !kids.length ? '<div class="muted">13 points is a lot for one task. Think about breaking it down below.</div>' : ''}
         <div class="row">
@@ -2912,6 +2981,14 @@ Here is the roster:
     return `<div class="f"><label>${kind === 'list' ? 'Items' : 'Links'}</label><div id="re-rows" data-kind="${kind}">${(rows.length ? rows : [{}]).map(one).join('')}</div>
       <div><button type="button" class="btn sm" id="re-add">+ Add ${kind === 'list' ? 'item' : 'link'}</button></div><template id="re-tpl">${one({})}</template></div>`;
   };
+  // A widget much taller than the ones beside it gets the whole row, so small ones are not stretched next to it.
+  const fitWidgets = () => root.querySelectorAll('.wgrid:not(.editing)').forEach(g => {
+    const ws = [...g.querySelectorAll('.wdg[data-blk]:not(.w-full)')]; if (ws.length < 2) return;
+    ws.forEach(w => w.classList.remove('w-big')); g.style.alignItems = 'start';
+    const rows = new Map(); ws.forEach(w => { const k = w.offsetTop; rows.set(k, (rows.get(k) || []).concat([[w, w.offsetHeight]])); });
+    g.style.alignItems = '';
+    rows.forEach(r => { if (r.length < 2) return; r.forEach(([w, h]) => { const o = Math.max(...r.filter(x => x[0] !== w).map(x => x[1])); if (h > 360 && h > 2 * o) w.classList.add('w-big'); }); });
+  });
   const WSIZES = [['third', 'Small'], ['half', 'Medium'], ['full', 'Large']];
   const COLOR_HEX = { '': '#cbd5e1', blue: '#3b82f6', green: '#4b8f6b', amber: '#d97706', red: '#dc2626', purple: '#7c3aed', navy: '#1e3a8a' };
   const renderTeam = () => {
@@ -4284,7 +4361,7 @@ Here is the roster:
     ['Coverage', 'Who fills a seat while the person who holds it is out.']
   ];
   const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
-      <div class="ch"><h3 id="hp-h">How Echelon works</h3><button type="button" class="btn sm" id="hp-close">Close</button></div>
+      <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
       <div class="hp-grid">${HELP_PAGES.map(([k, v]) => `<div><b>${esc(k)}</b><p>${esc(v)}</p></div>`).join('')}</div>
       <h4>Words you will see</h4>
       <dl class="hp-dl">${HELP_WORDS.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
@@ -4404,9 +4481,10 @@ Here is the roster:
       </header>
       </div>
       ${testBar}${rcBar()}
-      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
+      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send feedback</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
+    fitWidgets(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });
     a11yAfter(pre);
     // On a phone the tab rows scroll: keep the open tab in view.
     [['.statseg', '[aria-selected="true"]'], ['.e-nav', '[aria-current="page"]']].forEach(([r, c]) => { const sg = root.querySelector(r), on = sg && sg.querySelector(c); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); });
@@ -4498,6 +4576,12 @@ Here is the roster:
   };
 
   // Person save: name, email, team, role, capacity. Moving teams moves their open tasks too.
+  const saveOrgCfg = async (patch) => {
+    if (!orgCfgOk()) throw new Error("Add the Config column on Ech_Settings first: open the list checker and press Add what's missing");
+    const body = { Config: JSON.stringify(Object.assign({}, orgCfg(), patch)) };
+    if (S.settings && S.settings.Id) await spUpdate(L.settings, S.settings.Id, body); else await spCreate(L.settings, Object.assign({ Title: 'Main' }, body));
+    if (S.settings) S.settings.Config = body.Config;
+  };
   const saveMember = async (id, patch) => {
     const m = S.allMembers.find(x => num(x.Id) === num(id)); if (!m) return;
     const v = Object.assign({ Title: m.Title, Email: m.Email, UnitId: m.UnitId, RoleLevel: m.RoleLevel, Capacity: m.Capacity }, patch);
@@ -4818,6 +4902,8 @@ Here is the roster:
     };
     wireAud();
     ['nt', 'nc'].forEach(pfx => { const sel = $(pfx + '-team'); if (sel && $(pfx + '-aud')) sel.onchange = () => { $(pfx + '-aud').outerHTML = audBox(pfx, sel.value); wireAud(); }; });
+    root.querySelectorAll('[data-ownall]').forEach(b => b.onchange = () => { try { localStorage.setItem('ech-ownall', b.checked ? '1' : '0'); } catch (e) {}
+      root.querySelectorAll('option[data-far]').forEach(o => { o.hidden = !b.checked; }); });
     const kindSel = $('nt-kind');
     if (kindSel) kindSel.onchange = () => {
       const multi = kindSel.value === 'Mass' || kindSel.value === 'RFI';
@@ -4925,7 +5011,7 @@ Here is the roster:
       if (q.length < 3) { S.gal = []; S.galNote = ''; drawGal(); return; }
       galTimer = setTimeout(async () => {
         const seq = ++galSeq; S.galNote = 'Searching...'; drawGal();
-        try { const hits = await galSearch(q); if (seq !== galSeq) return; S.gal = hits; S.galNote = hits.length ? '' : 'No one in the GAL matches that.'; }
+        try { const hits = await galSearch(q); if (seq !== galSeq) return; S.gal = hits.filter(inGalUnit).concat(hits.filter(g => !inGalUnit(g))); S.galNote = hits.length ? '' : 'No one in the GAL matches that.'; }
         catch (e) { S.gal = []; S.galNote = e.message + '. You can still add someone by hand below.'; }
         drawGal();
       }, 350);
@@ -5059,7 +5145,8 @@ Here is the roster:
     };
     ['imp-clear', 'imp-clear2'].forEach(k => { if ($(k)) $(k).onclick = () => { S.imp = null; render(); }; });
     on('imp-read', async (btn) => {
-      const text = $('imp-json').value;
+      const text = $('imp-json').value, gu = (($('imp-unit') || {}).value || '').trim().slice(0, 100);
+      if (gu !== galUnit()) { try { localStorage.setItem('ech-galunit', gu); } catch (e) {} if (orgCfgOk() && S.settings) await saveOrgCfg({ galUnit: gu }).catch(() => {}); }
       let r; try { r = parseImport(text); } catch (e) { S.imp = { text }; render(); return toast(e.message); }
       S.imp = Object.assign(r, { text, parent: 0, note: 'Looking people up in the GAL...', busy: true }); render();
       await impLookup((d, n) => { const b = $('imp-go'); if (b) b.textContent = `Looking up ${d}/${n}...`; });
@@ -5118,6 +5205,11 @@ Here is the roster:
       saveFile(`echelon-tasks-${stamp()}.csv`, '\ufeff' + [cols.join(','), ...S.tasks.map(t => cols.map(c => cell(t[c])).join(','))].join('\r\n'), 'text/csv');
     });
     accWire();
+    on('org-fb-save', async () => {
+      const v = $('org-fb').value.trim();
+      if (v && !/^(https:\/\/|mailto:)/i.test(v)) return toast('Use a link that starts with https:// or mailto:');
+      await saveOrgCfg({ feedback: v.slice(0, 500) }); await loadAll(); toast(v ? 'Feedback button is on' : 'Feedback button removed');
+    });
     on('org-dcap-save', async () => {
       const v = num($('org-dcap').value); if (v < 1) return toast('Enter a number of points');
       if (S.settings?.Id) await spUpdate(L.settings, S.settings.Id, { DefaultCapacity: v }); else await spCreate(L.settings, { Title: 'Main', DefaultCapacity: v });
@@ -5791,7 +5883,7 @@ Here is the roster:
   const markSeen = async () => { const me = S.realMe; if (!me || me._boot || !hasCol(S.allMembers, 'LastSeen') || me.LastSeen === todayStr()) return; try { await spUpdate(L.members, me.Id, { LastSeen: todayStr() }); me.LastSeen = todayStr(); } catch (e) {} };
   loadAll().then(() => { markSeen(); accAuto(); });
   // Recalls reach people without a reload: check every minute, and whenever the tab comes back into view.
-  setInterval(rcPoll, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rcPoll(); });
+  setInterval(rcPoll, 60000); setInterval(bgRefresh, 120000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { rcPoll(); bgRefresh(); } });
 })();
 </script>

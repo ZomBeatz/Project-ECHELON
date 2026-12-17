@@ -153,7 +153,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.32'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.33'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -309,6 +309,10 @@
 
   /* ===== Workload: effort points on open leaf tasks vs. weekly capacity (spec section 10) ===== */
   const hasCol = (arr, c) => arr.some(x => Object.prototype.hasOwnProperty.call(x, c));
+  // Settings for the whole site (Ech_Settings.Config, JSON): feedback link, GAL unit, access checks to ignore.
+  const orgCfg = () => { try { return JSON.parse((S.settings && S.settings.Config) || '{}') || {}; } catch (e) { return {}; } };
+  const orgCfgOk = () => !S.settings || hasCol([S.settings], 'Config');
+  const galUnit = () => { let v = orgCfg().galUnit || ''; if (!v) try { v = localStorage.getItem('ech-galunit') || ''; } catch (e) {} return v; };
   const defaultCap = () => num(S.settings && S.settings.DefaultCapacity) || CAP_LIMIT;
   const capOf = (m) => num(m && m.Capacity) || defaultCap();
   const bandOf = (u) => u < 50 ? { label: 'Available', cls: 't-grn', color: '#16a34a' }
@@ -440,6 +444,15 @@
   const forget = (list, id) => { const k = Object.keys(L).find(x => L[x] === list); if (k && sync[k]) sync[k].rows.delete(num(id)); };
   const spRecycle = async (list, id, what) => { await write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})/recycle()`, {}, null, what || 'Remove'); forget(list, id); };
 
+  // Picks up what others saved, every 2 minutes and when the tab comes back.
+  // Skipped while a pop-up is open, something is being saved, or anything on the page has been typed in or ticked.
+  const edited = () => [...root.querySelectorAll('input, textarea, select')].some(x => x.type === 'checkbox' || x.type === 'radio' ? x.checked !== x.defaultChecked : x.tagName === 'SELECT' ? [...x.options].some(o => o.selected !== o.defaultSelected) && x.selectedIndex > 0 : x.value !== x.defaultValue);
+  const bgRefresh = async () => {
+    if (!S.me || S.busy || S.bgBusy || S.modal || document.visibilityState === 'hidden' || Date.now() - (S.loadedAt || 0) < 60000) return;
+    const el = document.activeElement; if (el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    if (edited()) return;
+    S.bgBusy = true; try { await loadAll({ bg: true }); } finally { S.bgBusy = false; }
+  };
   const loadAll = async (opts = {}) => {
     S.ver = null; // task history is read again after any save
     try {
@@ -450,7 +463,10 @@
       // Admin = can manage the site (site owners). ManageWeb is permission bit 30 (Low word, 0x20000000).
       try { const pr = await fetch(`${siteUrl}/_api/web/effectiveBasePermissions`, { headers: H, credentials: 'same-origin' }); if (pr.ok) { const pj = await pr.json(); const low = num((pj.Low ?? (pj.d && pj.d.EffectiveBasePermissions && pj.d.EffectiveBasePermissions.Low)) || 0); S.admin = (low & 0x20000000) !== 0; } } catch (e) { S.admin = false; }
       }
+      const sig = () => Object.keys(L).map(k => `${(S[k] || []).length}.${(sync[k] || {}).mark || ''}`).join();
+      const was = opts.bg ? sig() : '';
       await syncLists(opts.full);
+      const same = opts.bg && sig() === was;
       S.settings = S.settings[0] || null;
       // People marked departed stay in the list for history but drop out of the app.
       S.allMembers = S.members; S.members = S.allMembers.filter(m => !m.DepartedOn && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > todayStr()));
@@ -468,8 +484,11 @@
         return;
       }
       if (!S.prefDraft) loadPrefs();
-      render();
+      S.loadedAt = Date.now();
+      if (same) return;
+      const y = window.scrollY; render(); if (opts.bg) window.scrollTo(0, y);
     } catch (e) {
+      if (opts.bg) return;
       root.innerHTML = `<div style="padding:24px;color:#9b1c1c;"><strong>Echelon load error:</strong> ${esc(e.message)}</div>`;
     }
   };

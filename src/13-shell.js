@@ -55,9 +55,10 @@
       </header>
       </div>
       ${testBar}${rcBar()}
-      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
+      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send feedback</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
+    fitWidgets(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });
     a11yAfter(pre);
     // On a phone the tab rows scroll: keep the open tab in view.
     [['.statseg', '[aria-selected="true"]'], ['.e-nav', '[aria-current="page"]']].forEach(([r, c]) => { const sg = root.querySelector(r), on = sg && sg.querySelector(c); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); });
@@ -149,6 +150,12 @@
   };
 
   // Person save: name, email, team, role, capacity. Moving teams moves their open tasks too.
+  const saveOrgCfg = async (patch) => {
+    if (!orgCfgOk()) throw new Error("Add the Config column on Ech_Settings first: open the list checker and press Add what's missing");
+    const body = { Config: JSON.stringify(Object.assign({}, orgCfg(), patch)) };
+    if (S.settings && S.settings.Id) await spUpdate(L.settings, S.settings.Id, body); else await spCreate(L.settings, Object.assign({ Title: 'Main' }, body));
+    if (S.settings) S.settings.Config = body.Config;
+  };
   const saveMember = async (id, patch) => {
     const m = S.allMembers.find(x => num(x.Id) === num(id)); if (!m) return;
     const v = Object.assign({ Title: m.Title, Email: m.Email, UnitId: m.UnitId, RoleLevel: m.RoleLevel, Capacity: m.Capacity }, patch);

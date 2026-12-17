@@ -174,7 +174,7 @@
 #ech.dark .wc-blue{--wc2:#93b4f8}#ech.dark .wc-green{--wc2:#86c9a3}#ech.dark .wc-amber{--wc2:#f5c26b}#ech.dark .wc-red{--wc2:#f19a9a}#ech.dark .wc-purple{--wc2:#c4b0fb}#ech.dark .wc-navy{--wc:#4f86f7;--wc2:#a9c2fb}
 #ech .wdg.empty{align-items:center;justify-content:center;text-align:center;min-height:90px}
 #ech .wgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;align-items:start}
-#ech .wgrid .wdg.w-third{grid-column:span 2}#ech .wgrid .wdg.w-half{grid-column:span 3}#ech .wgrid .wdg.w-full{grid-column:span 6}
+#ech .wgrid .wdg.w-third{grid-column:span 2}#ech .wgrid .wdg.w-half{grid-column:span 3}#ech .wgrid .wdg.w-full,#ech .wgrid .wdg.w-big{grid-column:span 6}
 #ech .wgrid.editing .wdg{outline:1px dashed color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
 #ech .wadd{grid-column:span 2;min-height:150px;border:2px dashed var(--line);border-radius:12px;background:transparent;cursor:pointer;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-weight:600}
 #ech .wadd b{font-size:30px;font-weight:400;line-height:1}#ech .wadd:hover{border-color:var(--acc);color:var(--acc)}

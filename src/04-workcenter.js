@@ -29,6 +29,9 @@
       return { email, key: e.Key || '', display: e.DisplayText || '', dept: ed.Department || '', name: parseGal(e.DisplayText).name };
     }).filter(g => /@/.test(g.email));
   };
+  // Is this GAL entry in your unit? Looks for the unit (from Import roster) in the GAL name and office, ignoring spaces and dots.
+  const flat = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const inGalUnit = (g) => { const us = galUnit().split(',').map(flat).filter(Boolean); if (!us.length) return false; const hay = flat(g.display) + '|' + flat(g.dept); return us.some(u => hay.includes(u)); };
   const onRoster = (email) => S.allMembers.find(m => String(m.Email || '').toLowerCase().trim() === String(email).toLowerCase().trim());
 
   /* ===== Work center setup (NCOIC): People board, Teams and seats, Settings ===== */
@@ -321,6 +324,7 @@ Here is the roster:
       let same = [];
       for (const q of tries) { same = (await galSearch(q).catch(() => [])).filter(fits); if (same.length) break; }
       if (same.length > 1 && n.rank) { const r = same.filter(g => rankOf(g.name) === n.rank); if (r.length === 1) same = r; }
+      if (same.length > 1) { const u = same.filter(inGalUnit); if (u.length) same = u; }
       const have = same.map(g => onRoster(g.email)).find(Boolean);
       if (have && same.length === 1) { p.status = 'roster'; p.memberId = num(have.Id); p.gal = same[0]; }
       else if (same.length === 1) { p.status = 'found'; p.gal = same[0]; p.email = same[0].email; }
@@ -337,6 +341,7 @@ Here is the roster:
         <details><summary>Show the GenAI prompt</summary><textarea id="imp-prompt" readonly style="height:220px;font-family:ui-monospace,monospace;font-size:12px">${esc(IMPORT_PROMPT)}</textarea></details>
         <div class="row"><button type="button" class="btn" id="imp-copy">Copy the GenAI prompt</button><span class="muted">The prompt tells GenAI to leave out phone numbers, addresses and other personal details.</span></div>
         <div class="f"><label for="imp-json">GenAI's JSON answer</label><textarea id="imp-json" style="height:160px;font-family:ui-monospace,monospace;font-size:12px" placeholder='{ "echelon": 1, "teams": [ ... ] }'>${esc(I ? I.text : '')}</textarea></div>
+        <div class="f"><label for="imp-unit">Your unit as it shows in GAL names (optional)</label><input id="imp-unit" class="inp" style="max-width:320px" placeholder="e.g. 52 CS" value="${esc(galUnit())}" /><div class="muted" style="font-size:12px">When the GAL has more than one person with a name, the one whose GAL name has this in it is picked. Separate more than one with commas.</div></div>
         <div class="row"><button type="button" class="btn pri" id="imp-read">Preview</button>${I ? '<button type="button" class="btn" id="imp-clear">Start over</button>' : ''}</div>
       </div>`;
     if (!I || !I.units) return intro;
@@ -413,6 +418,6 @@ Here is the roster:
     col(S.allMembers, 'Capacity', 'Ech_Members'); col(S.allMembers, 'DepartedOn', 'Ech_Members'); col(S.allMembers, 'Prefs', 'Ech_Members'); col(S.allMembers, 'LastSeen', 'Ech_Members');
     col(S.tasks, 'DelegatedById', 'Ech_Tasks'); col(S.tasks, 'PriorityRank', 'Ech_Tasks'); col(S.tasks, 'OnWar', 'Ech_Tasks'); col(S.tasks, 'Customer', 'Ech_Tasks'); col(S.tasks, 'Importance', 'Ech_Tasks');
     col(S.groups || [], 'TaskBy', 'Ech_Groups'); col(S.groups || [], 'AddBy', 'Ech_Groups');
-    if (S.settings) col([S.settings], 'DefaultCapacity', 'Ech_Settings');
+    if (S.settings) { col([S.settings], 'DefaultCapacity', 'Ech_Settings'); col([S.settings], 'Config', 'Ech_Settings'); }
     return out;
   };

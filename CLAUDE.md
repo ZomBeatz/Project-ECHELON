@@ -8,7 +8,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | File | What is in it |
 |---|---|
 | `src/style.css` | All CSS, scoped under `#ech` |
-| `src/01-core.js` | Constants (LANES, list names `L`), state `S`, date helpers, roles (`isLead`, `isNCOIC`, `areaOf`), rollups, workload, `spGet` and loading (`syncLists`, `loadAll`) |
+| `src/01-core.js` | Constants (LANES, list names `L`), state `S`, date helpers, site settings (`orgCfg`), roles (`isLead`, `isNCOIC`, `areaOf`), rollups, workload, `spGet` and loading (`syncLists`, `loadAll`, `bgRefresh` every 2 minutes) |
 | `src/02-queue.js` | Scoring, focus (`focusList`, `focusHtml`), `actionBtns`, `renderSearch`, `renderQueue`, `renderNew` |
 | `src/03-status.js` | Status board, Overview (`drillHtml`), timelines (`taskTrail`), Workload, Coverage |
 | `src/04-workcenter.js` | GAL lookup, Work center setup, roster import |

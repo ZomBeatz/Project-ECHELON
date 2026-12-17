@@ -3,6 +3,15 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.33 (2026-12-17)
+- Echelon now picks up what others saved on its own: every 2 minutes, and when you come back to the tab. It waits while a pop-up is open or anything on the page has been typed in or ticked, keeps your place on the page, and only redraws when something changed.
+- Assigning a task lists you and the people directly under you. Tick Show everyone under me for the rest. The task window's Assign to person works the same way, and the box remembers your choice.
+- Team board: a widget much taller than the one beside it gets the whole row, so small widgets are not stretched next to it.
+- Admin: Feedback button. Set a link (https or mailto) and everyone sees Send feedback at the bottom of every page and in Help.
+- Import roster: Your unit as it shows in GAL names (for example 52 CS). When the GAL has more than one person with a name, the one in your unit is picked. People search on + People also lists your unit first.
+- Admin, Who can open Echelon: each problem has an Ignore button for ones that cannot be fixed from here (for example ones only IT can change). Ignored problems are not counted, are left out of Fix access, and are listed with Check these again.
+- Needs the new Config column on Ech_Settings (list checker) for the feedback link, the GAL unit and ignored problems.
+
 ## v0.0.32 (2026-12-17)
 - Team tasks, questions and checklists: after picking the team, pick who gets it. A box for each type of person on the team (Active duty, Guard/Reserve, Civilian, Contractor, Other) ticks them all on or off, and Choose people lists everyone to tick one by one, with All and None. The count shows how many it will reach. It will not send to nobody.
 - A person's type comes from their GAL name: civilians (CIV) and contractors (CTR) are marked there, and anyone with a rank counts as Active duty. Change it on the person (Type) for Guard/Reserve or anyone the name gets wrong. Needs the new MemberType column on Ech_Members (list checker).

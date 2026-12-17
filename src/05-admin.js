@@ -133,9 +133,31 @@
     } else r.page = null;
     return r;
   };
+  // Problems an admin chose to ignore (they cannot be fixed here). Ignored ones are left out of the count and of Fix access.
+  const accIgn = () => new Set(orgCfg().accIgnore || []);
+  const accEff = (r) => {
+    if (!r || r.loading || r.err || !r.group) return r;
+    const ig = accIgn(), em = (m) => 'person:' + String(m.Email || '').toLowerCase();
+    return Object.assign({}, r, {
+      siteOpen: r.siteOpen && !ig.has('site'),
+      page: r.page && ig.has('page') ? Object.assign({}, r.page, { ok: true, unique: true }) : r.page,
+      app: r.app && ig.has('app') ? Object.assign({}, r.app, { unique: true }) : r.app, appRead: r.appRead || ig.has('app'),
+      lists: r.lists.filter(x => !ig.has('list:' + x.t)), noEdit: r.noEdit.filter(t => !ig.has('list:' + t)),
+      priv: r.priv.filter(t => !ig.has('priv:' + t)), missing: r.missing.filter(m => !ig.has(em(m)))
+    });
+  };
+  const accIgnored = (r) => { const ig = accIgn(), out = [];
+    if (!r || !r.group) return out;
+    if (r.siteOpen && ig.has('site')) out.push(['site', 'Rest of the site open']);
+    if (r.page && !r.page.ok && ig.has('page')) out.push(['page', 'Opening the page']);
+    if (!r.appRead && ig.has('app')) out.push(['app', 'Loading the app']);
+    r.noEdit.filter(t => ig.has('list:' + t)).forEach(t => out.push(['list:' + t, `Saving in ${t}`]));
+    r.priv.filter(t => ig.has('priv:' + t)).forEach(t => out.push(['priv:' + t, `${t} private`]));
+    r.missing.filter(m => ig.has('person:' + String(m.Email || '').toLowerCase())).forEach(m => out.push(['person:' + String(m.Email || '').toLowerCase(), `${m.Title} getting in`]));
+    return out; };
   // How many things are wrong, for the Admin badge.
   // No group yet counts as one problem: everything else follows from it.
-  const accIssues = (r = S.acc) => !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length;
+  const accIssues = (r0 = S.acc) => { const r = accEff(r0); return !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length; };
   // Only the card and the badge are redrawn when the check finishes, so nothing typed elsewhere on Admin is lost.
   const accRun = async () => {
     S.acc = { loading: true }; try { S.acc = await accCheck(); } catch (e) { S.acc = { err: e.message }; }
@@ -149,10 +171,18 @@
     on('acc-re', () => { S.acc = null; render(); });
     on('acc-leads', (btn) => accLeads(btn.dataset.on === '1'));
     on('acc-drop', (btn) => accDrop(btn));
+    root.querySelectorAll('[data-accign]').forEach(b => b.onclick = () => run(async () => {
+      const keys = b.dataset.accign.split('|').filter(Boolean), ig = accIgn(), off = b.dataset.off === '1';
+      keys.forEach(k => off ? ig.delete(k) : ig.add(k));
+      await saveOrgCfg({ accIgnore: [...ig].slice(0, 300) });
+      const c = root.querySelector('#acc-card'); if (c) { c.outerHTML = accCard(); accWire(); }
+      root.querySelectorAll('.e-nav [data-nav=setup], .e-nav [data-nav=admin], .statseg [data-nav=admin]').forEach(x => { x.innerHTML = x.innerHTML.replace(/\s*<span class="nbadge"[^>]*>\d+<\/span>/, '') + accBadge(); });
+      toast(off ? 'Checking it again' : `Ignoring ${keys.length === 1 ? 'it' : keys.length + ' items'}`);
+    }, b));
   };
 
   const accFix = async (btn) => {
-    const r = S.acc, log = [], step = (t) => { if (btn) btn.textContent = t; };
+    const r = accEff(S.acc), log = [], step = (t) => { if (btn) btn.textContent = t; };
     try {
       let gid = r.group && r.group.Id;
       if (!gid) {
@@ -196,7 +226,7 @@
   const accAuto = async () => {
     if (!S.admin || !S.realMe) return;
     const k = 'ech-accauto'; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
-    const w = await accWho(); if (!w.group || !w.missing.length) return;
+    const w = await accWho(); if (w.group) { const ig = accIgn(); w.missing = w.missing.filter(m => !ig.has('person:' + String(m.Email || '').toLowerCase())); } if (!w.group || !w.missing.length) return;
     const done = [], bad = [];
     await pool(w.missing, async (m) => { (await accessAdd(m.Email)) ? done.push(m.Title) : bad.push(m.Title); }, 3);
     if (done.length) toast(`Gave ${done.length} new ${done.length === 1 ? 'person' : 'people'} on the roster access to Echelon: ${done.slice(0, 3).join(', ')}${done.length > 3 ? '...' : ''}`);
@@ -213,27 +243,30 @@
     toast(`Took access away from ${x.length}`); await accRun();
   };
   const accCard = () => {
-    const r = S.acc;
+    const raw = S.acc, r = accEff(raw);
     if (!r || r.loading) return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3><div class="muted">Checking the group, the page, the app and every list...</div></div>`;
     if (r.err) return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3><div class="muted">Could not check: ${esc(r.err)}</div><div class="row"><button type="button" class="btn" id="acc-re">Check again</button></div></div>`;
     const ok = (t) => `<span class="chip t-grn">${t}</span>`, bad = (t) => `<span class="chip t-red">${t}</span>`;
     const names = (a, f) => a.slice(0, 8).map(f).map(esc).join(', ') + (a.length > 8 ? ` and ${a.length - 8} more` : '');
     const ppl = accRoster().length, n = accIssues(r);
-    const row = (what, state, note = '') => `<tr><td>${what}</td><td>${state}${note ? ` <span class="muted">${note}</span>` : ''}</td></tr>`;
+    const ignB = (keys) => r.group && orgCfgOk() && keys.length ? ` <button type="button" class="lnk" data-accign="${esc(keys.join('|'))}" title="Stop counting this as a problem, for example when only IT can fix it">Ignore</button>` : '';
+    const row = (what, state, note = '', keys = []) => `<tr><td>${what}</td><td>${state}${note ? ` <span class="muted">${note}</span>` : ''}${ignB(keys)}</td></tr>`;
+    const igd = accIgnored(raw);
     return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3>
       ${r.group ? '' : `<div class="focus" style="font-size:13px">The ${ACCESS_GROUP} group is not set up yet, so nobody but site owners can use Echelon. Set up access creates it and does everything below.</div>`}
       <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the Echelon page, load the app and save in the Echelon lists, and nothing else: typing the address of the home page or any other page is refused. It cannot change pages, the app code or site settings.</div>
       <table class="acc-t"><tbody>
         ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
-        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '')}
-        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '')}
-        ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '')}
-        ${row(`Save in the Echelon lists (${r.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '')}
-        ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.') : ''}
-        ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '')}
+        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '', r.page && !r.page.ok ? ['page'] : [])}
+        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
+        ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '', r.siteOpen ? ['site'] : [])}
+        ${row(`Save in the Echelon lists (${raw.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '', r.noEdit.map(t => 'list:' + t))}
+        ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.', r.priv.map(t => 'priv:' + t)) : ''}
+        ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '', r.missing.map(m => 'person:' + String(m.Email || '').toLowerCase()))}
         ${r.group ? row('Leads can give access', r.group.AllowMembersEditMembership ? '<span class="chip">On</span>' : '<span class="chip">Off</span>', r.group.AllowMembersEditMembership ? 'Anyone in the group can add or remove people in it. Echelon only does that when a lead adds or removes someone.' : 'When a lead adds someone, they get access the next time a site owner opens Echelon.') : ''}
         ${r.others.length ? row('Others who can open the whole site', `<span class="chip t-amb">${r.others.length}</span>`, `${names(r.others, x => x)}. Anyone in these can open every page. Echelon does not change them; move people into ${ACCESS_GROUP} in Site permissions if they should only use Echelon.`) : ''}
         ${r.extra.length ? row('In the group but not on the roster', `<span class="chip t-amb">${r.extra.length}</span>`, names(r.extra, u => u.Title || u.Email)) : ''}
+        ${igd.length ? row(`Ignored (${igd.length})`, '<span class="chip">Not counted</span>', names(igd, x => x[1]) + ` <button type="button" class="lnk" data-accign="${esc(igd.map(x => x[0]).join('|'))}" data-off="1">Check these again</button>`) : ''}
       </tbody></table>
       <div class="row"><button type="button" class="btn pri" id="acc-fix" ${n ? '' : 'disabled'}>${!r.group ? 'Set up access' : n ? `Fix access (${n})` : 'Nothing to fix'}</button><button type="button" class="btn" id="acc-re">Check again</button>
         ${r.group ? `<button type="button" class="btn" id="acc-leads" data-on="${r.group.AllowMembersEditMembership ? 0 : 1}">${r.group.AllowMembersEditMembership ? 'Only owners give access' : 'Let leads give access'}</button>` : ''}
@@ -303,9 +336,14 @@
     </div>`;
   };
 
+  const fbUrl = () => { const u = String(orgCfg().feedback || '').trim(); return /^(https:\/\/|mailto:)/i.test(u) ? u : ''; };
   const renderOrgSettings = () => {
     const dcapCol = !S.settings || hasCol([S.settings], 'DefaultCapacity');
-    return `<div class="card"><h3>Default weekly capacity</h3>
+    return `<div class="card"><h3>Feedback button</h3>
+      <div class="muted">A link to a form, list or mailbox for feedback. When set, everyone sees Send feedback at the bottom of every page and in Help.</div>
+      ${orgCfgOk() ? `<div class="row"><input id="org-fb" class="inp" style="flex:1;min-width:220px" placeholder="https://... or mailto:..." value="${esc(orgCfg().feedback || '')}" aria-label="Feedback link" /><button type="button" id="org-fb-save" class="btn pri">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}
+    </div>
+    <div class="card"><h3>Default weekly capacity</h3>
       <div class="muted">Effort points one person can carry in a week. Used for anyone without their own number.</div>
       ${dcapCol ? `<div class="row"><input id="org-dcap" class="inp" type="number" min="1" max="99" style="width:100px" value="${defaultCap()}" aria-label="Default capacity" /><button type="button" id="org-dcap-save" class="btn pri">Save</button></div>` : '<div class="focus" style="font-size:13px">The DefaultCapacity column is missing from Ech_Settings. Add it with the list checker. Until then the default is ' + CAP_LIMIT + '.</div>'}
     </div>`;

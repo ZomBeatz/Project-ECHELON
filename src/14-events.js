@@ -167,6 +167,8 @@
     };
     wireAud();
     ['nt', 'nc'].forEach(pfx => { const sel = $(pfx + '-team'); if (sel && $(pfx + '-aud')) sel.onchange = () => { $(pfx + '-aud').outerHTML = audBox(pfx, sel.value); wireAud(); }; });
+    root.querySelectorAll('[data-ownall]').forEach(b => b.onchange = () => { try { localStorage.setItem('ech-ownall', b.checked ? '1' : '0'); } catch (e) {}
+      root.querySelectorAll('option[data-far]').forEach(o => { o.hidden = !b.checked; }); });
     const kindSel = $('nt-kind');
     if (kindSel) kindSel.onchange = () => {
       const multi = kindSel.value === 'Mass' || kindSel.value === 'RFI';
@@ -274,7 +276,7 @@
       if (q.length < 3) { S.gal = []; S.galNote = ''; drawGal(); return; }
       galTimer = setTimeout(async () => {
         const seq = ++galSeq; S.galNote = 'Searching...'; drawGal();
-        try { const hits = await galSearch(q); if (seq !== galSeq) return; S.gal = hits; S.galNote = hits.length ? '' : 'No one in the GAL matches that.'; }
+        try { const hits = await galSearch(q); if (seq !== galSeq) return; S.gal = hits.filter(inGalUnit).concat(hits.filter(g => !inGalUnit(g))); S.galNote = hits.length ? '' : 'No one in the GAL matches that.'; }
         catch (e) { S.gal = []; S.galNote = e.message + '. You can still add someone by hand below.'; }
         drawGal();
       }, 350);
@@ -408,7 +410,8 @@
     };
     ['imp-clear', 'imp-clear2'].forEach(k => { if ($(k)) $(k).onclick = () => { S.imp = null; render(); }; });
     on('imp-read', async (btn) => {
-      const text = $('imp-json').value;
+      const text = $('imp-json').value, gu = (($('imp-unit') || {}).value || '').trim().slice(0, 100);
+      if (gu !== galUnit()) { try { localStorage.setItem('ech-galunit', gu); } catch (e) {} if (orgCfgOk() && S.settings) await saveOrgCfg({ galUnit: gu }).catch(() => {}); }
       let r; try { r = parseImport(text); } catch (e) { S.imp = { text }; render(); return toast(e.message); }
       S.imp = Object.assign(r, { text, parent: 0, note: 'Looking people up in the GAL...', busy: true }); render();
       await impLookup((d, n) => { const b = $('imp-go'); if (b) b.textContent = `Looking up ${d}/${n}...`; });
@@ -467,6 +470,11 @@
       saveFile(`echelon-tasks-${stamp()}.csv`, '\ufeff' + [cols.join(','), ...S.tasks.map(t => cols.map(c => cell(t[c])).join(','))].join('\r\n'), 'text/csv');
     });
     accWire();
+    on('org-fb-save', async () => {
+      const v = $('org-fb').value.trim();
+      if (v && !/^(https:\/\/|mailto:)/i.test(v)) return toast('Use a link that starts with https:// or mailto:');
+      await saveOrgCfg({ feedback: v.slice(0, 500) }); await loadAll(); toast(v ? 'Feedback button is on' : 'Feedback button removed');
+    });
     on('org-dcap-save', async () => {
       const v = num($('org-dcap').value); if (v < 1) return toast('Enter a number of points');
       if (S.settings?.Id) await spUpdate(L.settings, S.settings.Id, { DefaultCapacity: v }); else await spCreate(L.settings, { Title: 'Main', DefaultCapacity: v });
@@ -1140,6 +1148,6 @@
   const markSeen = async () => { const me = S.realMe; if (!me || me._boot || !hasCol(S.allMembers, 'LastSeen') || me.LastSeen === todayStr()) return; try { await spUpdate(L.members, me.Id, { LastSeen: todayStr() }); me.LastSeen = todayStr(); } catch (e) {} };
   loadAll().then(() => { markSeen(); accAuto(); });
   // Recalls reach people without a reload: check every minute, and whenever the tab comes back into view.
-  setInterval(rcPoll, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rcPoll(); });
+  setInterval(rcPoll, 60000); setInterval(bgRefresh, 120000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { rcPoll(); bgRefresh(); } });
 })();

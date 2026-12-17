@@ -27,7 +27,7 @@
     ['Coverage', 'Who fills a seat while the person who holds it is out.']
   ];
   const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
-      <div class="ch"><h3 id="hp-h">How Echelon works</h3><button type="button" class="btn sm" id="hp-close">Close</button></div>
+      <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
       <div class="hp-grid">${HELP_PAGES.map(([k, v]) => `<div><b>${esc(k)}</b><p>${esc(v)}</p></div>`).join('')}</div>
       <h4>Words you will see</h4>
       <dl class="hp-dl">${HELP_WORDS.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>

@@ -219,12 +219,19 @@
         <div class="aud-list">${ppl.map(m => `<label class="row"><input type="checkbox" data-audp="${m.Id}" data-pfx="${pfx}" data-type="${esc(typeOf(m))}" checked /> ${esc(m.Title)} <span class="muted">${esc(m.TeamName || '')}, ${esc(typeOf(m))}</span></label>`).join('') || '<span class="muted">Nobody on this team.</span>'}</div></details></div>`; };
   const audPicked = (pfx, team) => { const on = new Set([...root.querySelectorAll(`[data-audp][data-pfx="${pfx}"]:checked`)].map(b => num(b.dataset.audp))); return audience(team).filter(m => on.has(num(m.Id))); };
 
+  // Who you hand work to: you and the people directly under you. "Show everyone under me" lists the rest.
+  const ownAll = () => { try { return localStorage.getItem('ech-ownall') === '1'; } catch (e) { return false; } };
+  const directsOf = (me = S.me) => !num(me && me.Id) ? [] : S.members.filter(m => num(m.Id) !== num(me.Id) && num((supOf(m) || {}).Id) === num(me.Id));
+  // Everyone else stays in the list, hidden until the box is ticked, so ticking it never redraws the form.
+  const ownFar = (m, keep = 0) => { const d = directsOf(); return !!d.length && num(m.Id) !== num(S.me.Id) && num(m.Id) !== num(keep) && !d.some(x => num(x.Id) === num(m.Id)); };
+  const farAttr = (m, keep) => ownFar(m, keep) ? ` data-far="1" ${ownAll() ? '' : 'hidden'}` : '';
+  const ownToggle = (id) => directsOf().length ? `<label class="row muted" style="font-size:12px;gap:4px"><input type="checkbox" id="${id}" data-ownall="1" ${ownAll() ? 'checked' : ''} /> Show everyone under me</label>` : '';
   const renderNew = () => {
     const mems = scopedMembers().slice().sort((a, b) => String(a.TeamName + a.Title).localeCompare(b.TeamName + b.Title));
     const wlN = workload();
     // You are first and picked, so a task never lands on whoever happens to sort first.
     const meFirst = [...mems.filter(m => num(m.Id) === num(S.me.Id)), ...mems.filter(m => num(m.Id) !== num(S.me.Id))];
-    const memOpts = meFirst.map(m => `<option value="${m.Id}" ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
+    const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m)} ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
     const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
     const kinds = isNCOIC() ? ['Task', 'Intent', 'Mass', 'RFI'] : ['Task', 'Mass', 'RFI'];
@@ -239,7 +246,7 @@
         </div>
         <div class="f"><label>Title</label><input id="nt-title" class="inp" maxlength="250" placeholder="Short and actionable" /></div>
         <div class="fg">
-          <div class="f" id="nt-owner-wrap"><label>Who does it</label><select id="nt-owner" class="sel">${memOpts}</select></div>
+          <div class="f" id="nt-owner-wrap"><label>Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
           <div class="f" id="nt-team-wrap" style="display:none"><label>Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
           <div class="f"><label>Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
           <div class="f"><label>Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
