@@ -12,7 +12,7 @@
     if (isLead()) n.push(['status', 'Team']); else n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
-    if (isLead()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
+    if (isLead() || acctTaker()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
     if (setupSubs().length) n.push(['setup', 'Setup' + accBadge()]); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
     return n;
@@ -158,6 +158,7 @@
     const u = S.units.find(x => num(x.Id) === num(v.UnitId));
     const body = { Title: title, Email: email, RoleLevel: v.RoleLevel, UnitId: num(u && u.Id), TeamName: (u && u.Title) || m.TeamName || '' };
     if (hasCol(S.allMembers, 'Capacity')) body.Capacity = v.Capacity === '' || v.Capacity == null ? null : num(v.Capacity);
+    if (hasCol(S.allMembers, 'MemberType') && 'MemberType' in v) body.MemberType = v.MemberType || '';
     if (hasCol(S.allMembers, 'DEROS') && 'DEROS' in v) { body.DEROS = v.DEROS || ''; body.ArrivalDate = v.ArrivalDate || ''; }
     await spUpdate(L.members, id, body);
     const moved = body.TeamName !== m.TeamName, renamed = title !== m.Title;

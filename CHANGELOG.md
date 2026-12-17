@@ -3,6 +3,15 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.32 (2026-12-17)
+- Team tasks, questions and checklists: after picking the team, pick who gets it. A box for each type of person on the team (Active duty, Guard/Reserve, Civilian, Contractor, Other) ticks them all on or off, and Choose people lists everyone to tick one by one, with All and None. The count shows how many it will reach. It will not send to nobody.
+- A person's type comes from their GAL name: civilians (CIV) and contractors (CTR) are marked there, and anyone with a rank counts as Active duty. Change it on the person (Type) for Guard/Reserve or anyone the name gets wrong. Needs the new MemberType column on Ech_Members (list checker).
+- Accountability settings: Don't account for (pick types, for example civilians), Leave out people (they stay on the team but are not on the roll call), and Sort the roll call by rank or last name.
+- Accountability settings: Others who can take roll call here. Pick anyone, from any team, to take a team's roll call. They get the Accountability tab and can take it, but cannot change the team's settings.
+- Linked calendars, in team settings: link an org box calendar (or any shared calendar) by an .ics address. Its appointments show on the calendar of the person each one is for, matched by attendee email or by a last name only one person on the team has, for that team and the teams under it. They also count in roll call. Echelon reads the link each time it loads (at most every 15 minutes) and writes nothing to SharePoint. Titles stay hidden (shown as Appointment) unless the team turns on Show titles. Check the links says how many appointments it found and who it matched.
+- Echelon cannot read an org box straight from Exchange without an app IT approves. The link works with an .ics file saved in a library on this site (save over it to update), or a published calendar link if the network allows it.
+- Demo: the top bar is calmer (gray, no auto-opening What changed panel), and the Before/After switch and side-by-side compare page are gone.
+
 ## v0.0.31 (2026-12-14)
 - Groups: owners can make someone a moderator (and back to member) from the member list. Moderators let people in, remove posts and replies, and remove members, but cannot change settings or roles. Owners can also turn another owner back into a member when there is more than one owner.
 - Groups have two new settings in Edit. Who can hand out group tasks: everyone in the group (as before) or owners and moderators; members can always add tasks for themselves. Who can add people: only owners (as before) or any member.

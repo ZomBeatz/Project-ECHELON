@@ -206,6 +206,18 @@
   };
   const laneOpts = (sel) => LANES.map(l => `<option ${l === sel ? 'selected' : ''}>${l}</option>`).join('');
   const audience = (team) => scopedMembers().filter(m => team === '__all' || m.TeamName === team);
+  /* Person type: set on the person (MemberType), or read from the name. GAL names mark civilians (CIV) and contractors (CTR); anyone with a rank is military. */
+  const TYPES = ['Active duty', 'Guard/Reserve', 'Civilian', 'Contractor', 'Other'];
+  const typeOf = (m) => { const t = String((m && m.MemberType) || ''); if (TYPES.includes(t)) return t; const n = String((m && m.Title) || '');
+    if (/\(CTR\)|\bCTR\b/.test(n)) return 'Contractor'; if (/\(CIV\)|\bCIV\b|\bGS-?\d/.test(n)) return 'Civilian';
+    return RANKS.some(r => r !== 'CIV' && r !== 'CTR' && (n === r || n.startsWith(r + ' '))) ? 'Active duty' : 'Civilian'; };
+  // Who gets a team task, question or checklist: the team, narrowed by type, then person by person.
+  const audBox = (pfx, team) => { const ppl = audience(team).slice().sort(byRank), types = TYPES.filter(t => ppl.some(m => typeOf(m) === t));
+    return `<div class="aud" id="${pfx}-aud"><div class="row" role="group" aria-label="Which people">${types.length > 1 ? types.map(t => `<label class="row" style="font-size:13px"><input type="checkbox" data-audtype="${esc(t)}" data-pfx="${pfx}" checked /> ${esc(t)} (${ppl.filter(m => typeOf(m) === t).length})</label>`).join('') : ''}</div>
+      <details class="aud-ppl"><summary><b id="${pfx}-audn">${ppl.length} of ${ppl.length} people</b> <span class="muted">Choose people</span></summary>
+        <div class="row"><button type="button" class="btn sm" data-audall="${pfx}" data-on="1">All</button><button type="button" class="btn sm" data-audall="${pfx}" data-on="0">None</button></div>
+        <div class="aud-list">${ppl.map(m => `<label class="row"><input type="checkbox" data-audp="${m.Id}" data-pfx="${pfx}" data-type="${esc(typeOf(m))}" checked /> ${esc(m.Title)} <span class="muted">${esc(m.TeamName || '')}, ${esc(typeOf(m))}</span></label>`).join('') || '<span class="muted">Nobody on this team.</span>'}</div></details></div>`; };
+  const audPicked = (pfx, team) => { const on = new Set([...root.querySelectorAll(`[data-audp][data-pfx="${pfx}"]:checked`)].map(b => num(b.dataset.audp))); return audience(team).filter(m => on.has(num(m.Id))); };
 
   const renderNew = () => {
     const mems = scopedMembers().slice().sort((a, b) => String(a.TeamName + a.Title).localeCompare(b.TeamName + b.Title));
@@ -234,6 +246,7 @@
           <div class="f"><label title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
           <div class="f"><label>Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
         </div>
+        <div id="nt-aud-wrap" style="display:none">${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
         <div class="f" id="nt-opts-wrap" style="display:none"><label>Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
         <div class="f"><label id="nt-det-lbl">Details</label><textarea id="nt-det" placeholder="Context, links, or definition of done"></textarea></div>
         <div class="row">
@@ -256,6 +269,7 @@
           <div class="f"><label>Lane</label><select id="nc-lane" class="sel">${laneOpts('Training')}</select></div>
           <div class="f"><label>Due</label><input id="nc-due" type="date" class="inp" value="${addDays(14)}" /></div>
         </div>
+        ${audBox('nc', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}
         <div class="f"><label>Items (one per line)</label><textarea id="nc-items" style="min-height:110px" placeholder="Cyber Awareness&#10;SABC&#10;CBRN"></textarea></div>
         <div class="row"><button type="button" id="nc-save" class="btn pri">Create and send</button><span class="muted" id="nc-prog"></span></div>
       </div>

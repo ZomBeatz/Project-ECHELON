@@ -54,7 +54,7 @@
       { key: 'acct', label: 'Roll call records', rows: (S.acct || []).filter(r => String(r.Day || '') && String(r.Day).slice(0, 10) < cut), month: r => String(r.Day).slice(0, 7), unit: r => num(r.UnitId), kind: r => r.Status || 'Not reported' },
       { key: 'updates', label: 'History on tasks closed before then', rows: S.updates.filter(u => num(u.TaskId) && closed.has(num(u.TaskId)) && u.Title !== KUDOS), month: u => localDay(u.CreatedAt || u.Created || '').slice(0, 7), unit: u => num((taskById(u.TaskId) || {}).UnitId), kind: u => String(u.Title || '').split(':')[0] },
       { key: 'gposts', label: 'Group posts', rows: (S.gposts || []).filter(x => localDay(x.CreatedAt || x.Created || '') < cut), month: x => localDay(x.CreatedAt || x.Created || '').slice(0, 7), unit: () => 0, kind: x => grpName(x.GroupId) },
-      { key: 'absences', label: 'Calendar entries that ended', rows: (S.absences || []).filter(x => String(x.EndDate || x.StartDate || '9').slice(0, 10) < cut), month: x => String(x.StartDate || '').slice(0, 7), unit: x => num((S.allMembers.find(m => num(m.Id) === num(x.MemberId)) || {}).UnitId), kind: x => x.Kind || 'Other' }
+      { key: 'absences', label: 'Calendar entries that ended', rows: (S.absences || []).filter(x => !x._ext && String(x.EndDate || x.StartDate || '9').slice(0, 10) < cut), month: x => String(x.StartDate || '').slice(0, 7), unit: x => num((S.allMembers.find(m => num(m.Id) === num(x.MemberId)) || {}).UnitId), kind: x => x.Kind || 'Other' }
     ] };
   };
   const archCard = () => {
@@ -329,6 +329,7 @@
         <div class="f"><label>Role</label><div style="padding-top:6px"><span class="chip t-blue">${roleOf(m) === 'Member' ? 'Member' : roleOf(m) === 'NCOIC' ? 'Leads several teams' : 'Team lead'}</span> <span class="muted" style="font-size:12px">Set by leading a team</span></div></div>
         <div class="f"><label for="pm-cap">Weekly pts</label><input id="pm-cap" class="inp" type="number" min="1" max="99" value="${esc(num(m.Capacity) || '')}" placeholder="${defaultCap()} (default)" ${capCol ? '' : 'disabled title="Add the Capacity column with Echelon-Lists"'} /></div>
         <div class="f"><label for="pm-arr">Arrived (or arriving)</label><input id="pm-arr" class="inp" type="date" value="${esc(String(m.ArrivalDate || '').slice(0, 10))}" /></div>
+        <div class="f"><label for="pm-type">Type</label><select id="pm-type" class="sel" ${hasCol(S.allMembers, 'MemberType') ? '' : 'disabled title="Add the MemberType column with Echelon-Lists"'}><option value="">From the name (${esc(typeOf(Object.assign({}, m, { MemberType: '' })))})</option>${TYPES.map(t => `<option ${m.MemberType === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="f"><label for="pm-deros">DEROS / leaving</label><input id="pm-deros" class="inp" type="date" value="${esc(String(m.DEROS || '').slice(0, 10))}" /></div>
         <div class="f"><label for="pm-seat">Make them lead of</label><select id="pm-seat" class="sel"><option value="0">(No change)</option>${S.units.slice().sort(byTitle).map(u => `<option value="u${u.Id}">${esc(u.Title)}</option>`).join('')}${S.positions.filter(s => !yes(s.IsLead) && !hats.some(a => num(a.PositionId) === num(s.Id) && a.AssignType === 'Primary')).map(s => `<option value="${s.Id}">Duty position: ${esc(s.Title)}</option>`).join('')}</select></div>
       </div>

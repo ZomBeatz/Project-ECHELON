@@ -1,7 +1,14 @@
   /* ===================== Accountability ===================== */
   const ACCT_OUT = ['Leave', 'Pass', 'TDY', 'Quarters', 'Appointment', 'Training', 'Other'];
-  const acctUnits = () => S.units.filter(u => (unitCfg(u.Id).acct || {}).on && (isAdmin() || areaOf(S.me, 'all').has(num(u.Id)))).sort(byTitle);
-  const acctRoster = (uid) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m)).sort(byRank); };
+  // Named takers: people a lead picks to take roll call for a team, even if they do not lead it (acct.takers in the team's settings).
+  const acctTakerOf = (uid) => ((unitCfg(uid).acct || {}).takers || []).map(num).includes(num(S.me && S.me.Id));
+  const acctTaker = () => !!S.me && S.units.some(u => (unitCfg(u.Id).acct || {}).on && acctTakerOf(u.Id));
+  const acctUnits = () => S.units.filter(u => (unitCfg(u.Id).acct || {}).on && (isAdmin() || areaOf(S.me, 'all').has(num(u.Id)) || acctTakerOf(u.Id))).sort(byTitle);
+  // Who is on a roll call: everyone under the team who is on board, minus the types and people the team leaves out (acct.skipTypes, acct.skip).
+  // Sorted by rank, or by last name when the team picks that (acct.sort = 'last').
+  const byLast = (a, b) => lastName(a.Title).localeCompare(lastName(b.Title)) || String(a.Title).localeCompare(String(b.Title));
+  const acctRoster = (uid) => { const ids = subtreeIds(uid), a = unitCfg(uid).acct || {}, st = a.skipTypes || [], sk = (a.skip || []).map(num);
+    return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m) && !st.includes(typeOf(m)) && !sk.includes(num(m.Id))).sort(a.sort === 'last' ? byLast : byRank); };
   const acctRec = (day, mid) => S.acct.filter(r => String(r.Day).slice(0, 10) === day && num(r.MemberId) === num(mid)).sort((a, b) => num(b.Id) - num(a.Id))[0];
   const supOf = (m) => { let uid = num(m.UnitId); for (let i = 0; i < 40 && uid; i++) { const l = unitLead(uid); if (l && num(l.Id) !== num(m.Id)) return l; uid = parentOf(uid); } return null; };
   const acctCfg = (uid) => Object.assign({ mode: 'time', time: '07:30', lateTo: 'sup' }, unitCfg(uid).acct || {});
@@ -42,7 +49,8 @@
   // On the roster on a day: arrived (ArrivalDate) and not yet gone (DEROS).
   const onBoard = (m, d) => { d = d || todayStr(); const a = String(m.ArrivalDate || '').slice(0, 10), z = String(m.DEROS || '').slice(0, 10); return (!a || a <= d) && (!z || z > d); };
   // Only the leads of the team that takes roll call do it. People above can watch it, not take it.
-  const canTake = (uid) => { if (testOn()) return true; const mine = leadUnitsOf(S.me, 'all'); if (mine.includes(num(uid))) return true;
+  const canTake = (uid) => acctTakerOf(uid) || leadsAcct(uid);
+  const leadsAcct = (uid) => { if (testOn()) return true; const mine = leadUnitsOf(S.me, 'all'); if (mine.includes(num(uid))) return true;
     let id = num(uid); for (let i = 0; i < 40 && id; i++) { if (unitLead(id)) return mine.includes(id); id = parentOf(id); } return false; };
   const takerOf = (uid) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const l = unitLead(id); if (l) return l; id = parentOf(id); } return null; };
   const latestRec = (mid, day) => acctRec(day, mid);
@@ -134,7 +142,7 @@
     return `<div class="ch"><div><h2 style="font-size:21px">Accountability</h2><div class="muted">${tab === 'trends' ? 'Trends and the manpower forecast for any team under you.' : sel === 'all' ? 'Every roll call under you, today at a glance.' : `${esc(unitTitle(sel))}: ${c.mode === 'day' ? 'for the whole day' : 'roll call at ' + esc(c.time)}, covers ${acctRoster(sel).filter(m => onBoard(m)).length} people`}</div></div>
       <div class="row">${header}
       <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Roll call</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="false">Recall</button></div>
-      ${sel !== 'all' && tab !== 'trends' ? `<button type="button" class="btn sm" data-act="tset" data-id="${sel}">Settings</button>` : ''}</div></div>
+      ${sel !== 'all' && tab !== 'trends' && (leadsAcct(sel) || isAdmin()) ? `<button type="button" class="btn sm" data-act="tset" data-id="${sel}">Settings</button>` : ''}</div></div>
       ${tab === 'trends' ? renderAcctTrends(sc) : `<div class="card"><div class="row"><label for="ac-day"><b>Day</b></label><input type="date" id="ac-day" class="inp" value="${esc(day)}" max="${todayStr()}" style="width:170px" /></div>
         ${sel === 'all' ? '' : canTake(sel) ? renderAcctTake(sel, day) : renderAcctView(sel, day)}</div>${sel === 'all' ? renderAcctAll(units, day) : ''}`}`;
   };

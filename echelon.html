@@ -409,6 +409,7 @@
 #ech .upd-list{max-height:260px;overflow:auto;font-size:13px;margin:6px 0}#ech .upd-list ul{margin:2px 0 8px;padding-left:18px}
 #ech .pbox{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}#ech .pb summary{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 44px auto;gap:10px;align-items:center;font-size:13px;cursor:pointer;padding:3px 0}#ech .pb summary::marker{color:var(--mut)}#ech .pb-in{margin-left:16px;border-left:2px solid var(--line);padding-left:10px}#ech .pb-ppl{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}#ech .pb-ppl li{display:flex;gap:6px;align-items:center}
 #ech .rcbar{background:#b91c1c;color:#fff;padding:10px 16px;display:flex;flex-direction:column;gap:6px;font-size:14px}#ech .rcbar .rcb-h{font-size:16px}#ech .rcbar .rcb-det{white-space:pre-wrap}#ech .rcbar .rcb-from{font-size:12.5px;opacity:.9}#ech .rcbar .inp{max-width:260px}#ech .rcbar .btn{background:#fff;color:#7f1d1d;border-color:#fff}#ech .rcbar .btn.pri{background:#14532d;color:#fff;border-color:#14532d}#ech .rcbar.rc-ok{background:#fef2f2;color:#7f1d1d;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:6px 16px;border-bottom:1px solid #fecaca}#ech .rcbar.rc-ok .btn{border-color:#fecaca}#ech.dark .rcbar.rc-ok,.dark #ech .rcbar.rc-ok{background:#3b0d0d;color:#fecaca}#ech .rc-team{font-size:13px}
+#ech .aud{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin:4px 0}#ech .aud-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px 12px;max-height:240px;overflow:auto;font-size:13px;margin-top:6px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -569,7 +570,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.31'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.32'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -870,6 +871,7 @@
       S.settings = S.settings[0] || null;
       // People marked departed stay in the list for history but drop out of the app.
       S.allMembers = S.members; S.members = S.allMembers.filter(m => !m.DepartedOn && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > todayStr()));
+      calMerge(); // appointments from linked calendars (org box)
       const ids = myIds();
       S.me = S.members.find(m => ids.includes(String(m.Email || '').toLowerCase().trim())) || null;
       if (!S.me) { const early = S.allMembers.find(m => !m.DepartedOn && ids.includes(String(m.Email || '').toLowerCase().trim())); if (early) { S.members.push(early); S.me = early; } }
@@ -1097,6 +1099,18 @@
   };
   const laneOpts = (sel) => LANES.map(l => `<option ${l === sel ? 'selected' : ''}>${l}</option>`).join('');
   const audience = (team) => scopedMembers().filter(m => team === '__all' || m.TeamName === team);
+  /* Person type: set on the person (MemberType), or read from the name. GAL names mark civilians (CIV) and contractors (CTR); anyone with a rank is military. */
+  const TYPES = ['Active duty', 'Guard/Reserve', 'Civilian', 'Contractor', 'Other'];
+  const typeOf = (m) => { const t = String((m && m.MemberType) || ''); if (TYPES.includes(t)) return t; const n = String((m && m.Title) || '');
+    if (/\(CTR\)|\bCTR\b/.test(n)) return 'Contractor'; if (/\(CIV\)|\bCIV\b|\bGS-?\d/.test(n)) return 'Civilian';
+    return RANKS.some(r => r !== 'CIV' && r !== 'CTR' && (n === r || n.startsWith(r + ' '))) ? 'Active duty' : 'Civilian'; };
+  // Who gets a team task, question or checklist: the team, narrowed by type, then person by person.
+  const audBox = (pfx, team) => { const ppl = audience(team).slice().sort(byRank), types = TYPES.filter(t => ppl.some(m => typeOf(m) === t));
+    return `<div class="aud" id="${pfx}-aud"><div class="row" role="group" aria-label="Which people">${types.length > 1 ? types.map(t => `<label class="row" style="font-size:13px"><input type="checkbox" data-audtype="${esc(t)}" data-pfx="${pfx}" checked /> ${esc(t)} (${ppl.filter(m => typeOf(m) === t).length})</label>`).join('') : ''}</div>
+      <details class="aud-ppl"><summary><b id="${pfx}-audn">${ppl.length} of ${ppl.length} people</b> <span class="muted">Choose people</span></summary>
+        <div class="row"><button type="button" class="btn sm" data-audall="${pfx}" data-on="1">All</button><button type="button" class="btn sm" data-audall="${pfx}" data-on="0">None</button></div>
+        <div class="aud-list">${ppl.map(m => `<label class="row"><input type="checkbox" data-audp="${m.Id}" data-pfx="${pfx}" data-type="${esc(typeOf(m))}" checked /> ${esc(m.Title)} <span class="muted">${esc(m.TeamName || '')}, ${esc(typeOf(m))}</span></label>`).join('') || '<span class="muted">Nobody on this team.</span>'}</div></details></div>`; };
+  const audPicked = (pfx, team) => { const on = new Set([...root.querySelectorAll(`[data-audp][data-pfx="${pfx}"]:checked`)].map(b => num(b.dataset.audp))); return audience(team).filter(m => on.has(num(m.Id))); };
 
   const renderNew = () => {
     const mems = scopedMembers().slice().sort((a, b) => String(a.TeamName + a.Title).localeCompare(b.TeamName + b.Title));
@@ -1125,6 +1139,7 @@
           <div class="f"><label title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
           <div class="f"><label>Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
         </div>
+        <div id="nt-aud-wrap" style="display:none">${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
         <div class="f" id="nt-opts-wrap" style="display:none"><label>Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
         <div class="f"><label id="nt-det-lbl">Details</label><textarea id="nt-det" placeholder="Context, links, or definition of done"></textarea></div>
         <div class="row">
@@ -1147,6 +1162,7 @@
           <div class="f"><label>Lane</label><select id="nc-lane" class="sel">${laneOpts('Training')}</select></div>
           <div class="f"><label>Due</label><input id="nc-due" type="date" class="inp" value="${addDays(14)}" /></div>
         </div>
+        ${audBox('nc', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}
         <div class="f"><label>Items (one per line)</label><textarea id="nc-items" style="min-height:110px" placeholder="Cyber Awareness&#10;SABC&#10;CBRN"></textarea></div>
         <div class="row"><button type="button" id="nc-save" class="btn pri">Create and send</button><span class="muted" id="nc-prog"></span></div>
       </div>
@@ -2044,7 +2060,7 @@ Here is the roster:
       { key: 'acct', label: 'Roll call records', rows: (S.acct || []).filter(r => String(r.Day || '') && String(r.Day).slice(0, 10) < cut), month: r => String(r.Day).slice(0, 7), unit: r => num(r.UnitId), kind: r => r.Status || 'Not reported' },
       { key: 'updates', label: 'History on tasks closed before then', rows: S.updates.filter(u => num(u.TaskId) && closed.has(num(u.TaskId)) && u.Title !== KUDOS), month: u => localDay(u.CreatedAt || u.Created || '').slice(0, 7), unit: u => num((taskById(u.TaskId) || {}).UnitId), kind: u => String(u.Title || '').split(':')[0] },
       { key: 'gposts', label: 'Group posts', rows: (S.gposts || []).filter(x => localDay(x.CreatedAt || x.Created || '') < cut), month: x => localDay(x.CreatedAt || x.Created || '').slice(0, 7), unit: () => 0, kind: x => grpName(x.GroupId) },
-      { key: 'absences', label: 'Calendar entries that ended', rows: (S.absences || []).filter(x => String(x.EndDate || x.StartDate || '9').slice(0, 10) < cut), month: x => String(x.StartDate || '').slice(0, 7), unit: x => num((S.allMembers.find(m => num(m.Id) === num(x.MemberId)) || {}).UnitId), kind: x => x.Kind || 'Other' }
+      { key: 'absences', label: 'Calendar entries that ended', rows: (S.absences || []).filter(x => !x._ext && String(x.EndDate || x.StartDate || '9').slice(0, 10) < cut), month: x => String(x.StartDate || '').slice(0, 7), unit: x => num((S.allMembers.find(m => num(m.Id) === num(x.MemberId)) || {}).UnitId), kind: x => x.Kind || 'Other' }
     ] };
   };
   const archCard = () => {
@@ -2319,6 +2335,7 @@ Here is the roster:
         <div class="f"><label>Role</label><div style="padding-top:6px"><span class="chip t-blue">${roleOf(m) === 'Member' ? 'Member' : roleOf(m) === 'NCOIC' ? 'Leads several teams' : 'Team lead'}</span> <span class="muted" style="font-size:12px">Set by leading a team</span></div></div>
         <div class="f"><label for="pm-cap">Weekly pts</label><input id="pm-cap" class="inp" type="number" min="1" max="99" value="${esc(num(m.Capacity) || '')}" placeholder="${defaultCap()} (default)" ${capCol ? '' : 'disabled title="Add the Capacity column with Echelon-Lists"'} /></div>
         <div class="f"><label for="pm-arr">Arrived (or arriving)</label><input id="pm-arr" class="inp" type="date" value="${esc(String(m.ArrivalDate || '').slice(0, 10))}" /></div>
+        <div class="f"><label for="pm-type">Type</label><select id="pm-type" class="sel" ${hasCol(S.allMembers, 'MemberType') ? '' : 'disabled title="Add the MemberType column with Echelon-Lists"'}><option value="">From the name (${esc(typeOf(Object.assign({}, m, { MemberType: '' })))})</option>${TYPES.map(t => `<option ${m.MemberType === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="f"><label for="pm-deros">DEROS / leaving</label><input id="pm-deros" class="inp" type="date" value="${esc(String(m.DEROS || '').slice(0, 10))}" /></div>
         <div class="f"><label for="pm-seat">Make them lead of</label><select id="pm-seat" class="sel"><option value="0">(No change)</option>${S.units.slice().sort(byTitle).map(u => `<option value="u${u.Id}">${esc(u.Title)}</option>`).join('')}${S.positions.filter(s => !yes(s.IsLead) && !hats.some(a => num(a.PositionId) === num(s.Id) && a.AssignType === 'Primary')).map(s => `<option value="${s.Id}">Duty position: ${esc(s.Title)}</option>`).join('')}</select></div>
       </div>
@@ -3336,6 +3353,20 @@ Here is the roster:
       <div class="row"><label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="time" ${a.mode !== 'day' ? 'checked' : ''} /> At a set time</label><input type="time" id="ts-time" class="inp" value="${esc(a.time || '07:30')}" aria-label="Accountability time" style="width:120px" />
         <label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="day" ${a.mode === 'day' ? 'checked' : ''} /> For the whole day</label></div>
       <div class="f"><label for="ts-late">When someone is late, send a follow-up task to</label><select id="ts-late" class="sel">${[['sup', 'Their supervisor'], ['person', 'The person who was late'], ['both', 'Both'], ['none', 'Nobody (just record it)']].map(([v, l]) => `<option value="${v}" ${(a.lateTo || 'sup') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${(() => { const ppl = S.members.filter(m => subtreeIds(uid).includes(num(m.UnitId))).sort(byLast), all = S.members.slice().sort(byLast), st = a.skipTypes || [], sk = (a.skip || []).map(num), tk = (a.takers || []).map(num);
+        const types = TYPES.filter(t => ppl.some(m => typeOf(m) === t));
+        const box = (cls, list, on) => `<div class="aud-list">${list.map(m => `<label class="row"><input type="checkbox" class="${cls}" value="${m.Id}" ${on.includes(num(m.Id)) ? 'checked' : ''} /> ${esc(m.Title)} <span class="muted">${esc(m.TeamName || '')}</span></label>`).join('')}</div>`;
+        return `<div class="f"><label for="ts-sort">Sort the roll call by</label><select id="ts-sort" class="sel"><option value="rank">Rank</option><option value="last" ${a.sort === 'last' ? 'selected' : ''}>Last name</option></select></div>
+        ${types.length ? `<div class="f"><label>Don't account for</label><div class="row">${types.map(t => `<label class="row" style="font-size:13px"><input type="checkbox" class="ts-skipt" value="${esc(t)}" ${st.includes(t) ? 'checked' : ''} /> ${esc(t)} (${ppl.filter(m => typeOf(m) === t).length})</label>`).join('')}</div></div>` : ''}
+        <details${sk.length ? ' open' : ''}><summary>Leave out people (${sk.length})</summary><div class="muted" style="font-size:12.5px">They stay on the team but are not on the roll call. For example a civilian who works another schedule.</div>${box('ts-skip', ppl, sk)}</details>
+        <details${tk.length ? ' open' : ''}><summary>Others who can take roll call here (${tk.length})</summary><div class="muted" style="font-size:12.5px">The lead of this team and anyone above can always take it. Pick anyone else who should, from any team.</div>${box('ts-taker', all, tk)}</details>`; })()}
+      <h4>Linked calendars</h4>
+      <div class="muted" style="font-size:13px">Link an org box calendar (or any shared calendar) and its appointments show on the calendar of the person each one is for, for this team and the teams under it. Echelon matches people by attendee email, or by a last name only one person here has. They also count in roll call.</div>
+      <div class="muted" style="font-size:12.5px">The link must give an .ics calendar. Easiest: save the org box calendar as an .ics file into a library on this site (Outlook: open the org box calendar, File, Save Calendar), and paste that file's address. Save over the same file to update it. A published calendar link (Outlook on the web: Settings, Calendar, Shared calendars, Publish) also works if your network allows it.</div>
+      ${(c.cal || []).concat([{}]).map((x, i) => `<div class="fg ts-cal"><div class="f"><label for="ts-caln-${i}">Name</label><input id="ts-caln-${i}" class="inp ts-caln" maxlength="60" value="${esc(x.name || '')}" placeholder="e.g. Org box appointments" /></div>
+        <div class="f" style="grid-column:span 2"><label for="ts-calu-${i}">Link (.ics)</label><input id="ts-calu-${i}" class="inp ts-calu" value="${esc(x.url || '')}" placeholder="https://.../Shared Documents/orgbox.ics" /></div>
+        <label class="row" style="font-size:13px"><input type="checkbox" class="ts-calt" ${x.titles ? 'checked' : ''} /> Show titles</label></div>`).join('')}
+      <div class="row"><button type="button" class="btn sm" id="ts-caltest" data-id="${uid}">Check the links</button><span class="muted" id="ts-calres" style="font-size:13px"></span></div>
       <h4>Alert me if someone is not accounted for</h4>
       ${(() => { const up = parentOf(uid) ? notifyAt(parentOf(uid)) : ''; return `<div class="muted">If anyone on this team or the teams under it still has no roll call entry (or is marked Not here) at this time, the lead of this team sees an alert on their queue. Each level can pick its own time, but it can't be later than the level above${up ? ` (${esc(unitTitle(parentOf(uid)))}: ${esc(time12(up))})` : ''}, so the people closest to the Airman hear first.</div>
       <div class="row"><input type="time" id="ts-notify" class="inp" value="${esc(c.notifyAt || '')}" ${up ? `max="${esc(up)}"` : ''} style="width:140px" aria-label="Alert time" /><span class="muted">${c.notifyAt ? '' : `Blank: ${up ? `same as the level above (${esc(time12(up))})` : 'no alert'}`}</span></div>`; })()}
@@ -3450,7 +3481,7 @@ Here is the roster:
   const rangeTxt = (a) => `${fmtDay(startOf(a))}${endOf(a) !== startOf(a) ? ' to ' + fmtDay(endOf(a)) : ''}${a.StartTime ? `, ${a.StartTime}${a.EndTime ? '-' + a.EndTime : ''}` : ''}`;
   const awayLabel = (a) => !a ? '' : `${a.Kind}${a.StartTime ? ' ' + a.StartTime + (a.EndTime ? '-' + a.EndTime : '') : ''}${endOf(a) > todayStr() ? ' until ' + fmtDay(endOf(a)) : ''}`;
   const awayChip = (mid) => { const a = awayNow(mid); return a ? `<span class="chip t-amb">${esc(awayLabel(a))}</span>` : ''; };
-  const canEditAbs = (a) => num(a.MemberId) === num(S.me.Id) || isAdmin() || everyoneBelow().some(m => num(m.Id) === num(a.MemberId));
+  const canEditAbs = (a) => !a._ext && num(a.MemberId) === num(S.me.Id) || isAdmin() || everyoneBelow().some(m => num(m.Id) === num(a.MemberId));
   const awayAhead = () => {
     if (testPerson()) return '';
     const a = S.absences.filter(x => num(x.MemberId) === num(S.me.Id) && fullDay(x) && startOf(x) >= todayStr() && startOf(x) <= addDays(7)).sort(byStart)[0];
@@ -3549,7 +3580,7 @@ Here is the roster:
     const kind = a ? a.Kind : (S.modal.kind || 'Appointment');
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Calendar entry">
       <div class="ch"><h3>${a ? (can ? 'Edit' : '') + ' ' + esc(a.MemberName) : 'Add to the calendar'}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      ${a && a.Source ? `<div class="muted" style="font-size:12px">Brought in from ${esc(a.Source)}.</div>` : ''}
+      ${a && a.Source ? `<div class="muted" style="font-size:12px">Brought in from ${esc(a.Source)}.${a._ext ? ' It updates from there; change it in that calendar.' : ''}</div>` : ''}
       <div class="fg">
         ${ppl.length > 1 && !a ? `<div class="f"><label for="ev-who">For</label><select id="ev-who" class="sel">${ppl.map(m => `<option value="${m.Id}">${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ''}</option>`).join('')}</select></div>` : ''}
         <div class="f"><label for="ev-kind">What</label><select id="ev-kind" class="sel" ${can ? '' : 'disabled'}>${CAL_KINDS.map(k => `<option value="${k}" ${kind === k ? 'selected' : ''}>${esc(CAL_LBL[k] || k)}</option>`).join('')}</select></div>
@@ -3588,13 +3619,14 @@ Here is the roster:
       if (!ev) continue;
       const key = ln.split(/[;:]/)[0].toUpperCase();
       if (key === 'DTSTART') ev.s = when(ln); else if (key === 'DTEND') ev.e = when(ln); else if (key === 'SUMMARY') ev.title = val(ln).replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ');
+      else if (key === 'ATTENDEE') (ev.who = ev.who || []).push(val(ln).replace(/^mailto:/i, '').trim().toLowerCase()); else if (key === 'DESCRIPTION') ev.desc = val(ln).replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ');
       else if (key === 'UID') ev.uid = val(ln); else if (key === 'RRULE') ev.rr = val(ln); else if (key === 'EXDATE') val(ln).split(',').forEach(x => ev.ex.push(x.slice(0, 8)));
       else if (key === 'STATUS' && /CANCELLED/i.test(val(ln))) ev.cancel = true; else if (key === 'X-MICROSOFT-CDO-BUSYSTATUS') ev.busy = val(ln).toUpperCase(); else if (key === 'TRANSP' && /TRANSPARENT/i.test(val(ln))) ev.free = true;
     }
     const res = [];
     out.filter(e => !e.cancel && !e.free && e.busy !== 'FREE').forEach(e => {
       const allDay = !e.s.t, span = e.e ? Math.max(0, Math.round((parseDay(e.e.d) - parseDay(e.s.d)) / 864e5) - (allDay ? 1 : 0)) : 0;
-      const push = (d) => { if (d > to || shiftDay(d, span) < from || e.ex.includes(icsDate(d))) return; res.push({ uid: `${e.uid || e.title}|${d}`, title: e.title || '', d, end: shiftDay(d, span), t1: e.s.t, t2: e.e ? e.e.t : '', oof: e.busy === 'OOF' }); };
+      const push = (d) => { if (d > to || shiftDay(d, span) < from || e.ex.includes(icsDate(d))) return; res.push({ uid: `${e.uid || e.title}|${d}`, title: e.title || '', d, end: shiftDay(d, span), t1: e.s.t, t2: e.e ? e.e.t : '', oof: e.busy === 'OOF', who: e.who || [], desc: e.desc || '' }); };
       if (!e.rr) return push(e.s.d);
       const r = Object.fromEntries(e.rr.split(';').map(x => x.split('='))), every = Math.max(1, num(r.INTERVAL) || 1), until = r.UNTIL ? `${r.UNTIL.slice(0, 4)}-${r.UNTIL.slice(4, 6)}-${r.UNTIL.slice(6, 8)}` : '9999', max = num(r.COUNT) || 9999;
       const byday = (r.BYDAY || '').split(',').filter(Boolean).map(x => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(x.slice(-2)));
@@ -3609,6 +3641,38 @@ Here is the roster:
       }
     });
     return res;
+  };
+  /* Linked calendars: a team links a calendar, such as an org box's, by a web address that returns .ics
+     (an .ics file saved in this site, or a published calendar link that allows it). Echelon reads them when it loads,
+     at most every 15 minutes, and puts each appointment on the calendar of the person it is for: matched by attendee
+     email, or by a last name that only one person under the team has. Read only: change them in the org box.
+     Titles stay hidden (shown as Appointment) unless the team turns them on, since org box titles can hold PHI. */
+  const calLinks = () => S.units.flatMap(u => (unitCfg(u.Id).cal || []).filter(c => c && c.url).map(c => Object.assign({ uid: num(u.Id) }, c)));
+  const calUrl = (u) => String(u || '').trim().replace(/^webcal:/i, 'https:');
+  const calFetch = async (url) => { const u = new URL(calUrl(url), location.href), r = await fetch(u.href, { credentials: u.origin === location.origin ? 'same-origin' : 'omit', cache: 'no-store' });
+    if (!r.ok) throw new Error(`the link answered ${r.status}`); const t = await r.text(); if (!/BEGIN:VCALENDAR/.test(t)) throw new Error('that link is not an .ics calendar'); return t; };
+  const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const calMatch = (uid, ev) => { const ids = subtreeIds(uid), ppl = S.members.filter(m => ids.includes(num(m.UnitId)));
+    const byMail = ppl.filter(m => (ev.who || []).includes(String(m.Email || '').toLowerCase().trim())); if (byMail.length) return byMail;
+    const words = `${ev.title || ''} ${ev.desc || ''}`, ln = (m) => lastName(m.Title).toLowerCase();
+    return ppl.filter(m => ln(m).length > 2 && new RegExp(`\\b${reEsc(ln(m))}\\b`, 'i').test(words) && ppl.filter(x => ln(x) === ln(m)).length === 1); };
+  const calRead = async (c) => {
+    const evs = parseIcs(await calFetch(c.url), addDays(-7), addDays(60)), rows = [], miss = [];
+    evs.forEach(ev => { const who = calMatch(c.uid, ev); if (!who.length) { miss.push(ev); return; }
+      who.forEach(m => rows.push({ MemberId: num(m.Id), MemberName: m.Title, Kind: 'Appointment', StartDate: ev.d, EndDate: ev.end, StartTime: ev.t1 || '', EndTime: ev.t2 || '', Note: c.titles ? ev.title : '', Source: c.name || 'a linked calendar', AddedBy: c.name || 'Linked calendar', ExtId: ev.uid, _ext: true })); });
+    return { rows, n: evs.length, miss };
+  };
+  const calLoad = async () => {
+    const links = calLinks(); S.calAt = Date.now(); const out = [], st = {};
+    await Promise.all(links.map(async c => { try { const r = await calRead(c); out.push(...r.rows); st[c.uid + '|' + c.url] = { n: r.n, people: r.rows.length, miss: r.miss.length }; } catch (e) { st[c.uid + '|' + c.url] = { err: (e && e.message) || String(e) }; } }));
+    out.forEach((r, i) => { r.Id = -(i + 1); }); S.calExt = out; S.calSt = st;
+  };
+  // Called after every load: puts the linked appointments in with the rest, and reads the links again when they are stale.
+  const calMerge = () => {
+    S.absences = (S.absences || []).filter(a => !a._ext).concat(S.calExt || []);
+    if (calLinks().length && (!S.calAt || Date.now() - S.calAt > 15 * 60000)) calLoad().then(() => { S.absences = (S.absences || []).filter(a => !a._ext).concat(S.calExt || []); S.acctD = null;
+      const el = document.activeElement; if (!(el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) && !S.modal) render(); }).catch(() => {});
+    else if (!calLinks().length) S.calExt = [];
   };
   const renderOutlook = () => {
     const imp = S.modal.found;
@@ -3641,8 +3705,15 @@ Here is the roster:
 
   /* ===================== Accountability ===================== */
   const ACCT_OUT = ['Leave', 'Pass', 'TDY', 'Quarters', 'Appointment', 'Training', 'Other'];
-  const acctUnits = () => S.units.filter(u => (unitCfg(u.Id).acct || {}).on && (isAdmin() || areaOf(S.me, 'all').has(num(u.Id)))).sort(byTitle);
-  const acctRoster = (uid) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m)).sort(byRank); };
+  // Named takers: people a lead picks to take roll call for a team, even if they do not lead it (acct.takers in the team's settings).
+  const acctTakerOf = (uid) => ((unitCfg(uid).acct || {}).takers || []).map(num).includes(num(S.me && S.me.Id));
+  const acctTaker = () => !!S.me && S.units.some(u => (unitCfg(u.Id).acct || {}).on && acctTakerOf(u.Id));
+  const acctUnits = () => S.units.filter(u => (unitCfg(u.Id).acct || {}).on && (isAdmin() || areaOf(S.me, 'all').has(num(u.Id)) || acctTakerOf(u.Id))).sort(byTitle);
+  // Who is on a roll call: everyone under the team who is on board, minus the types and people the team leaves out (acct.skipTypes, acct.skip).
+  // Sorted by rank, or by last name when the team picks that (acct.sort = 'last').
+  const byLast = (a, b) => lastName(a.Title).localeCompare(lastName(b.Title)) || String(a.Title).localeCompare(String(b.Title));
+  const acctRoster = (uid) => { const ids = subtreeIds(uid), a = unitCfg(uid).acct || {}, st = a.skipTypes || [], sk = (a.skip || []).map(num);
+    return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m) && !st.includes(typeOf(m)) && !sk.includes(num(m.Id))).sort(a.sort === 'last' ? byLast : byRank); };
   const acctRec = (day, mid) => S.acct.filter(r => String(r.Day).slice(0, 10) === day && num(r.MemberId) === num(mid)).sort((a, b) => num(b.Id) - num(a.Id))[0];
   const supOf = (m) => { let uid = num(m.UnitId); for (let i = 0; i < 40 && uid; i++) { const l = unitLead(uid); if (l && num(l.Id) !== num(m.Id)) return l; uid = parentOf(uid); } return null; };
   const acctCfg = (uid) => Object.assign({ mode: 'time', time: '07:30', lateTo: 'sup' }, unitCfg(uid).acct || {});
@@ -3683,7 +3754,8 @@ Here is the roster:
   // On the roster on a day: arrived (ArrivalDate) and not yet gone (DEROS).
   const onBoard = (m, d) => { d = d || todayStr(); const a = String(m.ArrivalDate || '').slice(0, 10), z = String(m.DEROS || '').slice(0, 10); return (!a || a <= d) && (!z || z > d); };
   // Only the leads of the team that takes roll call do it. People above can watch it, not take it.
-  const canTake = (uid) => { if (testOn()) return true; const mine = leadUnitsOf(S.me, 'all'); if (mine.includes(num(uid))) return true;
+  const canTake = (uid) => acctTakerOf(uid) || leadsAcct(uid);
+  const leadsAcct = (uid) => { if (testOn()) return true; const mine = leadUnitsOf(S.me, 'all'); if (mine.includes(num(uid))) return true;
     let id = num(uid); for (let i = 0; i < 40 && id; i++) { if (unitLead(id)) return mine.includes(id); id = parentOf(id); } return false; };
   const takerOf = (uid) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const l = unitLead(id); if (l) return l; id = parentOf(id); } return null; };
   const latestRec = (mid, day) => acctRec(day, mid);
@@ -3775,7 +3847,7 @@ Here is the roster:
     return `<div class="ch"><div><h2 style="font-size:21px">Accountability</h2><div class="muted">${tab === 'trends' ? 'Trends and the manpower forecast for any team under you.' : sel === 'all' ? 'Every roll call under you, today at a glance.' : `${esc(unitTitle(sel))}: ${c.mode === 'day' ? 'for the whole day' : 'roll call at ' + esc(c.time)}, covers ${acctRoster(sel).filter(m => onBoard(m)).length} people`}</div></div>
       <div class="row">${header}
       <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Roll call</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="false">Recall</button></div>
-      ${sel !== 'all' && tab !== 'trends' ? `<button type="button" class="btn sm" data-act="tset" data-id="${sel}">Settings</button>` : ''}</div></div>
+      ${sel !== 'all' && tab !== 'trends' && (leadsAcct(sel) || isAdmin()) ? `<button type="button" class="btn sm" data-act="tset" data-id="${sel}">Settings</button>` : ''}</div></div>
       ${tab === 'trends' ? renderAcctTrends(sc) : `<div class="card"><div class="row"><label for="ac-day"><b>Day</b></label><input type="date" id="ac-day" class="inp" value="${esc(day)}" max="${todayStr()}" style="width:170px" /></div>
         ${sel === 'all' ? '' : canTake(sel) ? renderAcctTake(sel, day) : renderAcctView(sel, day)}</div>${sel === 'all' ? renderAcctAll(units, day) : ''}`}`;
   };
@@ -4289,7 +4361,7 @@ Here is the roster:
     if (isLead()) n.push(['status', 'Team']); else n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
-    if (isLead()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
+    if (isLead() || acctTaker()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
     if (setupSubs().length) n.push(['setup', 'Setup' + accBadge()]); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
     return n;
@@ -4435,6 +4507,7 @@ Here is the roster:
     const u = S.units.find(x => num(x.Id) === num(v.UnitId));
     const body = { Title: title, Email: email, RoleLevel: v.RoleLevel, UnitId: num(u && u.Id), TeamName: (u && u.Title) || m.TeamName || '' };
     if (hasCol(S.allMembers, 'Capacity')) body.Capacity = v.Capacity === '' || v.Capacity == null ? null : num(v.Capacity);
+    if (hasCol(S.allMembers, 'MemberType') && 'MemberType' in v) body.MemberType = v.MemberType || '';
     if (hasCol(S.allMembers, 'DEROS') && 'DEROS' in v) { body.DEROS = v.DEROS || ''; body.ArrivalDate = v.ArrivalDate || ''; }
     await spUpdate(L.members, id, body);
     const moved = body.TeamName !== m.TeamName, renamed = title !== m.Title;
@@ -4736,12 +4809,21 @@ Here is the roster:
     on('war-csv', async () => { const list = warNow(), q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
       download(`war-${warRange()[0]}.csv`, ['Who,Customer,What they did,Impact,Importance,Date', ...list.map(t => [t.OwnerName, t.Customer, t.Title, t.Details, t.Importance, warDay(t)].map(q).join(','))].join('\r\n'), 'text/csv'); });
 
+    // Who gets it: types tick people on and off; the count follows.
+    const audCount = (pfx) => { const all = root.querySelectorAll(`[data-audp][data-pfx="${pfx}"]`), on = [...all].filter(b => b.checked).length, el = $(pfx + '-audn'); if (el) el.textContent = `${on} of ${all.length} ${all.length === 1 ? 'person' : 'people'}`; };
+    const wireAud = () => {
+      root.querySelectorAll('[data-audtype]').forEach(b => b.onchange = () => { root.querySelectorAll(`[data-audp][data-pfx="${b.dataset.pfx}"]`).forEach(p => { if (p.dataset.type === b.dataset.audtype) p.checked = b.checked; }); audCount(b.dataset.pfx); });
+      root.querySelectorAll('[data-audp]').forEach(b => b.onchange = () => audCount(b.dataset.pfx));
+      root.querySelectorAll('[data-audall]').forEach(b => b.onclick = () => { const pfx = b.dataset.audall, on = b.dataset.on === '1'; root.querySelectorAll(`[data-audp][data-pfx="${pfx}"], [data-audtype][data-pfx="${pfx}"]`).forEach(p => { p.checked = on; }); audCount(pfx); });
+    };
+    wireAud();
+    ['nt', 'nc'].forEach(pfx => { const sel = $(pfx + '-team'); if (sel && $(pfx + '-aud')) sel.onchange = () => { $(pfx + '-aud').outerHTML = audBox(pfx, sel.value); wireAud(); }; });
     const kindSel = $('nt-kind');
     if (kindSel) kindSel.onchange = () => {
       const multi = kindSel.value === 'Mass' || kindSel.value === 'RFI';
       $('nt-owner-wrap').style.display = multi ? 'none' : '';
       $('nt-seat-wrap').style.display = multi ? 'none' : '';
-      $('nt-team-wrap').style.display = multi ? '' : 'none';
+      $('nt-team-wrap').style.display = multi ? '' : 'none'; $('nt-aud-wrap').style.display = multi ? '' : 'none';
       $('nt-opts-wrap').style.display = kindSel.value === 'RFI' ? '' : 'none';
     };
 
@@ -4754,7 +4836,8 @@ Here is the roster:
         ParentTaskId: num($('nt-parent').value), AnswerOptions: kind === 'RFI' ? $('nt-opts').value : '',
         IsCCPriority: !!$('nt-cc')?.checked, IsCUI: !!$('nt-cui')?.checked, IsPinned: !!$('nt-pin')?.checked, CompletedAt: ''
       };
-      const who = (kind === 'Mass' || kind === 'RFI') ? audience($('nt-team').value) : [S.members.find(m => num(m.Id) === num($('nt-owner').value))].filter(Boolean);
+      const who = (kind === 'Mass' || kind === 'RFI') ? audPicked('nt', $('nt-team').value) : [S.members.find(m => num(m.Id) === num($('nt-owner').value))].filter(Boolean);
+      if (!who.length) return toast('Pick at least one person');
       await pool(who, async (m) => {
         const t = await spCreate(L.tasks, Object.assign({}, base, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, UnitId: num(m.UnitId), TeamName: m.TeamName || '' }));
         if (t && t.Id) await logUpdate(t.Id, 'Created', `by ${S.me.Title}`);
@@ -4766,9 +4849,9 @@ Here is the roster:
     on('nc-save', async () => {
       const title = $('nc-title').value.trim(), rawItems = $('nc-items').value.split(/\r?\n|,/).map(x => x.trim()).filter(Boolean);
       if (!title || !rawItems.length) return toast('Enter title and items');
-      const team = $('nc-team').value, who = audience(team);
+      const team = $('nc-team').value, who = audPicked('nc', team); if (!who.length) return toast('Pick at least one person');
       const lane = $('nc-lane').value, due = $('nc-due').value;
-      const cl = await spCreate(L.checklists, { Title: title, UnitId: num(S.units[0]?.Id), Lane: lane, DueDate: due, Audience: team === '__all' ? 'All' : team, Active: true });
+      const cl = await spCreate(L.checklists, { Title: title, UnitId: num(S.units[0]?.Id), Lane: lane, DueDate: due, Audience: (team === '__all' ? 'All' : team) + (who.length < audience(team).length ? ` (${who.length} picked)` : ''), Active: true });
       const items = []; let idx = 1;
       for (const name of rawItems) items.push(await spCreate(L.items, { Title: name, ChecklistId: cl.Id, SortOrder: idx++ }));
       const pairs = []; items.forEach(ci => who.forEach(m => pairs.push([ci, m])));
@@ -4907,7 +4990,7 @@ Here is the roster:
     });
     on('pm-save', async (btn) => {
       const id = num(btn.dataset.id), sv = $('pm-seat').value;
-      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, ArrivalDate: $('pm-arr') ? $('pm-arr').value : '', DEROS: $('pm-deros') ? $('pm-deros').value : '' });
+      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, ArrivalDate: $('pm-arr') ? $('pm-arr').value : '', MemberType: $('pm-type') ? $('pm-type').value : '', DEROS: $('pm-deros') ? $('pm-deros').value : '' });
       if (!r) return;
       if (sv[0] === 'u') { await loadAll(); await setLead(num(sv.slice(1)), id, 'lead'); }
       else if (num(sv)) { await loadAll(); const p = S.positions.find(x => num(x.Id) === num(sv)); await setPrimary(num(sv), id, p.Title, p.UnitId); }
@@ -5215,14 +5298,25 @@ Here is the roster:
     on('rc-hide', async () => { await savePrefsNow({ recapSeen: todayStr() }); render(); });
     if ($('lg-week')) $('lg-week').onclick = () => { S.logWeek = !S.logWeek; render(); };
     /* ----- Team settings ----- */
+    on('ts-caltest', async (btn) => {
+      const uid = num(btn.dataset.id), out = $('ts-calres'), rows = [...root.querySelectorAll('.ts-cal')].map(r => ({ uid, name: r.querySelector('.ts-caln').value.trim(), url: r.querySelector('.ts-calu').value.trim(), titles: r.querySelector('.ts-calt').checked })).filter(x => x.url);
+      if (!rows.length) { out.textContent = 'Paste a link first.'; return; } out.textContent = 'Checking...';
+      const res = await Promise.all(rows.map(async c => { try { const r = await calRead(c), who = new Set(r.rows.map(x => x.MemberId)).size;
+        return `${c.name || 'Calendar'}: ${r.n} appointment${r.n === 1 ? '' : 's'} in the next 60 days, ${r.n - r.miss.length} matched to ${who} ${who === 1 ? 'person' : 'people'}${r.miss.length ? `. Not matched: ${r.miss.slice(0, 5).map(x => c.titles ? x.title : `${fmtDay(x.d)} ${x.t1 || ''}`.trim()).join(', ')}${r.miss.length > 5 ? '...' : ''}` : ''}.`; }
+        catch (e) { return `${c.name || 'Calendar'}: could not read it (${(e && e.message) || e}). ${/Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message)) ? 'The network or the calendar server blocked it. Save the calendar as an .ics file in this site instead.' : ''}`; } }));
+      out.textContent = res.join(' ');
+    });
     on('ts-save', async (btn) => {
       const uid = num(btn.dataset.id), c = unitCfg(uid), rv = $('ts-recap').value, mode = (root.querySelector('[name=ts-mode]:checked') || {}).value || 'time';
-      const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value } });
+      const vals = (cls) => [...root.querySelectorAll('.' + cls + ':checked')].map(b => b.value);
+      const cal = [...root.querySelectorAll('.ts-cal')].map(r => ({ name: r.querySelector('.ts-caln').value.trim(), url: r.querySelector('.ts-calu').value.trim(), titles: r.querySelector('.ts-calt').checked })).filter(x => x.url);
+      const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value, sort: $('ts-sort') ? $('ts-sort').value : 'rank', skipTypes: vals('ts-skipt'), skip: vals('ts-skip').map(num), takers: vals('ts-taker').map(num) } });
       if (rv === '') delete next.recapDay; else next.recapDay = Number(rv);
       const na = $('ts-notify') ? $('ts-notify').value : '', up = parentOf(uid) ? notifyAt(parentOf(uid)) : '';
       if (na && up && na > up) return toast(`The alert can't be later than ${unitTitle(parentOf(uid))}'s (${time12(up)}). Pick ${time12(up)} or earlier.`);
       const kidsLater = subtreeIds(uid).slice(1).map(id => ({ id, t: unitCfg(id).notifyAt })).filter(x => x.t && na && x.t > na);
       if (na) next.notifyAt = na; else delete next.notifyAt;
+      if (cal.length) next.cal = cal; else delete next.cal; S.calAt = 0;
       await spUpdate(L.units, uid, { Settings: JSON.stringify(next) });
       if (kidsLater.length) await pool(kidsLater, (x) => spUpdate(L.units, x.id, { Settings: JSON.stringify(Object.assign({}, unitCfg(x.id), { notifyAt: na })) }), 3);
       S.modal = null; S.acctD = null; await loadAll(); toast('Team settings saved');

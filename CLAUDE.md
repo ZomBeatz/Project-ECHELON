@@ -32,7 +32,7 @@ Other files: `tools/echelon-lists.html` (list checker; its SCHEMA must match `de
 - Test: `CHROME=/usr/bin/chromium npm test 2>&1 | grep -E "FAIL|ALL PASSED|rror"`. It builds first and must end with ALL PASSED. It takes about 5 minutes.
 - Tests live in `test/parts/NN-area.js` (shared helpers in `test/run.js`). While working on one area, run just that part: `CHROME=/usr/bin/chromium npm run test:part -- groups`. It starts from the state saved by the last full run (in `test/out/`), so run the full suite once first and again before pushing. New tests go at the end of the matching part, or in a new part at the end.
 - Every pushed change bumps the last version number in three places: `ECH_VERSION` in `src/01-core.js`, `package.json`, and a new entry at the top of `CHANGELOG.md`.
-- Build the demo with `node scripts/build-site.js`. It also builds the previous version for the demo's Before/After switch.
+- Build the demo with `node scripts/build-site.js`.
 - Before every commit, run `git status`. Nothing from `private/`, `archive/` or `HANDOFF*.md` may be staged.
 - Commit, then push to main. GitHub Actions deploys https://zombeatz.github.io/Project-ECHELON/. Check that the live `app/echelon.html` shows the new `ECH_VERSION`.
 - The owner wants the demo pushed after each chunk of work.

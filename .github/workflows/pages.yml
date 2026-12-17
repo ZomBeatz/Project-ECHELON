@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # the demo's Before/After switch needs the previous release from git history
+          fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
           node-version: 20

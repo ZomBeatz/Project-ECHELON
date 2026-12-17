@@ -10,7 +10,7 @@
   const rangeTxt = (a) => `${fmtDay(startOf(a))}${endOf(a) !== startOf(a) ? ' to ' + fmtDay(endOf(a)) : ''}${a.StartTime ? `, ${a.StartTime}${a.EndTime ? '-' + a.EndTime : ''}` : ''}`;
   const awayLabel = (a) => !a ? '' : `${a.Kind}${a.StartTime ? ' ' + a.StartTime + (a.EndTime ? '-' + a.EndTime : '') : ''}${endOf(a) > todayStr() ? ' until ' + fmtDay(endOf(a)) : ''}`;
   const awayChip = (mid) => { const a = awayNow(mid); return a ? `<span class="chip t-amb">${esc(awayLabel(a))}</span>` : ''; };
-  const canEditAbs = (a) => num(a.MemberId) === num(S.me.Id) || isAdmin() || everyoneBelow().some(m => num(m.Id) === num(a.MemberId));
+  const canEditAbs = (a) => !a._ext && num(a.MemberId) === num(S.me.Id) || isAdmin() || everyoneBelow().some(m => num(m.Id) === num(a.MemberId));
   const awayAhead = () => {
     if (testPerson()) return '';
     const a = S.absences.filter(x => num(x.MemberId) === num(S.me.Id) && fullDay(x) && startOf(x) >= todayStr() && startOf(x) <= addDays(7)).sort(byStart)[0];
@@ -109,7 +109,7 @@
     const kind = a ? a.Kind : (S.modal.kind || 'Appointment');
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Calendar entry">
       <div class="ch"><h3>${a ? (can ? 'Edit' : '') + ' ' + esc(a.MemberName) : 'Add to the calendar'}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      ${a && a.Source ? `<div class="muted" style="font-size:12px">Brought in from ${esc(a.Source)}.</div>` : ''}
+      ${a && a.Source ? `<div class="muted" style="font-size:12px">Brought in from ${esc(a.Source)}.${a._ext ? ' It updates from there; change it in that calendar.' : ''}</div>` : ''}
       <div class="fg">
         ${ppl.length > 1 && !a ? `<div class="f"><label for="ev-who">For</label><select id="ev-who" class="sel">${ppl.map(m => `<option value="${m.Id}">${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ''}</option>`).join('')}</select></div>` : ''}
         <div class="f"><label for="ev-kind">What</label><select id="ev-kind" class="sel" ${can ? '' : 'disabled'}>${CAL_KINDS.map(k => `<option value="${k}" ${kind === k ? 'selected' : ''}>${esc(CAL_LBL[k] || k)}</option>`).join('')}</select></div>
@@ -148,13 +148,14 @@
       if (!ev) continue;
       const key = ln.split(/[;:]/)[0].toUpperCase();
       if (key === 'DTSTART') ev.s = when(ln); else if (key === 'DTEND') ev.e = when(ln); else if (key === 'SUMMARY') ev.title = val(ln).replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ');
+      else if (key === 'ATTENDEE') (ev.who = ev.who || []).push(val(ln).replace(/^mailto:/i, '').trim().toLowerCase()); else if (key === 'DESCRIPTION') ev.desc = val(ln).replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ');
       else if (key === 'UID') ev.uid = val(ln); else if (key === 'RRULE') ev.rr = val(ln); else if (key === 'EXDATE') val(ln).split(',').forEach(x => ev.ex.push(x.slice(0, 8)));
       else if (key === 'STATUS' && /CANCELLED/i.test(val(ln))) ev.cancel = true; else if (key === 'X-MICROSOFT-CDO-BUSYSTATUS') ev.busy = val(ln).toUpperCase(); else if (key === 'TRANSP' && /TRANSPARENT/i.test(val(ln))) ev.free = true;
     }
     const res = [];
     out.filter(e => !e.cancel && !e.free && e.busy !== 'FREE').forEach(e => {
       const allDay = !e.s.t, span = e.e ? Math.max(0, Math.round((parseDay(e.e.d) - parseDay(e.s.d)) / 864e5) - (allDay ? 1 : 0)) : 0;
-      const push = (d) => { if (d > to || shiftDay(d, span) < from || e.ex.includes(icsDate(d))) return; res.push({ uid: `${e.uid || e.title}|${d}`, title: e.title || '', d, end: shiftDay(d, span), t1: e.s.t, t2: e.e ? e.e.t : '', oof: e.busy === 'OOF' }); };
+      const push = (d) => { if (d > to || shiftDay(d, span) < from || e.ex.includes(icsDate(d))) return; res.push({ uid: `${e.uid || e.title}|${d}`, title: e.title || '', d, end: shiftDay(d, span), t1: e.s.t, t2: e.e ? e.e.t : '', oof: e.busy === 'OOF', who: e.who || [], desc: e.desc || '' }); };
       if (!e.rr) return push(e.s.d);
       const r = Object.fromEntries(e.rr.split(';').map(x => x.split('='))), every = Math.max(1, num(r.INTERVAL) || 1), until = r.UNTIL ? `${r.UNTIL.slice(0, 4)}-${r.UNTIL.slice(4, 6)}-${r.UNTIL.slice(6, 8)}` : '9999', max = num(r.COUNT) || 9999;
       const byday = (r.BYDAY || '').split(',').filter(Boolean).map(x => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(x.slice(-2)));
@@ -169,6 +170,38 @@
       }
     });
     return res;
+  };
+  /* Linked calendars: a team links a calendar, such as an org box's, by a web address that returns .ics
+     (an .ics file saved in this site, or a published calendar link that allows it). Echelon reads them when it loads,
+     at most every 15 minutes, and puts each appointment on the calendar of the person it is for: matched by attendee
+     email, or by a last name that only one person under the team has. Read only: change them in the org box.
+     Titles stay hidden (shown as Appointment) unless the team turns them on, since org box titles can hold PHI. */
+  const calLinks = () => S.units.flatMap(u => (unitCfg(u.Id).cal || []).filter(c => c && c.url).map(c => Object.assign({ uid: num(u.Id) }, c)));
+  const calUrl = (u) => String(u || '').trim().replace(/^webcal:/i, 'https:');
+  const calFetch = async (url) => { const u = new URL(calUrl(url), location.href), r = await fetch(u.href, { credentials: u.origin === location.origin ? 'same-origin' : 'omit', cache: 'no-store' });
+    if (!r.ok) throw new Error(`the link answered ${r.status}`); const t = await r.text(); if (!/BEGIN:VCALENDAR/.test(t)) throw new Error('that link is not an .ics calendar'); return t; };
+  const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const calMatch = (uid, ev) => { const ids = subtreeIds(uid), ppl = S.members.filter(m => ids.includes(num(m.UnitId)));
+    const byMail = ppl.filter(m => (ev.who || []).includes(String(m.Email || '').toLowerCase().trim())); if (byMail.length) return byMail;
+    const words = `${ev.title || ''} ${ev.desc || ''}`, ln = (m) => lastName(m.Title).toLowerCase();
+    return ppl.filter(m => ln(m).length > 2 && new RegExp(`\\b${reEsc(ln(m))}\\b`, 'i').test(words) && ppl.filter(x => ln(x) === ln(m)).length === 1); };
+  const calRead = async (c) => {
+    const evs = parseIcs(await calFetch(c.url), addDays(-7), addDays(60)), rows = [], miss = [];
+    evs.forEach(ev => { const who = calMatch(c.uid, ev); if (!who.length) { miss.push(ev); return; }
+      who.forEach(m => rows.push({ MemberId: num(m.Id), MemberName: m.Title, Kind: 'Appointment', StartDate: ev.d, EndDate: ev.end, StartTime: ev.t1 || '', EndTime: ev.t2 || '', Note: c.titles ? ev.title : '', Source: c.name || 'a linked calendar', AddedBy: c.name || 'Linked calendar', ExtId: ev.uid, _ext: true })); });
+    return { rows, n: evs.length, miss };
+  };
+  const calLoad = async () => {
+    const links = calLinks(); S.calAt = Date.now(); const out = [], st = {};
+    await Promise.all(links.map(async c => { try { const r = await calRead(c); out.push(...r.rows); st[c.uid + '|' + c.url] = { n: r.n, people: r.rows.length, miss: r.miss.length }; } catch (e) { st[c.uid + '|' + c.url] = { err: (e && e.message) || String(e) }; } }));
+    out.forEach((r, i) => { r.Id = -(i + 1); }); S.calExt = out; S.calSt = st;
+  };
+  // Called after every load: puts the linked appointments in with the rest, and reads the links again when they are stale.
+  const calMerge = () => {
+    S.absences = (S.absences || []).filter(a => !a._ext).concat(S.calExt || []);
+    if (calLinks().length && (!S.calAt || Date.now() - S.calAt > 15 * 60000)) calLoad().then(() => { S.absences = (S.absences || []).filter(a => !a._ext).concat(S.calExt || []); S.acctD = null;
+      const el = document.activeElement; if (!(el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) && !S.modal) render(); }).catch(() => {});
+    else if (!calLinks().length) S.calExt = [];
   };
   const renderOutlook = () => {
     const imp = S.modal.found;

@@ -158,12 +158,21 @@
     on('war-csv', async () => { const list = warNow(), q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
       download(`war-${warRange()[0]}.csv`, ['Who,Customer,What they did,Impact,Importance,Date', ...list.map(t => [t.OwnerName, t.Customer, t.Title, t.Details, t.Importance, warDay(t)].map(q).join(','))].join('\r\n'), 'text/csv'); });
 
+    // Who gets it: types tick people on and off; the count follows.
+    const audCount = (pfx) => { const all = root.querySelectorAll(`[data-audp][data-pfx="${pfx}"]`), on = [...all].filter(b => b.checked).length, el = $(pfx + '-audn'); if (el) el.textContent = `${on} of ${all.length} ${all.length === 1 ? 'person' : 'people'}`; };
+    const wireAud = () => {
+      root.querySelectorAll('[data-audtype]').forEach(b => b.onchange = () => { root.querySelectorAll(`[data-audp][data-pfx="${b.dataset.pfx}"]`).forEach(p => { if (p.dataset.type === b.dataset.audtype) p.checked = b.checked; }); audCount(b.dataset.pfx); });
+      root.querySelectorAll('[data-audp]').forEach(b => b.onchange = () => audCount(b.dataset.pfx));
+      root.querySelectorAll('[data-audall]').forEach(b => b.onclick = () => { const pfx = b.dataset.audall, on = b.dataset.on === '1'; root.querySelectorAll(`[data-audp][data-pfx="${pfx}"], [data-audtype][data-pfx="${pfx}"]`).forEach(p => { p.checked = on; }); audCount(pfx); });
+    };
+    wireAud();
+    ['nt', 'nc'].forEach(pfx => { const sel = $(pfx + '-team'); if (sel && $(pfx + '-aud')) sel.onchange = () => { $(pfx + '-aud').outerHTML = audBox(pfx, sel.value); wireAud(); }; });
     const kindSel = $('nt-kind');
     if (kindSel) kindSel.onchange = () => {
       const multi = kindSel.value === 'Mass' || kindSel.value === 'RFI';
       $('nt-owner-wrap').style.display = multi ? 'none' : '';
       $('nt-seat-wrap').style.display = multi ? 'none' : '';
-      $('nt-team-wrap').style.display = multi ? '' : 'none';
+      $('nt-team-wrap').style.display = multi ? '' : 'none'; $('nt-aud-wrap').style.display = multi ? '' : 'none';
       $('nt-opts-wrap').style.display = kindSel.value === 'RFI' ? '' : 'none';
     };
 
@@ -176,7 +185,8 @@
         ParentTaskId: num($('nt-parent').value), AnswerOptions: kind === 'RFI' ? $('nt-opts').value : '',
         IsCCPriority: !!$('nt-cc')?.checked, IsCUI: !!$('nt-cui')?.checked, IsPinned: !!$('nt-pin')?.checked, CompletedAt: ''
       };
-      const who = (kind === 'Mass' || kind === 'RFI') ? audience($('nt-team').value) : [S.members.find(m => num(m.Id) === num($('nt-owner').value))].filter(Boolean);
+      const who = (kind === 'Mass' || kind === 'RFI') ? audPicked('nt', $('nt-team').value) : [S.members.find(m => num(m.Id) === num($('nt-owner').value))].filter(Boolean);
+      if (!who.length) return toast('Pick at least one person');
       await pool(who, async (m) => {
         const t = await spCreate(L.tasks, Object.assign({}, base, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, UnitId: num(m.UnitId), TeamName: m.TeamName || '' }));
         if (t && t.Id) await logUpdate(t.Id, 'Created', `by ${S.me.Title}`);
@@ -188,9 +198,9 @@
     on('nc-save', async () => {
       const title = $('nc-title').value.trim(), rawItems = $('nc-items').value.split(/\r?\n|,/).map(x => x.trim()).filter(Boolean);
       if (!title || !rawItems.length) return toast('Enter title and items');
-      const team = $('nc-team').value, who = audience(team);
+      const team = $('nc-team').value, who = audPicked('nc', team); if (!who.length) return toast('Pick at least one person');
       const lane = $('nc-lane').value, due = $('nc-due').value;
-      const cl = await spCreate(L.checklists, { Title: title, UnitId: num(S.units[0]?.Id), Lane: lane, DueDate: due, Audience: team === '__all' ? 'All' : team, Active: true });
+      const cl = await spCreate(L.checklists, { Title: title, UnitId: num(S.units[0]?.Id), Lane: lane, DueDate: due, Audience: (team === '__all' ? 'All' : team) + (who.length < audience(team).length ? ` (${who.length} picked)` : ''), Active: true });
       const items = []; let idx = 1;
       for (const name of rawItems) items.push(await spCreate(L.items, { Title: name, ChecklistId: cl.Id, SortOrder: idx++ }));
       const pairs = []; items.forEach(ci => who.forEach(m => pairs.push([ci, m])));
@@ -329,7 +339,7 @@
     });
     on('pm-save', async (btn) => {
       const id = num(btn.dataset.id), sv = $('pm-seat').value;
-      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, ArrivalDate: $('pm-arr') ? $('pm-arr').value : '', DEROS: $('pm-deros') ? $('pm-deros').value : '' });
+      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, ArrivalDate: $('pm-arr') ? $('pm-arr').value : '', MemberType: $('pm-type') ? $('pm-type').value : '', DEROS: $('pm-deros') ? $('pm-deros').value : '' });
       if (!r) return;
       if (sv[0] === 'u') { await loadAll(); await setLead(num(sv.slice(1)), id, 'lead'); }
       else if (num(sv)) { await loadAll(); const p = S.positions.find(x => num(x.Id) === num(sv)); await setPrimary(num(sv), id, p.Title, p.UnitId); }
@@ -637,14 +647,25 @@
     on('rc-hide', async () => { await savePrefsNow({ recapSeen: todayStr() }); render(); });
     if ($('lg-week')) $('lg-week').onclick = () => { S.logWeek = !S.logWeek; render(); };
     /* ----- Team settings ----- */
+    on('ts-caltest', async (btn) => {
+      const uid = num(btn.dataset.id), out = $('ts-calres'), rows = [...root.querySelectorAll('.ts-cal')].map(r => ({ uid, name: r.querySelector('.ts-caln').value.trim(), url: r.querySelector('.ts-calu').value.trim(), titles: r.querySelector('.ts-calt').checked })).filter(x => x.url);
+      if (!rows.length) { out.textContent = 'Paste a link first.'; return; } out.textContent = 'Checking...';
+      const res = await Promise.all(rows.map(async c => { try { const r = await calRead(c), who = new Set(r.rows.map(x => x.MemberId)).size;
+        return `${c.name || 'Calendar'}: ${r.n} appointment${r.n === 1 ? '' : 's'} in the next 60 days, ${r.n - r.miss.length} matched to ${who} ${who === 1 ? 'person' : 'people'}${r.miss.length ? `. Not matched: ${r.miss.slice(0, 5).map(x => c.titles ? x.title : `${fmtDay(x.d)} ${x.t1 || ''}`.trim()).join(', ')}${r.miss.length > 5 ? '...' : ''}` : ''}.`; }
+        catch (e) { return `${c.name || 'Calendar'}: could not read it (${(e && e.message) || e}). ${/Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message)) ? 'The network or the calendar server blocked it. Save the calendar as an .ics file in this site instead.' : ''}`; } }));
+      out.textContent = res.join(' ');
+    });
     on('ts-save', async (btn) => {
       const uid = num(btn.dataset.id), c = unitCfg(uid), rv = $('ts-recap').value, mode = (root.querySelector('[name=ts-mode]:checked') || {}).value || 'time';
-      const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value } });
+      const vals = (cls) => [...root.querySelectorAll('.' + cls + ':checked')].map(b => b.value);
+      const cal = [...root.querySelectorAll('.ts-cal')].map(r => ({ name: r.querySelector('.ts-caln').value.trim(), url: r.querySelector('.ts-calu').value.trim(), titles: r.querySelector('.ts-calt').checked })).filter(x => x.url);
+      const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value, sort: $('ts-sort') ? $('ts-sort').value : 'rank', skipTypes: vals('ts-skipt'), skip: vals('ts-skip').map(num), takers: vals('ts-taker').map(num) } });
       if (rv === '') delete next.recapDay; else next.recapDay = Number(rv);
       const na = $('ts-notify') ? $('ts-notify').value : '', up = parentOf(uid) ? notifyAt(parentOf(uid)) : '';
       if (na && up && na > up) return toast(`The alert can't be later than ${unitTitle(parentOf(uid))}'s (${time12(up)}). Pick ${time12(up)} or earlier.`);
       const kidsLater = subtreeIds(uid).slice(1).map(id => ({ id, t: unitCfg(id).notifyAt })).filter(x => x.t && na && x.t > na);
       if (na) next.notifyAt = na; else delete next.notifyAt;
+      if (cal.length) next.cal = cal; else delete next.cal; S.calAt = 0;
       await spUpdate(L.units, uid, { Settings: JSON.stringify(next) });
       if (kidsLater.length) await pool(kidsLater, (x) => spUpdate(L.units, x.id, { Settings: JSON.stringify(Object.assign({}, unitCfg(x.id), { notifyAt: na })) }), 3);
       S.modal = null; S.acctD = null; await loadAll(); toast('Team settings saved');
