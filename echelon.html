@@ -415,6 +415,8 @@
 #ech .hp-tips{margin:0 0 8px 18px;padding:0;font-size:13px}#ech .hp-tips li{margin:3px 0}
 #ech .rec-t{width:100%;border-collapse:collapse;font-size:13px}#ech .rec-t th,#ech .rec-t td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}#ech .rec-duty{margin:2px 0}
 #ech .pick-q{height:30px;font-size:13px;margin:6px 0 4px;max-width:320px}#ech .pick-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;font-size:13px}#ech .pick-row{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);gap:8px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--line);cursor:pointer}#ech .pick-row[hidden]{display:none}#ech .pick-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ech .pick-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;text-align:right}
+
+#ech .chip.t-pri{background:var(--soft);color:var(--acc);border:1px solid var(--acc)}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -575,7 +577,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.37'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.38'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -684,7 +686,8 @@
   const realRole = () => roleOf(S.me, S.hat);
   const role = () => (testOn() && S.testRole && !testPerson()) ? S.testRole : realRole();
   const asWho = () => S.realMe && S.me && num(S.realMe.Id) !== num(S.me.Id) ? `${S.realMe.Title} (testing as ${S.me.Title})` : S.me.Title;
-  const adminView = () => isAdmin() && !testPerson() && !S.testRole;
+  // Admins see the app like everyone else until they turn Admin tools on in their menu (remembered on this computer).
+  const adminView = () => isAdmin() && !testPerson() && !S.testRole && ui.admin === true;
 
   const isLead = () => role() !== 'Member';
   const isNCOIC = () => role() === 'NCOIC';
@@ -952,6 +955,7 @@
     s += ({ Urgent: 300, High: 200, Normal: 100, Low: 25 })[it.Priority] || 100;
     if (it.Lane && focusLanes().has(it.Lane)) s += 150;
     if (it.IsCCPriority) s += 120;
+    if (it._type === 'task' && prioTaskIds().has(num(it.id))) s += 130;
     if (d !== null) s += 60 - Math.max(0, Math.min(60, d));
     return s;
   };
@@ -983,6 +987,7 @@
     const out = [], d = daysLeft(it.DueDate);
     if (num(it.PriorityRank)) out.push(rankChip(it));
     if (it.IsCUI) out.push(`<span class="chip t-cui">CUI</span>`);
+    if (it._type === 'task') { const pc = prioChip(taskById(it.id)); if (pc) out.push(pc); }
     { const st = it.Id || it.id ? stepsOf(it.Id || it.id) : []; if (st.length) out.push(`<span class="chip">${st.filter(x => x.done).length}/${st.length} steps</span>`); }
     if (num(it.GroupId)) out.push(`<span class="chip t-purple">${esc(grpName(it.GroupId))}</span>`);
     if (d !== null && d < 0) out.push(`<span class="chip t-red">Overdue (${esc(fmtDay(it.DueDate))})</span>`);
@@ -1110,7 +1115,7 @@
       ${ownerCard()}${hero}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
-      ${dueBackCard()}${acctAlertCard()}${bumpCard()}${focus}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
+      ${dueBackCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${snoozedCard(snoozed || [])}
       ${blocked.length ? `<div class="card"><h3>Waiting on someone (${blocked.length})</h3>${blocked.map(b => { const bn = blockNote(taskById(b.id)); return `<div class="ch"><span>${esc(b.Title)}<span class="muted" style="display:block;font-size:12.5px">${bn ? esc(bn) : 'No reason given yet. Open it and say what you are waiting on.'}</span></span><button type="button" class="btn sm" data-act="prog" data-type="${b._type}" data-id="${b.id}">Unblock</button></div>`; }).join('')}</div>` : ''}
@@ -2894,14 +2899,39 @@ Here is the roster:
     const ids = new Set(ppl.map(m => num(m.Id)));
     return S.tasks.filter(t => isOpen(t.Status) && !['Personal', 'RFI'].includes(t.Kind) && ids.has(num(t.OwnerMemberId)) && !num(t.AssignedSeatId));
   };
+  /* Shop priorities: a few standing aims for a team or the whole work center, like "Lower the ticket queue".
+     Kept in the team's Settings (or Ech_Settings Config for the work center). Each can be part of tasks: those tasks and their subtasks move up and get a chip. */
+  const shopPrios = (uid) => (uid ? (unitCfg(uid).prios || []) : (orgCfg().prios || [])).filter(p => p && p.t && (!p.until || String(p.until).slice(0, 10) >= todayStr()));
+  const myPrios = () => [{ uid: 0, who: 'Work center' }].concat(queueUnits(S.me.UnitId).slice().reverse().map(id => ({ uid: num(id), who: unitTitle(id) }))).flatMap(x => shopPrios(x.uid).map(p => Object.assign({ who: x.who, uid: x.uid }, p)));
+  const prioTaskIds = () => { if (S._pti && S._pti.u === S.units && S._pti.s === S.settings && S._pti.t === S.tasks) return S._pti.v; const v = new Map();
+    const all = [{ uid: 0 }].concat(S.units.map(u => ({ uid: num(u.Id) }))).flatMap(x => shopPrios(x.uid));
+    all.forEach(p => (p.tasks || []).forEach(id => { const walk = (tid, d) => { if (d > 6 || v.has(num(tid))) return; v.set(num(tid), p.t); childrenOf(tid).forEach(k => walk(k.Id, d + 1)); }; walk(id, 0); }));
+    S._pti = { u: S.units, s: S.settings, t: S.tasks, v }; return v; };
+  const prioChip = (t) => { const p = t && prioTaskIds().get(num(t.Id || t.id)); return p ? `<span class="chip t-pri" title="Part of a shop priority">For: ${esc(p)}</span>` : ''; };
+  const prioStrip = () => { const l = myPrios(); if (!l.length) return '';
+    return `<div class="focus fstrip sprio"><details><summary><b>Shop priorities:</b> <span class="fsm">${l.slice(0, 3).map(p => esc(p.t)).join('; ')}${l.length > 3 ? ` and ${l.length - 3} more` : ''}</span></summary><div class="fcs-b">${l.map((p, i) => `<div class="fc1"><strong>${i + 1}. ${esc(p.t)}</strong><span class="muted">${esc(p.who)}</span>${p.why ? `<span>${esc(p.why)}</span>` : ''}${p.until ? `<span class="chip">Until ${esc(fmtDay(p.until))}</span>` : ''}${(p.tasks || []).map(id => taskById(id) ? `<button type="button" class="lnk" data-act="openModal" data-id="${id}">${esc(taskById(id).Title)}</button>` : '').join(' ')}</div>`).join('')}</div></details></div>`; };
+  const shopPrioCard = () => { const tg = focusTargets(); if (!tg.length) return '';
+    const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : (orgCfg().prios || []), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
+    const tOpts = (p) => open.filter(t => !(p.tasks || []).includes(num(t.Id))).map(t => `<option value="${t.Id}">${esc(String(t.Title).slice(0, 70))} (${esc(t.OwnerName || '')})</option>`).join('');
+    return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My queue. Link tasks to one and those tasks and their subtasks move up.</span></div>
+        <select id="sp-for" class="sel" style="width:auto" aria-label="Priorities for">${tg.map(x => `<option value="${x.uid}" ${x.uid === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      ${raw.length ? `<ol class="plist">${raw.map((p, i) => `<li><span class="num">${i + 1}</span><span class="grow"><b>${esc(p.t)}</b>${p.why ? ` <span class="muted">${esc(p.why)}</span>` : ''}${p.until ? ` <span class="chip">${String(p.until).slice(0, 10) < todayStr() ? 'Ended' : 'Until'} ${esc(fmtDay(p.until))}</span>` : ''}
+          <span class="row" style="margin-top:3px">${(p.tasks || []).map(id => `<span class="chip">${esc((taskById(id) || {}).Title || 'Task ' + id)} <button type="button" class="lnk" data-spunlink="${i}" data-id="${id}" aria-label="Unlink">x</button></span>`).join('')}
+          <select class="sel sp-link" data-i="${i}" style="width:auto;max-width:260px" aria-label="Link a task"><option value="">Link a task...</option>${tOpts(p)}</select></span></span>
+          <button type="button" class="btn sm" data-spmove="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-spdel="${i}">Remove</button></li>`).join('')}</ol>` : '<div class="muted">None yet.</div>'}
+      <div class="fg"><div class="f"><label for="sp-t">New priority</label><input id="sp-t" class="inp" maxlength="120" placeholder="Lower the ticket queue" /></div>
+        <div class="f"><label for="sp-why">Why, or how you will know (optional)</label><input id="sp-why" class="inp" maxlength="200" placeholder="Under 20 open tickets by the end of the month" /></div>
+        <div class="f"><label for="sp-task">Part of a task (optional)</label><select id="sp-task" class="sel"><option value="">None</option>${tOpts({})}</select></div>
+        <div class="f"><label for="sp-until">Until (optional)</label><input id="sp-until" type="date" class="inp" min="${todayStr()}" /></div></div>
+      <div class="row"><button type="button" class="btn pri" id="sp-add">Add priority</button>${cur.length >= 5 ? '<span class="muted">Tip: three to five is plenty.</span>' : ''}</div></div>`; };
   const renderPrio = () => {
     const sc = S.prioScope || 'area';
     if (!S.prioOrder || S.prioOrder.scope !== sc) S.prioOrder = { scope: sc, ids: prioScopeTasks(sc).filter(t => num(t.PriorityRank)).sort(byPriority).map(t => num(t.Id)), dirty: false };
     const all = prioScopeTasks(sc), pick = S.prioOrder.ids.map(id => all.find(t => num(t.Id) === id)).filter(Boolean), rest = all.filter(t => !S.prioOrder.ids.includes(num(t.Id))).sort(byPriority);
     const teams = S.units.filter(u => areaOf(S.me, S.hat).has(num(u.Id)));
     const col = hasCol(S.tasks, 'PriorityRank');
-    return `<div class="card">
-        <div class="ch"><h3>Priorities</h3><select id="pr-scope" class="sel" style="width:auto" aria-label="Whose priorities">
+    return `${shopPrioCard()}<div class="card">
+        <div class="ch"><h3>Task order</h3><select id="pr-scope" class="sel" style="width:auto" aria-label="Whose priorities">
           <option value="area" ${sc === 'area' ? 'selected' : ''}>Everyone under me</option>
           <optgroup label="A team">${teams.map(u => `<option value="team:${u.Id}" ${sc === 'team:' + u.Id ? 'selected' : ''}>${esc(u.Title)}</option>`).join('')}</optgroup>
           <optgroup label="One person">${everyoneBelow().map(m => `<option value="p:${m.Id}" ${sc === 'p:' + m.Id ? 'selected' : ''}>${esc(m.Title)}</option>`).join('')}</optgroup></select></div>
@@ -3695,7 +3725,7 @@ Here is the roster:
       return { a, s, e, l: startOf(a) < days[s], r: endOf(a) > days[e] }; }).filter(x => x.s >= 0 && x.e >= x.s).sort((x, y) => x.s - y.s || (y.e - y.s) - (x.e - x.s));
     const lanes = []; items.forEach(x => { let i = lanes.findIndex(end => end < x.s); if (i < 0) { i = lanes.length; lanes.push(-1); } lanes[i] = x.e; x.lane = i; });
     return { bars: items, lanes: lanes.length }; };
-  const barHtml = (x, col0, label) => `<button type="button" class="ad bar ev-${esc(x.a.Kind)} ${x.l ? 'cl' : ''} ${x.r ? 'cr' : ''}" data-ev="${x.a.Id}" style="grid-column:${col0 + x.s} / span ${x.e - x.s + 1};grid-row:${x.lane + 1}" title="${esc(label)}: ${esc(fmtDay(startOf(x.a)))}${endOf(x.a) !== startOf(x.a) ? ' to ' + esc(fmtDay(endOf(x.a))) : ''}">${x.l ? '‹ ' : ''}${esc(label)}${x.r ? ' ›' : ''}</button>`;
+  const barHtml = (x, col0, label) => `<button type="button" class="ad bar ev-${esc(x.a.Kind)} ${x.l ? 'cl' : ''} ${x.r ? 'cr' : ''}" data-ev="${x.a.Id}" data-evday="${x.a._day || ''}" style="grid-column:${col0 + x.s} / span ${x.e - x.s + 1};grid-row:${x.lane + 1}" title="${esc(label)}: ${esc(fmtDay(startOf(x.a)))}${endOf(x.a) !== startOf(x.a) ? ' to ' + esc(fmtDay(endOf(x.a))) : ''}">${x.l ? '‹ ' : ''}${esc(label)}${x.r ? ' ›' : ''}</button>`;
   const H0 = 6, H1 = 18, PXH = 46;
   const timeGrid = (cols, sb) => {
     // cols: [{ key, head, allDay: html, events: [abs], due: [tasks] }]
@@ -3711,10 +3741,10 @@ Here is the roster:
       <div class="tg-body" style="height:${hours.length * PXH}px"><div class="tg-hours">${hours.map(m => `<div style="height:${PXH}px">${time12(hhmm(m))}</div>`).join('')}</div>
         ${cols.map(c => `<div class="tg-col">${hours.map(() => `<div class="tg-slot" style="height:${PXH}px"></div>`).join('')}
           ${c.today && nowMin >= lo && nowMin < hi ? `<div class="tg-now" style="top:${(nowMin - lo) / 60 * PXH}px"></div>` : ''}
-          ${place(c.events).map(x => `<button type="button" class="tg-ev ev-${esc(x.a.Kind)}" data-ev="${x.a.Id}" style="top:${(x.s - lo) / 60 * PXH}px;height:${Math.max(20, (x.e - x.s) / 60 * PXH - 2)}px;left:calc(${x.lane / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px)"><b>${esc(time12(x.a.StartTime))}${x.a.EndTime ? '-' + esc(time12(x.a.EndTime)) : ''}</b> ${esc(c.who ? c.who(x.a) : evLabel(x.a, true))}</button>`).join('')}</div>`).join('')}
+          ${place(c.events).map(x => `<button type="button" class="tg-ev ev-${esc(x.a.Kind)}" data-ev="${x.a.Id}" data-evday="${x.a._day || ''}" style="top:${(x.s - lo) / 60 * PXH}px;height:${Math.max(20, (x.e - x.s) / 60 * PXH - 2)}px;left:calc(${x.lane / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px)"><b>${esc(time12(x.a.StartTime))}${x.a.EndTime ? '-' + esc(time12(x.a.EndTime)) : ''}</b> ${esc(c.who ? c.who(x.a) : evLabel(x.a, true))}</button>`).join('')}</div>`).join('')}
       </div></div>`;
   };
-  const allDayChips = (list, mine) => list.filter(a => !a.StartTime).map(a => `<button type="button" class="ad ev-${esc(a.Kind)}" data-ev="${a.Id}">${esc(mine ? evLabel(a, true) : `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}`)}</button>`).join('');
+  const allDayChips = (list, mine) => list.filter(a => !a.StartTime).map(a => `<button type="button" class="ad ev-${esc(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}">${esc(mine ? evLabel(a, true) : `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}`)}</button>`).join('');
   const dueChips = (tasks) => tasks.map(t => `<button type="button" class="ad due" data-act="openModal" data-id="${t.Id}" title="Due">${dot(t)} ${esc(t.Title)}</button>`).join('');
   const calPeople = () => isLead() ? [S.me, ...everyoneBelow()] : [S.me];
   const renderCalDay = (day, team) => {
@@ -3734,7 +3764,7 @@ Here is the roster:
     const ppl = calPeople(), rows = ppl.filter(m => days.some(d => absOn(m.Id, d).length));
     return `<div class="wk-team"><div class="wk-row wk-h"><div></div>${days.map(d => `<div class="${d === todayStr() ? 'today' : ''}">${head(d)}</div>`).join('')}</div>
       ${rows.map(m => { const sb = spanBars(S.absences.filter(a => num(a.MemberId) === num(m.Id)), days), L = sb.lanes;
-        return `<div class="wk-row"><div class="wk-who" style="grid-row:1 / span ${L + 1}">${esc(m.Title)}</div>${sb.bars.map(x => barHtml(x, 2, x.a.Note && !x.a.Source ? `${CAL_LBL[x.a.Kind] || x.a.Kind}: ${x.a.Note}` : (CAL_LBL[x.a.Kind] || x.a.Kind))).join('')}${days.map((d, di) => { const ev = evsFor(m.Id, d).filter(a => a.StartTime); return `<div class="wk-cell" style="grid-column:${di + 2};grid-row:1 / span ${L + 1};${L ? `padding-top:${L * 25 + 7}px` : ''}">${ev.map(a => `<button type="button" class="ad ev-${esc(a.Kind)}" data-ev="${a.Id}">${a.StartTime ? esc(time12(a.StartTime)) + ' ' : ''}${esc(CAL_LBL[a.Kind] || a.Kind)}</button>`).join('')}</div>`; }).join('')}</div>`; }).join('') || '<div class="muted" style="padding:12px">Nobody has anything this week.</div>'}
+        return `<div class="wk-row"><div class="wk-who" style="grid-row:1 / span ${L + 1}">${esc(m.Title)}</div>${sb.bars.map(x => barHtml(x, 2, x.a.Note && !x.a.Source ? `${CAL_LBL[x.a.Kind] || x.a.Kind}: ${x.a.Note}` : (CAL_LBL[x.a.Kind] || x.a.Kind))).join('')}${days.map((d, di) => { const ev = evsFor(m.Id, d).filter(a => a.StartTime); return `<div class="wk-cell" style="grid-column:${di + 2};grid-row:1 / span ${L + 1};${L ? `padding-top:${L * 25 + 7}px` : ''}">${ev.map(a => `<button type="button" class="ad ev-${esc(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}">${a.StartTime ? esc(time12(a.StartTime)) + ' ' : ''}${esc(CAL_LBL[a.Kind] || a.Kind)}</button>`).join('')}</div>`; }).join('')}</div>`; }).join('') || '<div class="muted" style="padding:12px">Nobody has anything this week.</div>'}
       <div class="wk-row wk-f"><div>Available</div>${days.map(d => { const n = ppl.filter(m => !awayFull(m.Id, d)).length; return `<div class="${n / ppl.length < 0.75 ? 'low' : ''}">${n}/${ppl.length}</div>`; }).join('')}</div></div>`;
   };
   const renderCalList = (team) => {
@@ -3742,7 +3772,7 @@ Here is the roster:
     const list = S.absences.filter(a => ids.has(num(a.MemberId)) && endOf(a) >= todayStr() && startOf(a) <= until).sort(byStart);
     const by = {}; list.forEach(a => { const k = startOf(a) < todayStr() ? todayStr() : startOf(a); (by[k] = by[k] || []).push(a); });
     return `<div class="clist">${Object.keys(by).sort().map(d => `<div class="cl-day"><div class="cl-date"><b>${parseDay(d).getDate()}</b><span>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short' }))}</span></div><div class="cl-items">
-      ${by[d].map(a => `<button type="button" class="cl-it ev-${esc(a.Kind)}" data-ev="${a.Id}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(team && num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
+      ${by[d].map(a => `<button type="button" class="cl-it ev-${esc(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(team && num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
   };
   const renderSchedule = () => {
     if (S.missingLists.has(L.absences)) return `<div class="solo"><div class="card"><h3>Calendar</h3><div class="focus" style="font-size:13px">The Ech_Absences list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
@@ -3759,7 +3789,7 @@ Here is the roster:
   };
   // Add or edit one entry.
   const renderEv = () => {
-    const a = S.modal.id ? S.absences.find(x => num(x.Id) === num(S.modal.id)) : null, can = !a || canEditAbs(a), mine = !a || num(a.MemberId) === num(S.me.Id);
+    const a = S.modal.id ? (S.absences.find(x => num(x.Id) === num(S.modal.id) && !x._occ) || S.absences.find(x => num(x.Id) === num(S.modal.id))) : null, can = !a || canEditAbs(a), mine = !a || num(a.MemberId) === num(S.me.Id);
     const ppl = calPeople(), d = a ? startOf(a) : (S.modal.day || S.calDay || todayStr()), allDay = a ? !a.StartTime : !!S.modal.allDay;
     const kind = a ? a.Kind : (S.modal.kind || 'Appointment');
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Calendar entry">
@@ -3777,15 +3807,54 @@ Here is the roster:
         <div class="f ev-time"><label for="ev-t1">Start</label><input id="ev-t1" type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" class="inp" value="${esc(a ? a.StartTime || '' : allDay ? '' : '09:00')}" ${can ? '' : 'disabled'} /></div>
         <div class="f ev-time"><label for="ev-t2">End</label><input id="ev-t2" type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" class="inp" value="${esc(a ? a.EndTime || '' : allDay ? '' : '10:00')}" ${can ? '' : 'disabled'} /></div>
       </div>
+      ${repOk() && !(a && a._ext) ? (() => { const r = repOf(a) || {}, f = r.f === 'w' && num(r.n) === 2 ? 'w2' : (r.f || ''), wd = r.days && r.days.length ? r.days.map(Number) : [parseDay(d).getDay()];
+        return `<div class="fg"><div class="f"><label for="ev-rep">Repeats</label><select id="ev-rep" class="sel" ${can ? '' : 'disabled'}>${REP_OPTS.map(([k, l]) => `<option value="${k}" ${f === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="f rep-o" ${f ? '' : 'hidden'}><label for="ev-until">Until (optional)</label><input id="ev-until" type="date" class="inp" value="${esc(r.until || '')}" ${can ? '' : 'disabled'} /></div></div>
+          <div class="row rep-w" ${f === 'w' || f === 'w2' ? '' : 'hidden'} role="group" aria-label="On these days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<label class="row" style="font-size:13px;gap:3px"><input type="checkbox" class="ev-wd" value="${i}" ${wd.includes(i) ? 'checked' : ''} ${can ? '' : 'disabled'} />${WDN[i]}</label>`).join('')}</div>
+          ${a && repOf(a) ? `<div class="muted" style="font-size:12px">${esc(repTxt(a))}. Changes here apply to every one.${can && S.modal.occ ? ` <button type="button" class="lnk" id="ev-skip" data-id="${a.Id}" data-day="${esc(S.modal.occ)}">Skip only ${esc(fmtDay(S.modal.occ))}</button>` : ''}</div>` : ''}`; })() : ''}
       <div class="row">${can ? `<button type="button" class="btn pri" id="ev-save" data-id="${a ? a.Id : ''}">${a ? 'Save' : 'Add'}</button>` : ''}${a ? `<button type="button" class="btn" id="ev-ics" data-id="${a.Id}">Add to my Outlook</button>` : ''}${a && can ? `<button type="button" class="btn" id="ev-del" data-id="${a.Id}">Remove</button>` : ''}</div>
     </div></div>`;
   };
+  /* --- Repeating entries (meetings). One list item holds the series in its Repeat column as JSON:
+     f = d (every n days), wd (weekdays), w (every n weeks on days), m (monthly on the date), mn (monthly on the nth weekday), y (yearly);
+     until = last day, x = days skipped. Copies are made for the calendar after each load; they open the series. --- */
+  const REP_OPTS = [['', 'Does not repeat'], ['wd', 'Every weekday (Mon to Fri)'], ['d', 'Every day'], ['w', 'Every week'], ['w2', 'Every 2 weeks'], ['m', 'Every month on this date'], ['mn', 'Every month on this weekday (like the 2nd Tuesday)'], ['y', 'Every year']];
+  const repOf = (a) => { try { const r = a && a.Repeat ? JSON.parse(a.Repeat) : null; return r && r.f ? r : null; } catch (e) { return null; } };
+  const repOk = () => { const own = (S.absences || []).filter(a => !a._ext && !a._occ); return !own.length || hasCol(own, 'Repeat'); };
+  const WDN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const nthOf = (d) => { const x = parseDay(d), n = Math.ceil(x.getDate() / 7), last = x.getDate() + 7 > new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); return { n, last }; };
+  const repTxt = (a) => { const r = repOf(a); if (!r) return ''; const sd = parseDay(startOf(a)), n = Math.max(1, num(r.n) || 1), nt = nthOf(startOf(a));
+    const t = r.f === 'd' ? (n > 1 ? `Every ${n} days` : 'Every day') : r.f === 'wd' ? 'Every weekday' : r.f === 'w' ? `${n > 1 ? `Every ${n} weeks` : 'Every week'} on ${(r.days && r.days.length ? r.days : [sd.getDay()]).map(i => WDN[i]).join(', ')}`
+      : r.f === 'm' ? `${n > 1 ? `Every ${n} months` : 'Monthly'} on the ${sd.getDate()}${['th', 'st', 'nd', 'rd'][(sd.getDate() % 100 > 10 && sd.getDate() % 100 < 14) || sd.getDate() % 10 > 3 ? 0 : sd.getDate() % 10]}`
+      : r.f === 'mn' ? `Monthly on the ${nt.n === 5 || (r.last && nt.last) ? 'last' : ['1st', '2nd', '3rd', '4th'][nt.n - 1]} ${WDN[sd.getDay()]}` : 'Every year';
+    return t + (r.until ? `, until ${fmtDay(r.until)}` : ''); };
+  // The days a series lands on between from and to, after its first day.
+  const repDays = (a, from, to) => { const r = repOf(a); if (!r) return []; const s = startOf(a), sd = parseDay(s), n = Math.max(1, num(r.n) || 1), x = new Set(r.x || []), nt = nthOf(s);
+    const end = r.until && r.until < to ? r.until : to, days = r.days && r.days.length ? r.days.map(Number) : [sd.getDay()], out = [], wk0 = parseDay(mondayOf(s));
+    for (let d = from > s ? from : shiftDay(s, 1), i = 0; d <= end && i < 1500; d = shiftDay(d, 1), i++) {
+      const dt = parseDay(d), wd = dt.getDay(), mo = (dt.getFullYear() - sd.getFullYear()) * 12 + dt.getMonth() - sd.getMonth(); let hit = false;
+      if (r.f === 'd') hit = Math.round((dt - sd) / 864e5) % n === 0;
+      else if (r.f === 'wd') hit = wd > 0 && wd < 6;
+      else if (r.f === 'w') hit = days.includes(wd) && Math.round((parseDay(mondayOf(d)) - wk0) / 6048e5) % n === 0;
+      else if (r.f === 'm') hit = dt.getDate() === sd.getDate() && mo % n === 0;
+      else if (r.f === 'mn') { const q = nthOf(d); hit = wd === sd.getDay() && mo % n === 0 && ((nt.n === 5 || (r.last && nt.last)) ? q.last : q.n === nt.n); }
+      else if (r.f === 'y') hit = dt.getDate() === sd.getDate() && dt.getMonth() === sd.getMonth();
+      if (hit && d > s && !x.has(d)) out.push(d); }
+    return out; };
+  const repExpand = () => { const from = shiftDay(todayStr(), -62), to = shiftDay(todayStr(), 200), out = [];
+    (S.absences || []).filter(a => !a._ext && !a._occ && repOf(a)).forEach(a => { const dur = Math.max(0, Math.round((parseDay(endOf(a)) - parseDay(startOf(a))) / 864e5));
+      repDays(a, shiftDay(from, -dur), to).slice(0, 400).forEach(d => out.push(Object.assign({}, a, { StartDate: d, EndDate: shiftDay(d, dur), _occ: num(a.Id), _day: d }))); });
+    return out; };
+  const repRRule = (a) => { const r = repOf(a); if (!r) return []; const n = Math.max(1, num(r.n) || 1), sd = parseDay(startOf(a)), nt = nthOf(startOf(a)), BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+    const p = r.f === 'd' ? `FREQ=DAILY;INTERVAL=${n}` : r.f === 'wd' ? 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' : r.f === 'w' ? `FREQ=WEEKLY;INTERVAL=${n};BYDAY=${(r.days && r.days.length ? r.days : [sd.getDay()]).map(i => BY[i]).join(',')}`
+      : r.f === 'm' ? `FREQ=MONTHLY;INTERVAL=${n};BYMONTHDAY=${sd.getDate()}` : r.f === 'mn' ? `FREQ=MONTHLY;INTERVAL=${n};BYDAY=${nt.n === 5 || (r.last && nt.last) ? -1 : nt.n}${BY[sd.getDay()]}` : 'FREQ=YEARLY';
+    return [`RRULE:${p}${r.until ? ';UNTIL=' + icsDate(r.until) : ''}`, ...(r.x || []).map(d => a.StartTime ? `EXDATE:${icsDT(d, a.StartTime)}` : `EXDATE;VALUE=DATE:${icsDate(d)}`)]; };
   /* --- .ics in and out --- */
   const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
   const icsDate = (d) => String(d).replace(/-/g, ''), icsDT = (d, t) => `${icsDate(d)}T${String(t).replace(':', '')}00`;
   const icsFor = (list) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Echelon//Calendar//EN', ...list.flatMap(a => ['BEGIN:VEVENT', `UID:echelon-${a.Id}@${location.hostname}`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
     ...(a.StartTime ? [`DTSTART:${icsDT(startOf(a), a.StartTime)}`, `DTEND:${icsDT(a.StartTime && endOf(a) === startOf(a) ? startOf(a) : endOf(a), a.EndTime || hhmm(toMin(a.StartTime) + 60))}`] : [`DTSTART;VALUE=DATE:${icsDate(startOf(a))}`, `DTEND;VALUE=DATE:${icsDate(shiftDay(endOf(a), 1))}`]),
-    `SUMMARY:${icsEsc(a.Note ? a.Note : (CAL_LBL[a.Kind] || a.Kind))}`, `X-MICROSOFT-CDO-BUSYSTATUS:${isAwayKind(a.Kind) ? 'OOF' : 'BUSY'}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
+    ...repRRule(a), `SUMMARY:${icsEsc(a.Note ? a.Note : (CAL_LBL[a.Kind] || a.Kind))}`, `X-MICROSOFT-CDO-BUSYSTATUS:${isAwayKind(a.Kind) ? 'OOF' : 'BUSY'}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
   const download = (name, text, type) => { const u = URL.createObjectURL(new Blob([text], { type })); const x = document.createElement('a'); x.href = u; x.download = name; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); };
   // Reads an .ics file (Outlook: File > Save Calendar, or drag a meeting out). Expands daily and weekly repeats inside the window.
   const parseIcs = (text, from, to) => {
@@ -3853,7 +3922,7 @@ Here is the roster:
   };
   // Called after every load: puts the linked appointments in with the rest, and reads the links again when they are stale.
   const calMerge = () => {
-    S.absences = (S.absences || []).filter(a => !a._ext).concat(S.calExt || []);
+    S.absences = (S.absences || []).filter(a => !a._ext && !a._occ).concat(S.calExt || []); S.absences = S.absences.concat(repExpand());
     if (calLinks().length && (!S.calAt || Date.now() - S.calAt > 15 * 60000)) calLoad().then(() => { S.absences = (S.absences || []).filter(a => !a._ext).concat(S.calExt || []); S.acctD = null;
       const el = document.activeElement; if (!(el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) && !S.modal) render(); }).catch(() => {});
     else if (!calLinks().length) S.calExt = [];
@@ -3880,10 +3949,10 @@ Here is the roster:
     const name = d === todayStr() ? 'Today' : d === addDays(1) ? 'Tomorrow' : parseDay(d).toLocaleDateString(undefined, { weekday: 'long' });
     return `<section class="wdg myday"><header><span class="wk">My calendar</span><div class="wtools vis"><button type="button" class="wt" data-qday="-1" aria-label="Previous day">‹</button><button type="button" class="wt" data-qday="0">Today</button><button type="button" class="wt" data-qday="1" aria-label="Next day">›</button></div></header>
       <h4 class="wt-title">${esc(name)} <span class="muted" style="font-weight:500">${esc(parseDay(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</span></h4>
-      <div class="wb">${ev.map(a => `<button type="button" class="md-it ev-${esc(a.Kind)}" data-ev="${a.Id}"><span>${a.StartTime ? esc(time12(a.StartTime)) : 'All day'}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}
+      <div class="wb">${ev.map(a => `<button type="button" class="md-it ev-${esc(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${a.StartTime ? esc(time12(a.StartTime)) : 'All day'}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}
         ${due.map(t => `<button type="button" class="md-it due" data-act="openModal" data-id="${t.Id}"><span>Due</span><b>${esc(t.Title)}</b></button>`).join('')}
         ${!ev.length && !due.length ? '<div class="muted">Nothing on the calendar.</div>' : ''}
-        ${up.length ? `<div class="wsub" style="margin-top:6px">Coming up</div>${up.map(a => `<button type="button" class="md-it up" data-ev="${a.Id}"><span>${esc(parseDay(startOf(a)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }))}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}` : ''}
+        ${up.length ? `<div class="wsub" style="margin-top:6px">Coming up</div>${up.map(a => `<button type="button" class="md-it up" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${esc(parseDay(startOf(a)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }))}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}` : ''}
         <div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-act="evNew">Add</button><button type="button" class="btn sm" data-act="goto" data-view="schedule">Open calendar</button></div></div></section>`;
   };
 
@@ -4735,6 +4804,7 @@ Here is the roster:
         ${testBtn}
         <details class="mnu umenu"><summary class="e-me" aria-label="Your menu: ${esc(S.me.Title)}" title="${esc(S.me.Title)}">${esc(initials(S.me.Title))}</summary><div class="mnu-p" role="menu">
           <div class="e-who"><b>${esc(S.me.Title)}</b><span>${testing && S.testRole && !testPerson() ? esc(S.testRole) + ' (test)' : esc(roleName(S.me, S.hat))}${adminView() ? ' · App admin' : ''}</span></div>
+          ${isAdmin() ? `<button type="button" class="btn sm" id="ech-admin" aria-pressed="${ui.admin === true}" title="Admin tools show the Admin tab and every team in the work center">${ui.admin === true ? 'Hide admin tools' : 'Show admin tools'}</button>` : ''}
           <button type="button" class="btn sm" id="ech-theme" aria-pressed="${!!ui.dark}">${ui.dark ? 'Light mode' : 'Dark mode'}</button>
           <button type="button" class="btn sm only-wide" id="ech-full" aria-pressed="${!!ui.full}">${ui.full ? 'Exit full screen (Esc)' : 'Full screen'}</button>
           <button type="button" class="btn sm" id="ech-ref">Refresh</button>
@@ -5749,6 +5819,7 @@ Here is the roster:
       const y = shiftDay(todayStr(), -1); await spUpdate(L.absences, a.Id, { EndDate: y < startOf(a) ? startOf(a) : y, Note: String(a.Note || '').replace(EST, 'Was back around ') }); S.acctD = null; await loadAll(); toast('Welcome back. They are on roll call again.'); }, b));
     root.querySelectorAll('[data-awsnz]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awsnz)); if (!a) return;
       const base = endOf(a) < todayStr() ? todayStr() : endOf(a), to = shiftDay(base, num(b.dataset.days)); await spUpdate(L.absences, a.Id, { EndDate: to }); S.acctD = null; await loadAll(); toast(`Now back around ${fmtDay(to)}`); }, b));
+    on('ech-admin', () => { ui.admin = ui.admin !== true; saveUi(); if (!ui.admin && ['admin', 'setup'].includes(S.view)) S.view = 'queue'; toast(ui.admin ? 'Admin tools on' : 'Admin tools hidden. You see the app like everyone else.'); render(); });
     on('ts-up', async (btn) => {
       const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
       if (!confirm(`Take roll call for ${unitTitle(up)} (and every team under it) instead of ${unitTitle(uid)}?`)) return;
@@ -5984,21 +6055,29 @@ Here is the roster:
     root.querySelectorAll('[data-calview]').forEach(b => b.onclick = () => { S.calView = b.dataset.calview; render(); });
     root.querySelectorAll('[data-calteam]').forEach(b => b.onclick = () => { S.calTeam = b.dataset.calteam === '1'; render(); });
     root.querySelectorAll('[data-qday]').forEach(b => b.onclick = () => { const n = num(b.dataset.qday); S.qDay = n ? shiftDay(S.qDay || todayStr(), n) : todayStr(); render(); });
-    root.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', id: num(b.dataset.ev) }; render(); });
+    root.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', id: num(b.dataset.ev), occ: b.dataset.evday || '' }; render(); });
     if ($('ev-all')) { const sync = () => root.querySelectorAll('.ev-time').forEach(x => { x.style.display = $('ev-all').checked ? 'none' : ''; }); $('ev-all').onchange = sync; sync(); }
     const absBody = (who) => {
       const all = $('ev-all').checked, from = $('ev-from').value, to = $('ev-to').value || from, kind = $('ev-kind').value;
-      return { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to < from ? from : to, StartTime: all ? '' : $('ev-t1').value, EndTime: all ? '' : $('ev-t2').value, Note: $('ev-note').value.trim().slice(0, 200), AddedBy: asWho() };
+      const body = { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to < from ? from : to, StartTime: all ? '' : $('ev-t1').value, EndTime: all ? '' : $('ev-t2').value, Note: $('ev-note').value.trim().slice(0, 200), AddedBy: asWho() };
+      if ($('ev-rep')) { const f = $('ev-rep').value, old = repOf(S.absences.find(x => num(x.Id) === num(($('ev-save') || {}).dataset ? $('ev-save').dataset.id : 0))) || {};
+        if (!f) body.Repeat = ''; else { const r = { f: f === 'w2' ? 'w' : f }; if (f === 'w2') r.n = 2; if (r.f === 'w') { const ds = [...root.querySelectorAll('.ev-wd:checked')].map(c => num(c.value)); if (ds.length) r.days = ds; }
+          if ($('ev-until').value) r.until = $('ev-until').value; if (old.x && old.f === r.f) r.x = old.x.filter(d => d >= todayStr()).slice(-30); if (f === 'mn' && nthOf(from).last) r.last = 1; body.Repeat = JSON.stringify(r); } }
+      return body;
     };
     on('ev-save', async (btn) => {
       if (!$('ev-from').value) return toast('Pick a date');
       if (!$('ev-all').checked && !$('ev-t1').value) return toast('Add a start time, or tick All day');
-      const id = num(btn.dataset.id), a = id && S.absences.find(x => num(x.Id) === id);
+      const id = num(btn.dataset.id), a = id && S.absences.find(x => num(x.Id) === id && !x._occ);
       const who = a ? (S.allMembers.find(m => num(m.Id) === num(a.MemberId)) || S.me) : (S.members.find(m => num(m.Id) === num($('ev-who') ? $('ev-who').value : S.me.Id)) || S.me);
       const body = absBody(who);
       if (a) await spUpdate(L.absences, a.Id, body); else await spCreate(L.absences, body);
       S.modal = null; S.acctD = null; await loadAll(); toast(a ? 'Saved' : `Added for ${who.Title}`);
     });
+    if ($('ev-rep')) $('ev-rep').onchange = () => { const f = $('ev-rep').value; root.querySelectorAll('.rep-o').forEach(x => { x.hidden = !f; }); root.querySelectorAll('.rep-w').forEach(x => { x.hidden = !(f === 'w' || f === 'w2'); }); };
+    on('ev-skip', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id) && !x._occ), r = repOf(a); if (!r) return;
+      r.x = [...new Set((r.x || []).filter(d => d >= shiftDay(todayStr(), -62)).concat([btn.dataset.day]))].slice(-40); await spUpdate(L.absences, a.Id, { Repeat: JSON.stringify(r) });
+      S.modal = null; S.acctD = null; await loadAll(); toast(`Skipped ${fmtDay(btn.dataset.day)}. The rest stay.`); });
     on('ev-del', async (btn) => { await spRecycle(L.absences, num(btn.dataset.id), 'Remove from calendar'); S.modal = null; S.acctD = null; await loadAll(); toast('Removed'); });
     on('ev-ics', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id)); download(`echelon-${a.Id}.ics`, icsFor([a]), 'text/calendar'); toast('Open the file to add it to Outlook'); });
     if ($('ics-titles')) $('ics-titles').onchange = () => { S.modal.titles = $('ics-titles').checked; };
@@ -6079,6 +6158,17 @@ Here is the roster:
     });
 
     /* ----- Priorities ----- */
+    // Shop priorities
+    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { prios: list })) }); } else await saveOrgCfg({ prios: list }); S._pti = null; await loadAll(); };
+    const spCur = () => { const uid = num(($('sp-for') || {}).value); return { uid, list: (uid ? (unitCfg(uid).prios || []) : (orgCfg().prios || [])).slice() }; };
+    if ($('sp-for')) $('sp-for').onchange = () => { S.spFor = num($('sp-for').value); render(); };
+    on('sp-add', async () => { const t = $('sp-t').value.trim().slice(0, 120); if (!t) return toast('Name the priority'); const { uid, list } = spCur();
+      const p = { id: Date.now().toString(36), t, why: $('sp-why').value.trim().slice(0, 200), until: $('sp-until').value || '', tasks: num($('sp-task').value) ? [num($('sp-task').value)] : [], by: S.me.Title, at: todayStr() };
+      await spSave(uid, list.filter(x => !x.until || String(x.until).slice(0, 10) >= shiftDay(todayStr(), -30)).concat([p])); toast('Priority added'); });
+    root.querySelectorAll('[data-spdel]').forEach(b => b.onclick = () => run(async () => { const { uid, list } = spCur(); list.splice(num(b.dataset.spdel), 1); await spSave(uid, list); toast('Removed'); }, b));
+    root.querySelectorAll('[data-spmove]').forEach(b => b.onclick = () => run(async () => { const { uid, list } = spCur(), i = num(b.dataset.spmove); if (i < 1) return; [list[i - 1], list[i]] = [list[i], list[i - 1]]; await spSave(uid, list); }, b));
+    root.querySelectorAll('.sp-link').forEach(s => s.onchange = () => run(async () => { if (!num(s.value)) return; const { uid, list } = spCur(), p = Object.assign({}, list[num(s.dataset.i)]); p.tasks = [...new Set((p.tasks || []).concat([num(s.value)]))].slice(0, 10); list[num(s.dataset.i)] = p; await spSave(uid, list); toast('Linked'); }));
+    root.querySelectorAll('[data-spunlink]').forEach(b => b.onclick = () => run(async () => { const { uid, list } = spCur(), p = Object.assign({}, list[num(b.dataset.spunlink)]); p.tasks = (p.tasks || []).filter(x => num(x) !== num(b.dataset.id)); list[num(b.dataset.spunlink)] = p; await spSave(uid, list); }, b));
     if ($('pr-scope')) $('pr-scope').onchange = () => { S.prioScope = $('pr-scope').value; S.prioOrder = null; render(); };
     root.querySelectorAll('[data-pmove]').forEach(b => b.onclick = () => {
       const ids = S.prioOrder.ids, id = num(b.dataset.id), i = ids.indexOf(id), mv = b.dataset.pmove;

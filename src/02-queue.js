@@ -31,6 +31,7 @@
     s += ({ Urgent: 300, High: 200, Normal: 100, Low: 25 })[it.Priority] || 100;
     if (it.Lane && focusLanes().has(it.Lane)) s += 150;
     if (it.IsCCPriority) s += 120;
+    if (it._type === 'task' && prioTaskIds().has(num(it.id))) s += 130;
     if (d !== null) s += 60 - Math.max(0, Math.min(60, d));
     return s;
   };
@@ -62,6 +63,7 @@
     const out = [], d = daysLeft(it.DueDate);
     if (num(it.PriorityRank)) out.push(rankChip(it));
     if (it.IsCUI) out.push(`<span class="chip t-cui">CUI</span>`);
+    if (it._type === 'task') { const pc = prioChip(taskById(it.id)); if (pc) out.push(pc); }
     { const st = it.Id || it.id ? stepsOf(it.Id || it.id) : []; if (st.length) out.push(`<span class="chip">${st.filter(x => x.done).length}/${st.length} steps</span>`); }
     if (num(it.GroupId)) out.push(`<span class="chip t-purple">${esc(grpName(it.GroupId))}</span>`);
     if (d !== null && d < 0) out.push(`<span class="chip t-red">Overdue (${esc(fmtDay(it.DueDate))})</span>`);
@@ -189,7 +191,7 @@
       ${ownerCard()}${hero}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
-      ${dueBackCard()}${acctAlertCard()}${bumpCard()}${focus}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
+      ${dueBackCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${snoozedCard(snoozed || [])}
       ${blocked.length ? `<div class="card"><h3>Waiting on someone (${blocked.length})</h3>${blocked.map(b => { const bn = blockNote(taskById(b.id)); return `<div class="ch"><span>${esc(b.Title)}<span class="muted" style="display:block;font-size:12.5px">${bn ? esc(bn) : 'No reason given yet. Open it and say what you are waiting on.'}</span></span><button type="button" class="btn sm" data-act="prog" data-type="${b._type}" data-id="${b.id}">Unblock</button></div>`; }).join('')}</div>` : ''}

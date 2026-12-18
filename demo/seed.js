@@ -17,7 +17,7 @@ const SCHEMA = {
   Ech_WatchItems: ['OwnerName', 'TeamName', 'Severity', 'Note', 'NextCheck', 'ChainOnly', 'Active'],
   Ech_DashBlocks: ['UnitId', 'Kind', 'Body', 'SortOrder', 'Width', 'Color', 'Pinned', 'DueDate', 'UpdatedBy'],
   Ech_ProfileNotes: ['MemberId', 'UnitId', 'Kind', 'Field', 'Value', 'AuthorName', 'AuthorEmail', 'CreatedAt'],
-  Ech_Absences: ['MemberId', 'MemberName', 'Kind', 'StartDate', 'EndDate', 'StartTime', 'EndTime', 'Note', 'AddedBy', 'Source', 'ExtId'],
+  Ech_Absences: ['MemberId', 'MemberName', 'Kind', 'StartDate', 'EndDate', 'StartTime', 'EndTime', 'Note', 'AddedBy', 'Source', 'ExtId', 'Repeat'],
   Ech_Accountability: ['Day', 'UnitId', 'MemberId', 'MemberName', 'Status', 'ArrivedAt', 'CheckTime', 'TakenBy', 'Note', 'ReportedAt', 'LateTaskId'],
   Ech_Groups: ['Description', 'Privacy', 'OwnerId', 'OwnerName', 'EndDate', 'Color', 'Active', 'Posting', 'Reach', 'TaskBy', 'AddBy'],
   Ech_GroupPosts: ['GroupId', 'AuthorId', 'AuthorName', 'Body', 'Urgent', 'CreatedAt', 'ReplyTo', 'Slots', 'DueDate'],

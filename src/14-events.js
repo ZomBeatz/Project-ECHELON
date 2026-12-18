@@ -743,6 +743,7 @@
       const y = shiftDay(todayStr(), -1); await spUpdate(L.absences, a.Id, { EndDate: y < startOf(a) ? startOf(a) : y, Note: String(a.Note || '').replace(EST, 'Was back around ') }); S.acctD = null; await loadAll(); toast('Welcome back. They are on roll call again.'); }, b));
     root.querySelectorAll('[data-awsnz]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awsnz)); if (!a) return;
       const base = endOf(a) < todayStr() ? todayStr() : endOf(a), to = shiftDay(base, num(b.dataset.days)); await spUpdate(L.absences, a.Id, { EndDate: to }); S.acctD = null; await loadAll(); toast(`Now back around ${fmtDay(to)}`); }, b));
+    on('ech-admin', () => { ui.admin = ui.admin !== true; saveUi(); if (!ui.admin && ['admin', 'setup'].includes(S.view)) S.view = 'queue'; toast(ui.admin ? 'Admin tools on' : 'Admin tools hidden. You see the app like everyone else.'); render(); });
     on('ts-up', async (btn) => {
       const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
       if (!confirm(`Take roll call for ${unitTitle(up)} (and every team under it) instead of ${unitTitle(uid)}?`)) return;
@@ -978,21 +979,29 @@
     root.querySelectorAll('[data-calview]').forEach(b => b.onclick = () => { S.calView = b.dataset.calview; render(); });
     root.querySelectorAll('[data-calteam]').forEach(b => b.onclick = () => { S.calTeam = b.dataset.calteam === '1'; render(); });
     root.querySelectorAll('[data-qday]').forEach(b => b.onclick = () => { const n = num(b.dataset.qday); S.qDay = n ? shiftDay(S.qDay || todayStr(), n) : todayStr(); render(); });
-    root.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', id: num(b.dataset.ev) }; render(); });
+    root.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', id: num(b.dataset.ev), occ: b.dataset.evday || '' }; render(); });
     if ($('ev-all')) { const sync = () => root.querySelectorAll('.ev-time').forEach(x => { x.style.display = $('ev-all').checked ? 'none' : ''; }); $('ev-all').onchange = sync; sync(); }
     const absBody = (who) => {
       const all = $('ev-all').checked, from = $('ev-from').value, to = $('ev-to').value || from, kind = $('ev-kind').value;
-      return { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to < from ? from : to, StartTime: all ? '' : $('ev-t1').value, EndTime: all ? '' : $('ev-t2').value, Note: $('ev-note').value.trim().slice(0, 200), AddedBy: asWho() };
+      const body = { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to < from ? from : to, StartTime: all ? '' : $('ev-t1').value, EndTime: all ? '' : $('ev-t2').value, Note: $('ev-note').value.trim().slice(0, 200), AddedBy: asWho() };
+      if ($('ev-rep')) { const f = $('ev-rep').value, old = repOf(S.absences.find(x => num(x.Id) === num(($('ev-save') || {}).dataset ? $('ev-save').dataset.id : 0))) || {};
+        if (!f) body.Repeat = ''; else { const r = { f: f === 'w2' ? 'w' : f }; if (f === 'w2') r.n = 2; if (r.f === 'w') { const ds = [...root.querySelectorAll('.ev-wd:checked')].map(c => num(c.value)); if (ds.length) r.days = ds; }
+          if ($('ev-until').value) r.until = $('ev-until').value; if (old.x && old.f === r.f) r.x = old.x.filter(d => d >= todayStr()).slice(-30); if (f === 'mn' && nthOf(from).last) r.last = 1; body.Repeat = JSON.stringify(r); } }
+      return body;
     };
     on('ev-save', async (btn) => {
       if (!$('ev-from').value) return toast('Pick a date');
       if (!$('ev-all').checked && !$('ev-t1').value) return toast('Add a start time, or tick All day');
-      const id = num(btn.dataset.id), a = id && S.absences.find(x => num(x.Id) === id);
+      const id = num(btn.dataset.id), a = id && S.absences.find(x => num(x.Id) === id && !x._occ);
       const who = a ? (S.allMembers.find(m => num(m.Id) === num(a.MemberId)) || S.me) : (S.members.find(m => num(m.Id) === num($('ev-who') ? $('ev-who').value : S.me.Id)) || S.me);
       const body = absBody(who);
       if (a) await spUpdate(L.absences, a.Id, body); else await spCreate(L.absences, body);
       S.modal = null; S.acctD = null; await loadAll(); toast(a ? 'Saved' : `Added for ${who.Title}`);
     });
+    if ($('ev-rep')) $('ev-rep').onchange = () => { const f = $('ev-rep').value; root.querySelectorAll('.rep-o').forEach(x => { x.hidden = !f; }); root.querySelectorAll('.rep-w').forEach(x => { x.hidden = !(f === 'w' || f === 'w2'); }); };
+    on('ev-skip', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id) && !x._occ), r = repOf(a); if (!r) return;
+      r.x = [...new Set((r.x || []).filter(d => d >= shiftDay(todayStr(), -62)).concat([btn.dataset.day]))].slice(-40); await spUpdate(L.absences, a.Id, { Repeat: JSON.stringify(r) });
+      S.modal = null; S.acctD = null; await loadAll(); toast(`Skipped ${fmtDay(btn.dataset.day)}. The rest stay.`); });
     on('ev-del', async (btn) => { await spRecycle(L.absences, num(btn.dataset.id), 'Remove from calendar'); S.modal = null; S.acctD = null; await loadAll(); toast('Removed'); });
     on('ev-ics', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id)); download(`echelon-${a.Id}.ics`, icsFor([a]), 'text/calendar'); toast('Open the file to add it to Outlook'); });
     if ($('ics-titles')) $('ics-titles').onchange = () => { S.modal.titles = $('ics-titles').checked; };
@@ -1073,6 +1082,17 @@
     });
 
     /* ----- Priorities ----- */
+    // Shop priorities
+    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { prios: list })) }); } else await saveOrgCfg({ prios: list }); S._pti = null; await loadAll(); };
+    const spCur = () => { const uid = num(($('sp-for') || {}).value); return { uid, list: (uid ? (unitCfg(uid).prios || []) : (orgCfg().prios || [])).slice() }; };
+    if ($('sp-for')) $('sp-for').onchange = () => { S.spFor = num($('sp-for').value); render(); };
+    on('sp-add', async () => { const t = $('sp-t').value.trim().slice(0, 120); if (!t) return toast('Name the priority'); const { uid, list } = spCur();
+      const p = { id: Date.now().toString(36), t, why: $('sp-why').value.trim().slice(0, 200), until: $('sp-until').value || '', tasks: num($('sp-task').value) ? [num($('sp-task').value)] : [], by: S.me.Title, at: todayStr() };
+      await spSave(uid, list.filter(x => !x.until || String(x.until).slice(0, 10) >= shiftDay(todayStr(), -30)).concat([p])); toast('Priority added'); });
+    root.querySelectorAll('[data-spdel]').forEach(b => b.onclick = () => run(async () => { const { uid, list } = spCur(); list.splice(num(b.dataset.spdel), 1); await spSave(uid, list); toast('Removed'); }, b));
+    root.querySelectorAll('[data-spmove]').forEach(b => b.onclick = () => run(async () => { const { uid, list } = spCur(), i = num(b.dataset.spmove); if (i < 1) return; [list[i - 1], list[i]] = [list[i], list[i - 1]]; await spSave(uid, list); }, b));
+    root.querySelectorAll('.sp-link').forEach(s => s.onchange = () => run(async () => { if (!num(s.value)) return; const { uid, list } = spCur(), p = Object.assign({}, list[num(s.dataset.i)]); p.tasks = [...new Set((p.tasks || []).concat([num(s.value)]))].slice(0, 10); list[num(s.dataset.i)] = p; await spSave(uid, list); toast('Linked'); }));
+    root.querySelectorAll('[data-spunlink]').forEach(b => b.onclick = () => run(async () => { const { uid, list } = spCur(), p = Object.assign({}, list[num(b.dataset.spunlink)]); p.tasks = (p.tasks || []).filter(x => num(x) !== num(b.dataset.id)); list[num(b.dataset.spunlink)] = p; await spSave(uid, list); }, b));
     if ($('pr-scope')) $('pr-scope').onchange = () => { S.prioScope = $('pr-scope').value; S.prioOrder = null; render(); };
     root.querySelectorAll('[data-pmove]').forEach(b => b.onclick = () => {
       const ids = S.prioOrder.ids, id = num(b.dataset.id), i = ids.indexOf(id), mv = b.dataset.pmove;

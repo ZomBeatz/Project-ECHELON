@@ -25,7 +25,7 @@ module.exports = async (h) => {
 
   // Menus work with arrow keys
   await pg.focus('.umenu summary'); await pg.keyboard.press('ArrowDown');
-  ok(await pg.$eval('.umenu', d => d.open) && await active() === 'ech-theme', 'menus: arrow down opens the menu and moves into it');
+  ok(await pg.$eval('.umenu', d => d.open) && ['ech-theme', 'ech-admin'].includes(await active()), 'menus: arrow down opens the menu and moves into it');
   await pg.keyboard.press('ArrowUp');
   ok(await active() === 'ech-help', 'menus: arrow up wraps to the last item');
   await pg.keyboard.press('Escape');

@@ -3,6 +3,11 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.38 (2026-12-17)
+- Shop priorities: on Team > Tasks > Priorities, leads set a few standing aims for a team or the whole work center (like "Lower the ticket queue"), with an optional why, end date and linked tasks. Everyone in that team and teams under it sees them on My queue. Linked tasks and their subtasks move up and get a "For:" chip. The task ranking is now called Task order.
+- Repeating calendar entries: every weekday, every day, every week (pick the days), every 2 weeks, monthly on the date, monthly on the same weekday (like the 2nd Tuesday) or yearly, with an optional end date. Opening one shows how it repeats, with Skip only this day. Add to my Outlook carries the repeat. Needs the new Repeat column on Ech_Absences (list checker, Add what's missing).
+- Admins see the app like everyone else by default. Show admin tools in your menu brings back the Admin tab and the whole work center view (remembered on that computer).
+
 ## v0.0.37 (2026-12-17)
 - A task you make for yourself no longer asks to be handed out, at any level. Only work someone gave you (or your seat) shows under To hand out, and each has Keep it to do it yourself.
 - New tasks for someone else now record who gave them.

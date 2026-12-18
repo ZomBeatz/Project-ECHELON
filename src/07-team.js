@@ -235,14 +235,39 @@
     const ids = new Set(ppl.map(m => num(m.Id)));
     return S.tasks.filter(t => isOpen(t.Status) && !['Personal', 'RFI'].includes(t.Kind) && ids.has(num(t.OwnerMemberId)) && !num(t.AssignedSeatId));
   };
+  /* Shop priorities: a few standing aims for a team or the whole work center, like "Lower the ticket queue".
+     Kept in the team's Settings (or Ech_Settings Config for the work center). Each can be part of tasks: those tasks and their subtasks move up and get a chip. */
+  const shopPrios = (uid) => (uid ? (unitCfg(uid).prios || []) : (orgCfg().prios || [])).filter(p => p && p.t && (!p.until || String(p.until).slice(0, 10) >= todayStr()));
+  const myPrios = () => [{ uid: 0, who: 'Work center' }].concat(queueUnits(S.me.UnitId).slice().reverse().map(id => ({ uid: num(id), who: unitTitle(id) }))).flatMap(x => shopPrios(x.uid).map(p => Object.assign({ who: x.who, uid: x.uid }, p)));
+  const prioTaskIds = () => { if (S._pti && S._pti.u === S.units && S._pti.s === S.settings && S._pti.t === S.tasks) return S._pti.v; const v = new Map();
+    const all = [{ uid: 0 }].concat(S.units.map(u => ({ uid: num(u.Id) }))).flatMap(x => shopPrios(x.uid));
+    all.forEach(p => (p.tasks || []).forEach(id => { const walk = (tid, d) => { if (d > 6 || v.has(num(tid))) return; v.set(num(tid), p.t); childrenOf(tid).forEach(k => walk(k.Id, d + 1)); }; walk(id, 0); }));
+    S._pti = { u: S.units, s: S.settings, t: S.tasks, v }; return v; };
+  const prioChip = (t) => { const p = t && prioTaskIds().get(num(t.Id || t.id)); return p ? `<span class="chip t-pri" title="Part of a shop priority">For: ${esc(p)}</span>` : ''; };
+  const prioStrip = () => { const l = myPrios(); if (!l.length) return '';
+    return `<div class="focus fstrip sprio"><details><summary><b>Shop priorities:</b> <span class="fsm">${l.slice(0, 3).map(p => esc(p.t)).join('; ')}${l.length > 3 ? ` and ${l.length - 3} more` : ''}</span></summary><div class="fcs-b">${l.map((p, i) => `<div class="fc1"><strong>${i + 1}. ${esc(p.t)}</strong><span class="muted">${esc(p.who)}</span>${p.why ? `<span>${esc(p.why)}</span>` : ''}${p.until ? `<span class="chip">Until ${esc(fmtDay(p.until))}</span>` : ''}${(p.tasks || []).map(id => taskById(id) ? `<button type="button" class="lnk" data-act="openModal" data-id="${id}">${esc(taskById(id).Title)}</button>` : '').join(' ')}</div>`).join('')}</div></details></div>`; };
+  const shopPrioCard = () => { const tg = focusTargets(); if (!tg.length) return '';
+    const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : (orgCfg().prios || []), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
+    const tOpts = (p) => open.filter(t => !(p.tasks || []).includes(num(t.Id))).map(t => `<option value="${t.Id}">${esc(String(t.Title).slice(0, 70))} (${esc(t.OwnerName || '')})</option>`).join('');
+    return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My queue. Link tasks to one and those tasks and their subtasks move up.</span></div>
+        <select id="sp-for" class="sel" style="width:auto" aria-label="Priorities for">${tg.map(x => `<option value="${x.uid}" ${x.uid === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      ${raw.length ? `<ol class="plist">${raw.map((p, i) => `<li><span class="num">${i + 1}</span><span class="grow"><b>${esc(p.t)}</b>${p.why ? ` <span class="muted">${esc(p.why)}</span>` : ''}${p.until ? ` <span class="chip">${String(p.until).slice(0, 10) < todayStr() ? 'Ended' : 'Until'} ${esc(fmtDay(p.until))}</span>` : ''}
+          <span class="row" style="margin-top:3px">${(p.tasks || []).map(id => `<span class="chip">${esc((taskById(id) || {}).Title || 'Task ' + id)} <button type="button" class="lnk" data-spunlink="${i}" data-id="${id}" aria-label="Unlink">x</button></span>`).join('')}
+          <select class="sel sp-link" data-i="${i}" style="width:auto;max-width:260px" aria-label="Link a task"><option value="">Link a task...</option>${tOpts(p)}</select></span></span>
+          <button type="button" class="btn sm" data-spmove="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-spdel="${i}">Remove</button></li>`).join('')}</ol>` : '<div class="muted">None yet.</div>'}
+      <div class="fg"><div class="f"><label for="sp-t">New priority</label><input id="sp-t" class="inp" maxlength="120" placeholder="Lower the ticket queue" /></div>
+        <div class="f"><label for="sp-why">Why, or how you will know (optional)</label><input id="sp-why" class="inp" maxlength="200" placeholder="Under 20 open tickets by the end of the month" /></div>
+        <div class="f"><label for="sp-task">Part of a task (optional)</label><select id="sp-task" class="sel"><option value="">None</option>${tOpts({})}</select></div>
+        <div class="f"><label for="sp-until">Until (optional)</label><input id="sp-until" type="date" class="inp" min="${todayStr()}" /></div></div>
+      <div class="row"><button type="button" class="btn pri" id="sp-add">Add priority</button>${cur.length >= 5 ? '<span class="muted">Tip: three to five is plenty.</span>' : ''}</div></div>`; };
   const renderPrio = () => {
     const sc = S.prioScope || 'area';
     if (!S.prioOrder || S.prioOrder.scope !== sc) S.prioOrder = { scope: sc, ids: prioScopeTasks(sc).filter(t => num(t.PriorityRank)).sort(byPriority).map(t => num(t.Id)), dirty: false };
     const all = prioScopeTasks(sc), pick = S.prioOrder.ids.map(id => all.find(t => num(t.Id) === id)).filter(Boolean), rest = all.filter(t => !S.prioOrder.ids.includes(num(t.Id))).sort(byPriority);
     const teams = S.units.filter(u => areaOf(S.me, S.hat).has(num(u.Id)));
     const col = hasCol(S.tasks, 'PriorityRank');
-    return `<div class="card">
-        <div class="ch"><h3>Priorities</h3><select id="pr-scope" class="sel" style="width:auto" aria-label="Whose priorities">
+    return `${shopPrioCard()}<div class="card">
+        <div class="ch"><h3>Task order</h3><select id="pr-scope" class="sel" style="width:auto" aria-label="Whose priorities">
           <option value="area" ${sc === 'area' ? 'selected' : ''}>Everyone under me</option>
           <optgroup label="A team">${teams.map(u => `<option value="team:${u.Id}" ${sc === 'team:' + u.Id ? 'selected' : ''}>${esc(u.Title)}</option>`).join('')}</optgroup>
           <optgroup label="One person">${everyoneBelow().map(m => `<option value="p:${m.Id}" ${sc === 'p:' + m.Id ? 'selected' : ''}>${esc(m.Title)}</option>`).join('')}</optgroup></select></div>

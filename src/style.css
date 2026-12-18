@@ -414,3 +414,5 @@
 #ech .hp-tips{margin:0 0 8px 18px;padding:0;font-size:13px}#ech .hp-tips li{margin:3px 0}
 #ech .rec-t{width:100%;border-collapse:collapse;font-size:13px}#ech .rec-t th,#ech .rec-t td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}#ech .rec-duty{margin:2px 0}
 #ech .pick-q{height:30px;font-size:13px;margin:6px 0 4px;max-width:320px}#ech .pick-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;font-size:13px}#ech .pick-row{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);gap:8px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--line);cursor:pointer}#ech .pick-row[hidden]{display:none}#ech .pick-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ech .pick-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;text-align:right}
+
+#ech .chip.t-pri{background:var(--soft);color:var(--acc);border:1px solid var(--acc)}

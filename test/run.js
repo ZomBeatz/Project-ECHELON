@@ -24,6 +24,8 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
   const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const pg = await b.newPage({ viewport: { width: 1366, height: 900 }, acceptDownloads: true });
+  // Admins start with admin tools hidden; the tests (written before that) turn them on.
+  await pg.addInitScript(() => { try { const u = JSON.parse(localStorage.getItem('ech-ui') || '{}'); if (u.admin === undefined) { u.admin = true; localStorage.setItem('ech-ui', JSON.stringify(u)); } } catch (e) {} });
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.route('**/*', r => {
     const q = r.request();
