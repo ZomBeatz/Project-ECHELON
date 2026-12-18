@@ -4,7 +4,7 @@ const SCHEMA = {
   AppRegistry: ['Payload'],
   Ech_Units: ['ParentUnitId', 'SortOrder', 'Settings'],
   Ech_Positions: ['UnitId', 'SeatType', 'IsLead'],
-  Ech_Members: ['Email', 'UnitId', 'TeamName', 'RoleLevel', 'Capacity', 'DepartedOn', 'Prefs', 'LastSeen', 'ArrivalDate', 'DEROS', 'MemberType'],
+  Ech_Members: ['Email', 'UnitId', 'TeamName', 'RoleLevel', 'Capacity', 'DepartedOn', 'Prefs', 'LastSeen', 'ArrivalDate', 'DEROS', 'MemberType', 'DutyStart', 'RankDate', 'SepDate', 'AFSC', 'DutyTitle'],
   Ech_Assignments: ['PositionId', 'PositionName', 'UnitId', 'MemberId', 'MemberName', 'AssignType', 'EndDate'],
   Ech_Tasks: ['Kind', 'Lane', 'Priority', 'Status', 'DueDate', 'OwnerMemberId', 'OwnerName', 'UnitId', 'TeamName', 'Details', 'IsCCPriority', 'CompletedAt',
     'AssignedSeatId', 'ParentTaskId', 'AnswerOptions', 'IsCUI', 'Effort', 'IsPinned', 'LogCategory',
@@ -363,6 +363,9 @@ function seedDemo(mock) {
   const uTrain = uBy('Training'), uPlans = uBy('Plans and Records'), uAnt = uBy('Antenna crew'), uSrv = uBy('Server room');
   // Arrival dates and DEROS: history behind the roster and a future in front of it
   MEM.forEach((m, i) => { const lead = /^(Capt|MSgt|TSgt)/.test(m.Title) ? 18 : 2; m.ArrivalDate = day(-30 * (lead + Math.floor(rnd() * 30))); if (i % 3 === 1) m.DEROS = day(30 * (1 + Math.floor(rnd() * 14))); });
+  // Duty start, date of rank and AFSC (made up), as a roster import would bring them
+  MEM.forEach((m, i) => { const a = Math.round((new Date(m.ArrivalDate) - Date.now()) / 864e5); m.DutyStart = day(Math.min(0, a + 14 + Math.floor(rnd() * Math.max(1, -a))));
+    if (/\((CIV|CTR)\)/.test(m.Title)) return; m.RankDate = day(-30 * (3 + Math.floor(rnd() * 30))); m.AFSC = ['1D751', '1D771', '1D731', '1D751'][i % 4]; });
   [[p.wexler, 40], [p.birch, 75], [p.dalton, 58], [p.galloway, 120], [p.yates, 160], [p.kaplan, 200]].forEach(([m, d]) => { m.DEROS = day(d); });
   p.zeller.ArrivalDate = day(-24); p.radford.ArrivalDate = day(-50); p.iwata.ArrivalDate = day(-9);
   const gone = [['SSgt Pell', units.ta, -40], ['SrA Okafor', uSrv, -95], ['TSgt Brennan', inf, -150], ['A1C Delacroix', uPlans, -210], ['SrA Marsh', units.cc, -300]];

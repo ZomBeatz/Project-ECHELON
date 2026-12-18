@@ -156,7 +156,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.41'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.42'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -313,6 +313,15 @@
 
   /* ===== Workload: effort points on open leaf tasks vs. weekly capacity (spec section 10) ===== */
   const hasCol = (arr, c) => arr.some(x => Object.prototype.hasOwnProperty.call(x, c));
+  /* Personnel info on Ech_Members, from the roster import or Edit person. [column, label, d = date or t = text]
+     ArrivalDate and DEROS were there before; the rest were added in v0.0.42. */
+  const PFIELDS = [['ArrivalDate', 'Arrived on station (DAS)', 'd'], ['DutyStart', 'Duty start', 'd'], ['DEROS', 'DEROS / leaving', 'd'], ['RankDate', 'Date of rank', 'd'],
+    ['SepDate', 'Separation or retirement (DOS)', 'd'], ['AFSC', 'Duty AFSC', 't'], ['DutyTitle', 'Duty title', 't']];
+  // Which Ech_Members columns exist (asked once). Used where no loaded person can tell, such as the first import into an empty roster.
+  const memCols = async () => { if (S.memCols) return S.memCols;
+    try { const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${L.members}')/fields?$select=InternalName`, { headers: H, credentials: 'same-origin' });
+      if (r.ok) S.memCols = new Set(((await r.json()).value || []).map(f => f.InternalName)); } catch (e) { /* fall back to what loaded people show */ }
+    return S.memCols || new Set(S.allMembers.length ? Object.keys(S.allMembers[0]) : []); };
   // Settings for the whole site (Ech_Settings.Config, JSON): feedback link, GAL unit, access checks to ignore.
   const orgCfg = () => { try { return JSON.parse((S.settings && S.settings.Config) || '{}') || {}; } catch (e) { return {}; } };
   const orgCfgOk = () => !S.settings || hasCol([S.settings], 'Config');

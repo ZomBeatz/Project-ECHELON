@@ -183,7 +183,7 @@
     const body = { Title: title, Email: email, RoleLevel: v.RoleLevel, UnitId: num(u && u.Id), TeamName: (u && u.Title) || m.TeamName || '' };
     if (hasCol(S.allMembers, 'Capacity')) body.Capacity = v.Capacity === '' || v.Capacity == null ? null : num(v.Capacity);
     if (hasCol(S.allMembers, 'MemberType') && 'MemberType' in v) body.MemberType = v.MemberType || '';
-    if (hasCol(S.allMembers, 'DEROS') && 'DEROS' in v) { body.DEROS = v.DEROS || ''; body.ArrivalDate = v.ArrivalDate || ''; }
+    PFIELDS.forEach(([c]) => { if (hasCol(S.allMembers, c) && c in v) body[c] = v[c] || ''; });
     await spUpdate(L.members, id, body);
     const moved = body.TeamName !== m.TeamName, renamed = title !== m.Title;
     if (moved || renamed) {

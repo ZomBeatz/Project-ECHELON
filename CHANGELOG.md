@@ -3,6 +3,12 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.42 (2026-12-18)
+- Roster import brings personnel info when the roster shows it: arrived on station (DAS), duty start, DEROS (or projected departure), date of rank, separation or retirement date (DOS), duty AFSC and duty title. The GenAI prompt asks for these and still leaves out phone numbers, addresses, birth dates, SSNs and other personal details.
+- Importing again updates people already on Echelon. The preview shows "Update DEROS, Duty start..." per person (hover for old and new values), ticked by default; untick to leave someone as they are. A field the roster leaves blank is never cleared.
+- Edit person shows and saves all of these fields.
+- New Ech_Members columns: DutyStart, RankDate, SepDate, AFSC, DutyTitle. Run the list checker and press Add what's missing. Until then the import says which fields it skipped.
+
 ## v0.0.41 (2026-12-18)
 - Leave cover: when someone who holds a supervisor (lead) seat puts in leave, TDY, deployment or any other all-day time away, their boss gets a task to name a temp for those dates, due the day before. No task when someone else already covers the seat then, and the same trip never makes two. Adding a Temp Fill or Acting for the seat on Status > Coverage closes the task.
 - Ask AI (from the user menu): connect your own GenAI by address, model and key, kept only in this browser. A preview shows exactly what is sent (open task titles and dates you pick, never details, notes or records). The AI only answers; it cannot change anything.

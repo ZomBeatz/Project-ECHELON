@@ -391,7 +391,7 @@
     });
     on('pm-save', async (btn) => {
       const id = num(btn.dataset.id), sv = $('pm-seat').value;
-      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, ArrivalDate: $('pm-arr') ? $('pm-arr').value : '', MemberType: $('pm-type') ? $('pm-type').value : '', DEROS: $('pm-deros') ? $('pm-deros').value : '' });
+      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, MemberType: $('pm-type') ? $('pm-type').value : '', ...Object.fromEntries(PFIELDS.filter(([c]) => $('pm-' + c)).map(([c]) => [c, $('pm-' + c).value.trim()])) });
       if (!r) return;
       if (sv[0] === 'u') { await loadAll(); await setLead(num(sv.slice(1)), id, 'lead'); }
       else if (num(sv)) { await loadAll(); const p = S.positions.find(x => num(x.Id) === num(sv)); await setPrimary(num(sv), id, p.Title, p.UnitId); }
@@ -463,7 +463,7 @@
       const text = $('imp-json').value, gu = (($('imp-unit') || {}).value || '').trim().slice(0, 100);
       if (gu !== galUnit()) { try { localStorage.setItem('ech-galunit', gu); } catch (e) {} if (orgCfgOk() && S.settings) await saveOrgCfg({ galUnit: gu }).catch(() => {}); }
       let r; try { r = parseImport(text); } catch (e) { S.imp = { text }; render(); return toast(e.message); }
-      S.imp = Object.assign(r, { text, parent: 0, note: 'Looking people up in the GAL...', busy: true }); render();
+      S.imp = Object.assign(r, { text, parent: 0, note: 'Looking people up in the GAL...', busy: true, cols: await memCols() }); render();
       await impLookup((d, n) => { const b = $('imp-go'); if (b) b.textContent = `Looking up ${d}/${n}...`; });
       const miss = S.imp.people.filter(p => p.status === 'missing').length;
       S.imp.busy = false; S.imp.note = miss ? `${miss} not found in the GAL. Add an email, or they are added without one.` : 'Everyone was found.';
@@ -472,6 +472,7 @@
     root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { const p = S.imp.people[num(el.dataset.ipick)]; if (el.value === 'skip') p.skip = true; else p.pick = el.value; p.guess = false; render(); }); // a person picked by hand is no longer a guess
     root.querySelectorAll('[data-ilater]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.ilater)].later = el.checked; render(); });
     root.querySelectorAll('[data-iarr]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iarr)].arrives = el.value; });
+    root.querySelectorAll('[data-iupd]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iupd)].upd = el.checked; render(); });
     root.querySelectorAll('[data-imove]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.imove)].move = el.checked; render(); });
     root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });
     root.querySelectorAll('[data-imail]').forEach(el => el.oninput = () => { S.imp.people[num(el.dataset.imail)].email = el.value.trim(); });
