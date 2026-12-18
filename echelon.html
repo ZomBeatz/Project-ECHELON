@@ -577,7 +577,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.38'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.39'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -2352,12 +2352,14 @@ Here is the roster:
   };
 
   /* Updates: only when asked, reads the public Echelon site's version.json and lists what changed since this version. No Echelon data is sent. */
-  const UPD_URL = 'https://zombeatz.github.io/Project-ECHELON/';
+  const UPD_DEF = 'https://zombeatz.github.io/Project-ECHELON/';
+  // Admins can point updates through a web filter or proxy, like https://safe.menlosecurity.com/https://zombeatz.github.io/Project-ECHELON/
+  const updBase = () => { const v = String(orgCfg().updBase || '').trim(); return /^https:\/\/\S+$/i.test(v) ? v.replace(/\/*$/, '/') : UPD_DEF; };
   const verNum = (v) => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
   const verNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   const updCheck = async () => {
     S.upd = { busy: true }; render();
-    try { const r = await fetch(UPD_URL + 'app/version.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.upd = { j: await r.json() }; }
+    try { const r = await fetch(updBase() + 'app/version.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.upd = { j: await r.json() }; }
     catch (e) { S.upd = { err: (e && e.message) || String(e) }; }
     render(); const u = S.upd; announce(u.err ? 'Could not check for updates.' : verNewer(u.j.version, ECH_VERSION) ? `${u.j.version} is out.` : 'You have the newest version.');
   };
@@ -2367,7 +2369,7 @@ Here is the roster:
     if (!confirm(`Update Echelon for everyone on this site from ${ECH_VERSION} to ${v}? It takes effect the next time each person opens Echelon.`)) return;
     const step = (t) => { u.installing = t; const b = $('upd-install'); if (b) { b.textContent = t; b.disabled = true; } };
     try {
-      const get = async (f) => { const r = await fetch(UPD_URL + 'app/' + f + '?v=' + encodeURIComponent(v), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`Could not download ${f} (${r.status})`); return r.text(); };
+      const get = async (f) => { const r = await fetch(updBase() + 'app/' + f + '?v=' + encodeURIComponent(v), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`Could not download ${f} (${r.status})`); return r.text(); };
       step('Downloading...');
       const app = await get('echelon.html');
       if (!app.includes(`ECH_VERSION = '${v}'`)) throw new Error('The download is not the version expected. Try again later.');
@@ -2386,7 +2388,7 @@ Here is the roster:
   // The full guide is optional: its own AppRegistry item (Echelon-Guide). Help shows a button when it is there.
   const guideCheck = async () => { const j = await apiJ("web/lists/getbytitle('AppRegistry')/items?$select=Id&$filter=Title eq 'Echelon-Guide'&$top=1"); S.guideId = num((((j || {}).value || [])[0] || {}).Id); };
   const guideAdd = async (btn) => {
-    try { btn.textContent = 'Downloading...'; const r = await fetch(UPD_URL + 'app/echelon-guide.html', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('download ' + r.status);
+    try { btn.textContent = 'Downloading...'; const r = await fetch(updBase() + 'app/echelon-guide.html', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('download ' + r.status);
       const t = await r.text(); if (!/id="echg"/.test(t)) throw new Error('the download is not the guide');
       btn.textContent = 'Saving...'; if (S.guideId) await spUpdate('AppRegistry', S.guideId, { Payload: t }); else await spCreate('AppRegistry', { Title: 'Echelon-Guide', Payload: t });
       await guideCheck(); toast('The full guide is on this site. Help has a button for it.'); }
@@ -2398,7 +2400,7 @@ Here is the roster:
   const updCard = () => {
     const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
     const body = u.busy ? '<div class="muted">Checking...</div>'
-      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${UPD_URL}" target="_blank" rel="noopener">${UPD_URL}</a></div>`
+      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${updBase()}" target="_blank" rel="noopener">${updBase()}</a></div>`
       : !j ? ''
       : !verNewer(j.version, ECH_VERSION) ? `<div class="chip c-green" id="upd-res">You have the newest version, ${esc(ECH_VERSION)}.</div>`
       : `<div class="focus" id="upd-res" style="font-size:13px"><b>${esc(j.version)} is out.</b> This site runs ${esc(ECH_VERSION)}, ${newer.length} update${newer.length === 1 ? '' : 's'} behind.</div>
@@ -2406,9 +2408,12 @@ Here is the roster:
         ${u.done ? `<div class="focus" id="upd-done" style="font-size:13px"><b>Updated to ${esc(j.version)}.</b> ${esc(u.done)}</div>
         <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}#autofix" id="upd-lists">Open the list checker (adds new lists and columns by itself)</a><button type="button" class="btn" id="upd-reload">Reload Echelon</button></div>`
         : `<div class="muted">Update now saves the new version into AppRegistry for everyone (SharePoint keeps the old one in the item's version history), then the list checker adds any new lists and columns. Or do it by hand from the setup page.</div>
-        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${UPD_URL}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
+        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${updBase()}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
     return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
-      <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}</div>`;
+      <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}
+      <details class="upd-base" ${orgCfg().updBase ? 'open' : ''}><summary>Update address${orgCfg().updBase ? ' (changed)' : ''}</summary>
+        <div class="muted" style="font-size:12px">If your network blocks the Echelon site, put the address your browser uses to reach it, for example through a web filter: https://safe.menlosecurity.com/${UPD_DEF}</div>
+        <div class="row"><input id="upd-base" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().updBase || '')}" placeholder="${UPD_DEF}" aria-label="Update address" /><button type="button" class="btn sm" id="upd-base-save">Save</button>${orgCfg().updBase ? '<button type="button" class="btn sm" id="upd-base-reset">Use the normal address</button>' : ''}</div></details></div>`;
   };
 
   const renderAdmin = () => {
@@ -4408,7 +4413,12 @@ Here is the roster:
     const typeQ = (info.questions || []).find(q => /type|kind/i.test(q.label || ''));
     let sent = 0;
     for (const x of items) {
-      const answers = {}; if (typeQ) { const want = x.Kind || 'Other', opt = (typeQ.options || []).find(o => String(o).toLowerCase() === want.toLowerCase()); answers[typeQ.id] = opt || want; }
+      const answers = {}; if (typeQ) { const want = x.Kind || 'Other', ops = typeQ.options || [], opt = ops.find(o => String(o).toLowerCase() === want.toLowerCase()) || ops.find(o => /other/i.test(o));
+        if (opt || !ops.length) answers[typeQ.id] = opt || want; else if (typeQ.required) answers[typeQ.id] = ops[0]; }
+      // Questions the form requires that Echelon has no answer for get a plain filler, so the card still goes through.
+      (info.questions || []).filter(q => q.required && answers[q.id] === undefined).forEach(q => { const ops = q.options || [];
+        const v = q.type === 'choice' ? ops[0] : q.type === 'checks' ? ops.slice(0, 1) : q.type === 'date' ? todayStr() : q.type === 'number' ? '0' : q.type === 'email' ? null : 'Sent from Echelon';
+        if (v !== null && v !== undefined) answers[q.id] = v; });
       const r = await fetch(f.base + '/json', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: x.FromName || 'Echelon user', what: String(x.Title || '').slice(0, 200), details: String(x.Details || '').slice(0, 4000), answers, source: 'echelon' }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || ('Zomello said ' + r.status));
       await spUpdate(L.feedback, x.Id, { Status: 'Seen' }); sent++;
@@ -5820,6 +5830,9 @@ Here is the roster:
     root.querySelectorAll('[data-awsnz]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awsnz)); if (!a) return;
       const base = endOf(a) < todayStr() ? todayStr() : endOf(a), to = shiftDay(base, num(b.dataset.days)); await spUpdate(L.absences, a.Id, { EndDate: to }); S.acctD = null; await loadAll(); toast(`Now back around ${fmtDay(to)}`); }, b));
     on('ech-admin', () => { ui.admin = ui.admin !== true; saveUi(); if (!ui.admin && ['admin', 'setup'].includes(S.view)) S.view = 'queue'; toast(ui.admin ? 'Admin tools on' : 'Admin tools hidden. You see the app like everyone else.'); render(); });
+    on('upd-base-save', async () => { const v = $('upd-base').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://');
+      await saveOrgCfg({ updBase: v === UPD_DEF ? '' : v }); S.upd = null; await loadAll(); toast(v ? 'Saved. Press Check for updates to try it.' : 'Back to the normal address'); });
+    on('upd-base-reset', async () => { await saveOrgCfg({ updBase: '' }); S.upd = null; await loadAll(); toast('Back to the normal address'); });
     on('ts-up', async (btn) => {
       const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
       if (!confirm(`Take roll call for ${unitTitle(up)} (and every team under it) instead of ${unitTitle(uid)}?`)) return;

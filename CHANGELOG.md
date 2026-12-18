@@ -3,6 +3,10 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.39 (2026-12-17)
+- Admin > Updates: Update address. If your network blocks the Echelon site, admins can put the address the browser uses to reach it, for example through a web filter (https://safe.menlosecurity.com/https://zombeatz.github.io/Project-ECHELON/). Check for updates, Update now and the guide download all use it. Use the normal address puts it back.
+- Feedback to Zomello: matches the final Zomello form API (0.7.9). Picks Other when the type has no matching option and fills required questions Echelon has no answer for.
+
 ## v0.0.38 (2026-12-17)
 - Shop priorities: on Team > Tasks > Priorities, leads set a few standing aims for a team or the whole work center (like "Lower the ticket queue"), with an optional why, end date and linked tasks. Everyone in that team and teams under it sees them on My queue. Linked tasks and their subtasks move up and get a "For:" chip. The task ranking is now called Task order.
 - Repeating calendar entries: every weekday, every day, every week (pick the days), every 2 weeks, monthly on the date, monthly on the same weekday (like the 2nd Tuesday) or yearly, with an optional end date. Opening one shows how it repeats, with Skip only this day. Add to my Outlook carries the repeat. Needs the new Repeat column on Ech_Absences (list checker, Add what's missing).

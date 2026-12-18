@@ -279,12 +279,14 @@
   };
 
   /* Updates: only when asked, reads the public Echelon site's version.json and lists what changed since this version. No Echelon data is sent. */
-  const UPD_URL = 'https://zombeatz.github.io/Project-ECHELON/';
+  const UPD_DEF = 'https://zombeatz.github.io/Project-ECHELON/';
+  // Admins can point updates through a web filter or proxy, like https://safe.menlosecurity.com/https://zombeatz.github.io/Project-ECHELON/
+  const updBase = () => { const v = String(orgCfg().updBase || '').trim(); return /^https:\/\/\S+$/i.test(v) ? v.replace(/\/*$/, '/') : UPD_DEF; };
   const verNum = (v) => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
   const verNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   const updCheck = async () => {
     S.upd = { busy: true }; render();
-    try { const r = await fetch(UPD_URL + 'app/version.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.upd = { j: await r.json() }; }
+    try { const r = await fetch(updBase() + 'app/version.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.upd = { j: await r.json() }; }
     catch (e) { S.upd = { err: (e && e.message) || String(e) }; }
     render(); const u = S.upd; announce(u.err ? 'Could not check for updates.' : verNewer(u.j.version, ECH_VERSION) ? `${u.j.version} is out.` : 'You have the newest version.');
   };
@@ -294,7 +296,7 @@
     if (!confirm(`Update Echelon for everyone on this site from ${ECH_VERSION} to ${v}? It takes effect the next time each person opens Echelon.`)) return;
     const step = (t) => { u.installing = t; const b = $('upd-install'); if (b) { b.textContent = t; b.disabled = true; } };
     try {
-      const get = async (f) => { const r = await fetch(UPD_URL + 'app/' + f + '?v=' + encodeURIComponent(v), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`Could not download ${f} (${r.status})`); return r.text(); };
+      const get = async (f) => { const r = await fetch(updBase() + 'app/' + f + '?v=' + encodeURIComponent(v), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`Could not download ${f} (${r.status})`); return r.text(); };
       step('Downloading...');
       const app = await get('echelon.html');
       if (!app.includes(`ECH_VERSION = '${v}'`)) throw new Error('The download is not the version expected. Try again later.');
@@ -313,7 +315,7 @@
   // The full guide is optional: its own AppRegistry item (Echelon-Guide). Help shows a button when it is there.
   const guideCheck = async () => { const j = await apiJ("web/lists/getbytitle('AppRegistry')/items?$select=Id&$filter=Title eq 'Echelon-Guide'&$top=1"); S.guideId = num((((j || {}).value || [])[0] || {}).Id); };
   const guideAdd = async (btn) => {
-    try { btn.textContent = 'Downloading...'; const r = await fetch(UPD_URL + 'app/echelon-guide.html', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('download ' + r.status);
+    try { btn.textContent = 'Downloading...'; const r = await fetch(updBase() + 'app/echelon-guide.html', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('download ' + r.status);
       const t = await r.text(); if (!/id="echg"/.test(t)) throw new Error('the download is not the guide');
       btn.textContent = 'Saving...'; if (S.guideId) await spUpdate('AppRegistry', S.guideId, { Payload: t }); else await spCreate('AppRegistry', { Title: 'Echelon-Guide', Payload: t });
       await guideCheck(); toast('The full guide is on this site. Help has a button for it.'); }
@@ -325,7 +327,7 @@
   const updCard = () => {
     const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
     const body = u.busy ? '<div class="muted">Checking...</div>'
-      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${UPD_URL}" target="_blank" rel="noopener">${UPD_URL}</a></div>`
+      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${updBase()}" target="_blank" rel="noopener">${updBase()}</a></div>`
       : !j ? ''
       : !verNewer(j.version, ECH_VERSION) ? `<div class="chip c-green" id="upd-res">You have the newest version, ${esc(ECH_VERSION)}.</div>`
       : `<div class="focus" id="upd-res" style="font-size:13px"><b>${esc(j.version)} is out.</b> This site runs ${esc(ECH_VERSION)}, ${newer.length} update${newer.length === 1 ? '' : 's'} behind.</div>
@@ -333,9 +335,12 @@
         ${u.done ? `<div class="focus" id="upd-done" style="font-size:13px"><b>Updated to ${esc(j.version)}.</b> ${esc(u.done)}</div>
         <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}#autofix" id="upd-lists">Open the list checker (adds new lists and columns by itself)</a><button type="button" class="btn" id="upd-reload">Reload Echelon</button></div>`
         : `<div class="muted">Update now saves the new version into AppRegistry for everyone (SharePoint keeps the old one in the item's version history), then the list checker adds any new lists and columns. Or do it by hand from the setup page.</div>
-        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${UPD_URL}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
+        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${updBase()}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
     return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
-      <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}</div>`;
+      <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}
+      <details class="upd-base" ${orgCfg().updBase ? 'open' : ''}><summary>Update address${orgCfg().updBase ? ' (changed)' : ''}</summary>
+        <div class="muted" style="font-size:12px">If your network blocks the Echelon site, put the address your browser uses to reach it, for example through a web filter: https://safe.menlosecurity.com/${UPD_DEF}</div>
+        <div class="row"><input id="upd-base" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().updBase || '')}" placeholder="${UPD_DEF}" aria-label="Update address" /><button type="button" class="btn sm" id="upd-base-save">Save</button>${orgCfg().updBase ? '<button type="button" class="btn sm" id="upd-base-reset">Use the normal address</button>' : ''}</div></details></div>`;
   };
 
   const renderAdmin = () => {

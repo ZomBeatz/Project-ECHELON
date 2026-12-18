@@ -744,6 +744,9 @@
     root.querySelectorAll('[data-awsnz]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awsnz)); if (!a) return;
       const base = endOf(a) < todayStr() ? todayStr() : endOf(a), to = shiftDay(base, num(b.dataset.days)); await spUpdate(L.absences, a.Id, { EndDate: to }); S.acctD = null; await loadAll(); toast(`Now back around ${fmtDay(to)}`); }, b));
     on('ech-admin', () => { ui.admin = ui.admin !== true; saveUi(); if (!ui.admin && ['admin', 'setup'].includes(S.view)) S.view = 'queue'; toast(ui.admin ? 'Admin tools on' : 'Admin tools hidden. You see the app like everyone else.'); render(); });
+    on('upd-base-save', async () => { const v = $('upd-base').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://');
+      await saveOrgCfg({ updBase: v === UPD_DEF ? '' : v }); S.upd = null; await loadAll(); toast(v ? 'Saved. Press Check for updates to try it.' : 'Back to the normal address'); });
+    on('upd-base-reset', async () => { await saveOrgCfg({ updBase: '' }); S.upd = null; await loadAll(); toast('Back to the normal address'); });
     on('ts-up', async (btn) => {
       const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
       if (!confirm(`Take roll call for ${unitTitle(up)} (and every team under it) instead of ${unitTitle(uid)}?`)) return;

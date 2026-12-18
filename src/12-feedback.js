@@ -17,7 +17,12 @@
     const typeQ = (info.questions || []).find(q => /type|kind/i.test(q.label || ''));
     let sent = 0;
     for (const x of items) {
-      const answers = {}; if (typeQ) { const want = x.Kind || 'Other', opt = (typeQ.options || []).find(o => String(o).toLowerCase() === want.toLowerCase()); answers[typeQ.id] = opt || want; }
+      const answers = {}; if (typeQ) { const want = x.Kind || 'Other', ops = typeQ.options || [], opt = ops.find(o => String(o).toLowerCase() === want.toLowerCase()) || ops.find(o => /other/i.test(o));
+        if (opt || !ops.length) answers[typeQ.id] = opt || want; else if (typeQ.required) answers[typeQ.id] = ops[0]; }
+      // Questions the form requires that Echelon has no answer for get a plain filler, so the card still goes through.
+      (info.questions || []).filter(q => q.required && answers[q.id] === undefined).forEach(q => { const ops = q.options || [];
+        const v = q.type === 'choice' ? ops[0] : q.type === 'checks' ? ops.slice(0, 1) : q.type === 'date' ? todayStr() : q.type === 'number' ? '0' : q.type === 'email' ? null : 'Sent from Echelon';
+        if (v !== null && v !== undefined) answers[q.id] = v; });
       const r = await fetch(f.base + '/json', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: x.FromName || 'Echelon user', what: String(x.Title || '').slice(0, 200), details: String(x.Details || '').slice(0, 4000), answers, source: 'echelon' }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || ('Zomello said ' + r.status));
       await spUpdate(L.feedback, x.Id, { Status: 'Seen' }); sent++;

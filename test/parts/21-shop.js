@@ -49,4 +49,13 @@ module.exports = async (h) => {
   ok(!(await hasAdm()), 'admin tools: stays hidden next time');
   await pg.click('.umenu summary'); await pg.click('#ech-admin'); await idle();
   ok(await hasAdm(), 'admin tools: Show admin tools brings them back');
+
+  // ----- Update address through a web filter -----
+  const seen = []; const watch = (q) => { if (/version\.json/.test(q.url())) seen.push(q.url()); }; pg.on('request', watch);
+  await as(people.morgan.Email); await tab('admin');
+  await pg.click('.upd-base summary'); await pg.fill('#upd-base', 'https://safe.example.com/https://zombeatz.github.io/Project-ECHELON'); await pg.click('#upd-base-save'); await idle();
+  await pg.click('#upd-go'); await pg.waitForTimeout(800);
+  ok(seen.some(u => u.startsWith('https://safe.example.com/https://zombeatz.github.io/Project-ECHELON/app/version.json')), 'updates: admins can change the address, like through a web filter');
+  await pg.click('#upd-base-reset'); await idle(); pg.off('request', watch);
+  ok(!/updBase":"h/.test((mock.lists.Ech_Settings.items[0] || {}).Config || ''), 'updates: Use the normal address puts it back');
 };
