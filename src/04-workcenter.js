@@ -234,13 +234,18 @@
   };
 
   /* ===== Import a recall or alpha roster (JSON made by GenAI.mil from the prompt below) ===== */
-  const IMPORT_PROMPT = `You are helping set up ECHELON, a tasking app for a US Air Force work center. I will give you a recall roster, alpha roster, or org chart. Turn it into JSON that describes the organization: teams, who leads each team, and who is on each team.
+  const IMPORT_PROMPT = `You are helping keep ECHELON, a tasking app for a US Air Force unit, up to date. I will give you a personnel product: an alpha roster, recall roster, org chart, unit manning document, gains and losses list, DEROS or PCS report, or any other list of people. It may cover the whole unit or only part of it, and each product shows different columns. Turn what it actually shows into JSON. Never add people, teams or details that are not in the product.
 
 PRIVACY RULES (most important):
 - Output ONLY rank, name, work email address (if shown), team names, duty titles, and the work dates and codes listed under PERSONNEL INFO.
 - Do NOT output phone numbers, home addresses, room or building numbers, dates of birth, SSNs or DoD ID numbers, personal email, family members, medical or duty status details, or any other personal details, even if the roster shows them.
 
-STRUCTURE RULES:
+TWO SHAPES (pick one):
+- If the product shows teams, sections, flights, offices or an org chart, use the "teams" shape in the example at the bottom.
+- If it is only a list of people with no team structure (for example a DEROS, PCS or date of rank report), do NOT invent teams. Use a top-level "people" list instead of "teams":
+  { "echelon": 1, "people": [ { "name": "SrA Ann Lee", "deros": "2028-06-01" } ] }
+
+STRUCTURE RULES (teams shape):
 - Each box or section on the roster is a team. A team inside another team (indented, connected below it, or listed under it) goes in that team's "teams" array. Keep the same nesting as the roster.
 - The person at the top of a team box, or listed first with a lead title, holds that team's lead seat. If the team has sub-teams, title the seat "NCOIC, <team name>" (use "Flight Commander" or "OIC, <team name>" for officers, and "Flight Chief" for the senior NCO of a flight). If the team has no sub-teams, title it "Supervisor, <team name>". If the roster shows a duty title, use it instead.
 - A person who holds a lead seat goes ONLY in that seat, not in "people".
@@ -251,7 +256,9 @@ STRUCTURE RULES:
 - Include "email" only if the roster shows a work email (ending in .mil). Otherwise leave it out; ECHELON looks people up in the GAL.
 - If the roster marks someone as projected, inbound, gaining or not arrived yet, add "projected": true to that person, and "arrives": "YYYY-MM-DD" if a report or arrival date is shown.
 
-PERSONNEL INFO (add each one to a person ONLY if the roster shows it; never guess; dates as YYYY-MM-DD):
+PERSONNEL INFO (add each one to a person ONLY if the product shows it; never guess; leave out any the product does not have):
+- Column names differ between products. Match them by meaning: DAS or Date Arrived Station is "arrived"; Duty Eff Date or Date Assigned to Duty is "dutyStart"; DOR or Date of Rank is "dor"; DOS, ETS or Retirement Date is "sepDate"; DAFSC or Duty AFSC is "afsc".
+- Write every date as YYYY-MM-DD, whatever format the product uses (15 Jan 2026, 01/15/2026 and 20260115 are all "2026-01-15").
 - "arrived": date arrived on station (DAS).
 - "dutyStart": date they started their current duty or position (duty effective date).
 - "deros": DEROS. If there is no DEROS but a projected departure (PCS out, retirement or separation date they are leaving on) is shown, use that.
@@ -292,7 +299,13 @@ Here is the roster:
     return { rank: civ ? civ[1].toUpperCase() : r, first: rest.length > 1 ? rest[0] : '', last: rest[rest.length - 1] || '', lastFull: tail || rest[0] || '' };
   };
   /* Personnel info from the import JSON. Keys are matched without case, with a few common roster names too. Only real dates and short text are kept. */
-  const impDay = (v) => { const s = String(v == null ? '' : v).trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T12:00:00')) ? s : ''; };
+  // Dates as YYYY-MM-DD; also takes 20260115, 01/15/2026 and 15 Jan 2026 in case GenAI copies the product's own format.
+  const MON3 = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const impDay = (v) => { let s = String(v == null ? '' : v).trim(), m;
+    if ((m = s.match(/^(\d{4})(\d{2})(\d{2})$/))) s = `${m[1]}-${m[2]}-${m[3]}`;
+    else if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) s = `${m[3]}-${pad(num(m[1]))}-${pad(num(m[2]))}`;
+    else if ((m = s.match(/^(\d{1,2})[ -]([A-Za-z]{3})[A-Za-z]*[ -](\d{4})$/)) && MON3.includes(m[2].toLowerCase())) s = `${m[3]}-${pad(MON3.indexOf(m[2].toLowerCase()) + 1)}-${pad(num(m[1]))}`;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ''; const d = new Date(s + 'T12:00:00'); return !isNaN(d) && localISO(d) === s ? s : ''; };
   const IMP_KEYS = { ArrivalDate: ['arrived', 'das', 'arrivaldate'], DutyStart: ['dutystart', 'dutystartdate', 'dutyeffective', 'dutyeffectivedate'], DEROS: ['deros', 'leaves', 'departs'], RankDate: ['dor', 'daterank', 'dateofrank', 'rankdate'],
     SepDate: ['sepdate', 'dos', 'ets', 'separation', 'retirement'], AFSC: ['afsc', 'dafsc', 'series'], DutyTitle: ['dutytitle', 'duty'] };
   const impInfo = (p) => { const low = {}; Object.keys(p || {}).forEach(k => { low[k.toLowerCase().replace(/[^a-z]/g, '')] = p[k]; }); const o = {};
@@ -300,17 +313,17 @@ Here is the roster:
       const s = t === 'd' ? impDay(v) : String(v).trim().replace(/\s+/g, ' ').slice(0, 100); if (s) o[c] = c === 'AFSC' ? s.toUpperCase().slice(0, 12) : s; });
     return o; };
   // What an import would change on someone already on Echelon: { column: [old, new] } for each field the roster has that differs. Blank on the roster never clears a field.
-  const impDiff = (p, cols) => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)); if (!m) return {}; const d = {};
-    Object.keys(p.info || {}).forEach(c => { if (cols && !cols.has(c)) return; const old = String(m[c] == null ? '' : m[c]); const was = (PFIELDS.find(f => f[0] === c) || [])[2] === 'd' ? old.slice(0, 10) : old.trim();
-      if (was !== p.info[c]) d[c] = [was, p.info[c]]; }); return d; };
+  const impDiff = (p, cols) => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)); if (!m) return {}; const d = {}, info = Object.assign({}, p.info, p.arrives ? { ArrivalDate: p.arrives } : {});
+    Object.keys(info).forEach(c => { if (cols && !cols.has(c)) return; const old = String(m[c] == null ? '' : m[c]); const was = (PFIELDS.find(f => f[0] === c) || [])[2] === 'd' ? old.slice(0, 10) : old.trim();
+      if (was !== info[c]) d[c] = [was, info[c]]; }); return d; };
   const pfLabel = (c) => (PFIELDS.find(f => f[0] === c) || [c, c])[1];
   const parseImport = (text) => {
     let s = String(text || '').replace(/```(json)?/gi, '');
     const a = s.indexOf('{'), b = s.lastIndexOf('}');
     if (a < 0 || b < a) throw new Error('No JSON found. Paste the whole answer from GenAI.');
     let j; try { j = JSON.parse(s.slice(a, b + 1)); } catch (e) { throw new Error('That JSON has a mistake in it (' + e.message + '). Ask GenAI to fix it, or fix it here.'); }
-    const roots = Array.isArray(j.teams) ? j.teams : j.name ? [j] : [];
-    if (!roots.length) throw new Error('The JSON has no "teams".');
+    const roots = Array.isArray(j.teams) ? j.teams : j.name ? [j] : [], flatList = !roots.length && Array.isArray(j.people) ? j.people : null;
+    if (!roots.length && !flatList) throw new Error('The JSON has no "teams" and no "people".');
     const units = [], people = [], seen = new Map();
     const person = (p, unitKey, seat) => {
       const name = String((p && (p.name || p.Name)) || '').trim(); if (!name) return null;
@@ -337,9 +350,16 @@ Here is the roster:
       (t.teams || []).forEach(k => walk(k, key, depth + 1));
     };
     roots.forEach(t => walk(t, -1, 0));
+    // A plain list of people (a DEROS report, part of the unit): no teams, so it can only update people already on Echelon.
+    if (flatList) flatList.forEach(p => person(p, -1));
     people.forEach(p => { const have = p.email && onRoster(p.email); if (have) { p.status = 'roster'; p.memberId = num(have.Id); } });
-    return { units, people };
+    return { units, people, flat: !!flatList, only: !!flatList };
   };
+  // Someone already on Echelon with the same last name and first name (and rank, if two match). Only a single clear match counts.
+  const rosterByName = (name) => { const n = splitName(name); if (!n.last || !n.first) return null;
+    const lo = (x) => String(x || '').toLowerCase(), hits = S.allMembers.filter(m => !m.DepartedOn).filter(m => { const q = splitName(m.Title);
+      return q.first && (lo(q.last) === lo(n.last) || lo(q.lastFull) === lo(n.lastFull)) && lo(q.first).startsWith(lo(n.first).slice(0, 3)) && lo(n.first).startsWith(lo(q.first).slice(0, 3)); });
+    const r = hits.length > 1 && n.rank ? hits.filter(m => rankOf(m.Title) === n.rank) : hits; return r.length === 1 ? r[0] : null; };
   // Find each person in the GAL by "Last, First", matching on first and last name.
   const impLookup = async (onProg) => {
     const todo = S.imp.people.filter(p => p.status === 'new' || p.status === 'missing');
@@ -351,6 +371,8 @@ Here is the roster:
         return;
       }
       if (!n.last) { p.status = 'missing'; return; }
+      // Updating only: someone on Echelon by that name is the match. A full import asks the GAL first, so namesakes there still get a pick.
+      const mine = rosterByName(p.name); if (mine && S.imp.only) { p.status = 'roster'; p.memberId = num(mine.Id); return; }
       // Try "Van Dyke-Jones, Mary" first, then "Dyke-Jones, Mary", then the last name alone.
       const tries = [...new Set([n.first ? `${n.lastFull}, ${n.first}` : n.lastFull, n.first ? `${n.last}, ${n.first}` : '', n.last].filter(Boolean))];
       const fits = (g) => { const q = parseGal(g.display), gl = (q.last || '').toLowerCase(); return (gl === n.lastFull.toLowerCase() || gl === n.last.toLowerCase() || gl.endsWith(' ' + n.last.toLowerCase()) || gl.endsWith('-' + n.last.toLowerCase())) && (!n.first || (q.first || '').toLowerCase().startsWith(n.first.toLowerCase().slice(0, 3))); };
@@ -358,10 +380,11 @@ Here is the roster:
       for (const q of tries) { same = (await galSearch(q).catch(() => [])).filter(fits); if (same.length) break; }
       if (same.length > 1 && n.rank) { const r = same.filter(g => rankOf(g.name) === n.rank); if (r.length === 1) same = r; }
       if (same.length > 1) { const u = same.filter(inGalUnit); if (u.length) same = u; }
-      const have = same.map(g => onRoster(g.email)).find(Boolean);
-      if (have && same.length === 1) { p.status = 'roster'; p.memberId = num(have.Id); p.gal = same[0]; }
+      const onR = same.map(g => onRoster(g.email)).filter(Boolean), have = onR[0];
+      if (have && (same.length === 1 || (S.imp.only && onR.length === 1))) { p.status = 'roster'; p.memberId = num(have.Id); p.gal = same[0]; }
       else if (same.length === 1) { p.status = 'found'; p.gal = same[0]; p.email = same[0].email; }
       else if (same.length > 1) { p.status = 'pick'; p.cands = same; }
+      else if (mine) { p.status = 'roster'; p.memberId = num(mine.Id); }
       else p.status = 'missing';
     }, 3, onProg);
     // Best guess for the rest: most people found share a unit, so pick the one in that unit (still changeable).
@@ -375,7 +398,7 @@ Here is the roster:
   const renderImport = () => {
     const I = S.imp;
     const intro = `<div class="card">
-        <h3>Import a recall roster or alpha roster</h3>
+        <h3>Import a roster or personnel product</h3>
         <div class="muted">1. Copy the prompt below into GenAI.mil and attach or paste your roster. 2. Paste GenAI's JSON answer here. 3. Check the preview. Everyone is looked up in the GAL, so names and emails come out right. 4. Press Import. You can clean anything up afterward in the org chart.</div>
         <details><summary>Show the GenAI prompt</summary><textarea id="imp-prompt" readonly style="height:220px;font-family:ui-monospace,monospace;font-size:12px">${esc(IMPORT_PROMPT)}</textarea></details>
         <div class="row"><button type="button" class="btn" id="imp-copy">Copy the GenAI prompt</button><span class="muted">The prompt tells GenAI to leave out phone numbers, addresses and other personal details.</span></div>
@@ -388,14 +411,14 @@ Here is the roster:
     const mail = (p) => `<input class="inp" data-imail="${p.i}" style="width:210px;height:28px;font-size:12px" placeholder="email (optional)" value="${esc(p.email)}" aria-label="Email for ${esc(p.name)}" />`;
     const skipBox = (p) => `<label class="row" style="font-size:12px;gap:4px"><input type="checkbox" data-iskip="${p.i}" ${p.skip ? 'checked' : ''} aria-label="Skip ${esc(p.name)}" />Skip</label>`;
     // Someone already on Echelon in another team is moved to where the roster puts them, unless unticked.
-    const chip = (p) => p.status === 'roster' ? (() => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)), from = m ? unitTitle(m.UnitId) : '', to = I.units[p.unitKey] ? I.units[p.unitKey].name : '';
+    const chip = (p) => I.only && p.status === 'roster' ? '<span class="chip t-grn">On roster</span>' : I.only && !['pick', 'new'].includes(p.status) ? '<span class="chip">Not on Echelon: skipped</span>' : p.status === 'roster' ? (() => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)), from = m ? unitTitle(m.UnitId) : '', to = I.units[p.unitKey] ? I.units[p.unitKey].name : '';
         return m && from && to && from.toLowerCase() !== to.toLowerCase() ? `<span class="chip t-amb">In ${esc(from)}</span><label class="row" style="font-size:12px;gap:4px"><input type="checkbox" data-imove="${p.i}" ${p.move === false ? '' : 'checked'} />Move here</label>` : '<span class="chip t-grn">On roster</span>'; })()
       : p.skip ? `<span class="chip">Skipped</span>${skipBox(p)}`
       : p.status === 'found' ? `<span class="chip t-blue" title="${esc(p.gal.display)}">GAL: ${esc(p.gal.name)}</span>${skipBox(p)}`
       : p.status === 'pick' ? `<select class="sel" data-ipick="${p.i}" style="width:auto;height:28px;font-size:12px" aria-label="Which ${esc(p.name)}"><option value="">Which one? (${p.cands.length} in the GAL)</option>${p.cands.map((g, k) => `<option value="${k}" ${String(p.pick) === String(k) ? 'selected' : ''}>${esc(g.display)}</option>`).join('')}<option value="type" ${p.pick === 'type' ? 'selected' : ''}>None of these: type an email</option><option value="skip">Skip this person</option></select>${p.pick === 'type' ? mail(p) : ''}${skipBox(p)}`
       : p.status === 'missing' ? `<span class="chip t-amb">Not in the GAL</span>${mail(p)}${skipBox(p)}`
       : '<span class="chip">Checking...</span>';
-    const later = (p) => p.status === 'roster' || p.skip ? '' : `<label class="row" style="font-size:12px;gap:4px" title="Not here yet: left off roll call until they arrive"><input type="checkbox" data-ilater="${p.i}" ${p.later ? 'checked' : ''} />Not here yet</label>${p.later ? `<input type="date" class="inp" data-iarr="${p.i}" style="width:150px;height:28px;font-size:12px" value="${esc(p.arrives || '')}" aria-label="Arrives on" title="Arrives on (leave empty if not known; 30 days from now is used)" />` : ''}`;
+    const later = (p) => I.only || p.status === 'roster' || p.skip ? '' : `<label class="row" style="font-size:12px;gap:4px" title="Not here yet: left off roll call until they arrive"><input type="checkbox" data-ilater="${p.i}" ${p.later ? 'checked' : ''} />Not here yet</label>${p.later ? `<input type="date" class="inp" data-iarr="${p.i}" style="width:150px;height:28px;font-size:12px" value="${esc(p.arrives || '')}" aria-label="Arrives on" title="Arrives on (leave empty if not known; 30 days from now is used)" />` : ''}`;
     const IC = I.cols || new Set();
     // Personnel info: what would change for people already here (tick to update), and what new people come with.
     const infoChip = (p) => { if (p.skip) return ''; const keys = Object.keys(p.info || {}).filter(c => IC.has(c)); if (!keys.length) return '';
@@ -404,24 +427,34 @@ Here is the roster:
       return `<label class="row" style="font-size:12px;gap:4px" title="${esc(ch.map(c => `${pfLabel(c)}: ${d[c][0] || '(blank)'} to ${d[c][1]}`).join('\n'))}"><input type="checkbox" data-iupd="${p.i}" ${p.upd === false ? '' : 'checked'} />Update ${esc(ch.map(pfLabel).join(', '))}</label>`; };
     const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}${p.guess && p.status === 'pick' ? ' <span class="chip t-blue" title="Picked because most people on this roster are in that unit. Change it if it is wrong.">Best guess</span>' : ''}</span>${chip(p)}${infoChip(p)}${later(p)}</div>`;
     const tree = I.units.map(u => `<div class="iunit" style="margin-left:${u.depth * 18}px"><div class="irow"><strong>${esc(u.name)}</strong>${S.units.some(x => x.Title.toLowerCase() === u.name.toLowerCase()) ? '<span class="chip">Team exists, will reuse</span>' : '<span class="chip t-blue">New team</span>'}</div>
-      ${u.seats.map(st => st.holder ? line(st.holder, st.title) : `<div class="irow muted">${esc(st.title)}: vacant</div>`).join('')}${u.people.map(p => line(p)).join('')}</div>`).join('');
+      ${u.seats.map(st => st.holder ? line(st.holder, st.title) : `<div class="irow muted">${esc(st.title)}: vacant</div>`).join('')}${u.people.map(p => line(p)).join('')}</div>`).join('') + (I.flat ? `<div class="iunit">${I.people.map(p => line(p)).join('')}</div>` : '');
     const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster' && !p.skip).length, mv: I.people.filter(p => p.status === 'roster' && p.move !== false && impMoves(p)).length,
       up: I.people.filter(p => p.status === 'roster' && p.upd !== false && Object.keys(impDiff(p, IC)).length).length };
     const noCol = [...new Set(I.people.flatMap(p => Object.keys(p.info || {})))].filter(c => !IC.has(c));
-    const need = I.people.filter(p => p.status === 'pick' && p.pick === '' && !p.skip).length;
+    const need = I.only ? 0 : I.people.filter(p => p.status === 'pick' && p.pick === '' && !p.skip).length, gone = I.people.filter(p => p.status !== 'roster' && !p.skip).length;
     return intro + `<div class="card">
         <div class="ch"><h3>Preview</h3><span class="muted">${I.note ? esc(I.note) : ''}</span></div>
-        <div class="row" style="font-size:13px"><label for="imp-parent">Put it under</label><select id="imp-parent" class="sel" style="width:auto">${unitOptsFor(I.parent || 0, true)}</select>
+        <label class="row" style="font-size:13px"><input type="checkbox" id="imp-only" ${I.only ? 'checked' : ''} ${I.flat ? 'disabled' : ''} /> Only update info for people already on Echelon (add nobody, change no teams or seats, move nobody)${I.flat ? '. This list has no teams, so it can only update.' : '. Use this for products that cover part of the unit.'}</label>
+        ${I.only ? '' : `<div class="row" style="font-size:13px"><label for="imp-parent">Put it under</label><select id="imp-parent" class="sel" style="width:auto">${unitOptsFor(I.parent || 0, true)}</select>`}
           <label class="row"><input type="checkbox" id="imp-skip" ${I.skip ? 'checked' : ''} /> Skip people not found in the GAL</label></div>
         ${noCol.length ? `<div class="focus" style="font-size:13px">The roster has ${esc(noCol.map(pfLabel).join(', '))}, but Ech_Members has no column for ${noCol.length === 1 ? 'it' : 'them'} yet, so ${noCol.length === 1 ? 'it is' : 'they are'} skipped. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing, then preview again.' : 'Ask a site owner to run the list checker.'}</div>` : ''}
         <div class="itree">${tree}</div>
-        <div class="donebar"><span class="muted">${n.u} teams, ${n.s} seats, ${n.p} new people${n.mv ? `, ${n.mv} moved` : ''}${n.up ? `, ${n.up} updated` : ''}${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>Import</button></span></div>
+        <div class="donebar"><span class="muted">${I.only ? `${n.up} to update${gone ? `, ${gone} not on Echelon (skipped)` : ''}` : `${n.u} teams, ${n.s} seats, ${n.p} new people${n.mv ? `, ${n.mv} moved` : ''}${n.up ? `, ${n.up} updated` : ''}${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}`}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>${I.only ? 'Update info' : 'Import'}</button></span></div>
       </div>`;
   };
 
   const impMoves = (p) => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)), u = S.imp.units[p.unitKey]; return !!m && !m.DepartedOn && !!u && unitTitle(m.UnitId).toLowerCase() !== u.name.toLowerCase(); };
   const runImport = async (btn) => {
     const I = S.imp, unitId = {}, memId = {}, IC = I.cols || await memCols();
+    // Only update info: change the personnel fields of people already on Echelon, nothing else.
+    if (I.only) { let up = 0;
+      for (const p of I.people) { if (p.skip || p.upd === false) continue;
+        let mid = p.status === 'roster' ? num(p.memberId) : 0;
+        if (!mid && p.status === 'pick' && p.pick !== '' && p.pick !== 'type') { const ex = onRoster((p.cands[num(p.pick)] || {}).email || ''); if (ex) mid = num(ex.Id); }
+        if (!mid) continue; p.memberId = mid;
+        const d = impDiff(p, IC), patch = Object.fromEntries(Object.keys(d).map(c => [c, d[c][1]])); if (!Object.keys(patch).length) continue;
+        btn.textContent = `Updating ${up + 1}...`; await saveMember(mid, patch); up++; }
+      S.imp = null; S.orgTab = 'people'; await loadAll(); return toast(`Updated ${up} ${up === 1 ? 'person' : 'people'}. Nobody was added or moved.`); }
     { const g = I.people.filter(p => p.guess && p.status === 'pick' && !p.skip); if (g.length && !confirm(`${g.length} ${g.length === 1 ? 'person was' : 'people were'} matched by best guess: ${g.slice(0, 8).map(p => p.name).join(', ')}${g.length > 8 ? '...' : ''}. Import with those picks? (Cancel to check them first.)`)) return; }
     const top = num($('imp-parent').value), skip = $('imp-skip').checked;
     let made = { u: 0, s: 0, p: 0, m: 0, up: 0 };

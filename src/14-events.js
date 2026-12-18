@@ -472,6 +472,7 @@
     root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { const p = S.imp.people[num(el.dataset.ipick)]; if (el.value === 'skip') p.skip = true; else p.pick = el.value; p.guess = false; render(); }); // a person picked by hand is no longer a guess
     root.querySelectorAll('[data-ilater]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.ilater)].later = el.checked; render(); });
     root.querySelectorAll('[data-iarr]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iarr)].arrives = el.value; });
+    if ($('imp-only')) $('imp-only').onchange = (e) => { S.imp.only = e.target.checked; render(); };
     root.querySelectorAll('[data-iupd]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iupd)].upd = el.checked; render(); });
     root.querySelectorAll('[data-imove]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.imove)].move = el.checked; render(); });
     root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });

@@ -28,4 +28,18 @@ module.exports = async (h) => {
   ok(!/Update/.test(t2), 'roster info: importing the same roster again has nothing to update');
   await imp(day(520), true);
   ok(ash().DEROS === day(500), 'roster info: unticking Update leaves that person as they were');
+  // ----- Products without teams, or covering part of the unit: only update people already here -----
+  const nb = () => M().find(m => m.Email === 'newby.info@us.af.mil'), nU = mock.lists.Ech_Units.items.length, nM = M().length, nbUnit = nb().UnitId;
+  await as(people.morgan.Email); await tab('org'); await pg.click('[data-act=orgTab][data-tab=import]');
+  await pg.fill('#imp-json', JSON.stringify({ echelon: 1, people: [{ name: 'Amn Newby Info', deros: '15 Jan 2030', dor: '20250301' }, { name: 'SSgt Nobody Here', deros: '2029-01-01' }] }));
+  await pg.click('#imp-read'); await pg.waitForTimeout(1500);
+  const only = await pg.$eval('#imp-only', b => b.checked && b.disabled), pv = await pg.textContent('.itree');
+  ok(only && /On roster/.test(pv) && /Not on Echelon: skipped/.test(pv), 'roster info: a list with no teams can only update, and shows who is not on Echelon');
+  await pg.click('#imp-go'); await pg.waitForTimeout(1500);
+  ok(nb().DEROS === '2030-01-15' && nb().RankDate === '2025-03-01', 'roster info: a plain list matches people by name and reads other date formats');
+  ok(M().length === nM && mock.lists.Ech_Units.items.length === nU, 'roster info: nobody and no team is added from a plain list');
+  await tab('org'); await pg.click('[data-act=orgTab][data-tab=import]');
+  await pg.fill('#imp-json', JSON.stringify({ echelon: 1, teams: [{ name: 'Part Of The Unit', seats: [], teams: [], people: [{ name: 'Amn Newby Info', dutyTitle: 'Journeyman' }, { name: 'Amn Brand Newperson', email: 'brand.new@us.af.mil' }] }] }));
+  await pg.click('#imp-read'); await pg.waitForTimeout(1500); await pg.check('#imp-only'); await pg.click('#imp-go'); await pg.waitForTimeout(1500);
+  ok(nb().DutyTitle === 'Journeyman' && nb().UnitId === nbUnit && M().length === nM && mock.lists.Ech_Units.items.length === nU, 'roster info: Only update info changes the fields but adds and moves nobody');
 };

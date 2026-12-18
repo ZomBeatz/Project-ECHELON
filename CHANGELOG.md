@@ -3,6 +3,13 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.43 (2026-12-18)
+- Roster import works with any personnel product: alpha roster, recall roster, org chart, UMD, gains and losses, DEROS or PCS report, or a product that covers only part of the unit. The GenAI prompt says so, maps the different column names (DAS, Duty Eff Date, DOR, DOS, ETS, DAFSC) and never invents people, teams or details.
+- A plain list of people with no teams is accepted. It can only update people already on Echelon; people not on Echelon are listed as skipped.
+- New "Only update info" box on the preview: updates personnel fields only, and adds nobody, changes no teams or seats and moves nobody. Use it for products that cover part of the unit.
+- When only updating, people are matched to Echelon by name first. A full import still asks the GAL first, so namesakes still get a pick.
+- Dates from GenAI are also read as 20260115, 01/15/2026 or 15 Jan 2026.
+
 ## v0.0.42 (2026-12-18)
 - Roster import brings personnel info when the roster shows it: arrived on station (DAS), duty start, DEROS (or projected departure), date of rank, separation or retirement date (DOS), duty AFSC and duty title. The GenAI prompt asks for these and still leaves out phone numbers, addresses, birth dates, SSNs and other personal details.
 - Importing again updates people already on Echelon. The preview shows "Update DEROS, Duty start..." per person (hover for old and new values), ticked by default; untick to leave someone as they are. A field the roster leaves blank is never cleared.
