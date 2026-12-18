@@ -77,6 +77,7 @@
     if (S.modal.type === 'prof') return renderProfile();
     if (S.modal.type === 'blk') return renderBlkModal();
     if (S.modal.type === 'addTo') return renderAddTo();
+    if (S.modal.type === 'incNew') return renderIncNew();
     if (S.modal.type === 'seat') return renderSeatModal();
     if (S.modal.type === 'mark') {
       const mk = S.marks.find(m => num(m.Id) === num(S.modal.id));

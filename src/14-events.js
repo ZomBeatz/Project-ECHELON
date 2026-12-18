@@ -132,6 +132,7 @@
       if (act === 'seat') { S.modal = { type: 'seat', id }; render(); return; }
       if (act === 'addTo') { S.modal = { type: 'addTo', id, mode: id ? 'person' : 'unit' }; S.gal = []; S.galQ = ''; S.galNote = ''; render(); setTimeout(() => { const f = $('gal-q') || $('at-name'); if (f) f.focus(); }, 0); return; }
       if (act === 'addMode') { S.modal.mode = b.dataset.mode; render(); return; }
+      if (act === 'incNew') { S.modal = { type: 'incNew', id }; render(); setTimeout(() => { const f = $('in-name'); if (f) f.focus(); }, 30); return; }
       if (act === 'setLead') { S.modal = { type: 'addTo', id, mode: 'lead' }; render(); return; }
       if (act === 'ocol') { S.collapsed.has(id) ? S.collapsed.delete(id) : S.collapsed.add(id); render(); return; }
       if (act === 'ocolAll') { if (S.collapsed.size) S.collapsed.clear(); else S.units.forEach(u => { if (S.units.some(k => num(k.ParentUnitId) === num(u.Id))) S.collapsed.add(num(u.Id)); }); render(); return; }
@@ -376,15 +377,32 @@
       col.ondragleave = (e) => { e.stopPropagation(); col.classList.remove('over'); };
       col.ondrop = (e) => {
         e.preventDefault(); e.stopPropagation(); col.classList.remove('over');
-        const id = num(e.dataTransfer.getData('text/plain')), unit = num(col.dataset.drop), m = S.members.find(x => num(x.Id) === id);
+        const id = num(e.dataTransfer.getData('text/plain')), unit = num(col.dataset.drop), m = S.allMembers.find(x => num(x.Id) === id && !x.DepartedOn); // incoming people too
         if (!m || !unit || num(m.UnitId) === unit) return;
         run(async () => { const r = await saveMember(id, { UnitId: unit }); await loadAll(); if (r) toast(`${r.title} moved to ${r.team}`); });
       };
     });
 
+    on('in-save', async () => {
+      const name = $('in-name').value.trim().replace(/\s+/g, ' ').slice(0, 100), email = $('in-email').value.trim().toLowerCase(), uid = num($('in-unit').value), arr = $('in-arr').value, afsc = $('in-afsc').value.trim().toUpperCase().slice(0, 12);
+      if (!name) return toast('Enter their rank and name');
+      if (email && !/@/.test(email)) return toast('That email does not look right');
+      if (email && onRoster(email)) return toast(`${onRoster(email).Title} already has that email`);
+      const cols = await memCols(), u = S.units.find(x => num(x.Id) === uid);
+      await spCreate(L.members, Object.assign({ Title: name, Email: email, UnitId: uid, TeamName: u ? u.Title : '', RoleLevel: 'Member' }, cols.has('ArrivalDate') && arr ? { ArrivalDate: arr } : {}, cols.has('AFSC') && afsc ? { AFSC: afsc } : {}));
+      if (email) { await accessAdd(email); S.acc = null; }
+      S.modal = null; await loadAll(); toast(`${name} added as incoming${u ? ' to ' + u.Title : ''}`);
+    });
     // Person editor
     on('pm-gal', async () => {
       const em = $('pm-email').value.trim().toLowerCase();
+      if (!em) { // No email yet (someone incoming): look them up by name.
+        const n = splitName($('pm-name').value); if (!n.last) { $('pm-galnote').textContent = 'Enter a name or an email first.'; return; }
+        const hits = (await galSearch(n.first ? `${n.last}, ${n.first}` : n.last).catch(() => [])).filter(g => !onRoster(g.email));
+        if (hits.length === 1) { $('pm-name').value = hits[0].name; $('pm-email').value = hits[0].email; $('pm-galnote').textContent = `GAL: ${hits[0].display}. Press Save to keep it.`; return; }
+        $('pm-galnote').textContent = hits.length ? `${hits.length} in the GAL by that name: ${hits.slice(0, 6).map(g => `${g.display} (${g.email})`).join('; ')}. Type the right email, then Save.` : 'Not in the GAL yet. Try again after they get their DAF365 account.';
+        return;
+      }
       const g = (await galSearch(em)).find(x => x.email === em);
       if (!g) { $('pm-galnote').textContent = 'No GAL match for that email.'; return; }
       $('pm-name').value = g.name; $('pm-galnote').textContent = `GAL: ${g.display}`;
@@ -393,6 +411,7 @@
       const id = num(btn.dataset.id), sv = $('pm-seat').value;
       const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, MemberType: $('pm-type') ? $('pm-type').value : '', ...Object.fromEntries(PFIELDS.filter(([c]) => $('pm-' + c)).map(([c]) => [c, $('pm-' + c).value.trim()])) });
       if (!r) return;
+      if (r.newEmail) { await accessAdd(r.newEmail); S.acc = null; } // incoming person got their email: give them access
       if (sv[0] === 'u') { await loadAll(); await setLead(num(sv.slice(1)), id, 'lead'); }
       else if (num(sv)) { await loadAll(); const p = S.positions.find(x => num(x.Id) === num(sv)); await setPrimary(num(sv), id, p.Title, p.UnitId); }
       S.modal = null; await loadAll(); toast(`${r.title} saved`);

@@ -414,7 +414,7 @@
       <div class="fg">
         <div class="f"><label for="pm-name">Rank and name</label><div class="row" style="flex-wrap:nowrap"><input id="pm-name" class="inp" value="${esc(m.Title)}" /><button type="button" class="btn sm" id="pm-gal" title="Look this person up in the GAL by email">GAL</button></div></div>
         <div class="f"><label for="pm-email">DAF365 email</label><input id="pm-email" class="inp" type="email" value="${esc(m.Email || '')}" /></div>
-        <div class="f"><label for="pm-unit">Team</label><select id="pm-unit" class="sel">${unitOptsFor(m.UnitId)}</select></div>
+        <div class="f"><label for="pm-unit">Team</label><select id="pm-unit" class="sel">${isIncoming(m) && !orgScope() ? `<option value="0" ${num(m.UnitId) ? '' : 'selected'}>Incoming, not placed yet</option>` : ''}${unitOptsFor(m.UnitId)}</select></div>
         <div class="f"><label>Role</label><div style="padding-top:6px"><span class="chip t-blue">${roleOf(m) === 'Member' ? 'Member' : roleOf(m) === 'NCOIC' ? 'Leads several teams' : 'Team lead'}</span> <span class="muted" style="font-size:12px">Set by leading a team</span></div></div>
         <div class="f"><label for="pm-cap">Weekly pts</label><input id="pm-cap" class="inp" type="number" min="1" max="99" value="${esc(num(m.Capacity) || '')}" placeholder="${defaultCap()} (default)" ${capCol ? '' : 'disabled title="Add the Capacity column with Echelon-Lists"'} /></div>
         ${PFIELDS.filter(([c]) => ['ArrivalDate', 'DEROS'].includes(c) || hasCol(S.allMembers, c)).map(([c, lbl, k]) => `<div class="f"><label for="pm-${c}">${esc(lbl)}</label><input id="pm-${c}" class="inp" ${k === 'd' ? 'type="date"' : 'maxlength="100"'} value="${esc(k === 'd' ? String(m[c] || '').slice(0, 10) : m[c] || '')}" /></div>`).join('')}

@@ -421,6 +421,13 @@
 #ech .ai-q{font-size:13px;color:var(--sub)}
 #ech .ai-a{font-size:14px;line-height:1.45;padding-bottom:6px;border-bottom:1px solid var(--line)}
 #ech .ai-prev summary{cursor:pointer;font-size:13px}
+
+/* Incoming spot under each team, and the pool of gains not placed yet */
+#ech .oinc{margin-top:4px;padding-top:6px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:4px}
+#ech .oinc-h{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+#ech .oinc-h .lnk{text-transform:none;letter-spacing:0;font-weight:500}
+#ech .oinc .prow,#ech .oinc-pool .prow{border-style:dashed}
+#ech .oinc-pool{margin-bottom:10px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -584,7 +591,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.43'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.44'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1718,6 +1725,12 @@
   }).join('');
   const galFixes = () => S.galFix.length ? `<div class="card" style="background:var(--soft)"><h4>Names that differ from the GAL (${S.galFix.length})</h4>${S.galFix.map((f, i) => `<div class="gal-row"><div class="grow">${esc(f.m.Title)} <span class="muted">to</span> <strong>${esc(f.name)}</strong><div class="muted" style="font-size:12px">${esc(f.display)}</div></div><button type="button" class="btn sm" data-galfix="${i}">Use GAL name</button></div>`).join('')}${S.galFix.length > 1 ? '<div><button type="button" class="btn sm pri" data-galfix="all">Use all GAL names</button></div>' : ''}</div>` : (S.galFixNote ? `<div class="muted">${esc(S.galFixNote)}</div>` : '');
 
+  /* Incoming: people coming to a team who are not here yet (arrival date ahead) or have no DAF365 account in the GAL yet (no email).
+     Each team box has an Incoming spot under its people; gains not yet given to a team wait in "Incoming, not placed yet" (UnitId 0).
+     Drag them to a team, or change Team in Edit person. Once they have an email and their arrival date passes, they are regular members. */
+  const isIncoming = (m) => !!m && !m.DepartedOn && (!String(m.Email || '').trim() || String(m.ArrivalDate || '').slice(0, 10) > todayStr());
+  const incomingIn = (uid) => S.allMembers.filter(m => isIncoming(m) && num(m.UnitId) === num(uid)).sort(byRank);
+  const incSub = (m) => [String(m.ArrivalDate || '').slice(0, 10) > todayStr() ? `Arrives ${fmtDay(m.ArrivalDate)}` : '', !String(m.Email || '').trim() ? 'Not in the GAL yet' : '', m.AFSC || ''].filter(Boolean).join(' · ');
   // Org chart: each team is a box with its seats on top, its people below, and its sub-teams inside it.
   const renderChart = () => {
     const wl = workload(), live = activeAssignments(), depCol = hasCol(S.allMembers, 'DepartedOn');
@@ -1750,7 +1763,8 @@
       };
       const seatHtml = (leads.length ? leads.map((p, i) => seatRow(p, isTL(p) ? 'Team lead' : i ? 'Deputy' : 'Lead')).join('') : `<button type="button" class="vacant" data-act="setLead" data-id="${u.Id}">No lead yet, click to set one</button>`)
         + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
-      const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id))).sort(byRank);
+      const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id)) && !isIncoming(m)).sort(byRank), inc = incomingIn(u.Id);
+      const incHtml = `<div class="oinc"><div class="oinc-h"><span>Incoming${inc.length ? ` (${inc.length})` : ''}</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</div>${inc.map(m => prow(m, incSub(m))).join('')}</div>`;
       const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id));
       // A team far bigger than its sister teams gets its own row under them, so the small ones are not squeezed beside it.
       const kidRows = (ks) => {
@@ -1768,11 +1782,12 @@
           <span class="oh-sub">${all} ${all === 1 ? 'person' : 'people'}${T ? ` · ${T.band.label}` : ''}</span>
           <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a sub-team, or a seat to ${esc(u.Title)}" aria-label="Add to ${esc(u.Title)}">+</button>
         </div>
-        ${shut ? '' : `<div class="obox-b">${seatHtml}${people.map(m => prow(m)).join('')}${!people.length && !held.size ? '<div class="muted" style="font-size:12px">No one here yet. Use + to add people or drag them here.</div>' : ''}</div>
+        ${shut ? '' : `<div class="obox-b">${seatHtml}${people.map(m => prow(m)).join('')}${!people.length && !held.size ? '<div class="muted" style="font-size:12px">No one here yet. Use + to add people or drag them here.</div>' : ''}${incHtml}</div>
         ${kids.length ? kidRows(kids) : ''}`}
       </div>`;
     };
-    const lost = scoped ? [] : S.members.filter(m => !ids.has(num(m.UnitId))).sort(byRank);
+    const lost = scoped ? [] : S.members.filter(m => !ids.has(num(m.UnitId)) && !isIncoming(m)).sort(byRank);
+    const pool = scoped ? [] : S.allMembers.filter(m => isIncoming(m) && !ids.has(num(m.UnitId))).sort(byRank);
     const gone = S.allMembers.filter(m => m.DepartedOn && (!scoped || ids.has(num(m.UnitId)))).sort(byRank);
     return `
       <div class="card">
@@ -1783,6 +1798,8 @@
             ${roots.length || scoped ? '' : '<button type="button" class="btn sm pri" data-act="addTo" data-id="0">+ Add the first team</button>'}</div></div>
         <div class="muted">Hover a team and press <b>+</b> to add people, set its lead, add a team under it, or rename or delete it. Click anyone to edit them, or drag them to another team. Leads (and anyone covering for them) can see and assign work for their team and every team under it.</div>
         <div id="galfix-res" aria-live="polite">${galFixes()}</div>
+        ${scoped || !roots.length ? '' : `<div class="obox oinc-pool"><div class="obox-h"><strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong><button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button></div>
+          <div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('') || '<div class="muted" style="font-size:12px">Gains not in the GAL yet, or not given to a section yet, wait here. Add them, then drag each one to a section.</div>'}</div></div>`}
         <div class="ochart">${roots.map(r => box(r)).join('') || '<div class="muted">No teams yet. Add one, or import a recall roster.</div>'}</div>
         ${lost.length ? `<div class="obox" style="margin-top:10px"><div class="obox-h"><strong>Not on a team (${lost.length})</strong></div><div class="obox-b">${lost.map(m => prow(m)).join('')}</div></div>` : ''}
       </div>
@@ -1790,6 +1807,16 @@
       ${depCol ? '' : '<div class="muted">To mark people as departed, add the DepartedOn column with ?app=Echelon-Lists.</div>'}`;
   };
 
+  // Add someone incoming: no GAL account needed. Team 0 = not placed yet.
+  const renderIncNew = () => { const uid = num(S.modal.id), d = new Date(Date.now() + 30 * 864e5), def = localISO(d);
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Add someone incoming"><div class="ch"><h3>Add someone incoming</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted">For gains who are not in the GAL yet. They stay off roll call and out of task pickers until they arrive and have an email. Add their email later in Edit person, or press GAL there to find them.</div>
+      <div class="fg"><div class="f"><label for="in-name">Rank and name</label><input id="in-name" class="inp" maxlength="100" placeholder="SrA Jane Doe" /></div>
+        <div class="f"><label for="in-unit">Section</label><select id="in-unit" class="sel"><option value="0" ${uid ? '' : 'selected'}>Not placed yet</option>${S.units.filter(u => inOrg(u.Id)).slice().sort(byTitle).map(u => `<option value="${u.Id}" ${num(u.Id) === uid ? 'selected' : ''}>${esc(u.Title)}</option>`).join('')}</select></div>
+        <div class="f"><label for="in-arr">Arrives</label><input id="in-arr" type="date" class="inp" value="${def}" /></div>
+        <div class="f"><label for="in-afsc">AFSC (optional)</label><input id="in-afsc" class="inp" maxlength="12" /></div>
+        <div class="f"><label for="in-email">Work email, if known</label><input id="in-email" type="email" class="inp" /></div></div>
+      <div class="row"><button type="button" class="btn pri" id="in-save">Add</button><span class="muted" style="font-size:12px">Not sure of the date? Leave the guess of 30 days and change it later.</span></div></div></div>`; };
   // "+" on a team: add people from the GAL, a sub-team, or a seat.
   const renderAddTo = () => {
     const u = S.units.find(x => num(x.Id) === num(S.modal.id)), uname = u ? u.Title : 'the top level';
@@ -2593,7 +2620,7 @@ Here is the roster:
       <div class="fg">
         <div class="f"><label for="pm-name">Rank and name</label><div class="row" style="flex-wrap:nowrap"><input id="pm-name" class="inp" value="${esc(m.Title)}" /><button type="button" class="btn sm" id="pm-gal" title="Look this person up in the GAL by email">GAL</button></div></div>
         <div class="f"><label for="pm-email">DAF365 email</label><input id="pm-email" class="inp" type="email" value="${esc(m.Email || '')}" /></div>
-        <div class="f"><label for="pm-unit">Team</label><select id="pm-unit" class="sel">${unitOptsFor(m.UnitId)}</select></div>
+        <div class="f"><label for="pm-unit">Team</label><select id="pm-unit" class="sel">${isIncoming(m) && !orgScope() ? `<option value="0" ${num(m.UnitId) ? '' : 'selected'}>Incoming, not placed yet</option>` : ''}${unitOptsFor(m.UnitId)}</select></div>
         <div class="f"><label>Role</label><div style="padding-top:6px"><span class="chip t-blue">${roleOf(m) === 'Member' ? 'Member' : roleOf(m) === 'NCOIC' ? 'Leads several teams' : 'Team lead'}</span> <span class="muted" style="font-size:12px">Set by leading a team</span></div></div>
         <div class="f"><label for="pm-cap">Weekly pts</label><input id="pm-cap" class="inp" type="number" min="1" max="99" value="${esc(num(m.Capacity) || '')}" placeholder="${defaultCap()} (default)" ${capCol ? '' : 'disabled title="Add the Capacity column with Echelon-Lists"'} /></div>
         ${PFIELDS.filter(([c]) => ['ArrivalDate', 'DEROS'].includes(c) || hasCol(S.allMembers, c)).map(([c, lbl, k]) => `<div class="f"><label for="pm-${c}">${esc(lbl)}</label><input id="pm-${c}" class="inp" ${k === 'd' ? 'type="date"' : 'maxlength="100"'} value="${esc(k === 'd' ? String(m[c] || '').slice(0, 10) : m[c] || '')}" /></div>`).join('')}
@@ -2691,6 +2718,7 @@ Here is the roster:
     if (S.modal.type === 'prof') return renderProfile();
     if (S.modal.type === 'blk') return renderBlkModal();
     if (S.modal.type === 'addTo') return renderAddTo();
+    if (S.modal.type === 'incNew') return renderIncNew();
     if (S.modal.type === 'seat') return renderSeatModal();
     if (S.modal.type === 'mark') {
       const mk = S.marks.find(m => num(m.Id) === num(S.modal.id));
@@ -5230,8 +5258,9 @@ Here is the roster:
     const m = S.allMembers.find(x => num(x.Id) === num(id)); if (!m) return;
     const v = Object.assign({ Title: m.Title, Email: m.Email, UnitId: m.UnitId, RoleLevel: m.RoleLevel, Capacity: m.Capacity }, patch);
     const title = String(v.Title || '').trim(), email = String(v.Email || '').trim().toLowerCase();
-    if (!title || !email) return toast('Enter a name and email');
-    if (S.allMembers.some(x => num(x.Id) !== num(id) && String(x.Email || '').toLowerCase().trim() === email)) return toast('Someone else already has that email');
+    // Someone incoming may have no email yet; someone who had one keeps needing one.
+    if (!title || (!email && String(m.Email || '').trim())) return toast('Enter a name and email');
+    if (email && S.allMembers.some(x => num(x.Id) !== num(id) && String(x.Email || '').toLowerCase().trim() === email)) return toast('Someone else already has that email');
     const u = S.units.find(x => num(x.Id) === num(v.UnitId));
     const body = { Title: title, Email: email, RoleLevel: v.RoleLevel, UnitId: num(u && u.Id), TeamName: (u && u.Title) || m.TeamName || '' };
     if (hasCol(S.allMembers, 'Capacity')) body.Capacity = v.Capacity === '' || v.Capacity == null ? null : num(v.Capacity);
@@ -5245,7 +5274,7 @@ Here is the roster:
       await pool(S.marks.filter(k => num(k.MemberId) === num(id) && k.Status !== 'Done'), k => spUpdate(L.marks, k.Id, Object.assign(renamed ? { MemberName: title } : {}, moved ? { UnitId: body.UnitId, TeamName: body.TeamName } : {})), 4);
       if (renamed) await pool(activeAssignments().filter(a => num(a.MemberId) === num(id)), a => spUpdate(L.assignments, a.Id, { MemberName: title }), 4);
     }
-    return { moved, title, team: body.TeamName };
+    return { moved, title, team: body.TeamName, newEmail: email && !String(m.Email || '').trim() ? email : '' };
   };
 
   // Departure: off the roster, seats end today, open tasks go to someone else, open checklist items become N/A.
@@ -5512,6 +5541,7 @@ Here is the roster:
       if (act === 'seat') { S.modal = { type: 'seat', id }; render(); return; }
       if (act === 'addTo') { S.modal = { type: 'addTo', id, mode: id ? 'person' : 'unit' }; S.gal = []; S.galQ = ''; S.galNote = ''; render(); setTimeout(() => { const f = $('gal-q') || $('at-name'); if (f) f.focus(); }, 0); return; }
       if (act === 'addMode') { S.modal.mode = b.dataset.mode; render(); return; }
+      if (act === 'incNew') { S.modal = { type: 'incNew', id }; render(); setTimeout(() => { const f = $('in-name'); if (f) f.focus(); }, 30); return; }
       if (act === 'setLead') { S.modal = { type: 'addTo', id, mode: 'lead' }; render(); return; }
       if (act === 'ocol') { S.collapsed.has(id) ? S.collapsed.delete(id) : S.collapsed.add(id); render(); return; }
       if (act === 'ocolAll') { if (S.collapsed.size) S.collapsed.clear(); else S.units.forEach(u => { if (S.units.some(k => num(k.ParentUnitId) === num(u.Id))) S.collapsed.add(num(u.Id)); }); render(); return; }
@@ -5756,15 +5786,32 @@ Here is the roster:
       col.ondragleave = (e) => { e.stopPropagation(); col.classList.remove('over'); };
       col.ondrop = (e) => {
         e.preventDefault(); e.stopPropagation(); col.classList.remove('over');
-        const id = num(e.dataTransfer.getData('text/plain')), unit = num(col.dataset.drop), m = S.members.find(x => num(x.Id) === id);
+        const id = num(e.dataTransfer.getData('text/plain')), unit = num(col.dataset.drop), m = S.allMembers.find(x => num(x.Id) === id && !x.DepartedOn); // incoming people too
         if (!m || !unit || num(m.UnitId) === unit) return;
         run(async () => { const r = await saveMember(id, { UnitId: unit }); await loadAll(); if (r) toast(`${r.title} moved to ${r.team}`); });
       };
     });
 
+    on('in-save', async () => {
+      const name = $('in-name').value.trim().replace(/\s+/g, ' ').slice(0, 100), email = $('in-email').value.trim().toLowerCase(), uid = num($('in-unit').value), arr = $('in-arr').value, afsc = $('in-afsc').value.trim().toUpperCase().slice(0, 12);
+      if (!name) return toast('Enter their rank and name');
+      if (email && !/@/.test(email)) return toast('That email does not look right');
+      if (email && onRoster(email)) return toast(`${onRoster(email).Title} already has that email`);
+      const cols = await memCols(), u = S.units.find(x => num(x.Id) === uid);
+      await spCreate(L.members, Object.assign({ Title: name, Email: email, UnitId: uid, TeamName: u ? u.Title : '', RoleLevel: 'Member' }, cols.has('ArrivalDate') && arr ? { ArrivalDate: arr } : {}, cols.has('AFSC') && afsc ? { AFSC: afsc } : {}));
+      if (email) { await accessAdd(email); S.acc = null; }
+      S.modal = null; await loadAll(); toast(`${name} added as incoming${u ? ' to ' + u.Title : ''}`);
+    });
     // Person editor
     on('pm-gal', async () => {
       const em = $('pm-email').value.trim().toLowerCase();
+      if (!em) { // No email yet (someone incoming): look them up by name.
+        const n = splitName($('pm-name').value); if (!n.last) { $('pm-galnote').textContent = 'Enter a name or an email first.'; return; }
+        const hits = (await galSearch(n.first ? `${n.last}, ${n.first}` : n.last).catch(() => [])).filter(g => !onRoster(g.email));
+        if (hits.length === 1) { $('pm-name').value = hits[0].name; $('pm-email').value = hits[0].email; $('pm-galnote').textContent = `GAL: ${hits[0].display}. Press Save to keep it.`; return; }
+        $('pm-galnote').textContent = hits.length ? `${hits.length} in the GAL by that name: ${hits.slice(0, 6).map(g => `${g.display} (${g.email})`).join('; ')}. Type the right email, then Save.` : 'Not in the GAL yet. Try again after they get their DAF365 account.';
+        return;
+      }
       const g = (await galSearch(em)).find(x => x.email === em);
       if (!g) { $('pm-galnote').textContent = 'No GAL match for that email.'; return; }
       $('pm-name').value = g.name; $('pm-galnote').textContent = `GAL: ${g.display}`;
@@ -5773,6 +5820,7 @@ Here is the roster:
       const id = num(btn.dataset.id), sv = $('pm-seat').value;
       const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, MemberType: $('pm-type') ? $('pm-type').value : '', ...Object.fromEntries(PFIELDS.filter(([c]) => $('pm-' + c)).map(([c]) => [c, $('pm-' + c).value.trim()])) });
       if (!r) return;
+      if (r.newEmail) { await accessAdd(r.newEmail); S.acc = null; } // incoming person got their email: give them access
       if (sv[0] === 'u') { await loadAll(); await setLead(num(sv.slice(1)), id, 'lead'); }
       else if (num(sv)) { await loadAll(); const p = S.positions.find(x => num(x.Id) === num(sv)); await setPrimary(num(sv), id, p.Title, p.UnitId); }
       S.modal = null; await loadAll(); toast(`${r.title} saved`);

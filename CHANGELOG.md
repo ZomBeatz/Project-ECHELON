@@ -3,6 +3,13 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.44 (2026-12-18)
+- Incoming spot under every section on the org chart (Work center). It lists gains who are not here yet or not in the GAL yet, with their arrival date and AFSC. "+ Add" puts someone there by rank and name, no GAL account needed.
+- "Incoming, not placed yet" pool above the chart for gains not given to a section yet. Drag each one to a section to distribute them, or change Section in Edit person.
+- Incoming people stay off roll call and out of task pickers until they arrive and have an email.
+- Edit person: GAL looks someone up by name when there is no email yet, and adding their email later gives them access. People with no email can be edited and saved.
+- People imported from a roster who were not in the GAL now show in Incoming too.
+
 ## v0.0.43 (2026-12-18)
 - Roster import works with any personnel product: alpha roster, recall roster, org chart, UMD, gains and losses, DEROS or PCS report, or a product that covers only part of the unit. The GenAI prompt says so, maps the different column names (DAS, Duty Eff Date, DOR, DOS, ETS, DAFSC) and never invents people, teams or details.
 - A plain list of people with no teams is accepted. It can only update people already on Echelon; people not on Echelon are listed as skipped.

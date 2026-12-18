@@ -177,8 +177,9 @@
     const m = S.allMembers.find(x => num(x.Id) === num(id)); if (!m) return;
     const v = Object.assign({ Title: m.Title, Email: m.Email, UnitId: m.UnitId, RoleLevel: m.RoleLevel, Capacity: m.Capacity }, patch);
     const title = String(v.Title || '').trim(), email = String(v.Email || '').trim().toLowerCase();
-    if (!title || !email) return toast('Enter a name and email');
-    if (S.allMembers.some(x => num(x.Id) !== num(id) && String(x.Email || '').toLowerCase().trim() === email)) return toast('Someone else already has that email');
+    // Someone incoming may have no email yet; someone who had one keeps needing one.
+    if (!title || (!email && String(m.Email || '').trim())) return toast('Enter a name and email');
+    if (email && S.allMembers.some(x => num(x.Id) !== num(id) && String(x.Email || '').toLowerCase().trim() === email)) return toast('Someone else already has that email');
     const u = S.units.find(x => num(x.Id) === num(v.UnitId));
     const body = { Title: title, Email: email, RoleLevel: v.RoleLevel, UnitId: num(u && u.Id), TeamName: (u && u.Title) || m.TeamName || '' };
     if (hasCol(S.allMembers, 'Capacity')) body.Capacity = v.Capacity === '' || v.Capacity == null ? null : num(v.Capacity);
@@ -192,7 +193,7 @@
       await pool(S.marks.filter(k => num(k.MemberId) === num(id) && k.Status !== 'Done'), k => spUpdate(L.marks, k.Id, Object.assign(renamed ? { MemberName: title } : {}, moved ? { UnitId: body.UnitId, TeamName: body.TeamName } : {})), 4);
       if (renamed) await pool(activeAssignments().filter(a => num(a.MemberId) === num(id)), a => spUpdate(L.assignments, a.Id, { MemberName: title }), 4);
     }
-    return { moved, title, team: body.TeamName };
+    return { moved, title, team: body.TeamName, newEmail: email && !String(m.Email || '').trim() ? email : '' };
   };
 
   // Departure: off the roster, seats end today, open tasks go to someone else, open checklist items become N/A.
