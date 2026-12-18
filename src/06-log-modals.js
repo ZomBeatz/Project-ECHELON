@@ -54,6 +54,7 @@
   const renderModal = () => {
     if (!S.modal) return '';
     if (S.modal.type === 'help') return helpModal();
+    if (S.modal.type === 'ai') return renderAi();
     if (S.modal.type === 'watch') return renderWatchModal();
     if (S.modal.type === 'person') return renderPersonModal();
     if (/^rec(Acc|Perf|Duty)$/.test(S.modal.type)) return renderRecModal();

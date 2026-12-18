@@ -31,6 +31,11 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     const q = r.request();
     if (q.url().includes('/_api/')) return r.fulfill(mock.handle(q.method(), q.url(), q.postData(), q.headers()));
     if (/\.ics(\?|$)/.test(q.url())) return mock.ics ? r.fulfill({ status: 200, contentType: 'text/calendar', body: mock.ics }) : r.fulfill({ status: 404, body: '' });
+    if (/^https:\/\/genai\.example\.com\//.test(q.url())) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization' };
+      if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      (mock.aiGot = mock.aiGot || []).push({ url: q.url(), auth: q.headers().authorization, body: JSON.parse(q.postData() || '{}') });
+      if (mock.aiFail) return r.fulfill({ status: 401, headers: cors, contentType: 'application/json', body: '{"error":"bad key"}' });
+      return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'You have 2 tasks due this week.' } }] }) }); }
     if (/^https:\/\/zomello\.example\.com\/form\/abc\/(info|json)$/.test(q.url())) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
       if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       if (q.url().endsWith('/info')) return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ title: 'Feedback', questions: [{ id: 'q1', label: 'Type', type: 'choice', options: ['Bug', 'Feature', 'Question', 'Issue'] }] }) });

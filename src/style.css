@@ -416,3 +416,7 @@
 #ech .pick-q{height:30px;font-size:13px;margin:6px 0 4px;max-width:320px}#ech .pick-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;font-size:13px}#ech .pick-row{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);gap:8px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--line);cursor:pointer}#ech .pick-row[hidden]{display:none}#ech .pick-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ech .pick-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;text-align:right}
 
 #ech .chip.t-pri{background:var(--soft);color:var(--acc);border:1px solid var(--acc)}
+#ech .ai-chat{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft)}
+#ech .ai-q{font-size:13px;color:var(--sub)}
+#ech .ai-a{font-size:14px;line-height:1.45;padding-bottom:6px;border-bottom:1px solid var(--line)}
+#ech .ai-prev summary{cursor:pointer;font-size:13px}

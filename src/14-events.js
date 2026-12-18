@@ -686,6 +686,7 @@
     });
     if ($('q-more')) $('q-more').onclick = () => { S.showAllQ = !S.showAllQ; render(); };
     if ($('ech-skip')) $('ech-skip').onclick = () => { const m = $('ech-main'); if (m) m.focus(); };
+    wireAi();
     if ($('ech-help')) $('ech-help').onclick = () => { S.modal = { type: 'help' }; render(); };
     if ($('hp-close')) $('hp-close').onclick = () => { S.modal = null; render(); };
     const mver = $('md-ver');
