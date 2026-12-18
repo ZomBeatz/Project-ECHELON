@@ -3,6 +3,12 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.37 (2026-12-17)
+- A task you make for yourself no longer asks to be handed out, at any level. Only work someone gave you (or your seat) shows under To hand out, and each has Keep it to do it yourself.
+- New tasks for someone else now record who gave them.
+- Whoever handed out a task can open it to edit it, Take it back (it moves to their own queue, noted in the timeline) or Delete it (to the site recycle bin). Leads can also delete tasks of people under them, and anyone can delete tasks they made for themselves.
+- Team > Tasks, By person: teams indent under the team above them, and people indent under their team's lead.
+
 ## v0.0.36 (2026-12-17)
 - Accountability settings: Leave out people and Others who can take roll call are one clean list, last name A to Z, ticked people first, with a Find box.
 - Roll call: Not here yet on a person's row sets when they arrive, and they are left off roll call until then (and show as inbound on Manpower). Import roster ticks Not here yet for people the roster marks projected or inbound, with their arrival date when it shows one.

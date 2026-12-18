@@ -228,7 +228,7 @@
 #ech .phead{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--sub);background:var(--soft);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
 #ech .prow{border-bottom:1px solid var(--line);align-items:start}#ech .prow.has-late{box-shadow:inset 3px 0 0 #dc2626}#ech .prow.open{background:var(--soft)}
 #ech .thead{display:flex;width:100%;align-items:center;gap:8px;padding:10px 14px;padding-left:calc(14px + var(--d,0) * 18px);background:var(--panel);border:0;border-bottom:1px solid var(--line);cursor:pointer;color:var(--ink);font:inherit;text-align:left;flex-wrap:wrap}
-#ech .tgroup .prow{padding-left:calc(14px + var(--d,0) * 18px)}
+#ech .tgroup{margin-left:calc(var(--d,0) * 22px)}#ech .tgroup .tgroup{border-left:2px solid var(--line)}#ech .tgroup .prow,#ech .pind .prow{padding-left:calc(14px + var(--i,0) * 22px)}#ech .tgroup[style*="--d:0"]{margin-left:0}
 #ech .car{display:inline-block;width:12px;color:var(--sub);font-size:11px}
 #ech .pname{border:0;background:none;padding:0;cursor:pointer;color:var(--ink);font:inherit;text-align:left;display:flex;gap:4px;align-items:center}
 #ech .pmeta{display:flex;gap:4px;flex-wrap:wrap;margin:3px 0 0 16px}#ech .pload{display:flex;align-items:center;gap:6px;margin:4px 0 0 16px;font-size:11px;color:var(--sub)}#ech .pload .bar{flex:1;max-width:120px;height:6px}
@@ -575,7 +575,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.36'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.37'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -2582,7 +2582,10 @@ Here is the roster:
     if (!t) return '';
     const mine = num(t.OwnerMemberId) === num(S.me.Id) || mySeatIds().has(num(t.AssignedSeatId));
     const boss = (isLead() && inScope(t.TeamName)) || testOn();
-    const canEdit = mine || boss;
+    const gave = num(t.DelegatedById) === num(S.me.Id) && !mine;
+    const canEdit = mine || boss || gave;
+    // Delete: what you handed out, your own tasks, tasks of people under you, or anything in test mode. It goes to the recycle bin.
+    const canDel = testOn() || gave || (boss && !mine) || (mine && (!num(t.DelegatedById) || num(t.DelegatedById) === num(S.me.Id)));
     const kids = childrenOf(t.Id), openKids = kids.filter(k => isOpen(k.Status));
     const parent = num(t.ParentTaskId) ? taskById(t.ParentTaskId) : null;
     const roll = rollupOf(t.Id);
@@ -2631,7 +2634,7 @@ Here is the roster:
         </div>
         <div class="f"><label for="md-note">Update note</label><input id="md-note" class="inp" maxlength="250" placeholder="Required for Blocked or Cancelled" /></div>
         <div class="row"><button type="button" class="btn pri" id="md-save" data-id="${t.Id}">Save changes</button><span class="muted">Every change is written to the timeline.</span></div></div>` : ''}
-      ${testOn() ? `<div class="row" style="border-top:1px dashed var(--ambL);padding-top:8px"><span class="chip t-amb">Test mode</span><button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Remove task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span></div>` : ''}
+      ${canDel || (gave && isOpen(t.Status)) ? `<div class="row" style="border-top:1px solid var(--line);padding-top:8px">${gave && isOpen(t.Status) ? `<button type="button" class="btn sm" id="md-recall" data-id="${t.Id}" title="Take it back from ${esc(t.OwnerName || '')} and put it on your own queue">Take it back</button>` : ''}${canDel ? `<button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Delete task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span>` : ''}</div>` : ''}
       ${!canEdit && !isQ ? '<div class="muted">You can view this task. Only the person doing it and their leads can change it.</div>' : ''}
       ${(() => { const gs = goalsFor(t, true); return gs.length ? `<div class="mgoals"><h4>Counts toward</h4>${gs.map(b => { const d = bodyOf(b), ts = wTasks(d), p = b.Kind === 'objective' && ts.length ? Math.round(ts.reduce((a, x) => a + taskPct(x), 0) / ts.length) : null; return `<div class="lr"><span><b>${esc(d.title || WNAME[b.Kind] || '')}</b> <span class="muted">${esc(WNAME[b.Kind] || '')}, ${esc(unitTitle(b.UnitId) || '')}${ts.length > 1 ? `, follows ${ts.length} tasks` : ''}</span></span>${p !== null ? `${bar(p, p >= 100 ? '#4b8f6b' : 'var(--acc)')}<b>${p}%</b>` : ''}</div>`; }).join('')}</div>` : ''; })()}
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"><div class="ch"><h4>Timeline</h4>${effN > 1 ? `<div class="seg" role="group" aria-label="Timeline scope"><button type="button" data-tl="whole" aria-selected="${whole}">Whole effort (${effN} tasks)</button><button type="button" data-tl="one" aria-selected="${!whole}">This task</button></div>` : ''}</div>
@@ -2773,8 +2776,11 @@ Here is the roster:
   const myIncoming = () => {
     const seats = mySeatIds();
     const mine = S.tasks.filter(t => isOpen(t.Status) && !['Personal', 'RFI', 'Mass'].includes(t.Kind) && (num(t.AssignedSeatId) ? seats.has(num(t.AssignedSeatId)) : num(t.OwnerMemberId) === num(S.me.Id))).sort(byPriority);
-    return mine.filter(t => !childrenOf(t.Id).some(k => num(k.OwnerMemberId) !== num(S.me.Id)));
+    // Only work that came down to you counts: a task you made for yourself, or one you chose to keep, never asks to be handed out.
+    const kept = keptIds();
+    return mine.filter(t => (num(t.AssignedSeatId) || (num(t.DelegatedById) && num(t.DelegatedById) !== num(S.me.Id)) || (num(t.ParentTaskId) && num((taskById(t.ParentTaskId) || {}).OwnerMemberId) !== num(S.me.Id))) && !kept.has(num(t.Id)) && !childrenOf(t.Id).some(k => num(k.OwnerMemberId) !== num(S.me.Id)));
   };
+  const keptIds = () => { try { return new Set(JSON.parse(localStorage.getItem('ech-kept') || '[]').map(Number)); } catch (e) { return new Set(); } };
   const delegatedByMe = () => S.tasks.filter(t => {
     if (t.Kind === 'Personal' || num(t.OwnerMemberId) === num(S.me.Id)) return false;
     if (num(t.DelegatedById) === num(S.me.Id)) return true;
@@ -2829,7 +2835,7 @@ Here is the roster:
       <div class="phead"><span>Person</span><span>To do</span><span>Doing</span><span>Done this week</span></div>
       ${groups.map(g => { const shut = S.collapsed.has('tt' + g.uid), all = g.ppl.flatMap(workOf).filter(t => isOpen(t.Status));
         return `<div class="tgroup" style="--d:${g.depth}"><button type="button" class="thead" data-tgrp="${g.uid}" aria-expanded="${!shut}"><span class="car">${shut ? '▸' : '▾'}</span><b>${esc(unitTitle(g.uid))}</b><span class="muted">${g.lead ? 'Lead: ' + esc(g.lead.Title) + ' · ' : ''}${g.ppl.length} ${g.ppl.length === 1 ? 'person' : 'people'}</span><span class="grow"></span>${countTxt(counts(all))}</button>
-        ${shut ? '' : g.ppl.map(m => personRow(m, wl, q)).join('')}</div>`; }).join('') || '<div class="muted" style="padding:10px">No one matches.</div>'}
+        ${shut ? '' : g.ppl.map(m => `<div class="pind" style="--i:${g.lead && num(g.lead.Id) === num(m.Id) ? 0 : 1}">${personRow(m, wl, q)}</div>`).join('')}</div>`; }).join('') || '<div class="muted" style="padding:10px">No one matches.</div>'}
       ${legend()}</div>`;
   };
   const renderTasksView = () => {
@@ -2871,7 +2877,7 @@ Here is the roster:
     const views = [['people', 'By person'], ['tasks', 'By task'], ['done', 'Done'], ['prio', 'Priorities']];
     const needs = inc.length ? `<div class="card needs"><div class="ch"><div><h3>Needs you: hand these out (${inc.length})</h3><span class="muted">Came down to you and not passed on yet.</span></div></div>
       ${inc.map(t => `<div class="nrow">${dot(t)}<div class="grow"><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}"><b>${esc(t.Title)}</b></button> <span class="muted">${t.DueDate ? 'due ' + esc(fmtDay(t.DueDate)) : ''}${fromOf(t) ? ' · from ' + esc(fromOf(t)) : ''}</span></div>
-        ${nextTier().length ? `<button type="button" class="btn sm pri" data-act="delegate" data-id="${t.Id}">Hand out</button><button type="button" class="btn sm" data-act="delegate" data-mode="adv" data-id="${t.Id}">Advanced</button>` : ''}<button type="button" class="btn sm" data-act="done" data-type="task" data-id="${t.Id}">Done</button></div>`).join('')}</div>` : '';
+        ${nextTier().length ? `<button type="button" class="btn sm pri" data-act="delegate" data-id="${t.Id}">Hand out</button><button type="button" class="btn sm" data-act="delegate" data-mode="adv" data-id="${t.Id}">Advanced</button>` : ''}<button type="button" class="btn sm" data-keep="${t.Id}" title="Do it yourself; it stops asking to be handed out">Keep it</button><button type="button" class="btn sm" data-act="done" data-type="task" data-id="${t.Id}">Done</button></div>`).join('')}</div>` : '';
     return `<div class="ch"><div><h2 style="font-size:21px">Tasks</h2><div class="muted">${deep() ? `Who is doing what across all ${below.length} people under you` : `Your team and the ${below.length} people who report to you, plus everything you handed out`}, and what got done.</div></div>
         <div class="row">${depthSeg()}${view === 'people' ? `<input id="dl-q" class="inp" style="width:220px" placeholder="Find a person or task" value="${esc(S.dlgQ || '')}" aria-label="Find a person or task" />` : ''}<button type="button" class="btn" data-act="goto" data-view="new">New task</button></div></div>
       <div class="tiles">${tile(inc.length, 'To hand out', 'needs', inc.length ? 'warn' : '')}${tile(openN, 'Open with your people', 'open', '', view === 'people' && (S.dlgF || 'all') === 'all')}${tile(stuck, 'Overdue or blocked', 'stuck', stuck ? 'bad' : '', view === 'people' && S.dlgF === 'stuck')}${tile(dn, 'Done this week', 'done', '', view === 'done')}</div>
@@ -5238,7 +5244,7 @@ Here is the roster:
       const who = (kind === 'Mass' || kind === 'RFI') ? audPicked('nt', $('nt-team').value) : [S.members.find(m => num(m.Id) === num($('nt-owner').value))].filter(Boolean);
       if (!who.length) return toast('Pick at least one person');
       await pool(who, async (m) => {
-        const t = await spCreate(L.tasks, Object.assign({}, base, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, UnitId: num(m.UnitId), TeamName: m.TeamName || '' }));
+        const t = await spCreate(L.tasks, Object.assign({}, base, seatId || num(m.Id) !== num(S.me.Id) ? dlgCols() : {}, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, UnitId: num(m.UnitId), TeamName: m.TeamName || '' }));
         if (t && t.Id) await logUpdate(t.Id, 'Created', `by ${S.me.Title}`);
       }, 4, (d, n) => { const p = $('nt-prog'); if (p) p.textContent = `Sending ${d}/${n}...`; });
       toast(who.length > 1 ? `Sent to ${who.length} people` : 'Created');
@@ -5600,6 +5606,14 @@ Here is the roster:
 
     on('md-save', async (btn) => saveTask(num(btn.dataset.id)));
     // Test mode: remove a task (and its subtasks) to the recycle bin. Two clicks so it can't happen by accident.
+    on('md-recall', async (btn) => {
+      const t = taskById(btn.dataset.id); if (!t) return; const from = t.OwnerName || 'them';
+      if (!confirm(`Take "${t.Title}" back from ${from}? It goes on your own queue.`)) return;
+      await spUpdate(L.tasks, t.Id, { OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, AssignedSeatId: 0, TeamName: S.me.TeamName || t.TeamName });
+      await logUpdate(t.Id, 'Taken back', `${asWho()} took it back from ${from}`);
+      S.modal = null; await loadAll(); toast(`Took it back from ${from}`);
+    });
+    root.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const k = keptIds(); k.add(num(b.dataset.keep)); try { localStorage.setItem('ech-kept', JSON.stringify([...k].slice(-500))); } catch (e) {} toast('Kept. It stays on your queue and stops asking to be handed out.'); render(); });
     on('md-del', async (btn) => {
       const id = num(btn.dataset.id);
       const all = [id]; for (let i = 0; i < all.length; i++) childrenOf(all[i]).forEach(k => all.push(num(k.Id)));

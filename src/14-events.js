@@ -238,7 +238,7 @@
       const who = (kind === 'Mass' || kind === 'RFI') ? audPicked('nt', $('nt-team').value) : [S.members.find(m => num(m.Id) === num($('nt-owner').value))].filter(Boolean);
       if (!who.length) return toast('Pick at least one person');
       await pool(who, async (m) => {
-        const t = await spCreate(L.tasks, Object.assign({}, base, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, UnitId: num(m.UnitId), TeamName: m.TeamName || '' }));
+        const t = await spCreate(L.tasks, Object.assign({}, base, seatId || num(m.Id) !== num(S.me.Id) ? dlgCols() : {}, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, UnitId: num(m.UnitId), TeamName: m.TeamName || '' }));
         if (t && t.Id) await logUpdate(t.Id, 'Created', `by ${S.me.Title}`);
       }, 4, (d, n) => { const p = $('nt-prog'); if (p) p.textContent = `Sending ${d}/${n}...`; });
       toast(who.length > 1 ? `Sent to ${who.length} people` : 'Created');
@@ -600,6 +600,14 @@
 
     on('md-save', async (btn) => saveTask(num(btn.dataset.id)));
     // Test mode: remove a task (and its subtasks) to the recycle bin. Two clicks so it can't happen by accident.
+    on('md-recall', async (btn) => {
+      const t = taskById(btn.dataset.id); if (!t) return; const from = t.OwnerName || 'them';
+      if (!confirm(`Take "${t.Title}" back from ${from}? It goes on your own queue.`)) return;
+      await spUpdate(L.tasks, t.Id, { OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, AssignedSeatId: 0, TeamName: S.me.TeamName || t.TeamName });
+      await logUpdate(t.Id, 'Taken back', `${asWho()} took it back from ${from}`);
+      S.modal = null; await loadAll(); toast(`Took it back from ${from}`);
+    });
+    root.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const k = keptIds(); k.add(num(b.dataset.keep)); try { localStorage.setItem('ech-kept', JSON.stringify([...k].slice(-500))); } catch (e) {} toast('Kept. It stays on your queue and stops asking to be handed out.'); render(); });
     on('md-del', async (btn) => {
       const id = num(btn.dataset.id);
       const all = [id]; for (let i = 0; i < all.length; i++) childrenOf(all[i]).forEach(k => all.push(num(k.Id)));

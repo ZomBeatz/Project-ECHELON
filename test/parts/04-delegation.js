@@ -7,7 +7,7 @@ module.exports = async (h) => {
   // ----- Delegation -----
   const tessaM = M().find(m => m.Email === 'tessa.lindqvist@us.af.mil'), mateoM = M().find(m => m.Email === 'mateo.okafor.12@us.af.mil');
   const kidsOf = (t) => T().filter(x => x.ParentTaskId === t.Id);
-  const insp = addTask(Object.assign({ Title: 'Prep inspection', DueDate: day(6), Effort: 5 }, own(people.morgan)));
+  const insp = addTask(Object.assign({ Title: 'Prep inspection', DueDate: day(6), Effort: 5, DelegatedById: 9999, DelegatedByName: 'Capt Above' }, own(people.morgan)));
   await as(people.morgan.Email); await tab('delegate');
   ok(/Needs you[\s\S]*Prep inspection/.test(await pg.textContent('.needs')) && /Tasks/.test(await pg.textContent('.statseg')), 'Team tasks: what came down to me and is not handed out yet is at the top');
   await pg.click(`[data-act=delegate][data-id="${insp.Id}"] >> nth=0`);
@@ -18,7 +18,7 @@ module.exports = async (h) => {
   ok(!/Prep inspection/.test(await pg.$eval('main', e => (e.querySelector('.needs') || {}).textContent || '')), 'once handed out it leaves Needs you');
   await pg.click('[data-dview=tasks]');
   ok(/Prep inspection[\s\S]*0\/4 done/.test(await pg.textContent('main')) && await pg.$$eval('.tcard:has-text("Prep inspection") .apill', x => x.length) === 4, 'By task: the handed-out task with a pill for each team lead');
-  const pass = addTask(Object.assign({ Title: 'Pass me down', DueDate: day(5) }, own(people.morgan)));
+  const pass = addTask(Object.assign({ Title: 'Pass me down', DueDate: day(5), DelegatedById: 9999, DelegatedByName: 'Capt Above' }, own(people.morgan)));
   await as(people.morgan.Email); await tab('delegate');
   await pg.click(`[data-act=delegate][data-id="${pass.Id}"] >> nth=0`); await pg.click('[data-act=dlgChoice][data-c=pass]');
   await pg.selectOption('#dlg-who', String(people.brandt.Id)); await pg.click('#dlg-go'); await idle();
@@ -29,7 +29,7 @@ module.exports = async (h) => {
   ok(await pg.isChecked('[data-act=dlgChoice][data-c=each]') && await pg.$$eval('.dlg-p', x => x.length) === 2, 'a lead with no teams under them starts on "everyone next in chain"');
   await pg.click('#dlg-go'); await pg.waitForTimeout(900);
   ok(kidsOf(pass).length === 2 && kidsOf(pass).some(k => k.OwnerMemberId === tessaM.Id) && kidsOf(pass).some(k => k.OwnerMemberId === mateoM.Id), 'simple: everyone next in chain gets their own copy');
-  const adv = addTask(Object.assign({ Title: 'Advanced job', DueDate: day(7) }, own(people.morgan)));
+  const adv = addTask(Object.assign({ Title: 'Advanced job', DueDate: day(7), DelegatedById: 9999, DelegatedByName: 'Capt Above' }, own(people.morgan)));
   await as(people.morgan.Email); await tab('delegate');
   await pg.click(`[data-act=delegate][data-mode=adv][data-id="${adv.Id}"] >> nth=0`);
   ok(await pg.$$eval('.dla-row', x => x.length) === 4, 'advanced: starts with a row per team lead');

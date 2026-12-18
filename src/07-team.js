@@ -117,8 +117,11 @@
   const myIncoming = () => {
     const seats = mySeatIds();
     const mine = S.tasks.filter(t => isOpen(t.Status) && !['Personal', 'RFI', 'Mass'].includes(t.Kind) && (num(t.AssignedSeatId) ? seats.has(num(t.AssignedSeatId)) : num(t.OwnerMemberId) === num(S.me.Id))).sort(byPriority);
-    return mine.filter(t => !childrenOf(t.Id).some(k => num(k.OwnerMemberId) !== num(S.me.Id)));
+    // Only work that came down to you counts: a task you made for yourself, or one you chose to keep, never asks to be handed out.
+    const kept = keptIds();
+    return mine.filter(t => (num(t.AssignedSeatId) || (num(t.DelegatedById) && num(t.DelegatedById) !== num(S.me.Id)) || (num(t.ParentTaskId) && num((taskById(t.ParentTaskId) || {}).OwnerMemberId) !== num(S.me.Id))) && !kept.has(num(t.Id)) && !childrenOf(t.Id).some(k => num(k.OwnerMemberId) !== num(S.me.Id)));
   };
+  const keptIds = () => { try { return new Set(JSON.parse(localStorage.getItem('ech-kept') || '[]').map(Number)); } catch (e) { return new Set(); } };
   const delegatedByMe = () => S.tasks.filter(t => {
     if (t.Kind === 'Personal' || num(t.OwnerMemberId) === num(S.me.Id)) return false;
     if (num(t.DelegatedById) === num(S.me.Id)) return true;
@@ -173,7 +176,7 @@
       <div class="phead"><span>Person</span><span>To do</span><span>Doing</span><span>Done this week</span></div>
       ${groups.map(g => { const shut = S.collapsed.has('tt' + g.uid), all = g.ppl.flatMap(workOf).filter(t => isOpen(t.Status));
         return `<div class="tgroup" style="--d:${g.depth}"><button type="button" class="thead" data-tgrp="${g.uid}" aria-expanded="${!shut}"><span class="car">${shut ? '▸' : '▾'}</span><b>${esc(unitTitle(g.uid))}</b><span class="muted">${g.lead ? 'Lead: ' + esc(g.lead.Title) + ' · ' : ''}${g.ppl.length} ${g.ppl.length === 1 ? 'person' : 'people'}</span><span class="grow"></span>${countTxt(counts(all))}</button>
-        ${shut ? '' : g.ppl.map(m => personRow(m, wl, q)).join('')}</div>`; }).join('') || '<div class="muted" style="padding:10px">No one matches.</div>'}
+        ${shut ? '' : g.ppl.map(m => `<div class="pind" style="--i:${g.lead && num(g.lead.Id) === num(m.Id) ? 0 : 1}">${personRow(m, wl, q)}</div>`).join('')}</div>`; }).join('') || '<div class="muted" style="padding:10px">No one matches.</div>'}
       ${legend()}</div>`;
   };
   const renderTasksView = () => {
@@ -215,7 +218,7 @@
     const views = [['people', 'By person'], ['tasks', 'By task'], ['done', 'Done'], ['prio', 'Priorities']];
     const needs = inc.length ? `<div class="card needs"><div class="ch"><div><h3>Needs you: hand these out (${inc.length})</h3><span class="muted">Came down to you and not passed on yet.</span></div></div>
       ${inc.map(t => `<div class="nrow">${dot(t)}<div class="grow"><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}"><b>${esc(t.Title)}</b></button> <span class="muted">${t.DueDate ? 'due ' + esc(fmtDay(t.DueDate)) : ''}${fromOf(t) ? ' · from ' + esc(fromOf(t)) : ''}</span></div>
-        ${nextTier().length ? `<button type="button" class="btn sm pri" data-act="delegate" data-id="${t.Id}">Hand out</button><button type="button" class="btn sm" data-act="delegate" data-mode="adv" data-id="${t.Id}">Advanced</button>` : ''}<button type="button" class="btn sm" data-act="done" data-type="task" data-id="${t.Id}">Done</button></div>`).join('')}</div>` : '';
+        ${nextTier().length ? `<button type="button" class="btn sm pri" data-act="delegate" data-id="${t.Id}">Hand out</button><button type="button" class="btn sm" data-act="delegate" data-mode="adv" data-id="${t.Id}">Advanced</button>` : ''}<button type="button" class="btn sm" data-keep="${t.Id}" title="Do it yourself; it stops asking to be handed out">Keep it</button><button type="button" class="btn sm" data-act="done" data-type="task" data-id="${t.Id}">Done</button></div>`).join('')}</div>` : '';
     return `<div class="ch"><div><h2 style="font-size:21px">Tasks</h2><div class="muted">${deep() ? `Who is doing what across all ${below.length} people under you` : `Your team and the ${below.length} people who report to you, plus everything you handed out`}, and what got done.</div></div>
         <div class="row">${depthSeg()}${view === 'people' ? `<input id="dl-q" class="inp" style="width:220px" placeholder="Find a person or task" value="${esc(S.dlgQ || '')}" aria-label="Find a person or task" />` : ''}<button type="button" class="btn" data-act="goto" data-view="new">New task</button></div></div>
       <div class="tiles">${tile(inc.length, 'To hand out', 'needs', inc.length ? 'warn' : '')}${tile(openN, 'Open with your people', 'open', '', view === 'people' && (S.dlgF || 'all') === 'all')}${tile(stuck, 'Overdue or blocked', 'stuck', stuck ? 'bad' : '', view === 'people' && S.dlgF === 'stuck')}${tile(dn, 'Done this week', 'done', '', view === 'done')}</div>

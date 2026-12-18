@@ -227,7 +227,7 @@
 #ech .phead{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--sub);background:var(--soft);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
 #ech .prow{border-bottom:1px solid var(--line);align-items:start}#ech .prow.has-late{box-shadow:inset 3px 0 0 #dc2626}#ech .prow.open{background:var(--soft)}
 #ech .thead{display:flex;width:100%;align-items:center;gap:8px;padding:10px 14px;padding-left:calc(14px + var(--d,0) * 18px);background:var(--panel);border:0;border-bottom:1px solid var(--line);cursor:pointer;color:var(--ink);font:inherit;text-align:left;flex-wrap:wrap}
-#ech .tgroup .prow{padding-left:calc(14px + var(--d,0) * 18px)}
+#ech .tgroup{margin-left:calc(var(--d,0) * 22px)}#ech .tgroup .tgroup{border-left:2px solid var(--line)}#ech .tgroup .prow,#ech .pind .prow{padding-left:calc(14px + var(--i,0) * 22px)}#ech .tgroup[style*="--d:0"]{margin-left:0}
 #ech .car{display:inline-block;width:12px;color:var(--sub);font-size:11px}
 #ech .pname{border:0;background:none;padding:0;cursor:pointer;color:var(--ink);font:inherit;text-align:left;display:flex;gap:4px;align-items:center}
 #ech .pmeta{display:flex;gap:4px;flex-wrap:wrap;margin:3px 0 0 16px}#ech .pload{display:flex;align-items:center;gap:6px;margin:4px 0 0 16px;font-size:11px;color:var(--sub)}#ech .pload .bar{flex:1;max-width:120px;height:6px}

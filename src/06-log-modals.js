@@ -91,7 +91,10 @@
     if (!t) return '';
     const mine = num(t.OwnerMemberId) === num(S.me.Id) || mySeatIds().has(num(t.AssignedSeatId));
     const boss = (isLead() && inScope(t.TeamName)) || testOn();
-    const canEdit = mine || boss;
+    const gave = num(t.DelegatedById) === num(S.me.Id) && !mine;
+    const canEdit = mine || boss || gave;
+    // Delete: what you handed out, your own tasks, tasks of people under you, or anything in test mode. It goes to the recycle bin.
+    const canDel = testOn() || gave || (boss && !mine) || (mine && (!num(t.DelegatedById) || num(t.DelegatedById) === num(S.me.Id)));
     const kids = childrenOf(t.Id), openKids = kids.filter(k => isOpen(k.Status));
     const parent = num(t.ParentTaskId) ? taskById(t.ParentTaskId) : null;
     const roll = rollupOf(t.Id);
@@ -140,7 +143,7 @@
         </div>
         <div class="f"><label for="md-note">Update note</label><input id="md-note" class="inp" maxlength="250" placeholder="Required for Blocked or Cancelled" /></div>
         <div class="row"><button type="button" class="btn pri" id="md-save" data-id="${t.Id}">Save changes</button><span class="muted">Every change is written to the timeline.</span></div></div>` : ''}
-      ${testOn() ? `<div class="row" style="border-top:1px dashed var(--ambL);padding-top:8px"><span class="chip t-amb">Test mode</span><button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Remove task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span></div>` : ''}
+      ${canDel || (gave && isOpen(t.Status)) ? `<div class="row" style="border-top:1px solid var(--line);padding-top:8px">${gave && isOpen(t.Status) ? `<button type="button" class="btn sm" id="md-recall" data-id="${t.Id}" title="Take it back from ${esc(t.OwnerName || '')} and put it on your own queue">Take it back</button>` : ''}${canDel ? `<button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Delete task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span>` : ''}</div>` : ''}
       ${!canEdit && !isQ ? '<div class="muted">You can view this task. Only the person doing it and their leads can change it.</div>' : ''}
       ${(() => { const gs = goalsFor(t, true); return gs.length ? `<div class="mgoals"><h4>Counts toward</h4>${gs.map(b => { const d = bodyOf(b), ts = wTasks(d), p = b.Kind === 'objective' && ts.length ? Math.round(ts.reduce((a, x) => a + taskPct(x), 0) / ts.length) : null; return `<div class="lr"><span><b>${esc(d.title || WNAME[b.Kind] || '')}</b> <span class="muted">${esc(WNAME[b.Kind] || '')}, ${esc(unitTitle(b.UnitId) || '')}${ts.length > 1 ? `, follows ${ts.length} tasks` : ''}</span></span>${p !== null ? `${bar(p, p >= 100 ? '#4b8f6b' : 'var(--acc)')}<b>${p}%</b>` : ''}</div>`; }).join('')}</div>` : ''; })()}
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"><div class="ch"><h4>Timeline</h4>${effN > 1 ? `<div class="seg" role="group" aria-label="Timeline scope"><button type="button" data-tl="whole" aria-selected="${whole}">Whole effort (${effN} tasks)</button><button type="button" data-tl="one" aria-selected="${!whole}">This task</button></div>` : ''}</div>
