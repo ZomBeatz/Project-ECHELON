@@ -196,7 +196,7 @@
   const COMMENT = 'Comment';
   const effortRoot = (t) => { let r = t, g = 0; while (r && num(r.ParentTaskId) && g++ < 30) { const p = taskById(r.ParentTaskId); if (!p) break; r = p; } return r; };
   const effortTasks = (root) => { const out = [root], q = [root]; while (q.length) { const x = q.shift(); childrenOf(x.Id).forEach(k => { if (!out.includes(k)) { out.push(k); q.push(k); } }); } return out; };
-  const whenTxt = (v) => { if (!v) return ''; const d = new Date(v); return isNaN(d) ? esc(v) : esc(d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })); };
+  const whenTxt = (v) => { if (!v) return ''; const d = new Date(v); return isNaN(d) ? esc(v) : esc(d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })); };
   const trailHtml = (ups, onTask) => ups.length ? `<div class="trail">${ups.map(u => { const t = onTask && taskById(u.TaskId), c = u.Title === COMMENT;
     return `<div class="tl ${c ? 'cmt' : ''}"><div class="tl-h"><b>${esc(u.AuthorName || '')}</b> <span class="muted">${whenTxt(u.CreatedAt || u.Created)}</span>${t ? ` <button type="button" class="lnk tl-on" data-act="openModal" data-id="${t.Id}">on ${esc(t.Title)}${t.OwnerName ? ' (' + esc(t.OwnerName) + ')' : ''}</button>` : ''}</div>
       ${c ? `<div class="tl-b">${esc(u.Note)}</div>` : `<div class="tl-b"><span class="tl-k">${esc(u.Title)}</span>${u.Note ? ' ' + esc(u.Note) : ''}</div>`}</div>`; }).join('')}</div>` : '<div class="muted">Nothing yet.</div>';
@@ -402,7 +402,7 @@
     } catch (e) { S.ver = { id: num(id), err: e.message }; }
   };
   const verVal = (k, v) => k === 'DueDate' ? (v ? fmtDay(v) : 'none') : k === 'IsCUI' ? (yes(v) ? 'yes' : 'no') : (v === null || v === undefined || v === '' ? 'none' : String(v));
-  const verWhen = (s) => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const verWhen = (s) => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
   const verHtml = (id) => {
     const v = S.ver && S.ver.id === num(id) ? S.ver : null;
     if (!v || (!v.rows && !v.err)) return '<div class="muted">Loading...</div>';

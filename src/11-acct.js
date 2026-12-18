@@ -1,5 +1,7 @@
   /* ===================== Accountability ===================== */
-  const ACCT_OUT = ['Leave', 'Pass', 'TDY', 'Quarters', 'Appointment', 'Training', 'Other'];
+  const ACCT_OUT = ['Leave', 'Pass', 'TDY', 'Deployed', 'Sick call', 'Quarters', 'Appointment', 'Training', 'Other'];
+  // Reasons someone is out, per roll call. Leads and admins change them in Team settings; the calendar's types always stay usable.
+  const outsFor = (uid) => { const o = (unitCfg(uid).acct || {}).outs; return Array.isArray(o) && o.length ? o : ACCT_OUT; };
   // Named takers: people a lead picks to take roll call for a team, even if they do not lead it (acct.takers in the team's settings).
   const acctTakerOf = (uid) => ((unitCfg(uid).acct || {}).takers || []).map(num).includes(num(S.me && S.me.Id));
   const acctTaker = () => !!S.me && S.units.some(u => (unitCfg(u.Id).acct || {}).on && acctTakerOf(u.Id));
@@ -37,11 +39,12 @@
     const sendSel = (mid, v) => `<select class="sel ac-send" data-mid="${mid}" aria-label="Send a follow-up task to">${[['sup', 'Task to supervisor'], ['person', 'Task to them'], ['both', 'Task to both'], ['none', 'No task']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     return `<div class="row"><span class="chip">${roster.length} assigned</span><span class="chip t-grn">${s.Present} present</span>${s.Late ? `<span class="chip t-amb">${s.Late} late</span>` : ''}${Object.entries(s.out).map(([k, v]) => `<span class="chip t-blue">${v} ${esc(k)}</span>`).join('')}${s['Not here'] ? `<span class="chip t-red">${s['Not here']} not here</span>` : ''}${s.none ? `<span class="chip">${s.none} not marked</span>` : ''}
         <span class="grow"></span><button type="button" class="btn sm" id="ac-allp" ${s.none ? '' : 'disabled'}>Everyone not marked is present</button></div>
-      <div class="acl">${roster.map(m => { const r = d.rows[num(m.Id)] || {}, mid = num(m.Id), out = ACCT_OUT.includes(r.st);
+      <div class="acl">${roster.map(m => { const r = d.rows[num(m.Id)] || {}, mid = num(m.Id), outs = outsFor(uid), out = !!r.st && !['Present', 'Late', 'Not here'].includes(r.st);
         return `<div class="acr ${r.st === 'Late' ? 'late' : ''} ${!r.st ? 'unm' : ''}"><div class="grow"><b>${esc(m.Title)}</b> <span class="muted">${esc(m.TeamName || '')}</span>${r.auto ? ' <span class="muted" style="font-size:12px">(from their schedule)</span>' : ''}${r.hint ? ` <span class="chip">${esc(awayLabel(r.hint))}</span>` : ''}${r.saved ? `<div class="muted" style="font-size:12px">Reported by ${esc(r.saved.TakenBy || '')}</div>` : ''}</div>
           <div class="seg">${['Present', 'Late', 'Not here'].map(st => `<button type="button" data-acst="${mid}" data-st="${st}" aria-selected="${r.st === st}">${st}</button>`).join('')}</div>
-          <select class="sel ac-out" data-mid="${mid}" aria-label="Out for"><option value="">Out for...</option>${ACCT_OUT.map(k => `<option ${r.st === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
-          ${r.st === 'Late' ? `<input type="time" class="inp ac-time" data-mid="${mid}" value="${esc(r.time || '')}" aria-label="Arrived at" title="Arrived at" />${r.saved && r.saved.Status === 'Late' ? '' : sendSel(mid, r.send || c.lateTo)}` : ''}
+          <select class="sel ac-out" data-mid="${mid}" aria-label="Out for"><option value="">Out for...</option>${(out && !outs.includes(r.st) ? [r.st] : []).concat(outs).map(k => `<option ${r.st === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+          ${!r.saved ? `<button type="button" class="lnk" data-act="awayNew" data-id="${mid}">TDY or deployed</button> ` : ''}${!r.saved ? `<button type="button" class="lnk" data-acnothere="${mid}" title="They are not here yet. Set when they arrive; they are left off roll call until then.">Not here yet</button>` : ''}
+          ${r.st === 'Late' ? `<input type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" class="inp ac-time" data-mid="${mid}" value="${esc(r.time || '')}" aria-label="Arrived at" title="Arrived at" />${r.saved && r.saved.Status === 'Late' ? '' : sendSel(mid, r.send || c.lateTo)}` : ''}
           ${r.st === 'Late' || r.st === 'Not here' || out ? `<input class="inp ac-note" data-mid="${mid}" value="${esc(r.note || '')}" placeholder="Note (optional)" maxlength="200" />` : ''}
         </div>`; }).join('') || '<div class="muted">Nobody is on this team yet.</div>'}</div>
       <div class="row"><button type="button" class="btn pri" id="ac-save">Save accountability</button><button type="button" class="btn" id="ac-copy">Copy report</button></div>`;
@@ -80,7 +83,7 @@
     const subIds = subtreeIds(uid), roster = S.members.filter(m => subIds.includes(num(m.UnitId)) && onBoard(m)).sort(byRank), ids = new Set(roster.map(m => num(m.Id))), n = Math.max(roster.length, 1);
     const days = Array.from({ length: 30 }, (_, i) => addDays(i - 29)), td = trendData(ids, days), { by, latest, P, L: Lt, O, N } = td, all = P + Lt + O + N, taken = Object.keys(by).length;
     const lates = {}; Object.values(latest).filter(r => r.Status === 'Late').forEach(r => { lates[r.MemberName] = (lates[r.MemberName] || 0) + 1; });
-    const reasons = {}; Object.values(latest).filter(r => ACCT_OUT.includes(r.Status)).forEach(r => { reasons[r.Status] = (reasons[r.Status] || 0) + 1; });
+    const reasons = {}; Object.values(latest).filter(r => r.Status && !['Present', 'Late', 'Not here'].includes(r.Status)).forEach(r => { reasons[r.Status] = (reasons[r.Status] || 0) + 1; });
     const wk = [1, 2, 3, 4, 5].map(w => { const ds = Object.keys(by).filter(d => parseDay(d).getDay() === w); return { w, avg: ds.length ? ds.reduce((a, d) => a + by[d].O + by[d].N, 0) / ds.length : null }; });
     const fdays = Array.from({ length: 14 }, (_, i) => addDays(i + 1)).filter(d => ![0, 6].includes(parseDay(d).getDay()));
     const avail = (ppl, d) => ppl.filter(m => onBoard(m, d) && !awayFull(m.Id, d)).length;
@@ -114,7 +117,7 @@
   // Read-only view of a roll call for people above the team that takes it.
   const renderAcctView = (uid, day) => { const s = rollStatus(uid, day), tk = takerOf(uid);
     return `<div class="row"><span class="chip">${s.roster.length} assigned</span><span class="chip t-grn">${s.present} present</span>${s.late ? `<span class="chip t-amb">${s.late} late</span>` : ''}${s.out ? `<span class="chip t-blue">${s.out} out</span>` : ''}${s.notHere ? `<span class="chip t-red">${s.notHere} not here</span>` : ''}${s.none ? `<span class="chip">${s.none} not reported</span>` : ''}</div>
-      <div class="muted" style="font-size:13px">${s.taken ? `Taken by ${esc(s.by)}${s.at ? ` at ${esc(new Date(s.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}` : ''}.` : `Not taken yet. ${tk ? esc(tk.Title) + ' takes it.' : ''}`} You can see it; only that team's leads take it.</div>
+      <div class="muted" style="font-size:13px">${s.taken ? `Taken by ${esc(s.by)}${s.at ? ` at ${esc(new Date(s.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }))}` : ''}.` : `Not taken yet. ${tk ? esc(tk.Title) + ' takes it.' : ''}`} You can see it; only that team's leads take it.</div>
       <div class="acl">${s.roster.map(m => { const r = latestRec(m.Id, day), aw = !r && awayFull(m.Id, day); const st = r ? r.Status : aw ? awayLabel(aw) : 'Not reported';
         return `<div class="acr ${st === 'Late' ? 'late' : ''} ${!r && !aw ? 'unm' : ''}"><div class="grow"><b>${esc(m.Title)}</b> <span class="muted">${esc(m.TeamName || '')}</span></div><span class="chip ${st === 'Present' ? 't-grn' : st === 'Late' ? 't-amb' : st === 'Not here' ? 't-red' : st === 'Not reported' ? '' : 't-blue'}">${esc(st)}${r && r.ArrivedAt ? ' ' + esc(r.ArrivedAt) : ''}</span>${r && r.Note ? `<span class="muted" style="font-size:12px">${esc(r.Note)}</span>` : ''}</div>`; }).join('')}</div>`; };
   const renderAcctAll = (units, day) => `<div class="card"><h3>Every roll call, ${esc(fmtDay(day))}</h3><div class="scroll"><table class="tt"><thead><tr><th>Team</th><th>Time</th><th>Taken by</th><th>Accounted for</th><th>Late</th><th>Not here</th><th>Not reported</th><th></th></tr></thead><tbody>

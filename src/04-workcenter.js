@@ -249,6 +249,7 @@ STRUCTURE RULES:
 - Civilians (Mr., Ms., GS) are "<First> <Last> (CIV)". Contractors are "<First> <Last> (CTR)". Shaded boxes on org charts are often civilians or contractors.
 - If only an initial or part of a name is visible, write what you can see and add "check": true to that person.
 - Include "email" only if the roster shows a work email (ending in .mil). Otherwise leave it out; ECHELON looks people up in the GAL.
+- If the roster marks someone as projected, inbound, gaining or not arrived yet, add "projected": true to that person, and "arrives": "YYYY-MM-DD" if a report or arrival date is shown.
 
 OUTPUT: only the JSON below, no other text.
 
@@ -294,7 +295,8 @@ Here is the roster:
       const email = String(p.email || '').toLowerCase().trim();
       const key = email || name.toLowerCase();
       if (seen.has(key)) { const x = seen.get(key); if (seat) x.seats.push(seat); return x; }
-      const x = { i: people.length, name, email: /@/.test(email) ? email : '', unitKey, seats: seat ? [seat] : [], check: !!p.check, status: 'new', cands: [], pick: '' };
+      const arr = /^\d{4}-\d{2}-\d{2}$/.test(String(p.arrives || '')) ? String(p.arrives) : '';
+      const x = { i: people.length, name, email: /@/.test(email) ? email : '', unitKey, seats: seat ? [seat] : [], check: !!p.check, status: 'new', cands: [], pick: '', later: !!(p.projected || arr), arrives: arr };
       seen.set(key, x); people.push(x); return x;
     };
     const walk = (t, parentKey, depth) => {
@@ -369,7 +371,8 @@ Here is the roster:
       : p.status === 'pick' ? `<select class="sel" data-ipick="${p.i}" style="width:auto;height:28px;font-size:12px" aria-label="Which ${esc(p.name)}"><option value="">Which one? (${p.cands.length} in the GAL)</option>${p.cands.map((g, k) => `<option value="${k}" ${String(p.pick) === String(k) ? 'selected' : ''}>${esc(g.display)}</option>`).join('')}<option value="type" ${p.pick === 'type' ? 'selected' : ''}>None of these: type an email</option><option value="skip">Skip this person</option></select>${p.pick === 'type' ? mail(p) : ''}${skipBox(p)}`
       : p.status === 'missing' ? `<span class="chip t-amb">Not in the GAL</span>${mail(p)}${skipBox(p)}`
       : '<span class="chip">Checking...</span>';
-    const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}${p.guess && p.status === 'pick' ? ' <span class="chip t-blue" title="Picked because most people on this roster are in that unit. Change it if it is wrong.">Best guess</span>' : ''}</span>${chip(p)}</div>`;
+    const later = (p) => p.status === 'roster' || p.skip ? '' : `<label class="row" style="font-size:12px;gap:4px" title="Not here yet: left off roll call until they arrive"><input type="checkbox" data-ilater="${p.i}" ${p.later ? 'checked' : ''} />Not here yet</label>${p.later ? `<input type="date" class="inp" data-iarr="${p.i}" style="width:150px;height:28px;font-size:12px" value="${esc(p.arrives || '')}" aria-label="Arrives on" title="Arrives on (leave empty if not known; 30 days from now is used)" />` : ''}`;
+    const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}${p.guess && p.status === 'pick' ? ' <span class="chip t-blue" title="Picked because most people on this roster are in that unit. Change it if it is wrong.">Best guess</span>' : ''}</span>${chip(p)}${later(p)}</div>`;
     const tree = I.units.map(u => `<div class="iunit" style="margin-left:${u.depth * 18}px"><div class="irow"><strong>${esc(u.name)}</strong>${S.units.some(x => x.Title.toLowerCase() === u.name.toLowerCase()) ? '<span class="chip">Team exists, will reuse</span>' : '<span class="chip t-blue">New team</span>'}</div>
       ${u.seats.map(st => st.holder ? line(st.holder, st.title) : `<div class="irow muted">${esc(st.title)}: vacant</div>`).join('')}${u.people.map(p => line(p)).join('')}</div>`).join('');
     const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster' && !p.skip).length, mv: I.people.filter(p => p.status === 'roster' && p.move !== false && impMoves(p)).length };
@@ -411,7 +414,8 @@ Here is the roster:
       const ex = email && onRoster(email); if (ex) { memId[p.i] = num(ex.Id); continue; }
       btn.textContent = `Adding ${made.p + 1}...`;
       const role = p.seats.map(s => roleFromTitle(s.title)).sort((a, b) => ROLES.indexOf(b) - ROLES.indexOf(a))[0] || 'Member';
-      const nm = await spCreate(L.members, { Title: g ? g.name : p.name, Email: email, UnitId: unitId[p.unitKey], TeamName: unitName(p.unitKey), RoleLevel: role });
+      const arrive = p.later ? (p.arrives && p.arrives > todayStr() ? p.arrives : (() => { const d = new Date(Date.now() + 30 * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })()) : '';
+      const nm = await spCreate(L.members, Object.assign({ Title: g ? g.name : p.name, Email: email, UnitId: unitId[p.unitKey], TeamName: unitName(p.unitKey), RoleLevel: role }, arrive ? { ArrivalDate: arrive } : {}));
       memId[p.i] = num(nm.Id); made.p++;
       await accessAdd(email, g && g.key); S.acc = null;
       const rec = Object.assign({}, nm, { Title: g ? g.name : p.name, Email: email }); S.allMembers.push(rec); S.members.push(rec);

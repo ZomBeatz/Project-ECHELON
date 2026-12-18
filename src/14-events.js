@@ -115,6 +115,7 @@
       if (act === 'evNew') { S.modal = { type: 'ev', day: S.view === 'queue' ? (S.qDay || todayStr()) : (S.calDay || todayStr()) }; render(); return; }
       if (act === 'calOutlook') { S.modal = { type: 'outlook' }; render(); return; }
       if (act === 'snooze') { S.modal = { type: 'snooze', key: b.dataset.key, title: b.dataset.title }; render(); return; }
+      if (act === 'awayNew') { S.modal = { type: 'away', mid: id || num(S.me.Id) }; render(); return; }
       if (act === 'tset') { S.modal = { type: 'tset', id }; render(); return; }
       if (act === 'moveP') { S.modal = { type: 'move', id }; render(); return; }
       if (act === 'gotoBoard') { S.view = 'board'; S.boardKey = b.dataset.key; render(); return; }
@@ -467,6 +468,8 @@
       render();
     });
     root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { const p = S.imp.people[num(el.dataset.ipick)]; if (el.value === 'skip') p.skip = true; else p.pick = el.value; render(); });
+    root.querySelectorAll('[data-ilater]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.ilater)].later = el.checked; render(); });
+    root.querySelectorAll('[data-iarr]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iarr)].arrives = el.value; });
     root.querySelectorAll('[data-imove]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.imove)].move = el.checked; render(); });
     root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });
     root.querySelectorAll('[data-imail]').forEach(el => el.oninput = () => { S.imp.people[num(el.dataset.imail)].email = el.value.trim(); });
@@ -712,6 +715,26 @@
       out.textContent = res.join(' ');
     });
     if ($('ac-new')) $('ac-new').onchange = () => { const v = num($('ac-new').value); if (v) { S.modal = { type: 'tset', id: v }; render(); } };
+    root.querySelectorAll('[data-pickq]').forEach(q => q.oninput = () => { const v = q.value.trim().toLowerCase(), l = root.querySelector(`[data-pick="${q.dataset.pickq}"]`); if (l) l.querySelectorAll('.pick-row').forEach(r => { r.hidden = !!v && !r.textContent.toLowerCase().includes(v); }); });
+    root.querySelectorAll('[data-acnothere]').forEach(b => b.onclick = () => run(async () => {
+      const m = S.members.find(x => num(x.Id) === num(b.dataset.acnothere)); if (!m) return;
+      const d0 = new Date(Date.now() + 30 * 864e5), def = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+      const v = prompt(`${m.Title} is not here yet. When do they arrive? (YYYY-MM-DD) They are left off roll call until then and show as inbound on Manpower.`, def); if (v === null) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v.trim()) || v.trim() <= todayStr()) return toast('Use a date after today, like ' + def);
+      await spUpdate(L.members, m.Id, { ArrivalDate: v.trim() }); S.acctD = null; await loadAll(); toast(`${m.Title} is off roll call until ${fmtDay(v.trim())}`);
+    }, b));
+    on('aw-save', async () => {
+      const who = S.members.find(m => num(m.Id) === num($('aw-who').value)), from = $('aw-from').value, ym = $('aw-back').value, kind = $('aw-kind').value;
+      if (!who || !from || !/^\d{4}-\d{2}$/.test(ym)) return toast('Pick who, when they leave and about when they are back');
+      const to = monthEnd(ym); if (to < from) return toast('Back around has to be after they leave');
+      const note = `Back around ${monthLbl(ym)}.${$('aw-note').value.trim() ? ' ' + $('aw-note').value.trim().slice(0, 150) : ''}`;
+      await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: '', EndTime: '', Note: note, AddedBy: asWho() });
+      S.modal = null; S.acctD = null; await loadAll(); toast(`${who.Title}: ${kind}, back around ${monthLbl(ym)}`);
+    });
+    root.querySelectorAll('[data-awback]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awback)); if (!a) return;
+      const y = shiftDay(todayStr(), -1); await spUpdate(L.absences, a.Id, { EndDate: y < startOf(a) ? startOf(a) : y, Note: String(a.Note || '').replace(EST, 'Was back around ') }); S.acctD = null; await loadAll(); toast('Welcome back. They are on roll call again.'); }, b));
+    root.querySelectorAll('[data-awsnz]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awsnz)); if (!a) return;
+      const base = endOf(a) < todayStr() ? todayStr() : endOf(a), to = shiftDay(base, num(b.dataset.days)); await spUpdate(L.absences, a.Id, { EndDate: to }); S.acctD = null; await loadAll(); toast(`Now back around ${fmtDay(to)}`); }, b));
     on('ts-up', async (btn) => {
       const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
       if (!confirm(`Take roll call for ${unitTitle(up)} (and every team under it) instead of ${unitTitle(uid)}?`)) return;
@@ -727,6 +750,7 @@
       const vals = (cls) => [...root.querySelectorAll('.' + cls + ':checked')].map(b => b.value);
       const cal = [...root.querySelectorAll('.ts-cal')].map(r => ({ name: r.querySelector('.ts-caln').value.trim(), url: r.querySelector('.ts-calu').value.trim(), titles: r.querySelector('.ts-calt').checked })).filter(x => x.url);
       const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value, sort: $('ts-sort') ? $('ts-sort').value : 'rank', skipTypes: vals('ts-skipt'), skip: vals('ts-skip').map(num), takers: vals('ts-taker').map(num) } });
+      { const o = [...new Set((($('ts-outs') || {}).value || '').split(',').map(x => x.trim().slice(0, 40)).filter(x => x && !['present', 'late', 'not here'].includes(x.toLowerCase())))].slice(0, 20); if (o.length && o.join() !== ACCT_OUT.join()) next.acct.outs = o; else delete next.acct.outs; }
       if (rv === '') delete next.recapDay; else next.recapDay = Number(rv);
       if ($('ts-accts')) { const at = [...new Set($('ts-accts').value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 20); if (at.length) next.accounts = at; else delete next.accounts; }
       const na = $('ts-notify') ? $('ts-notify').value : '', up = parentOf(uid) ? notifyAt(parentOf(uid)) : '';

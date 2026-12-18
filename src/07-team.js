@@ -398,7 +398,7 @@
   };
   // A widget much taller than the ones beside it gets the whole row, so small ones are not stretched next to it.
   const fitWidgets = () => root.querySelectorAll('.wgrid:not(.editing)').forEach(g => {
-    const ws = [...g.querySelectorAll('.wdg[data-blk]:not(.w-full)')]; if (ws.length < 2) return;
+    const ws = [...g.querySelectorAll('.wdg[data-blk]:not(.w-full):not(.k-image)')]; if (ws.length < 2) return;
     ws.forEach(w => w.classList.remove('w-big')); g.style.alignItems = 'start';
     const rows = new Map(); ws.forEach(w => { const k = w.offsetTop; rows.set(k, (rows.get(k) || []).concat([[w, w.offsetHeight]])); });
     g.style.alignItems = '';

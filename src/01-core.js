@@ -153,7 +153,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.35'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.36'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -448,6 +448,9 @@
   // Picks up what others saved, every 2 minutes and when the tab comes back.
   // Skipped while a pop-up is open, something is being saved, or anything on the page has been typed in or ticked.
   const edited = () => [...root.querySelectorAll('input, textarea, select')].some(x => x.type === 'checkbox' || x.type === 'radio' ? x.checked !== x.defaultChecked : x.tagName === 'SELECT' ? [...x.options].some(o => o.selected !== o.defaultSelected) && x.selectedIndex > 0 : x.value !== x.defaultValue);
+  // Times are typed as 24-hour (0730, 730 or 07:30) and kept as HH:MM.
+  const t24 = (v) => { const s = String(v || '').trim(); if (!s) return ''; const m = s.match(/^(\d{1,2}):?(\d{2})$/) || s.match(/^(\d{1,2})$/); if (!m) return ''; const h = num(m[1]), mm = num(m[2] || 0); return h < 24 && mm < 60 ? `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}` : ''; };
+  root.addEventListener('change', (e) => { const x = e.target; if (x && x.dataset && x.dataset.t24) { const v = t24(x.value); if (x.value && !v) toast('Type the time as 24-hour, like 0730 or 1630'); x.value = v; } }, true);
   const bgRefresh = async () => {
     if (!S.me || S.busy || S.bgBusy || S.modal || document.visibilityState === 'hidden' || Date.now() - (S.loadedAt || 0) < 60000) return;
     const el = document.activeElement; if (el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;

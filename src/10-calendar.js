@@ -21,12 +21,36 @@
   /* ===================== Calendar (Ech_Absences) =====================
      Leave, appointments and anything else people put in. Day, work week and list views.
      Outlook: import an .ics file saved from Outlook, and download entries as .ics to add them to Outlook. */
-  const CAL_KINDS = ['Appointment', 'Busy', 'Leave', 'Pass', 'TDY', 'Quarters', 'Training', 'Other'];
+  const CAL_KINDS = ['Appointment', 'Busy', 'Leave', 'Pass', 'TDY', 'Deployed', 'Quarters', 'Training', 'Other'];
+  /* Long TDY or deployment with a guessed return month. It is a calendar entry that ends on the last day of that month,
+     marked "Back around". A week before, the person and their leads are asked: back, or snooze two weeks or a month. */
+  const EST = /^Back around /;
+  const isEst = (a) => !!a && EST.test(String(a.Note || ''));
+  const monthEnd = (ym) => { const [y, m] = String(ym).split('-').map(Number); const d = new Date(y, m, 0); return `${y}-${pad(m)}-${pad(d.getDate())}`; };
+  const monthLbl = (ym) => { const [y, m] = String(ym).split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+  const awayFor = (m) => (S.absences || []).filter(a => isEst(a) && num(a.MemberId) === num(m.Id) && !a._ext);
+  // Estimated returns ending within a week (or past, up to two weeks), for me and the people under me.
+  const dueBack = () => { const soon = shiftDay(todayStr(), 7), old = shiftDay(todayStr(), -14);
+    return (S.absences || []).filter(a => isEst(a) && !a._ext && endOf(a) <= soon && endOf(a) >= old).map(a => ({ a, m: S.members.find(x => num(x.Id) === num(a.MemberId)) }))
+      .filter(x => x.m && (num(x.m.Id) === num(S.me.Id) || canProfile(x.m))); };
+  const dueBackCard = () => { const l = dueBack(); if (!l.length) return '';
+    return `<div class="card" id="due-back"><h3>Due back soon</h3>${l.map(({ a, m }) => `<div class="row" style="justify-content:space-between"><span><b>${esc(num(m.Id) === num(S.me.Id) ? 'You' : m.Title)}</b> ${esc(a.Kind)}, ${esc(String(a.Note || '').split('.')[0].toLowerCase())}</span>
+      <span class="row"><button type="button" class="btn sm" data-awback="${a.Id}">Back now</button><button type="button" class="btn sm" data-awsnz="${a.Id}" data-days="14">2 more weeks</button><button type="button" class="btn sm" data-awsnz="${a.Id}" data-days="30">1 more month</button></span></div>`).join('')}</div>`; };
+  const renderAwayModal = () => { const md = S.modal, mine = S.members.filter(m => num(m.Id) === num(S.me.Id) || canProfile(m)).sort(byLast), sel = num(md.mid || S.me.Id);
+    const d0 = new Date(); d0.setMonth(d0.getMonth() + 4); const ym = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}`;
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="TDY or deployed"><div class="ch"><h3>TDY or deployed</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted">For long trips when the return date is a guess. They show as away on the calendar and roll call until then. A week before, you are asked if they are back, with buttons to add two weeks or a month.</div>
+      <div class="fg"><div class="f"><label for="aw-who">Who</label><select id="aw-who" class="sel">${mine.map(m => `<option value="${m.Id}" ${num(m.Id) === sel ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ''}</option>`).join('')}</select></div>
+      <div class="f"><label for="aw-kind">What</label><select id="aw-kind" class="sel"><option>Deployed</option><option>TDY</option></select></div>
+      <div class="f"><label for="aw-from">Leaves</label><input id="aw-from" type="date" class="inp" value="${todayStr()}" /></div>
+      <div class="f"><label for="aw-back">Back around</label><input id="aw-back" type="month" class="inp" value="${ym}" /></div></div>
+      <div class="f"><label for="aw-note">Note (where, no classified locations)</label><input id="aw-note" class="inp" maxlength="150" /></div>
+      <div class="row"><button type="button" class="btn pri" id="aw-save">Save</button></div></div></div>`; };
   const CAL_LBL = { Busy: 'Busy / meeting' };
   const isAwayKind = (k) => !['Appointment', 'Busy'].includes(k);
   const toMin = (t) => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? num(m[1]) * 60 + num(m[2]) : null; };
   const hhmm = (min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
-  const time12 = (t) => { const m = toMin(t); if (m === null) return ''; const h = Math.floor(m / 60), mm = m % 60; return `${(h % 12) || 12}${mm ? ':' + pad(mm) : ''}${h < 12 ? 'a' : 'p'}`; };
+  const time12 = (t) => { const m = toMin(t); if (m === null) return ''; return `${pad(Math.floor(m / 60))}${pad(m % 60)}`; }; // 24-hour (military) time, like 0730
   const shiftDay = (d, n) => { const x = parseDay(d); x.setDate(x.getDate() + n); return localISO(x); };
   const calToday = () => { const w = new Date().getDay(); return w === 6 ? addDays(2) : w === 0 ? addDays(1) : todayStr(); };
   const mondayOf = (d) => { const x = parseDay(d), w = x.getDay(); x.setDate(x.getDate() - ((w + 6) % 7)); return localISO(x); };
@@ -98,7 +122,7 @@
         <div class="row"><button type="button" class="btn" data-cal="today">Today</button><button type="button" class="btn icon" data-cal="prev" aria-label="Back" ${view === 'list' ? 'disabled' : ''}>‹</button><button type="button" class="btn icon" data-cal="next" aria-label="Forward" ${view === 'list' ? 'disabled' : ''}>›</button><h2 class="cal-lbl">${esc(label)}</h2></div>
         <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}
           <div class="seg">${[['day', 'Day'], ['week', 'Work week'], ['list', 'List']].map(([k, l]) => `<button type="button" data-calview="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>
-          <button type="button" class="btn" data-act="calOutlook">Outlook</button><button type="button" class="btn pri" data-act="evNew">Add</button></div></div>
+          <button type="button" class="btn" data-act="awayNew">TDY or deployed</button><button type="button" class="btn" data-act="calOutlook">Outlook</button><button type="button" class="btn pri" data-act="evNew">Add</button></div></div>
       <div class="card calcard">${view === 'day' ? renderCalDay(day, team) : view === 'week' ? renderCalWeek(day, team) : renderCalList(team)}
         <div class="legend">${CAL_KINDS.map(k => `<span><i class="lg ev-${k}"></i>${esc(CAL_LBL[k] || k)}</span>`).join('')}<span><i class="sd sd-todo"></i>Task due</span></div></div>`;
   };
@@ -119,8 +143,8 @@
       <div class="fg">
         <div class="f"><label for="ev-from">From</label><input id="ev-from" type="date" class="inp" value="${esc(d)}" ${can ? '' : 'disabled'} /></div>
         <div class="f"><label for="ev-to">To</label><input id="ev-to" type="date" class="inp" value="${esc(a ? endOf(a) : d)}" ${can ? '' : 'disabled'} /></div>
-        <div class="f ev-time"><label for="ev-t1">Start</label><input id="ev-t1" type="time" class="inp" value="${esc(a ? a.StartTime || '' : allDay ? '' : '09:00')}" ${can ? '' : 'disabled'} /></div>
-        <div class="f ev-time"><label for="ev-t2">End</label><input id="ev-t2" type="time" class="inp" value="${esc(a ? a.EndTime || '' : allDay ? '' : '10:00')}" ${can ? '' : 'disabled'} /></div>
+        <div class="f ev-time"><label for="ev-t1">Start</label><input id="ev-t1" type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" class="inp" value="${esc(a ? a.StartTime || '' : allDay ? '' : '09:00')}" ${can ? '' : 'disabled'} /></div>
+        <div class="f ev-time"><label for="ev-t2">End</label><input id="ev-t2" type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" class="inp" value="${esc(a ? a.EndTime || '' : allDay ? '' : '10:00')}" ${can ? '' : 'disabled'} /></div>
       </div>
       <div class="row">${can ? `<button type="button" class="btn pri" id="ev-save" data-id="${a ? a.Id : ''}">${a ? 'Save' : 'Add'}</button>` : ''}${a ? `<button type="button" class="btn" id="ev-ics" data-id="${a.Id}">Add to my Outlook</button>` : ''}${a && can ? `<button type="button" class="btn" id="ev-del" data-id="${a.Id}">Remove</button>` : ''}</div>
     </div></div>`;

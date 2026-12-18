@@ -3,6 +3,14 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.36 (2026-12-17)
+- Accountability settings: Leave out people and Others who can take roll call are one clean list, last name A to Z, ticked people first, with a Find box.
+- Roll call: Not here yet on a person's row sets when they arrive, and they are left off roll call until then (and show as inbound on Manpower). Import roster ticks Not here yet for people the roster marks projected or inbound, with their arrival date when it shows one.
+- Roll call reasons now include Sick call and Deployed. Leads and admins set their own list in Team settings (for example add CTO or Mid shift).
+- Times are 24-hour (military) everywhere: shown as 0730, typed as 0730, 730 or 07:30.
+- TDY or deployed: on the Calendar or a roll call row, pick who, when they leave and the month they are back around. They show as away on the calendar and roll call until then. A week before, they and their leads see Due back soon on My queue with Back now, 2 more weeks and 1 more month.
+- Team board: a picture no longer takes the whole screen. Pictures are capped in height and are not widened to the full row.
+
 ## v0.0.35 (2026-12-17)
 - Team > Records: three things kept for the people under you. Only supervisors over a person and admins change them; people see their own on My log, read only.
 - Accounts: one column per account type (each team picks its types in Team settings, for example NIPR, SIPR, Admin, BUEM). Set Active, Pending, Expired or Not needed and the date it ends or renews. Ending within 30 days, expired and pending are flagged.
