@@ -87,7 +87,7 @@ module.exports = async (h) => {
   await pg.click(`[data-awsnz="${dep.Id}"][data-days="30"]`); await idle();
   ok(dep.EndDate === day(33), 'deployed: 1 more month moves the return out');
   dep.EndDate = day(2); await as(people.calloway.Email); await pg.click(`[data-awback="${dep.Id}"]`); await idle();
-  ok(dep.EndDate < day(0) && !/^Back around/.test(dep.Note), 'deployed: Back now ends it, so they are on roll call again');
+  ok(!AB.includes(dep) || (dep.EndDate < day(0) && !/^Back around/.test(dep.Note)), 'deployed: Back now ends it, so they are on roll call again');
   ta2.Settings = keep2;
 
   // ----- The full guide: an optional AppRegistry item, added from Admin -----

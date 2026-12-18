@@ -300,13 +300,13 @@
     on('ho-go', async () => {
       const p = S.positions.find(x => num(x.Id) === num($('ho-pos').value)), m = S.members.find(x => num(x.Id) === num($('ho-mem').value));
       await spCreate(L.assignments, { Title: `${p.Title} Acting`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: 'Acting', EndDate: $('ho-end').value });
-      toast(`Handed off to ${m.Title}`); await loadAll();
+      await coverDone(p, m); toast(`Handed off to ${m.Title}`); await loadAll();
     });
 
     on('cv-add', async () => {
       const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
       await spCreate(L.assignments, { Title: `${p.Title} ${typ}`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: typ, EndDate: typ === 'Primary' ? '' : $('cv-end').value });
-      toast('Coverage added'); await loadAll();
+      if (typ !== 'Primary') await coverDone(p, m); toast('Coverage added'); await loadAll();
     });
 
     on('nm-add', async () => {
@@ -746,11 +746,13 @@
       if (!who || !from || !/^\d{4}-\d{2}$/.test(ym)) return toast('Pick who, when they leave and about when they are back');
       const to = monthEnd(ym); if (to < from) return toast('Back around has to be after they leave');
       const note = `Back around ${monthLbl(ym)}.${$('aw-note').value.trim() ? ' ' + $('aw-note').value.trim().slice(0, 150) : ''}`;
-      await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: '', EndTime: '', Note: note, AddedBy: asWho() });
-      S.modal = null; S.acctD = null; await loadAll(); toast(`${who.Title}: ${kind}, back around ${monthLbl(ym)}`);
+      const ab = await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: '', EndTime: '', Note: note, AddedBy: asWho() });
+      const cv = await coverAsk(who, ab);
+      S.modal = null; S.acctD = null; await loadAll(); toast(`${who.Title}: ${kind}, back around ${monthLbl(ym)}${coverMsg(cv)}`);
     });
     root.querySelectorAll('[data-awback]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awback)); if (!a) return;
-      const y = shiftDay(todayStr(), -1); await spUpdate(L.absences, a.Id, { EndDate: y < startOf(a) ? startOf(a) : y, Note: String(a.Note || '').replace(EST, 'Was back around ') }); S.acctD = null; await loadAll(); toast('Welcome back. They are on roll call again.'); }, b));
+      // Back before the trip really started (it began today or later): remove the entry, so they are on roll call today.
+      const y = shiftDay(todayStr(), -1); if (y < startOf(a)) await spRecycle(L.absences, a.Id, 'Back now'); else await spUpdate(L.absences, a.Id, { EndDate: y, Note: String(a.Note || '').replace(EST, 'Was back around ') }); S.acctD = null; await loadAll(); toast('Welcome back. They are on roll call again.'); }, b));
     root.querySelectorAll('[data-awsnz]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awsnz)); if (!a) return;
       const base = endOf(a) < todayStr() ? todayStr() : endOf(a), to = shiftDay(base, num(b.dataset.days)); await spUpdate(L.absences, a.Id, { EndDate: to }); S.acctD = null; await loadAll(); toast(`Now back around ${fmtDay(to)}`); }, b));
     on('ech-admin', () => { ui.admin = ui.admin !== true; saveUi(); if (!ui.admin && ['admin', 'setup'].includes(S.view)) S.view = 'queue'; toast(ui.admin ? 'Admin tools on' : 'Admin tools hidden. You see the app like everyone else.'); render(); });
@@ -791,8 +793,9 @@
       const from = $('sc-from').value, to = $('sc-to').value || from, t1 = $('sc-t1').value, t2 = $('sc-t2').value, kind = $('sc-kind').value;
       if (!from) return toast('Pick a start date');
       if (to < from) return toast('The end date is before the start date');
-      await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: t1, EndTime: t2, Note: $('sc-note').value.trim().slice(0, 200), AddedBy: asWho() });
-      S.acctD = null; await loadAll(); toast(`${kind} added for ${who.Title}`);
+      const ab = await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: t1, EndTime: t2, Note: $('sc-note').value.trim().slice(0, 200), AddedBy: asWho() });
+      const cv = await coverAsk(who, ab);
+      S.acctD = null; await loadAll(); toast(`${kind} added for ${who.Title}${coverMsg(cv)}`);
     });
     root.querySelectorAll('[data-scdel]').forEach(b => b.onclick = () => run(async () => {
       await spRecycle(L.absences, num(b.dataset.scdel), 'Remove from schedule');
@@ -1009,8 +1012,10 @@
       const id = num(btn.dataset.id), a = id && S.absences.find(x => num(x.Id) === id && !x._occ);
       const who = a ? (S.allMembers.find(m => num(m.Id) === num(a.MemberId)) || S.me) : (S.members.find(m => num(m.Id) === num($('ev-who') ? $('ev-who').value : S.me.Id)) || S.me);
       const body = absBody(who);
-      if (a) await spUpdate(L.absences, a.Id, body); else await spCreate(L.absences, body);
-      S.modal = null; S.acctD = null; await loadAll(); toast(a ? 'Saved' : `Added for ${who.Title}`);
+      const ab = a ? Object.assign({}, a, body) : await spCreate(L.absences, body);
+      if (a) await spUpdate(L.absences, a.Id, body);
+      const cv = await coverAsk(who, ab);
+      S.modal = null; S.acctD = null; await loadAll(); toast((a ? 'Saved' : `Added for ${who.Title}`) + coverMsg(cv));
     });
     if ($('ev-rep')) $('ev-rep').onchange = () => { const f = $('ev-rep').value; root.querySelectorAll('.rep-o').forEach(x => { x.hidden = !f; }); root.querySelectorAll('.rep-w').forEach(x => { x.hidden = !(f === 'w' || f === 'w2'); }); };
     on('ev-skip', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id) && !x._occ), r = repOf(a); if (!r) return;

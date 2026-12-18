@@ -584,7 +584,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.40'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.41'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -3722,6 +3722,37 @@ Here is the roster:
     const due = S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && num(t.OwnerMemberId) === num(S.me.Id) && t.DueDate && String(t.DueDate).slice(0, 10) <= endOf(a)).length;
     return `<div class="focus" style="font-size:13px"><strong>${esc(a.Kind)} ${esc(rangeTxt(a))}</strong><span>${due ? `${due} of your tasks are due by the time you are back.` : 'Nothing of yours is due while you are out.'}</span></div>`;
   };
+  /* ===================== Leave cover =====================
+     When someone who holds a lead seat (a supervisor) is out all day, their boss gets a task to name a temp for those dates.
+     Skipped when the seat already has someone else as Acting or Temp Fill for that time. One task per seat and trip.
+     Adding Acting or Temp Fill coverage for the seat (Status > Coverage) closes the task. */
+  const COVER_T = 'Name a temp for ';
+  const coverAsk = async (who, a) => {
+    if (!who || !a || a._ext || a.StartTime || !isAwayKind(a.Kind) || endOf(a) < todayStr()) return null;
+    const boss = supOf(who); if (!boss || num(boss.Id) === num(who.Id)) return null;
+    const seats = [...new Map(activeAssignments().filter(x => num(x.MemberId) === num(who.Id))
+      .map(x => S.positions.find(p => num(p.Id) === num(x.PositionId))).filter(p => p && yes(p.IsLead)).map(p => [num(p.Id), p])).values()];
+    let n = 0;
+    for (const p of seats) {
+      const covered = activeAssignments().some(x => num(x.PositionId) === num(p.Id) && num(x.MemberId) !== num(who.Id) && ['Acting', 'Temp Fill'].includes(x.AssignType) && (!x.EndDate || String(x.EndDate).slice(0, 10) >= startOf(a)));
+      const title = `${COVER_T}${p.Title}: ${who.Title} ${a.Kind}, ${rangeTxt(a)}`.slice(0, 250);
+      if (covered || S.tasks.some(t => isOpen(t.Status) && t.Title === title)) continue;
+      const d = shiftDay(startOf(a), -1), due = d < todayStr() ? todayStr() : d;
+      await spCreate(L.tasks, Object.assign({ Title: title, Kind: 'Task', Lane: 'Admin', Priority: startOf(a) <= addDays(2) ? 'High' : 'Normal', Status: 'Open', DueDate: due, Effort: 1,
+        OwnerMemberId: num(boss.Id), OwnerName: boss.Title, UnitId: num(boss.UnitId), TeamName: boss.TeamName || '', AssignedSeatId: 0, ParentTaskId: 0, IsCUI: false, CompletedAt: '',
+        Details: `${who.Title} is out (${a.Kind}) ${rangeTxt(a)} and holds the ${p.Title} seat. Pick someone to fill in while they are gone: open Status, then Coverage, and add them as Temp Fill (or Acting) for ${p.Title} until ${fmtDay(endOf(a))}. Adding that coverage closes this task.` }, dlgCols()));
+      n++;
+    }
+    return n ? { n, boss } : null;
+  };
+  const coverMsg = (cv) => cv ? `. ${cv.boss.Title} has a task to name a temp.` : '';
+  // Coverage was added for a seat: close the open "Name a temp" tasks for it.
+  const coverDone = async (p, m) => {
+    for (const t of S.tasks.filter(t => isOpen(t.Status) && String(t.Title || '').startsWith(`${COVER_T}${p.Title}: `))) {
+      await spUpdate(L.tasks, t.Id, { Status: 'Done', CompletedAt: new Date().toISOString() });
+      await logUpdate(t.Id, 'Auto-closed', `${m.Title} is covering ${p.Title}.`);
+    }
+  };
   /* ===================== Calendar (Ech_Absences) =====================
      Leave, appointments and anything else people put in. Day, work week and list views.
      Outlook: import an .ics file saved from Outlook, and download entries as .ics to add them to Outlook. */
@@ -5573,13 +5604,13 @@ Here is the roster:
     on('ho-go', async () => {
       const p = S.positions.find(x => num(x.Id) === num($('ho-pos').value)), m = S.members.find(x => num(x.Id) === num($('ho-mem').value));
       await spCreate(L.assignments, { Title: `${p.Title} Acting`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: 'Acting', EndDate: $('ho-end').value });
-      toast(`Handed off to ${m.Title}`); await loadAll();
+      await coverDone(p, m); toast(`Handed off to ${m.Title}`); await loadAll();
     });
 
     on('cv-add', async () => {
       const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
       await spCreate(L.assignments, { Title: `${p.Title} ${typ}`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: typ, EndDate: typ === 'Primary' ? '' : $('cv-end').value });
-      toast('Coverage added'); await loadAll();
+      if (typ !== 'Primary') await coverDone(p, m); toast('Coverage added'); await loadAll();
     });
 
     on('nm-add', async () => {
@@ -6019,11 +6050,13 @@ Here is the roster:
       if (!who || !from || !/^\d{4}-\d{2}$/.test(ym)) return toast('Pick who, when they leave and about when they are back');
       const to = monthEnd(ym); if (to < from) return toast('Back around has to be after they leave');
       const note = `Back around ${monthLbl(ym)}.${$('aw-note').value.trim() ? ' ' + $('aw-note').value.trim().slice(0, 150) : ''}`;
-      await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: '', EndTime: '', Note: note, AddedBy: asWho() });
-      S.modal = null; S.acctD = null; await loadAll(); toast(`${who.Title}: ${kind}, back around ${monthLbl(ym)}`);
+      const ab = await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: '', EndTime: '', Note: note, AddedBy: asWho() });
+      const cv = await coverAsk(who, ab);
+      S.modal = null; S.acctD = null; await loadAll(); toast(`${who.Title}: ${kind}, back around ${monthLbl(ym)}${coverMsg(cv)}`);
     });
     root.querySelectorAll('[data-awback]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awback)); if (!a) return;
-      const y = shiftDay(todayStr(), -1); await spUpdate(L.absences, a.Id, { EndDate: y < startOf(a) ? startOf(a) : y, Note: String(a.Note || '').replace(EST, 'Was back around ') }); S.acctD = null; await loadAll(); toast('Welcome back. They are on roll call again.'); }, b));
+      // Back before the trip really started (it began today or later): remove the entry, so they are on roll call today.
+      const y = shiftDay(todayStr(), -1); if (y < startOf(a)) await spRecycle(L.absences, a.Id, 'Back now'); else await spUpdate(L.absences, a.Id, { EndDate: y, Note: String(a.Note || '').replace(EST, 'Was back around ') }); S.acctD = null; await loadAll(); toast('Welcome back. They are on roll call again.'); }, b));
     root.querySelectorAll('[data-awsnz]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awsnz)); if (!a) return;
       const base = endOf(a) < todayStr() ? todayStr() : endOf(a), to = shiftDay(base, num(b.dataset.days)); await spUpdate(L.absences, a.Id, { EndDate: to }); S.acctD = null; await loadAll(); toast(`Now back around ${fmtDay(to)}`); }, b));
     on('ech-admin', () => { ui.admin = ui.admin !== true; saveUi(); if (!ui.admin && ['admin', 'setup'].includes(S.view)) S.view = 'queue'; toast(ui.admin ? 'Admin tools on' : 'Admin tools hidden. You see the app like everyone else.'); render(); });
@@ -6064,8 +6097,9 @@ Here is the roster:
       const from = $('sc-from').value, to = $('sc-to').value || from, t1 = $('sc-t1').value, t2 = $('sc-t2').value, kind = $('sc-kind').value;
       if (!from) return toast('Pick a start date');
       if (to < from) return toast('The end date is before the start date');
-      await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: t1, EndTime: t2, Note: $('sc-note').value.trim().slice(0, 200), AddedBy: asWho() });
-      S.acctD = null; await loadAll(); toast(`${kind} added for ${who.Title}`);
+      const ab = await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: t1, EndTime: t2, Note: $('sc-note').value.trim().slice(0, 200), AddedBy: asWho() });
+      const cv = await coverAsk(who, ab);
+      S.acctD = null; await loadAll(); toast(`${kind} added for ${who.Title}${coverMsg(cv)}`);
     });
     root.querySelectorAll('[data-scdel]').forEach(b => b.onclick = () => run(async () => {
       await spRecycle(L.absences, num(b.dataset.scdel), 'Remove from schedule');
@@ -6282,8 +6316,10 @@ Here is the roster:
       const id = num(btn.dataset.id), a = id && S.absences.find(x => num(x.Id) === id && !x._occ);
       const who = a ? (S.allMembers.find(m => num(m.Id) === num(a.MemberId)) || S.me) : (S.members.find(m => num(m.Id) === num($('ev-who') ? $('ev-who').value : S.me.Id)) || S.me);
       const body = absBody(who);
-      if (a) await spUpdate(L.absences, a.Id, body); else await spCreate(L.absences, body);
-      S.modal = null; S.acctD = null; await loadAll(); toast(a ? 'Saved' : `Added for ${who.Title}`);
+      const ab = a ? Object.assign({}, a, body) : await spCreate(L.absences, body);
+      if (a) await spUpdate(L.absences, a.Id, body);
+      const cv = await coverAsk(who, ab);
+      S.modal = null; S.acctD = null; await loadAll(); toast((a ? 'Saved' : `Added for ${who.Title}`) + coverMsg(cv));
     });
     if ($('ev-rep')) $('ev-rep').onchange = () => { const f = $('ev-rep').value; root.querySelectorAll('.rep-o').forEach(x => { x.hidden = !f; }); root.querySelectorAll('.rep-w').forEach(x => { x.hidden = !(f === 'w' || f === 'w2'); }); };
     on('ev-skip', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id) && !x._occ), r = repOf(a); if (!r) return;

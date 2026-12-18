@@ -3,6 +3,11 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.41 (2026-12-18)
+- Leave cover: when someone who holds a supervisor (lead) seat puts in leave, TDY, deployment or any other all-day time away, their boss gets a task to name a temp for those dates, due the day before. No task when someone else already covers the seat then, and the same trip never makes two. Adding a Temp Fill or Acting for the seat on Status > Coverage closes the task.
+- Ask AI (from the user menu): connect your own GenAI by address, model and key, kept only in this browser. A preview shows exactly what is sent (open task titles and dates you pick, never details, notes or records). The AI only answers; it cannot change anything.
+- Back now on a TDY or deployment that started today removes the entry, so the person is on roll call right away.
+
 ## v0.0.40 (2026-12-17)
 Fixes from a code review:
 - New task: a seat picked and then hidden (switching to a team task or question) no longer routes every copy to that seat. A task given to a seat takes that seat's team.

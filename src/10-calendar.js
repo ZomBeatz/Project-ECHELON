@@ -18,6 +18,37 @@
     const due = S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && num(t.OwnerMemberId) === num(S.me.Id) && t.DueDate && String(t.DueDate).slice(0, 10) <= endOf(a)).length;
     return `<div class="focus" style="font-size:13px"><strong>${esc(a.Kind)} ${esc(rangeTxt(a))}</strong><span>${due ? `${due} of your tasks are due by the time you are back.` : 'Nothing of yours is due while you are out.'}</span></div>`;
   };
+  /* ===================== Leave cover =====================
+     When someone who holds a lead seat (a supervisor) is out all day, their boss gets a task to name a temp for those dates.
+     Skipped when the seat already has someone else as Acting or Temp Fill for that time. One task per seat and trip.
+     Adding Acting or Temp Fill coverage for the seat (Status > Coverage) closes the task. */
+  const COVER_T = 'Name a temp for ';
+  const coverAsk = async (who, a) => {
+    if (!who || !a || a._ext || a.StartTime || !isAwayKind(a.Kind) || endOf(a) < todayStr()) return null;
+    const boss = supOf(who); if (!boss || num(boss.Id) === num(who.Id)) return null;
+    const seats = [...new Map(activeAssignments().filter(x => num(x.MemberId) === num(who.Id))
+      .map(x => S.positions.find(p => num(p.Id) === num(x.PositionId))).filter(p => p && yes(p.IsLead)).map(p => [num(p.Id), p])).values()];
+    let n = 0;
+    for (const p of seats) {
+      const covered = activeAssignments().some(x => num(x.PositionId) === num(p.Id) && num(x.MemberId) !== num(who.Id) && ['Acting', 'Temp Fill'].includes(x.AssignType) && (!x.EndDate || String(x.EndDate).slice(0, 10) >= startOf(a)));
+      const title = `${COVER_T}${p.Title}: ${who.Title} ${a.Kind}, ${rangeTxt(a)}`.slice(0, 250);
+      if (covered || S.tasks.some(t => isOpen(t.Status) && t.Title === title)) continue;
+      const d = shiftDay(startOf(a), -1), due = d < todayStr() ? todayStr() : d;
+      await spCreate(L.tasks, Object.assign({ Title: title, Kind: 'Task', Lane: 'Admin', Priority: startOf(a) <= addDays(2) ? 'High' : 'Normal', Status: 'Open', DueDate: due, Effort: 1,
+        OwnerMemberId: num(boss.Id), OwnerName: boss.Title, UnitId: num(boss.UnitId), TeamName: boss.TeamName || '', AssignedSeatId: 0, ParentTaskId: 0, IsCUI: false, CompletedAt: '',
+        Details: `${who.Title} is out (${a.Kind}) ${rangeTxt(a)} and holds the ${p.Title} seat. Pick someone to fill in while they are gone: open Status, then Coverage, and add them as Temp Fill (or Acting) for ${p.Title} until ${fmtDay(endOf(a))}. Adding that coverage closes this task.` }, dlgCols()));
+      n++;
+    }
+    return n ? { n, boss } : null;
+  };
+  const coverMsg = (cv) => cv ? `. ${cv.boss.Title} has a task to name a temp.` : '';
+  // Coverage was added for a seat: close the open "Name a temp" tasks for it.
+  const coverDone = async (p, m) => {
+    for (const t of S.tasks.filter(t => isOpen(t.Status) && String(t.Title || '').startsWith(`${COVER_T}${p.Title}: `))) {
+      await spUpdate(L.tasks, t.Id, { Status: 'Done', CompletedAt: new Date().toISOString() });
+      await logUpdate(t.Id, 'Auto-closed', `${m.Title} is covering ${p.Title}.`);
+    }
+  };
   /* ===================== Calendar (Ech_Absences) =====================
      Leave, appointments and anything else people put in. Day, work week and list views.
      Outlook: import an .ics file saved from Outlook, and download entries as .ics to add them to Outlook. */
