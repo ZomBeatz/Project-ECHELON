@@ -40,8 +40,9 @@
   if (!name) { listApps('').catch(function (e) { say('<b>Loader error:</b> ' + esc(e.message)); }); return; }
 
   var filter = encodeURIComponent("Title eq '" + name.replace(/'/g, "''") + "'");
-  get(api + '?$select=Title,Payload&$filter=' + filter + '&$top=1').then(function (items) {
+  get(api + '?$select=Id,Title,Payload&$filter=' + filter + '&$top=1').then(function (items) {
     if (!items.length || !items[0].Payload) return listApps('No AppRegistry item named <b>' + esc(name) + '</b>, or its Payload is empty.');
+    window.ECH_ITEM = { Id: items[0].Id, Title: items[0].Title }; // the app updates exactly this item
     var tpl = document.createElement('template');
     tpl.innerHTML = items[0].Payload;
     var scripts = Array.prototype.slice.call(tpl.content.querySelectorAll('script'));

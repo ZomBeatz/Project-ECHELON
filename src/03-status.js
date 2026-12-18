@@ -9,7 +9,7 @@
     });
     const groups = {};
     S.tasks.filter(t => (t.Kind === 'Mass' || t.Kind === 'RFI') && t.Status !== 'Cancelled' && inScope(t.TeamName)).forEach(t => {
-      const k = `${t.Kind}|${t.Title}|${String(t.DueDate || '').slice(0, 10)}`;
+      const k = t.BroadcastId ? 'b' + t.BroadcastId : `${t.Kind}|${t.Title}|${String(t.DueDate || '').slice(0, 10)}`; // one send = one tracker, even if two sends match
       (groups[k] = groups[k] || []).push(t);
     });
     Object.entries(groups).forEach(([k, ts]) => {

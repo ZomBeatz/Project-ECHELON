@@ -149,18 +149,19 @@
             await logUpdate(id, `Status: ${st}`, '');
             if (st === 'Done') {
               await loadAll();
-              await checkAutoCloseParent(parentId);
-              toast('Done!', async () => { await spUpdate(L.tasks, id, { Status: prev, CompletedAt: '' }); await loadAll(); });
+              await checkAutoCloseParent(parentId); await loadAll();
+              toast('Done!', async () => { await spUpdate(L.tasks, id, { Status: prev, CompletedAt: '' }); await loadAll(); await reopenAutoClosed(id); await loadAll(); });
               return;
             }
+            if (prev === 'Done') { await loadAll(); await reopenAutoClosed(id); }
           } else {
             await spUpdate(L.marks, id, { Status: st });
           }
           toast(`Marked ${st}`); await loadAll();
         } else if (act === 'quickAns') {
           const ans = b.dataset.ans;
+          await logStrict(id, 'Answer', ans); // the answer first: if it fails, the question stays open
           await spUpdate(L.tasks, id, { Status: 'Done', CompletedAt: new Date().toISOString() });
-          await logUpdate(id, 'Answer', ans);
           toast(`Answered: ${ans}`); await loadAll();
         } else if (act === 'wlMove') {
           await moveTask(id, num(($('wlm-' + id) || {}).value), 'workload balance');
@@ -203,8 +204,8 @@
     on('war-copy', async () => { const list = warNow();
       try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([warHtml(list)], { type: 'text/html' }), 'text/plain': new Blob([warText(list)], { type: 'text/plain' }) })]); toast('Copied. Paste it into OneNote as a table.'); }
       catch (e) { try { await navigator.clipboard.writeText(warText(list)); toast('Copied as text'); } catch (e2) { toast('Copy did not work in this browser'); } } });
-    on('war-csv', async () => { const list = warNow(), q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-      download(`war-${warRange()[0]}.csv`, ['Who,Customer,What they did,Impact,Importance,Date', ...list.map(t => [t.OwnerName, t.Customer, t.Title, t.Details, t.Importance, warDay(t)].map(q).join(','))].join('\r\n'), 'text/csv'); });
+    on('war-csv', async () => { const list = warNow(), q = csvCell;
+      download(`war-${warRange()[0]}.csv`, ['Who,Customer,What they did,Impact,Importance,Date,CUI', ...list.map(t => [t.OwnerName, t.Customer, t.Title, t.Details, t.Importance, warDay(t), yes(t.IsCUI) ? 'CUI' : ''].map(q).join(','))].join('\r\n'), 'text/csv'); });
 
     // Who gets it: types tick people on and off; the count follows.
     const audCount = (pfx) => { const all = root.querySelectorAll(`[data-audp][data-pfx="${pfx}"]`), on = [...all].filter(b => b.checked).length, el = $(pfx + '-audn'); if (el) el.textContent = `${on} of ${all.length} ${all.length === 1 ? 'person' : 'people'}`; };
@@ -228,7 +229,7 @@
 
     on('nt-save', async () => {
       const title = $('nt-title').value.trim(); if (!title) return toast('Enter a title');
-      const kind = $('nt-kind').value, seatId = num($('nt-seat')?.value);
+      const kind = $('nt-kind').value, seatId = (kind === 'Mass' || kind === 'RFI') ? 0 : num($('nt-seat')?.value); // a hidden seat box never routes a team send
       const base = {
         Title: title, Kind: kind, Lane: $('nt-lane').value, Priority: $('nt-prio').value, Status: 'Open',
         DueDate: $('nt-due').value, Details: $('nt-det').value, Effort: num($('nt-eff').value) || 2,
@@ -237,8 +238,9 @@
       };
       const who = (kind === 'Mass' || kind === 'RFI') ? audPicked('nt', $('nt-team').value) : [S.members.find(m => num(m.Id) === num($('nt-owner').value))].filter(Boolean);
       if (!who.length) return toast('Pick at least one person');
+      if ((kind === 'Mass' || kind === 'RFI') && hasCol(S.tasks, 'BroadcastId')) base.BroadcastId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       await pool(who, async (m) => {
-        const t = await spCreate(L.tasks, Object.assign({}, base, seatId || num(m.Id) !== num(S.me.Id) ? dlgCols() : {}, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, UnitId: num(m.UnitId), TeamName: m.TeamName || '' }));
+        const t = await spCreate(L.tasks, Object.assign({}, base, seatId || num(m.Id) !== num(S.me.Id) ? dlgCols() : {}, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, ...(() => { const ps = seatId && S.positions.find(p => num(p.Id) === seatId); return ps && num(ps.UnitId) ? { UnitId: num(ps.UnitId), TeamName: unitTitle(ps.UnitId) } : { UnitId: num(m.UnitId), TeamName: m.TeamName || '' }; })() }));
         if (t && t.Id) await logUpdate(t.Id, 'Created', `by ${S.me.Title}`);
       }, 4, (d, n) => { const p = $('nt-prog'); if (p) p.textContent = `Sending ${d}/${n}...`; });
       toast(who.length > 1 ? `Sent to ${who.length} people` : 'Created');
@@ -467,7 +469,7 @@
       S.imp.busy = false; S.imp.note = miss ? `${miss} not found in the GAL. Add an email, or they are added without one.` : 'Everyone was found.';
       render();
     });
-    root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { const p = S.imp.people[num(el.dataset.ipick)]; if (el.value === 'skip') p.skip = true; else p.pick = el.value; render(); });
+    root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { const p = S.imp.people[num(el.dataset.ipick)]; if (el.value === 'skip') p.skip = true; else p.pick = el.value; p.guess = false; render(); }); // a person picked by hand is no longer a guess
     root.querySelectorAll('[data-ilater]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.ilater)].later = el.checked; render(); });
     root.querySelectorAll('[data-iarr]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iarr)].arrives = el.value; });
     root.querySelectorAll('[data-imove]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.imove)].move = el.checked; render(); });
@@ -496,8 +498,15 @@
       const pl = archPlan(), out = { echelonArchive: 1, site: siteUrl, olderThan: pl.cut, exportedAt: new Date().toISOString(), exportedBy: S.realMe ? S.realMe.Title : '', lists: {} };
       pl.sets.forEach(x => { out.lists[L[x.key]] = x.rows; });
       saveFile(`echelon-archive-before-${pl.cut}.json`, JSON.stringify(out, null, 1), 'application/json');
-      S.archSaved = pl.cut + ':' + pl.sets.reduce((a, x) => a + x.rows.length, 0); render(); toast('Saved. Keep the file on DAF365, then press Archive.');
+      toast('Saved. Keep the file on DAF365, then press Check the saved file and pick it, so Echelon can confirm it is complete.');
     });
+    // Archive only turns on after the saved file is read back and holds every record that would be recycled.
+    if ($('ar-chk')) $('ar-chk').onchange = () => { const f = $('ar-chk').files[0]; if (!f) return; const rd = new FileReader();
+      rd.onload = () => { try { const j = JSON.parse(rd.result), pl = archPlan();
+        const okAll = j && j.echelonArchive && j.olderThan === pl.cut && pl.sets.every(x => { const have = new Set(((j.lists || {})[L[x.key]] || []).map(r => num(r.Id))); return x.rows.every(r => have.has(num(r.Id))); });
+        if (!okAll) { S.archSaved = null; render(); return toast('That file does not hold all of these records. Download again and pick the new file.'); }
+        S.archSaved = pl.cut + ':' + pl.sets.reduce((a, x) => a + x.rows.length, 0); render(); toast('The file checks out. You can archive now.'); } catch (e) { toast('Could not read that file as an Echelon archive'); } };
+      rd.readAsText(f); };
     on('ar-go', async (btn) => {
       const pl = archPlan(), n = pl.sets.reduce((a, x) => a + x.rows.length, 0);
       if (!window.confirm(`Move ${n} records older than ${fmtDay(pl.cut)} to the site recycle bin? They can be restored from there for 93 days.`)) return;
@@ -517,7 +526,7 @@
     });
     on('bk-csv', async () => {
       const cols = ['Id', 'Title', 'Kind', 'Status', 'Priority', 'Lane', 'DueDate', 'OwnerName', 'TeamName', 'Effort', 'ParentTaskId', 'IsCUI', 'CompletedAt', 'Details'];
-      const cell = (v) => { const x = String(v ?? ''); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+      const cell = csvCell;
       saveFile(`echelon-tasks-${stamp()}.csv`, '\ufeff' + [cols.join(','), ...S.tasks.map(t => cols.map(c => cell(t[c])).join(','))].join('\r\n'), 'text/csv');
     });
     accWire();
@@ -588,7 +597,7 @@
     });
     on('lg-csv', async () => {
       const rows = [['Date','Category','CUI','Title','Impact'], ...myLog().map(t => [String(t.CompletedAt||'').slice(0,10), t.LogCategory||t.Lane||'', t.IsCUI?'CUI':'', t.Title, t.Details||''])];
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const csv = rows.map(r => r.map(csvCell).join(',')).join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `echelon-log-${todayStr()}.csv`; a.click();
       toast('CSV exported');
     });
@@ -747,6 +756,7 @@
     on('upd-base-save', async () => { const v = $('upd-base').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://');
       await saveOrgCfg({ updBase: v === UPD_DEF ? '' : v }); S.upd = null; await loadAll(); toast(v ? 'Saved. Press Check for updates to try it.' : 'Back to the normal address'); });
     on('upd-base-reset', async () => { await saveOrgCfg({ updBase: '' }); S.upd = null; await loadAll(); toast('Back to the normal address'); });
+    on('rl-save', async () => { const v = $('rl-url').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://'); await saveOrgCfg({ recallUrl: v }); await loadAll(); toast(v ? 'Saved. Recall now links to it.' : 'Link removed'); });
     on('ts-up', async (btn) => {
       const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
       if (!confirm(`Take roll call for ${unitTitle(up)} (and every team under it) instead of ${unitTitle(uid)}?`)) return;
@@ -805,7 +815,7 @@
     on('ac-save', async () => {
       const [u, day] = S.acctD.key.split('|'), uid = num(u), c = acctCfg(uid), now = new Date().toISOString(), hasLate = hasCol(S.acct, 'LateTaskId') || !S.acct.length;
       let saved = 0, tasks = 0;
-      for (const m of acctRoster(uid)) {
+      for (const m of acctRoster(uid, day)) {
         const r = S.acctD.rows[num(m.Id)] || {}; if (!r.st) continue;
         const old = r.saved;
         if (old && old.Status === r.st && (old.ArrivedAt || '') === (r.time || '') && (old.Note || '') === (r.note || '')) continue;
@@ -976,7 +986,7 @@
     }, b));
     /* ----- Calendar ----- */
     root.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => {
-      const k = b.dataset.cal, step = (S.calView || 'week') === 'day' ? 1 : 7;
+      const k = b.dataset.cal, step = (S.calView || (window.innerWidth < 600 ? 'day' : 'week')) === 'day' ? 1 : 7; // same default view as the page
       S.calDay = k === 'today' ? null : shiftDay(S.calDay || ((S.calView || 'week') === 'week' ? calToday() : todayStr()), k === 'prev' ? -step : step); render();
     });
     root.querySelectorAll('[data-calview]').forEach(b => b.onclick = () => { S.calView = b.dataset.calview; render(); });
@@ -1134,7 +1144,7 @@
     }));
     if ($('bk-file')) $('bk-file').onchange = async () => {
       const f = $('bk-file').files[0]; if (!f) return;
-      try { const url = await shrinkImage(f); $('bk-data').value = url; $('bk-prev').innerHTML = `<img src="${url}" alt="" style="max-width:220px;border-radius:8px" />`; }
+      try { const url = await shrinkImage(f); $('bk-data').value = url; if ($('bk-thumb')) $('bk-thumb').innerHTML = `<img src="${url}" alt="" style="max-width:220px;border-radius:8px" />`;  if (typeof bkPreview === 'function') try { bkPreview(); } catch (e) {} }
       catch (e) { toast(e.message); }
     };
     // Reads the widget form. Returns { d, rec } or { err }.
@@ -1191,7 +1201,7 @@
     const noteRec = (o) => Object.assign({ Title: String(o.Field || o.Kind).slice(0, 250), AuthorName: asWho(), AuthorEmail: myEmail(), CreatedAt: new Date().toISOString(), MemberId: 0, UnitId: 0, Field: '', Value: '' }, o);
     on('pf-add', async () => {
       const name = $('pf-new').value.trim(), scope = num($('pf-scope').value), mid = num(S.modal.id);
-      if (!name) return toast('Name the detail, e.g. Phone');
+      if (!name) return toast('Name the detail, e.g. Shirt size');
       await spCreate(L.notes, scope ? noteRec({ Kind: 'Field', UnitId: scope, Field: name }) : noteRec({ Kind: 'Value', MemberId: mid, Field: name }));
       await loadAll(); toast(`Added ${name}`);
     });
@@ -1247,8 +1257,8 @@
 
     on('md-answer', async (btn) => {
       const ans = $('md-ans').value.trim(); if (!ans) return;
+      await logStrict(num(btn.dataset.id), 'Answer', ans); // the answer first: if it fails, the question stays open
       await spUpdate(L.tasks, num(btn.dataset.id), { Status: 'Done', CompletedAt: new Date().toISOString() });
-      await logUpdate(num(btn.dataset.id), 'Answer', ans);
       S.modal = null; toast('Answer sent'); await loadAll();
     });
 

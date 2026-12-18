@@ -34,7 +34,7 @@
         <span class="row">${opts.length > 1 ? `<button type="button" class="btn sm" data-rcedit="${r.Id}">Change my answer</button>` : ''}${board}</span></div>`;
       return `<div class="rcbar" role="alert" id="rc-bar-${r.Id}"><div class="rcb-h"><b>${k.toUpperCase()}</b> ${esc(r.Title)}</div>
         ${r.Details ? `<div class="rcb-det">${esc(r.Details)}</div>` : ''}<div class="rcb-from">From ${esc(r.StartedByName)} at ${esc(rcTime(r.StartedAt))}. ${k === 'Alert' ? 'Confirm you read it.' : 'Say where you are.'}</div>
-        <div class="row">${k === 'Recall' ? `<input class="inp" id="rc-note-${r.Id}" maxlength="250" placeholder="Note, e.g. ETA 0745" aria-label="Note with your answer" value="${esc(a && edit[r.Id] ? a.Note || '' : '')}" />` : ''}
+        <div class="row">${k === 'Recall' ? `<input class="inp" id="rc-note-${r.Id}" maxlength="250" placeholder="Status or ETA only, e.g. ETA 0745. No phone numbers or addresses." aria-label="Note with your answer" value="${esc(a && edit[r.Id] ? a.Note || '' : '')}" />` : ''}
         ${opts.map(o => `<button type="button" class="btn ${o === opts[0] ? 'pri' : ''}" data-rcans="${esc(o)}" data-id="${r.Id}">${esc(o)}</button>`).join('')}${board}</div></div>`;
     });
     // Leads also see recalls under them that do not cover them, as a slim line.
@@ -50,6 +50,9 @@
       + (c["Can't make it"] ? ` Can't make it: ${names("Can't make it").join(', ')}.` : '') + (c['En route'] ? ` En route: ${names('En route').join(', ')}.` : '') + (c.none ? ` No answer: ${names('').join(', ')}.` : '');
   };
 
+  // Personal phone numbers and addresses stay in the unit's official recall roster, never in Echelon. Admins set a link to it.
+  const recallUrl = () => { const v = String(orgCfg().recallUrl || '').trim(); return /^https:\/\/\S+$/i.test(v) ? v : ''; };
+  const recallLink = () => recallUrl() ? `<a class="btn" href="${esc(recallUrl())}" target="_blank" rel="noopener noreferrer">Open official recall roster</a>` : '';
   const rcBoard = (r) => {
     const ppl = rcMyPeople(r), c = rcCount(r, ppl), k = rcKind(r), opts = RC_ANS[k], fil = S.rcFil || '';
     const chip = (key, lbl, n, cls) => `<button type="button" class="chip ${cls}" data-rcfil="${esc(key)}" aria-pressed="${fil === key}">${esc(lbl)} ${n}</button>`;
@@ -90,7 +93,7 @@
 
   const renderRecall = () => {
     const seg = `<div class="seg"><button type="button" data-actab="take" aria-selected="false">Roll call</button><button type="button" data-actab="trends" aria-selected="false">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="true">Recall</button></div>`;
-    const head = `<div class="ch"><div><h2 style="font-size:21px">Recall and alerts</h2><div class="muted">Reach everyone under you fast, see who answered, and follow up on who didn't.</div></div><div class="row">${seg}</div></div>`;
+    const head = `<div class="ch"><div><h2 style="font-size:21px">Recall and alerts</h2><div class="muted">Reach everyone under you fast, see who answered, and follow up on who didn't.</div></div><div class="row">${recallLink()}${seg}</div></div>`;
     if (!rcOn()) return `${head}<div class="solo"><div class="card"><h3>Recall</h3><div class="focus" style="font-size:13px">The Ech_Recalls and Ech_RecallReplies lists are not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to run the list checker.'}</div></div></div>`;
     const live = rcLive().filter(rcSees), past = (S.recalls || []).filter(r => r.EndedAt && rcSees(r)).sort((a, b) => num(b.Id) - num(a.Id)).slice(0, 5);
     const pick = S.rcOpen && (S.recalls || []).find(r => num(r.Id) === num(S.rcOpen) && rcSees(r));

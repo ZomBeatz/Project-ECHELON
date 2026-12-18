@@ -19,7 +19,7 @@
         <div class="stk">
           <h4>Details you track</h4>
           ${names.map(n => { const v = vals.find(x => x.Field === n); return `<div class="f"><label>${esc(n)}${teamFields.some(f => f.Field === n) ? ' <span class="muted" style="font-size:11px">(team field)</span>' : ''}</label><input class="inp pf-v" data-field="${esc(n)}" data-vid="${v ? v.Id : ''}" value="${esc(v ? v.Value : '')}" /></div>`; }).join('') || '<div class="muted">No details yet.</div>'}
-          <div class="row"><input id="pf-new" class="inp grow" maxlength="60" placeholder="New detail, e.g. Phone, Shirt size, Next PT test" aria-label="New detail name" />
+          <div class="row"><input id="pf-new" class="inp grow" maxlength="60" placeholder="New detail, e.g. Shirt size, Next PT test" aria-label="New detail name" />
             <select id="pf-scope" class="sel" style="width:auto" aria-label="Who gets this detail"><option value="0">Just ${esc(m.Title)}</option>${myTeamsList.map(u => `<option value="${u.Id}">Everyone in ${esc(u.Title)}</option>`).join('')}</select>
             <button type="button" class="btn sm" id="pf-add">Add</button></div>
           <div><button type="button" class="btn pri" id="pf-save" data-id="${m.Id}">Save details</button></div>
@@ -27,7 +27,7 @@
           <div class="row"><textarea id="pf-note" style="height:70px" placeholder="Feedback, kudos, follow-ups, anything you want to remember"></textarea></div>
           <div><button type="button" class="btn sm" id="pf-note-add" data-id="${m.Id}">Add note</button></div>
           ${log.map(n => `<div class="pnote"><div class="ch"><span class="muted" style="font-size:12px">${esc(fmtDay(localDay(n.CreatedAt)))}</span><button type="button" class="btn sm" data-pfdel="${n.Id}" aria-label="Delete note">Delete</button></div><div style="white-space:pre-wrap">${esc(n.Value)}</div></div>`).join('')}
-          <div class="muted" style="font-size:12px">Private: only you can see what you write here (and site owners, once Echelon-Lists > Permissions is set up). Phone numbers and similar are personal information: only keep what you need.</div>
+          <div class="muted" style="font-size:12px">Private: only you can see what you write here (and site owners, once Echelon-Lists > Permissions is set up). Do not put personal phone numbers, home addresses, SSNs or medical details here: site owners and backups can see them. Those belong in the official recall roster or personnel system.</div>
         </div>
         <div class="stk">
           <h4>Open tasks (${open.length})</h4>

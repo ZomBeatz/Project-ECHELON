@@ -130,7 +130,7 @@
       .sort((a, b) => (a.Status === 'Done') - (b.Status === 'Done') || String(a.DueDate || '9').localeCompare(String(b.DueDate || '9'))).slice(0, 60);
     const wHit = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && has(w.Title, w.Note));
     const pHit = S.members.filter(m => has(m.Title, m.Email, unitTitle(m.UnitId))).slice(0, 30);
-        const gHit = (S.groups || []).filter(g => grpLive(g)).filter(g => has(g.Title, g.Description));
+        const gHit = (S.groups || []).filter(g => grpLive(g) && grpVisible(g)).filter(g => has(g.Title, g.Description));
     const mineG = new Set(myGroups().map(g => num(g.Id)));
     const poHit = (S.gposts || []).filter(p => mineG.has(num(p.GroupId)) && has(p.Body, p.AuthorName)).sort((a, b) => String(b.CreatedAt).localeCompare(String(a.CreatedAt))).slice(0, 20);
     const aHit = (S.absences || []).filter(a => num(a.MemberId) === num(S.me.Id) && has(a.Title, a.Kind, a.Note)).slice(0, 20);

@@ -67,7 +67,11 @@
   };
 
   /* ===== Writes & Events ===== */
-  const logUpdate = (taskId, title, note) => spCreate(L.updates, { Title: String(title).slice(0, 250), TaskId: num(taskId), AuthorName: asWho(), Note: note || '', CreatedAt: new Date().toISOString() }).catch(() => {});
+  // Timeline entries: a failure no longer vanishes; it says so, and the change itself stays saved.
+  const logStrict = (taskId, title, note) => spCreate(L.updates, { Title: String(title).slice(0, 250), TaskId: num(taskId), AuthorName: asWho(), Note: note || '', CreatedAt: new Date().toISOString() });
+  const logUpdate = (taskId, title, note) => logStrict(taskId, title, note).catch(() => { toast('Saved, but the timeline note did not save. It will be missing from the history.'); });
+  // Spreadsheet-safe CSV cell: text that starts like a formula (= + - @, tab, return) gets a leading ' so Excel shows it as text.
+  const csvCell = (v) => { let x = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return `"${x.replace(/"/g, '""')}"`; };
   const $ = (id) => root.querySelector('#' + id);
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = () => run(() => fn(el), el); };
 
@@ -242,7 +246,7 @@
     await pool(S.marks.filter(k => num(k.MemberId) === num(id) && k.Status !== 'Done' && k.Status !== 'N/A'), k => spUpdate(L.marks, k.Id, { Status: 'N/A', Note: 'Departed' }), 4);
     if (del) await spRecycle(L.members, num(id), 'Delete person');
     else await spUpdate(L.members, id, { DepartedOn: todayStr() });
-    await accessRemove(m.Email); S.acc = null;
+    const gone = await accessRemove(m.Email); S.acc = null; if (gone === false && isAdmin()) setTimeout(() => toast(`Could not confirm ${m.Title} was taken out of ${ACCESS_GROUP}. Check Admin > Who can open Echelon.`), 2500);
     S.modal = null; await loadAll();
     toast(`${m.Title} ${del ? 'deleted' : 'marked departed'}. ${open.length} open task${open.length === 1 ? '' : 's'} went to ${heir.Title}.`);
   };
@@ -313,6 +317,7 @@
     }
     S.modal = null; await loadAll();
     if (body.Status === 'Done') { await checkAutoCloseParent(t.ParentTaskId); await loadAll(); }
+    else if ('Status' in body && t.Status === 'Done') { await reopenAutoClosed(id); await loadAll(); }
     const late = !pushed && 'DueDate' in body && body.DueDate ? childrenOf(id).filter(k => isOpen(k.Status) && k.DueDate && String(k.DueDate).slice(0, 10) > body.DueDate).length : 0;
     const msg = `Saved${pushed ? `, ${pushed} subtask${pushed > 1 ? 's' : ''} updated` : ''}${late ? `. ${late} subtask${late > 1 ? 's are' : ' is'} now due after this task` : ''}`;
     if (ch.length) toast(msg, async () => { await spUpdate(L.tasks, id, back); await logUpdate(id, 'Edit undone', ch.join('; ')); await loadAll(); });

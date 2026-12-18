@@ -203,7 +203,7 @@
         ${missing ? `<div class="muted" style="font-size:13px">${missing} other finished item${missing === 1 ? '' : 's'} this week ${missing === 1 ? 'is' : 'are'} not on the WAR. People can add them from My log.</div>` : ''}</div>`;
   };
   const warHtml = (list) => `<table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Who</th><th>Customer</th><th>What they did</th><th>Impact</th><th>Importance</th></tr>${list.map(t => `<tr><td>${esc(t.OwnerName)}</td><td>${esc(t.Customer || '')}</td><td>${esc(t.Title)}</td><td>${esc(t.Details || '')}</td><td>${esc(t.Importance || '')}</td></tr>`).join('')}</table>`;
-  const warText = (list) => list.map(t => `${t.OwnerName} | ${t.Customer || ''} | ${t.Title} | ${t.Details || ''} | ${t.Importance || ''}`).join('\n');
+  const warText = (list) => (list.some(t => yes(t.IsCUI)) ? 'CUI\n' : '') + list.map(t => `${yes(t.IsCUI) ? '(CUI) ' : ''}${t.OwnerName} | ${t.Customer || ''} | ${t.Title} | ${t.Details || ''} | ${t.Importance || ''}`).join('\n');
   const renderWarModal = () => {
     const t = taskById(S.modal.id); if (!t) return '';
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Weekly report entry">

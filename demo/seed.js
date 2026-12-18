@@ -8,7 +8,7 @@ const SCHEMA = {
   Ech_Assignments: ['PositionId', 'PositionName', 'UnitId', 'MemberId', 'MemberName', 'AssignType', 'EndDate'],
   Ech_Tasks: ['Kind', 'Lane', 'Priority', 'Status', 'DueDate', 'OwnerMemberId', 'OwnerName', 'UnitId', 'TeamName', 'Details', 'IsCCPriority', 'CompletedAt',
     'AssignedSeatId', 'ParentTaskId', 'AnswerOptions', 'IsCUI', 'Effort', 'IsPinned', 'LogCategory',
-    'DelegatedById', 'DelegatedByName', 'PriorityRank', 'RankedBy', 'OnWar', 'Customer', 'Importance', 'GroupId', 'FromPostId'],
+    'DelegatedById', 'DelegatedByName', 'PriorityRank', 'RankedBy', 'OnWar', 'Customer', 'Importance', 'GroupId', 'FromPostId', 'BroadcastId'],
   Ech_TaskUpdates: ['TaskId', 'AuthorName', 'Note', 'CreatedAt', 'WatchId'],
   Ech_Checklists: ['UnitId', 'Lane', 'DueDate', 'Audience', 'Active'],
   Ech_ChecklistItems: ['ChecklistId', 'SortOrder'],

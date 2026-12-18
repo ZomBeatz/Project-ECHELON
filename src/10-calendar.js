@@ -10,7 +10,7 @@
   const rangeTxt = (a) => `${fmtDay(startOf(a))}${endOf(a) !== startOf(a) ? ' to ' + fmtDay(endOf(a)) : ''}${a.StartTime ? `, ${a.StartTime}${a.EndTime ? '-' + a.EndTime : ''}` : ''}`;
   const awayLabel = (a) => !a ? '' : `${a.Kind}${a.StartTime ? ' ' + a.StartTime + (a.EndTime ? '-' + a.EndTime : '') : ''}${endOf(a) > todayStr() ? ' until ' + fmtDay(endOf(a)) : ''}`;
   const awayChip = (mid) => { const a = awayNow(mid); return a ? `<span class="chip t-amb">${esc(awayLabel(a))}</span>` : ''; };
-  const canEditAbs = (a) => !a._ext && num(a.MemberId) === num(S.me.Id) || isAdmin() || everyoneBelow().some(m => num(m.Id) === num(a.MemberId));
+  const canEditAbs = (a) => !a._ext && (num(a.MemberId) === num(S.me.Id) || isAdmin() || everyoneBelow().some(m => num(m.Id) === num(a.MemberId))); // linked calendar entries are read-only for everyone
   const awayAhead = () => {
     if (testPerson()) return '';
     const a = S.absences.filter(x => num(x.MemberId) === num(S.me.Id) && fullDay(x) && startOf(x) >= todayStr() && startOf(x) <= addDays(7)).sort(byStart)[0];

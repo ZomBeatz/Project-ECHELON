@@ -38,7 +38,7 @@
     if (!filter) S.missingLists.delete(list);
     while (url) {
       const r = await fetch(url, { headers: H, credentials: 'same-origin' });
-      if (!r.ok) { if (optional && r.status === 404) { S.missingLists.add(list); return []; } const e = new Error(`Could not read ${list} (${r.status})`); e.status = r.status; throw e; }
+      if (!r.ok) { if (optional && r.status === 404) { S.missingLists.add(list); return []; } const e = new Error(`Could not read ${list} (${r.status})`); e.status = r.status; try { e.body = (await r.text()).slice(0, 600); } catch (x) {} throw e; }
       const j = await r.json();
       out = out.concat(j.value || []);
       url = j['odata.nextLink'] || null;
@@ -79,6 +79,9 @@
       if (!login) { const r = await fetch(`${gu}?$select=Email,LoginName`, { headers: H, credentials: 'same-origin' }); const u = r.ok ? ((await r.json()).value || []).find(x => String(x.Email || '').toLowerCase() === String(email).toLowerCase().trim()) : null; login = u && u.LoginName; }
       await write(`${gu}/removeByLoginName(@v)?@v='${encodeURIComponent(login || loginOf(email))}'`, {}, null, `Remove from ${ACCESS_GROUP}`);
     } catch (e) {}
+    // Read the group again: only report it gone when it is.
+    try { const r = await fetch(`${gu}?$select=Email,LoginName`, { headers: H, credentials: 'same-origin' }); if (!r.ok) return false;
+      return !((await r.json()).value || []).some(x => String(x.Email || '').toLowerCase() === String(email).toLowerCase().trim()); } catch (e) { return false; }
   };
   // Who is signed in, in every form SharePoint gives: email, UPN, and the end of the login name.
   const myIds = () => !S.user ? [] : [S.user.Email, S.user.UserPrincipalName, String(S.user.LoginName || '').split('|').pop()].filter(Boolean).map(s => String(s).toLowerCase().trim());
@@ -153,7 +156,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.39'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.40'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -212,7 +215,8 @@
   /* ===== Roles, Hats & Scope ===== */
   const activeAssignments = () => S.assignments.filter(a => !a.EndDate || String(a.EndDate).slice(0, 10) >= todayStr());
   const myAssignments = () => activeAssignments().filter(a => num(a.MemberId) === num(S.me?.Id));
-  const mySeatIds = () => new Set(myAssignments().filter(a => S.hat === 'all' || String(a.PositionId) === String(S.hat)).map(a => num(a.PositionId)));
+  // Seats whose work is mine right now: only when I am the one covering it (Temp Fill, then Acting, then Primary), so two people never both own it.
+  const mySeatIds = () => new Set(myAssignments().filter(a => (S.hat === 'all' || String(a.PositionId) === String(S.hat)) && seatHolder(a.PositionId) === num(S.me.Id)).map(a => num(a.PositionId)));
   const unitTitle = (id) => (S.units.find(u => num(u.Id) === num(id)) || {}).Title || '';
   const seatTitle = (id) => (S.positions.find(p => num(p.Id) === num(id)) || {}).Title || '';
 
@@ -301,11 +305,9 @@
     const kids = childrenOf(pid);
     if (!kids.length) return null;
     let total = 0, done = 0;
-    kids.forEach(k => {
-      const sub = childrenOf(k.Id);
-      if (sub.length) { total += sub.length; done += sub.filter(x => x.Status === 'Done').length; }
-      else { total += 1; if (k.Status === 'Done') done += 1; }
-    });
+    // Counts the leaf tasks at any depth (a task with subtasks counts through them).
+    const walk = (k, d) => { const sub = d < 8 ? childrenOf(k.Id) : []; if (sub.length) sub.forEach(x => walk(x, d + 1)); else { total += 1; if (k.Status === 'Done') done += 1; } };
+    kids.forEach(k => walk(k, 1));
     return { done, total, pct: pct(done, total) };
   };
 
@@ -395,9 +397,22 @@
     if (!p || !isOpen(p.Status)) return;
     const kids = childrenOf(parentId);
     if (kids.length && kids.every(k => k.Status === 'Done')) {
-      await spUpdate(L.tasks, p.Id, { Status: 'Done', CompletedAt: new Date().toISOString() });
+      const at = new Date().toISOString();
+      await spUpdate(L.tasks, p.Id, { Status: 'Done', CompletedAt: at });
+      Object.assign(p, { Status: 'Done', CompletedAt: at }); // so the next level up sees it closed without waiting for a reload
       await logUpdate(p.Id, 'Auto-closed', 'All subtasks completed');
       if (num(p.ParentTaskId)) await checkAutoCloseParent(p.ParentTaskId);
+    }
+  };
+  // When a subtask opens again, any task above it that closed itself because of it opens again too.
+  const reopenAutoClosed = async (childId) => {
+    let t = taskById(childId);
+    for (let i = 0; i < 8 && t && num(t.ParentTaskId); i++) {
+      const p = taskById(t.ParentTaskId); if (!p || isOpen(p.Status)) return;
+      const last = S.updates.filter(u => num(u.TaskId) === num(p.Id) && /^(Auto-closed|Status: )/.test(u.Title || '')).sort((a, b) => String(b.CreatedAt || b.Created || '').localeCompare(String(a.CreatedAt || a.Created || '')))[0];
+      if (!last || last.Title !== 'Auto-closed') return;
+      await spUpdate(L.tasks, p.Id, { Status: 'Open', CompletedAt: '' }); Object.assign(p, { Status: 'Open', CompletedAt: '' });
+      await logUpdate(p.Id, 'Reopened', 'A subtask was opened again'); t = p;
     }
   };
 
@@ -429,7 +444,10 @@
       return [...c.rows.values()];
     } catch (e) {
       if (e.status === 404) throw e;
-      c.noDelta = true; S.slowLists = (S.slowLists || new Set()).add(L[k]);
+      // Only a refused filter (a big list with no index) turns quick reads off for good. A network blip, throttling (429/503)
+      // or a timeout just reads in full this time and tries the quick way again later.
+      const big = /threshold|SPQueryThrottled|-2147024860/i.test(String((e && e.message) || '') + String((e && e.body) || '')), busy = !big && (!e.status || e.status === 429 || e.status >= 500);
+      if (!busy) { c.noDelta = true; S.slowLists = (S.slowLists || new Set()).add(L[k]); }
       return fullRead(k);
     }
   };
@@ -456,6 +474,7 @@
     if (!S.me || S.busy || S.bgBusy || S.modal || document.visibilityState === 'hidden' || Date.now() - (S.loadedAt || 0) < 60000) return;
     const el = document.activeElement; if (el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
     if (edited()) return;
+    if (S.bgPending) { S.bgPending = false; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
     S.bgBusy = true; try { await loadAll({ bg: true }); } finally { S.bgBusy = false; }
   };
   const loadAll = async (opts = {}) => {
@@ -468,7 +487,7 @@
       // Admin = can manage the site (site owners). ManageWeb is permission bit 30 (Low word, 0x20000000).
       try { const pr = await fetch(`${siteUrl}/_api/web/effectiveBasePermissions`, { headers: H, credentials: 'same-origin' }); if (pr.ok) { const pj = await pr.json(); const low = num((pj.Low ?? (pj.d && pj.d.EffectiveBasePermissions && pj.d.EffectiveBasePermissions.Low)) || 0); S.admin = (low & 0x20000000) !== 0; } } catch (e) { S.admin = false; }
       }
-      const sig = () => Object.keys(L).map(k => `${(S[k] || []).length}.${(sync[k] || {}).mark || ''}`).join();
+      const sig = () => Object.keys(L).map(k => { const v = S[k]; return `${Array.isArray(v) ? v.length : v ? 1 : 0}.${(sync[k] || {}).mark || ''}`; }).join(); // settings is one row after load and a list during it
       const was = opts.bg ? sig() : '';
       await syncLists(opts.full);
       const same = opts.bg && sig() === was;
@@ -491,6 +510,9 @@
       if (!S.prefDraft) loadPrefs();
       S.loadedAt = Date.now();
       if (same) return;
+      // Someone may have started typing while the lists were loading: keep their work and draw it later.
+      if (opts.bg) { const el = document.activeElement; if (S.modal || edited() || (el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) { S.bgPending = true; return; } }
+      S.bgPending = false;
       const y = window.scrollY; render(); if (opts.bg) window.scrollTo(0, y);
     } catch (e) {
       if (opts.bg) return;

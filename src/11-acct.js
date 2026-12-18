@@ -9,8 +9,13 @@
   // Who is on a roll call: everyone under the team who is on board, minus the types and people the team leaves out (acct.skipTypes, acct.skip).
   // Sorted by rank, or by last name when the team picks that (acct.sort = 'last').
   const byLast = (a, b) => lastName(a.Title).localeCompare(lastName(b.Title)) || String(a.Title).localeCompare(String(b.Title));
-  const acctRoster = (uid) => { const ids = subtreeIds(uid), a = unitCfg(uid).acct || {}, st = a.skipTypes || [], sk = (a.skip || []).map(num);
-    return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m) && !st.includes(typeOf(m)) && !sk.includes(num(m.Id))).sort(a.sort === 'last' ? byLast : byRank); };
+  // One rule for who counts, used by roll call, alerts and reports: on board that day and not left out by the team (or the team whose roll call covers them).
+  const acctSkipped = (uid, m) => { const a = (uid && unitCfg(uid).acct) || {}; return (a.skipTypes || []).includes(typeOf(m)) || (a.skip || []).map(num).includes(num(m.Id)); };
+  const acctRoster = (uid, day) => { const ids = subtreeIds(uid), a = unitCfg(uid).acct || {};
+    return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m, day) && !acctSkipped(uid, m)).sort(a.sort === 'last' ? byLast : byRank); };
+  // Out at roll call: a full-day entry, or (when roll call has a time) an appointment covering that time.
+  const outAtRoll = (m, day, c) => { const a = absOn(m.Id, day), full = a.find(fullDay); if (full) return full;
+    return (c && c.mode === 'time' && a.find(x => x.Kind === 'Appointment' && x.StartTime && x.StartTime <= c.time && (!x.EndTime || x.EndTime >= c.time))) || null; };
   const acctRec = (day, mid) => S.acct.filter(r => String(r.Day).slice(0, 10) === day && num(r.MemberId) === num(mid)).sort((a, b) => num(b.Id) - num(a.Id))[0];
   const supOf = (m) => { let uid = num(m.UnitId); for (let i = 0; i < 40 && uid; i++) { const l = unitLead(uid); if (l && num(l.Id) !== num(m.Id)) return l; uid = parentOf(uid); } return null; };
   const acctCfg = (uid) => Object.assign({ mode: 'time', time: '07:30', lateTo: 'sup' }, unitCfg(uid).acct || {});
@@ -24,18 +29,18 @@
   };
   const acctDraft = (uid, day) => {
     const key = `${uid}|${day}`, c = acctCfg(uid);
-    if (!S.acctD || S.acctD.key !== key) { S.acctD = { key, rows: {} }; acctRoster(uid).forEach(m => { S.acctD.rows[num(m.Id)] = acctPrefill(m, day, c); }); }
+    if (!S.acctD || S.acctD.key !== key) { S.acctD = { key, rows: {} }; acctRoster(uid, day).forEach(m => { S.acctD.rows[num(m.Id)] = acctPrefill(m, day, c); }); }
     return S.acctD;
   };
   const acctSum = (rows) => { const s = { Present: 0, Late: 0, 'Not here': 0, out: {}, none: 0 }; Object.values(rows).forEach(r => { if (!r.st) s.none++; else if (s[r.st] !== undefined) s[r.st]++; else s.out[r.st] = (s.out[r.st] || 0) + 1; }); return s; };
   const acctReport = (uid, day) => {
-    const c = acctCfg(uid), d = acctDraft(uid, day), s = acctSum(d.rows), roster = acctRoster(uid), nm = (st) => roster.filter(m => (d.rows[num(m.Id)] || {}).st === st).map(m => m.Title);
+    const c = acctCfg(uid), d = acctDraft(uid, day), s = acctSum(d.rows), roster = acctRoster(uid, day), nm = (st) => roster.filter(m => (d.rows[num(m.Id)] || {}).st === st).map(m => m.Title);
     const outN = Object.values(s.out).reduce((a, b) => a + b, 0);
     return `${unitTitle(uid)} accountability, ${fmtDay(day)}${c.mode === 'time' ? ' ' + c.time : ''}: ${roster.length} assigned, ${roster.length - s.none - s['Not here']} accounted for. Present ${s.Present}, late ${s.Late}${outN ? `, out ${outN} (${Object.entries(s.out).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}.` +
       (s.Late ? ` Late: ${nm('Late').join(', ')}.` : '') + (s['Not here'] ? ` Not here: ${nm('Not here').join(', ')}.` : '') + (s.none ? ` Not reported: ${roster.filter(m => !(d.rows[num(m.Id)] || {}).st).map(m => m.Title).join(', ')}.` : '');
   };
   const renderAcctTake = (uid, day) => {
-    const c = acctCfg(uid), d = acctDraft(uid, day), s = acctSum(d.rows), roster = acctRoster(uid);
+    const c = acctCfg(uid), d = acctDraft(uid, day), s = acctSum(d.rows), roster = acctRoster(uid, day);
     const sendSel = (mid, v) => `<select class="sel ac-send" data-mid="${mid}" aria-label="Send a follow-up task to">${[['sup', 'Task to supervisor'], ['person', 'Task to them'], ['both', 'Task to both'], ['none', 'No task']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     return `<div class="row"><span class="chip">${roster.length} assigned</span><span class="chip t-grn">${s.Present} present</span>${s.Late ? `<span class="chip t-amb">${s.Late} late</span>` : ''}${Object.entries(s.out).map(([k, v]) => `<span class="chip t-blue">${v} ${esc(k)}</span>`).join('')}${s['Not here'] ? `<span class="chip t-red">${s['Not here']} not here</span>` : ''}${s.none ? `<span class="chip">${s.none} not marked</span>` : ''}
         <span class="grow"></span><button type="button" class="btn sm" id="ac-allp" ${s.none ? '' : 'disabled'}>Everyone not marked is present</button></div>
@@ -58,13 +63,16 @@
   const takerOf = (uid) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const l = unitLead(id); if (l) return l; id = parentOf(id); } return null; };
   const latestRec = (mid, day) => acctRec(day, mid);
   const coverOf = (m) => { let id = num(m.UnitId); for (let i = 0; i < 40 && id; i++) { if ((unitCfg(id).acct || {}).on) return id; id = parentOf(id); } return 0; };
-  const rollStatus = (uid, day) => { const roster = acctRoster(uid).filter(m => onBoard(m, day)), recs = S.acct.filter(r => String(r.Day).slice(0, 10) === day && num(r.UnitId) === num(uid));
+  const rollStatus = (uid, day) => { const recs = S.acct.filter(r => String(r.Day).slice(0, 10) === day && num(r.UnitId) === num(uid)), c = acctCfg(uid), base = acctRoster(uid, day);
+    // Past days: anyone with a saved record that day counts, even if they have since moved or left.
+    const roster = base.concat(recs.map(r => (S.allMembers || S.members).find(m => num(m.Id) === num(r.MemberId))).filter((m, i, l) => m && !base.includes(m) && l.indexOf(m) === i));
     const s = { roster, taken: recs.length > 0, by: recs[0] ? recs[0].TakenBy : '', at: recs[0] ? recs[0].ReportedAt : '', late: 0, notHere: 0, out: 0, present: 0, none: 0 };
-    roster.forEach(m => { const r = latestRec(m.Id, day); const st = r ? r.Status : (awayFull(m.Id, day) ? 'Out' : '');
+    roster.forEach(m => { const r = latestRec(m.Id, day); const st = r ? r.Status : (outAtRoll(m, day, c) ? 'Out' : '');
       if (st === 'Present') s.present++; else if (st === 'Late') s.late++; else if (st === 'Not here') s.notHere++; else if (st) s.out++; else s.none++; });
     s.accounted = s.present + s.late + s.out; return s; };
   // Still not accounted for: no record (and not out on the schedule) or marked Not here. Only people whose team takes roll call.
-  const unaccounted = (uid, day) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m, day) && coverOf(m)).filter(m => { const r = latestRec(m.Id, day); return r ? r.Status === 'Not here' : !awayFull(m.Id, day); }).sort(byRank); };
+  const unaccounted = (uid, day) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m, day) && coverOf(m) && !acctSkipped(uid, m) && !acctSkipped(coverOf(m), m))
+    .filter(m => { const r = latestRec(m.Id, day); return r ? r.Status === 'Not here' : !outAtRoll(m, day, acctCfg(coverOf(m))); }).sort(byRank); };
   // Alert time: each lead sets when they want to hear about anyone still unaccounted for. A lower level can only be earlier than the level above.
   const notifyAt = (uid) => cfgUp(uid, 'notifyAt') || '';
   const nowHHMM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };

@@ -389,11 +389,14 @@ Here is the roster:
   const impMoves = (p) => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)), u = S.imp.units[p.unitKey]; return !!m && !m.DepartedOn && !!u && unitTitle(m.UnitId).toLowerCase() !== u.name.toLowerCase(); };
   const runImport = async (btn) => {
     const I = S.imp, unitId = {}, memId = {};
+    { const g = I.people.filter(p => p.guess && p.status === 'pick' && !p.skip); if (g.length && !confirm(`${g.length} ${g.length === 1 ? 'person was' : 'people were'} matched by best guess: ${g.slice(0, 8).map(p => p.name).join(', ')}${g.length > 8 ? '...' : ''}. Import with those picks? (Cancel to check them first.)`)) return; }
     const top = num($('imp-parent').value), skip = $('imp-skip').checked;
     let made = { u: 0, s: 0, p: 0, m: 0 };
     for (const u of I.units) {
       const parent = u.parentKey < 0 ? top : unitId[u.parentKey];
-      const have = S.units.find(x => x.Title.toLowerCase() === u.name.toLowerCase() && num(x.ParentUnitId) === num(parent)) || S.units.find(x => x.Title.toLowerCase() === u.name.toLowerCase());
+      // Same name under the same parent; otherwise only a single same-named team inside the chosen area (never a namesake somewhere else).
+      const named = S.units.filter(x => x.Title.toLowerCase() === u.name.toLowerCase()), inArea = top ? named.filter(x => subtreeIds(top).includes(num(x.Id))) : named;
+      const have = named.find(x => num(x.ParentUnitId) === num(parent)) || (inArea.length === 1 ? inArea[0] : null);
       if (have) { unitId[u.key] = num(have.Id); continue; }
       btn.textContent = `Adding team ${u.name}...`;
       const nu = await spCreate(L.units, { Title: u.name, ParentUnitId: num(parent), SortOrder: S.units.length + u.key + 1 });

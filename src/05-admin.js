@@ -67,7 +67,7 @@
       <div class="row"><label for="ar-m">Keep the last</label><select id="ar-m" class="sel" style="width:auto">${ARCH_MONTHS.map(m => `<option value="${m}" ${(num(S.archMonths) || 12) === m ? 'selected' : ''}>${m} months</option>`).join('')}</select><span class="muted">Older than ${esc(fmtDay(pl.cut))}</span></div>
       <table><tbody>${pl.sets.map(x => `<tr><td>${esc(x.label)}</td><td><b>${x.rows.length.toLocaleString()}</b></td></tr>`).join('')}</tbody></table>
       ${S.missingLists.has(L.archive) ? '<div class="muted" style="font-size:12px">The Ech_Archive list is not on this site, so no monthly summary is kept (the download still is). The list checker adds it.</div>' : ''}
-      <div class="row"><button type="button" class="btn" id="ar-dl" ${n ? '' : 'disabled'}>1. Download them (JSON)</button><button type="button" class="btn pri" id="ar-go" ${n && S.archSaved === pl.cut + ':' + n ? '' : 'disabled'}>2. Archive ${n.toLocaleString()} records</button></div>
+      <div class="row"><button type="button" class="btn" id="ar-dl" ${n ? '' : 'disabled'}>1. Download them (JSON)</button><label class="btn" ${n ? '' : 'aria-disabled="true"'}>2. Check the saved file<input type="file" id="ar-chk" accept=".json,application/json" hidden ${n ? '' : 'disabled'} /></label><button type="button" class="btn pri" id="ar-go" ${n && S.archSaved === pl.cut + ':' + n ? '' : 'disabled'}>3. Archive ${n.toLocaleString()} records</button></div>
       ${n && S.archSaved !== pl.cut + ':' + n ? '<div class="muted" style="font-size:12px">Download first. Archive turns on after the file is saved.</div>' : ''}
     </div>`;
   };
@@ -120,12 +120,13 @@
       return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [] };
     };
     r.lists = [];
-    await pool(Object.values(L).filter(t => !S.missingLists.has(t)), async (t) => { const x = await info(t); if (x) r.lists.push(x); }, 4);
+    r.unverified = [];
+    await pool(Object.values(L).filter(t => !S.missingLists.has(t)), async (t) => { const x = await info(t); if (x) r.lists.push(x); else r.unverified.push(t); }, 4);
     // Each list needs its own permissions with the group on it. A list that follows the site would close with the site.
     r.noEdit = r.lists.filter(x => !x.unique || !x.roles.some(canEditRole)).map(x => x.t).sort();
     r.priv = r.lists.filter(x => ACC_PRIVATE.includes(x.t) && x.readSec !== 2).map(x => x.t);
     r.app = await info('AppRegistry');
-    r.appRead = !r.app || (r.app.unique && r.app.roles.length > 0);
+    r.appRead = !!r.app && r.app.unique && r.app.roles.length > 0; if (!r.app) r.appUnverified = true; // could not read it: say so, never count it as passing
     // The page Echelon is on needs its own permissions with the group on it, the same way.
     const pg = await apiJ(`${accPage()}?$select=Id,HasUniqueRoleAssignments`);
     if (pg) {
@@ -240,8 +241,8 @@
   };
   const accDrop = async (btn) => {
     const x = S.acc.extra; if (!x.length || !confirm(`Take Echelon access away from ${x.map(u => u.Title || u.Email).join(', ')}? They are in ${ACCESS_GROUP} but not on the roster (or marked departed). You can add them back from the roster.`)) return;
-    await pool(x, (u) => { btn.textContent = 'Removing...'; return accessRemove(u.Email, u.LoginName); }, 3);
-    toast(`Took access away from ${x.length}`); await accRun();
+    const res = []; await pool(x, async (u) => { btn.textContent = 'Removing...'; res.push(await accessRemove(u.Email, u.LoginName)); }, 3);
+    const bad = res.filter(v => !v).length; toast(bad ? `Took access away from ${x.length - bad}. ${bad} could not be confirmed; check the group in SharePoint.` : `Took access away from ${x.length}, checked`); await accRun();
   };
   const accCard = () => {
     const raw = S.acc, r = accEff(raw);
@@ -260,9 +261,10 @@
         ${row(`Echelon admins (site owners, ${(r.admins || []).length})`, '<span class="chip">Admin</span>', (r.admins || []).map(esc).join(', ') + '. They can use Admin and test mode. Change them in Site permissions, Owners group.')}
         ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
         ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '', r.page && !r.page.ok ? ['page'] : [])}
-        ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
+        ${row('Load the app (AppRegistry)', r.appUnverified ? '<span class="chip t-amb">Could not check</span>' : r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
         ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '', r.siteOpen ? ['site'] : [])}
         ${row(`Save in the Echelon lists (${raw.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '', r.noEdit.map(t => 'list:' + t))}
+        ${(raw.unverified || []).length ? row('Could not check', `<span class="chip t-amb">${raw.unverified.length}</span>`, `${names(raw.unverified, x => x)}. Echelon could not read their permissions, so it cannot say they are right. Try Check again; if it stays, look at them in SharePoint.`) : ''}
         ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.', r.priv.map(t => 'priv:' + t)) : ''}
         ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '', r.missing.map(m => 'person:' + String(m.Email || '').toLowerCase()))}
         ${r.group ? row('Leads can give access', r.group.AllowMembersEditMembership ? '<span class="chip">On</span>' : '<span class="chip">Off</span>', r.group.AllowMembersEditMembership ? 'Anyone in the group can add or remove people in it. Echelon only does that when a lead adds or removes someone.' : 'When a lead adds someone, they get access the next time a site owner opens Echelon.') : ''}
@@ -301,8 +303,12 @@
       const app = await get('echelon.html');
       if (!app.includes(`ECH_VERSION = '${v}'`)) throw new Error('The download is not the version expected. Try again later.');
       const items = (((await apiJ("web/lists/getbytitle('AppRegistry')/items?$select=Id,Title,Payload&$top=500")) || {}).value) || [];
-      const me = items.find(x => String(x.Payload || '').includes(`ECH_VERSION = '${ECH_VERSION}'`));
-      if (!me) throw new Error('Could not find the AppRegistry item this copy of Echelon runs from');
+      // The loader says which item it started (newer loaders); otherwise the one copy at this version, preferring the page's app name.
+      const tag = `ECH_VERSION = '${ECH_VERSION}'`, run = window.ECH_ITEM && items.find(x => num(x.Id) === num(window.ECH_ITEM.Id));
+      const cands = items.filter(x => String(x.Payload || '').includes(tag)), nm = (new URLSearchParams(location.search).get('app') || 'Echelon').toLowerCase();
+      const me = run || (cands.length === 1 ? cands[0] : cands.find(x => String(x.Title).toLowerCase() === nm));
+      if (!me) throw new Error(cands.length > 1 ? `${cands.length} AppRegistry items hold this version, so Echelon will not guess which to replace. Update from the setup page, or remove the extra copies.` : 'Could not find the AppRegistry item this copy of Echelon runs from');
+      if (!String(me.Payload || '').includes('id="ech"')) throw new Error('That AppRegistry item does not look like Echelon, so it was left alone');
       step('Saving...'); await spUpdate('AppRegistry', me.Id, { Payload: app });
       const chk = items.find(x => x.Title === 'Echelon-Lists'); let note = '';
       const gd = items.find(x => x.Title === 'Echelon-Guide');
@@ -361,6 +367,8 @@
         </div>
       </div>
       <div class="stk">
+        <div class="card" id="recall-link"><h3>Official recall roster</h3><div class="muted">Keep personal phone numbers and home addresses in your unit's approved recall roster, not in Echelon: anyone on the roster can open the Ech_ lists in SharePoint, and Echelon's backups and exports copy them. Put its address here and Recall shows an Open official recall roster button.</div>
+          <div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div></div>
         ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         ${S.admin ? `        <div class="card"><h3>Test mode</h3>
           <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>

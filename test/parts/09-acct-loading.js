@@ -52,7 +52,11 @@ module.exports = async (h) => {
   await as(people.morgan.Email); await tab('admin');
   ok(await pg.isDisabled('#ar-go') && /Roll call records/.test(await pg.textContent('#arch')), 'admin: archive stays off until the download is saved');
   const [ardl] = await Promise.all([pg.waitForEvent('download'), pg.click('#ar-dl')]); await idle();
-  ok(/echelon-archive-before/.test(ardl.suggestedFilename()) && !(await pg.isDisabled('#ar-go')), 'admin: download first, then Archive turns on');
+  ok(/echelon-archive-before/.test(ardl.suggestedFilename()) && await pg.isDisabled('#ar-go'), 'admin: download alone does not turn Archive on');
+  const arPath = await ardl.path(); await pg.setInputFiles('#ar-chk', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"echelonArchive":1,"lists":{}}') }); await pg.waitForTimeout(300);
+  ok(await pg.isDisabled('#ar-go'), 'admin: a file missing records does not turn Archive on');
+  await pg.setInputFiles('#ar-chk', arPath); await pg.waitForTimeout(400);
+  ok(!(await pg.isDisabled('#ar-go')), 'admin: the saved file checks out, then Archive turns on');
   pg.once('dialog', d => d.accept()); await pg.click('#ar-go'); await pg.waitForTimeout(1500);
   ok(!mock.lists.Ech_Accountability.items.some(x => x.Id === 777001) && mock.recycled.some(x => x.Id === 777001) && mock.lists.Ech_Archive.items.some(x => x.ListName === 'Ech_Accountability' && x.Period === '2023-01'), 'admin: archive recycles old roll call records and keeps a monthly count');
   // Beside the queue: a team lead hides a widget from above

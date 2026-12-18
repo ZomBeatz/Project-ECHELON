@@ -3,6 +3,25 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.40 (2026-12-17)
+Fixes from a code review:
+- New task: a seat picked and then hidden (switching to a team task or question) no longer routes every copy to that seat. A task given to a seat takes that seat's team.
+- Seats: only the person covering a seat right now (Temp Fill, then Acting, then Primary) has its tasks on their queue, so two people never both own the same task.
+- Finishing the last subtask closes every level above it, not just the parent. Opening a subtask again (or Undo) reopens the tasks above it that closed on their own. Progress counts go to any depth.
+- Roll call: one rule for who counts, used by roll call, alerts and reports. Alerts leave out people and types the team left out, and an appointment covering roll call counts as out. Past days include people with saved records even if they have since left.
+- Background refresh no longer redraws while you are typing or have unsaved changes; it waits and draws after. A settings check that caused needless redraws is fixed.
+- Answers to questions are saved before the question is marked Done, so an answer is never lost. A timeline note that fails to save now says so.
+- Each team task or question send gets its own ID (new BroadcastId column on Ech_Tasks), so two sends with the same title and due date stay separate.
+- Calendar on phones: the arrows move one day in Day view. Linked calendar entries are read-only for everyone. The picture widget preview updates.
+- Exports: CSV cells that start like a formula are written as text. The weekly report CSV and copy keep the CUI marking.
+- Archive: after downloading, pick the saved file so Echelon checks it holds every record before Archive turns on.
+- Who can open Echelon: lists whose permissions could not be read show as Could not check instead of passing. Taking access away reads the group again and says if it could not be confirmed.
+- Update now replaces exactly the AppRegistry item that is running (newer loader), and will not guess when several copies hold the same version.
+- Search no longer shows invite-only or hidden groups you cannot see.
+- Roster import: a team is reused only by the same name under the same parent (or a single match in the chosen area). Best-guess GAL picks ask for confirmation before importing.
+- A brief network or throttling error no longer turns off quick loading for the rest of the session.
+- Personal information: Admin has an Official recall roster link, shown as a button on Recall. Profile details no longer suggest Phone, and recall notes say status or ETA only.
+
 ## v0.0.39 (2026-12-17)
 - Admin > Updates: Update address. If your network blocks the Echelon site, admins can put the address the browser uses to reach it, for example through a web filter (https://safe.menlosecurity.com/https://zombeatz.github.io/Project-ECHELON/). Check for updates, Update now and the guide download all use it. Use the normal address puts it back.
 - Feedback to Zomello: matches the final Zomello form API (0.7.9). Picks Other when the type has no matching option and fills required questions Echelon has no answer for.
