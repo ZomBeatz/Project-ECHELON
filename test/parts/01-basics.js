@@ -39,7 +39,7 @@ module.exports = async (h) => {
 
   // ----- Echelon v2 as NCOIC -----
   await as(people.morgan.Email);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7, 'NCOIC (site owner) sees 7 tabs (Team and Setup hold the rest, New is a button)');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 8, 'NCOIC (site owner) sees 8 tabs (Team and Setup hold the rest, New is a button)');
   await pg.click('[data-nav=new]'); await pg.fill('#nc-title', 'Annual CBTs'); await pg.fill('#nc-items', 'Cyber\nSABC'); await pg.click('#nc-save'); await pg.waitForSelector('.cell', { timeout: 10000 });
   ok(MK().length === 12, 'checklist to everyone: 6 people x 2 items = ' + MK().length);
   await pg.click('.cell >> nth=0'); await pg.check('input[value=Done]'); await pg.fill('#mk-note', 'early'); await pg.click('#mk-save'); await idle();
@@ -74,7 +74,7 @@ module.exports = async (h) => {
 
   // ----- Supervisor -----
   await as(people.calloway.Email);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'Calloway sees 6 lead tabs (no Work center)');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7, 'Calloway sees 7 lead tabs (no Work center)');
   ok(await pg.isVisible('#ech-hat'), 'Calloway (2 seats) gets the hat switcher');
   ok(/VIP/.test(await pg.textContent('.nt')), 'Calloway top item is the urgent VIP ticket');
   await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.waitForTimeout(200);
@@ -87,7 +87,7 @@ module.exports = async (h) => {
 
   // ----- Airman -----
   await as(people.ashby.Email);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 5, 'Airman sees 5 tabs (queue, team, calendar, groups, log)');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'Airman sees 6 tabs (queue, team, calendar, groups, log, feedback)');
   await pg.screenshot({ path: path.join(OUT, 'airman.png') });
   await pg.click('[data-act=quickAns][data-ans="Yes"]'); await idle();
   const doeQ = T().find(t => t.Kind === 'RFI' && t.OwnerMemberId === people.ashby.Id);

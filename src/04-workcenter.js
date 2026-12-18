@@ -89,6 +89,13 @@
         + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
       const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id))).sort(byRank);
       const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id));
+      // A team far bigger than its sister teams gets its own row under them, so the small ones are not squeezed beside it.
+      const kidRows = (ks) => {
+        const n = ks.map(k => S.members.filter(m => subtree(k.Id).includes(num(m.UnitId))).length), med = n.slice().sort((a, b) => a - b)[Math.floor((n.length - 1) / 2)];
+        const big = ks.filter((k, i) => ks.length > 1 && n[i] >= 12 && n[i] > 4 * Math.max(1, med));
+        if (!big.length || big.length === ks.length) return `<div class="okids">${ks.map(k => box(k, leaves(k.Id))).join('')}</div>`;
+        return `<div class="okids">${ks.filter(k => !big.includes(k)).map(k => box(k, leaves(k.Id))).join('')}</div><div class="okids okids-big">${big.map(k => box(k, 0)).join('')}</div>`;
+      };
       const all = S.members.filter(m => subtree(u.Id).includes(num(m.UnitId))).length;
       const T = wl.teams.find(x => x.team === u.Title);
       return `<div class="obox" data-drop="${u.Id}"${grow ? ` style="flex:${grow} 1 ${Math.min(grow, 4) * 240}px"` : ''}>
@@ -99,7 +106,7 @@
           <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a sub-team, or a seat to ${esc(u.Title)}" aria-label="Add to ${esc(u.Title)}">+</button>
         </div>
         ${shut ? '' : `<div class="obox-b">${seatHtml}${people.map(m => prow(m)).join('')}${!people.length && !held.size ? '<div class="muted" style="font-size:12px">No one here yet. Use + to add people or drag them here.</div>' : ''}</div>
-        ${kids.length ? `<div class="okids">${kids.map(k => box(k, leaves(k.Id))).join('')}</div>` : ''}`}
+        ${kids.length ? kidRows(kids) : ''}`}
       </div>`;
     };
     const lost = scoped ? [] : S.members.filter(m => !ids.has(num(m.UnitId))).sort(byRank);
@@ -331,6 +338,12 @@ Here is the roster:
       else if (same.length > 1) { p.status = 'pick'; p.cands = same; }
       else p.status = 'missing';
     }, 3, onProg);
+    // Best guess for the rest: most people found share a unit, so pick the one in that unit (still changeable).
+    const key = (g) => flat(String(g.dept || String(g.display || '').split(' ').pop() || '').split('/')[0]);
+    const cnt = {}; S.imp.people.filter(p => p.gal).forEach(p => { const k = key(p.gal); if (k) cnt[k] = (cnt[k] || 0) + 1; });
+    const [top, n] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || [];
+    const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
+    if (top && n >= 2 && n / tot > 0.5) S.imp.people.filter(p => p.status === 'pick' && p.pick === '').forEach(p => { const k = p.cands.map((g, i) => key(g) === top ? i : -1).filter(i => i >= 0); if (k.length === 1) { p.pick = String(k[0]); p.guess = true; } });
   };
 
   const renderImport = () => {
@@ -348,30 +361,33 @@ Here is the roster:
     // Each new person can be skipped, and anyone the GAL is unsure about can have an email typed in instead.
     const mail = (p) => `<input class="inp" data-imail="${p.i}" style="width:210px;height:28px;font-size:12px" placeholder="email (optional)" value="${esc(p.email)}" aria-label="Email for ${esc(p.name)}" />`;
     const skipBox = (p) => `<label class="row" style="font-size:12px;gap:4px"><input type="checkbox" data-iskip="${p.i}" ${p.skip ? 'checked' : ''} aria-label="Skip ${esc(p.name)}" />Skip</label>`;
-    const chip = (p) => p.status === 'roster' ? '<span class="chip t-grn">On roster</span>'
+    // Someone already on Echelon in another team is moved to where the roster puts them, unless unticked.
+    const chip = (p) => p.status === 'roster' ? (() => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)), from = m ? unitTitle(m.UnitId) : '', to = I.units[p.unitKey] ? I.units[p.unitKey].name : '';
+        return m && from && to && from.toLowerCase() !== to.toLowerCase() ? `<span class="chip t-amb">In ${esc(from)}</span><label class="row" style="font-size:12px;gap:4px"><input type="checkbox" data-imove="${p.i}" ${p.move === false ? '' : 'checked'} />Move here</label>` : '<span class="chip t-grn">On roster</span>'; })()
       : p.skip ? `<span class="chip">Skipped</span>${skipBox(p)}`
       : p.status === 'found' ? `<span class="chip t-blue" title="${esc(p.gal.display)}">GAL: ${esc(p.gal.name)}</span>${skipBox(p)}`
       : p.status === 'pick' ? `<select class="sel" data-ipick="${p.i}" style="width:auto;height:28px;font-size:12px" aria-label="Which ${esc(p.name)}"><option value="">Which one? (${p.cands.length} in the GAL)</option>${p.cands.map((g, k) => `<option value="${k}" ${String(p.pick) === String(k) ? 'selected' : ''}>${esc(g.display)}</option>`).join('')}<option value="type" ${p.pick === 'type' ? 'selected' : ''}>None of these: type an email</option><option value="skip">Skip this person</option></select>${p.pick === 'type' ? mail(p) : ''}${skipBox(p)}`
       : p.status === 'missing' ? `<span class="chip t-amb">Not in the GAL</span>${mail(p)}${skipBox(p)}`
       : '<span class="chip">Checking...</span>';
-    const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}</span>${chip(p)}</div>`;
+    const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}${p.guess && p.status === 'pick' ? ' <span class="chip t-blue" title="Picked because most people on this roster are in that unit. Change it if it is wrong.">Best guess</span>' : ''}</span>${chip(p)}</div>`;
     const tree = I.units.map(u => `<div class="iunit" style="margin-left:${u.depth * 18}px"><div class="irow"><strong>${esc(u.name)}</strong>${S.units.some(x => x.Title.toLowerCase() === u.name.toLowerCase()) ? '<span class="chip">Team exists, will reuse</span>' : '<span class="chip t-blue">New team</span>'}</div>
       ${u.seats.map(st => st.holder ? line(st.holder, st.title) : `<div class="irow muted">${esc(st.title)}: vacant</div>`).join('')}${u.people.map(p => line(p)).join('')}</div>`).join('');
-    const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster' && !p.skip).length };
+    const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster' && !p.skip).length, mv: I.people.filter(p => p.status === 'roster' && p.move !== false && impMoves(p)).length };
     const need = I.people.filter(p => p.status === 'pick' && p.pick === '' && !p.skip).length;
     return intro + `<div class="card">
         <div class="ch"><h3>Preview</h3><span class="muted">${I.note ? esc(I.note) : ''}</span></div>
         <div class="row" style="font-size:13px"><label for="imp-parent">Put it under</label><select id="imp-parent" class="sel" style="width:auto">${unitOptsFor(I.parent || 0, true)}</select>
           <label class="row"><input type="checkbox" id="imp-skip" ${I.skip ? 'checked' : ''} /> Skip people not found in the GAL</label></div>
         <div class="itree">${tree}</div>
-        <div class="donebar"><span class="muted">${n.u} teams, ${n.s} seats, ${n.p} new people${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>Import</button></span></div>
+        <div class="donebar"><span class="muted">${n.u} teams, ${n.s} seats, ${n.p} new people${n.mv ? `, ${n.mv} moved` : ''}${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>Import</button></span></div>
       </div>`;
   };
 
+  const impMoves = (p) => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)), u = S.imp.units[p.unitKey]; return !!m && !m.DepartedOn && !!u && unitTitle(m.UnitId).toLowerCase() !== u.name.toLowerCase(); };
   const runImport = async (btn) => {
     const I = S.imp, unitId = {}, memId = {};
     const top = num($('imp-parent').value), skip = $('imp-skip').checked;
-    let made = { u: 0, s: 0, p: 0 };
+    let made = { u: 0, s: 0, p: 0, m: 0 };
     for (const u of I.units) {
       const parent = u.parentKey < 0 ? top : unitId[u.parentKey];
       const have = S.units.find(x => x.Title.toLowerCase() === u.name.toLowerCase() && num(x.ParentUnitId) === num(parent)) || S.units.find(x => x.Title.toLowerCase() === u.name.toLowerCase());
@@ -385,7 +401,9 @@ Here is the roster:
     const typed = (p) => p.status === 'pick' && p.pick === 'type';
     await keepMe(I.people.filter(p => !p.skip).map(p => typed(p) ? p.email : p.status === 'pick' ? (p.cands[num(p.pick)] || {}).email : p.gal ? p.gal.email : p.email), unitId[(I.units.find(u => u.parentKey < 0) || {}).key] || top);
     for (const p of I.people) {
-      if (p.status === 'roster') { memId[p.i] = p.memberId; continue; }
+      if (p.status === 'roster') { memId[p.i] = p.memberId;
+        if (p.move !== false && impMoves(p)) { btn.textContent = `Moving ${made.m + 1}...`; await saveMember(p.memberId, { UnitId: unitId[p.unitKey] }); made.m++; }
+        continue; }
       if (p.skip) continue;
       if (p.status === 'pick') { p.gal = typed(p) ? null : p.cands[num(p.pick)]; }
       if (p.status === 'missing' && skip) continue;
@@ -407,7 +425,7 @@ Here is the roster:
       if (mid && num(pr && pr.MemberId) !== mid) await setPrimary(num(seat.Id), mid, st.title, uid);
     }
     S.imp = null; S.orgTab = 'people'; await loadAll();
-    toast(`Imported ${made.u} teams, ${made.s} seats, ${made.p} people`);
+    toast(`Imported ${made.u} teams, ${made.s} seats, ${made.p} people${made.m ? `, moved ${made.m}` : ''}`);
   };
 
   /* ===== Admin tab (site owners) ===== */

@@ -96,7 +96,7 @@
 @media (hover:none){#ech .oadd{opacity:1}}
 #ech .obox-b{display:flex;flex-direction:column;gap:4px;padding:8px}
 #ech .okids{display:flex;flex-wrap:wrap;gap:10px;padding:0 8px 8px;align-items:flex-start}
-#ech .okids>.obox{flex:1 1 240px}
+#ech .okids>.obox{flex:1 1 240px}#ech .okids-big>.obox{flex:1 1 100%}
 #ech .duty summary{font-size:11px;color:var(--sub);cursor:pointer;padding:2px 4px}#ech .duty[open]{display:flex;flex-direction:column;gap:4px}
 #ech .srow{display:flex;flex-direction:column;gap:3px;padding:5px 6px;border:1px dashed var(--line);border-radius:8px;background:var(--soft)}
 #ech .sl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;text-align:left;color:var(--sub)}
@@ -410,6 +410,9 @@
 #ech .pbox{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}#ech .pb summary{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 44px auto;gap:10px;align-items:center;font-size:13px;cursor:pointer;padding:3px 0}#ech .pb summary::marker{color:var(--mut)}#ech .pb-in{margin-left:16px;border-left:2px solid var(--line);padding-left:10px}#ech .pb-ppl{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}#ech .pb-ppl li{display:flex;gap:6px;align-items:center}
 #ech .rcbar{background:#b91c1c;color:#fff;padding:10px 16px;display:flex;flex-direction:column;gap:6px;font-size:14px}#ech .rcbar .rcb-h{font-size:16px}#ech .rcbar .rcb-det{white-space:pre-wrap}#ech .rcbar .rcb-from{font-size:12.5px;opacity:.9}#ech .rcbar .inp{max-width:260px}#ech .rcbar .btn{background:#fff;color:#7f1d1d;border-color:#fff}#ech .rcbar .btn.pri{background:#14532d;color:#fff;border-color:#14532d}#ech .rcbar.rc-ok{background:#fef2f2;color:#7f1d1d;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:6px 16px;border-bottom:1px solid #fecaca}#ech .rcbar.rc-ok .btn{border-color:#fecaca}#ech.dark .rcbar.rc-ok,.dark #ech .rcbar.rc-ok{background:#3b0d0d;color:#fecaca}#ech .rc-team{font-size:13px}
 #ech .aud{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin:4px 0}#ech .aud-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px 12px;max-height:240px;overflow:auto;font-size:13px;margin-top:6px}
+#ech .psrch{height:28px;font-size:12px;margin-bottom:4px;max-width:260px}
+#ech .fb-reply{background:var(--soft);border-radius:8px;padding:6px 10px;font-size:13px}
+#ech .hp-tips{margin:0 0 8px 18px;padding:0;font-size:13px}#ech .hp-tips li{margin:3px 0}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -430,7 +433,7 @@
     units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
     tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
     marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
-    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies'
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback'
   };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -570,7 +573,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.33'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.34'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -673,7 +676,8 @@
     return tier;
   };
   const isAdmin = () => !!S.admin || !!(S.realMe && S.realMe._boot);
-  const testOn = () => isAdmin() && !!ui.test;
+  // Test mode is only for real site owners, never for someone let in to set up an empty roster.
+  const testOn = () => !!S.admin && !!ui.test;
   const testPerson = () => testOn() && /^p:\d+$/.test(S.testRole) ? num(S.testRole.slice(2)) : 0;
   const realRole = () => roleOf(S.me, S.hat);
   const role = () => (testOn() && S.testRole && !testPerson()) ? S.testRole : realRole();
@@ -823,7 +827,7 @@
      modified since the last read and merge them in by Id. If SharePoint refuses the filter (a list over
      5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
   const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies'];
-  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies'];
+  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback'];
   const FULL_EVERY = 10 * 60000;
   const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
   // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock
@@ -1703,6 +1707,13 @@
         + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
       const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id))).sort(byRank);
       const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id));
+      // A team far bigger than its sister teams gets its own row under them, so the small ones are not squeezed beside it.
+      const kidRows = (ks) => {
+        const n = ks.map(k => S.members.filter(m => subtree(k.Id).includes(num(m.UnitId))).length), med = n.slice().sort((a, b) => a - b)[Math.floor((n.length - 1) / 2)];
+        const big = ks.filter((k, i) => ks.length > 1 && n[i] >= 12 && n[i] > 4 * Math.max(1, med));
+        if (!big.length || big.length === ks.length) return `<div class="okids">${ks.map(k => box(k, leaves(k.Id))).join('')}</div>`;
+        return `<div class="okids">${ks.filter(k => !big.includes(k)).map(k => box(k, leaves(k.Id))).join('')}</div><div class="okids okids-big">${big.map(k => box(k, 0)).join('')}</div>`;
+      };
       const all = S.members.filter(m => subtree(u.Id).includes(num(m.UnitId))).length;
       const T = wl.teams.find(x => x.team === u.Title);
       return `<div class="obox" data-drop="${u.Id}"${grow ? ` style="flex:${grow} 1 ${Math.min(grow, 4) * 240}px"` : ''}>
@@ -1713,7 +1724,7 @@
           <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a sub-team, or a seat to ${esc(u.Title)}" aria-label="Add to ${esc(u.Title)}">+</button>
         </div>
         ${shut ? '' : `<div class="obox-b">${seatHtml}${people.map(m => prow(m)).join('')}${!people.length && !held.size ? '<div class="muted" style="font-size:12px">No one here yet. Use + to add people or drag them here.</div>' : ''}</div>
-        ${kids.length ? `<div class="okids">${kids.map(k => box(k, leaves(k.Id))).join('')}</div>` : ''}`}
+        ${kids.length ? kidRows(kids) : ''}`}
       </div>`;
     };
     const lost = scoped ? [] : S.members.filter(m => !ids.has(num(m.UnitId))).sort(byRank);
@@ -1945,6 +1956,12 @@ Here is the roster:
       else if (same.length > 1) { p.status = 'pick'; p.cands = same; }
       else p.status = 'missing';
     }, 3, onProg);
+    // Best guess for the rest: most people found share a unit, so pick the one in that unit (still changeable).
+    const key = (g) => flat(String(g.dept || String(g.display || '').split(' ').pop() || '').split('/')[0]);
+    const cnt = {}; S.imp.people.filter(p => p.gal).forEach(p => { const k = key(p.gal); if (k) cnt[k] = (cnt[k] || 0) + 1; });
+    const [top, n] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || [];
+    const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
+    if (top && n >= 2 && n / tot > 0.5) S.imp.people.filter(p => p.status === 'pick' && p.pick === '').forEach(p => { const k = p.cands.map((g, i) => key(g) === top ? i : -1).filter(i => i >= 0); if (k.length === 1) { p.pick = String(k[0]); p.guess = true; } });
   };
 
   const renderImport = () => {
@@ -1962,30 +1979,33 @@ Here is the roster:
     // Each new person can be skipped, and anyone the GAL is unsure about can have an email typed in instead.
     const mail = (p) => `<input class="inp" data-imail="${p.i}" style="width:210px;height:28px;font-size:12px" placeholder="email (optional)" value="${esc(p.email)}" aria-label="Email for ${esc(p.name)}" />`;
     const skipBox = (p) => `<label class="row" style="font-size:12px;gap:4px"><input type="checkbox" data-iskip="${p.i}" ${p.skip ? 'checked' : ''} aria-label="Skip ${esc(p.name)}" />Skip</label>`;
-    const chip = (p) => p.status === 'roster' ? '<span class="chip t-grn">On roster</span>'
+    // Someone already on Echelon in another team is moved to where the roster puts them, unless unticked.
+    const chip = (p) => p.status === 'roster' ? (() => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)), from = m ? unitTitle(m.UnitId) : '', to = I.units[p.unitKey] ? I.units[p.unitKey].name : '';
+        return m && from && to && from.toLowerCase() !== to.toLowerCase() ? `<span class="chip t-amb">In ${esc(from)}</span><label class="row" style="font-size:12px;gap:4px"><input type="checkbox" data-imove="${p.i}" ${p.move === false ? '' : 'checked'} />Move here</label>` : '<span class="chip t-grn">On roster</span>'; })()
       : p.skip ? `<span class="chip">Skipped</span>${skipBox(p)}`
       : p.status === 'found' ? `<span class="chip t-blue" title="${esc(p.gal.display)}">GAL: ${esc(p.gal.name)}</span>${skipBox(p)}`
       : p.status === 'pick' ? `<select class="sel" data-ipick="${p.i}" style="width:auto;height:28px;font-size:12px" aria-label="Which ${esc(p.name)}"><option value="">Which one? (${p.cands.length} in the GAL)</option>${p.cands.map((g, k) => `<option value="${k}" ${String(p.pick) === String(k) ? 'selected' : ''}>${esc(g.display)}</option>`).join('')}<option value="type" ${p.pick === 'type' ? 'selected' : ''}>None of these: type an email</option><option value="skip">Skip this person</option></select>${p.pick === 'type' ? mail(p) : ''}${skipBox(p)}`
       : p.status === 'missing' ? `<span class="chip t-amb">Not in the GAL</span>${mail(p)}${skipBox(p)}`
       : '<span class="chip">Checking...</span>';
-    const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}</span>${chip(p)}</div>`;
+    const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}${p.guess && p.status === 'pick' ? ' <span class="chip t-blue" title="Picked because most people on this roster are in that unit. Change it if it is wrong.">Best guess</span>' : ''}</span>${chip(p)}</div>`;
     const tree = I.units.map(u => `<div class="iunit" style="margin-left:${u.depth * 18}px"><div class="irow"><strong>${esc(u.name)}</strong>${S.units.some(x => x.Title.toLowerCase() === u.name.toLowerCase()) ? '<span class="chip">Team exists, will reuse</span>' : '<span class="chip t-blue">New team</span>'}</div>
       ${u.seats.map(st => st.holder ? line(st.holder, st.title) : `<div class="irow muted">${esc(st.title)}: vacant</div>`).join('')}${u.people.map(p => line(p)).join('')}</div>`).join('');
-    const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster' && !p.skip).length };
+    const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster' && !p.skip).length, mv: I.people.filter(p => p.status === 'roster' && p.move !== false && impMoves(p)).length };
     const need = I.people.filter(p => p.status === 'pick' && p.pick === '' && !p.skip).length;
     return intro + `<div class="card">
         <div class="ch"><h3>Preview</h3><span class="muted">${I.note ? esc(I.note) : ''}</span></div>
         <div class="row" style="font-size:13px"><label for="imp-parent">Put it under</label><select id="imp-parent" class="sel" style="width:auto">${unitOptsFor(I.parent || 0, true)}</select>
           <label class="row"><input type="checkbox" id="imp-skip" ${I.skip ? 'checked' : ''} /> Skip people not found in the GAL</label></div>
         <div class="itree">${tree}</div>
-        <div class="donebar"><span class="muted">${n.u} teams, ${n.s} seats, ${n.p} new people${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>Import</button></span></div>
+        <div class="donebar"><span class="muted">${n.u} teams, ${n.s} seats, ${n.p} new people${n.mv ? `, ${n.mv} moved` : ''}${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>Import</button></span></div>
       </div>`;
   };
 
+  const impMoves = (p) => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)), u = S.imp.units[p.unitKey]; return !!m && !m.DepartedOn && !!u && unitTitle(m.UnitId).toLowerCase() !== u.name.toLowerCase(); };
   const runImport = async (btn) => {
     const I = S.imp, unitId = {}, memId = {};
     const top = num($('imp-parent').value), skip = $('imp-skip').checked;
-    let made = { u: 0, s: 0, p: 0 };
+    let made = { u: 0, s: 0, p: 0, m: 0 };
     for (const u of I.units) {
       const parent = u.parentKey < 0 ? top : unitId[u.parentKey];
       const have = S.units.find(x => x.Title.toLowerCase() === u.name.toLowerCase() && num(x.ParentUnitId) === num(parent)) || S.units.find(x => x.Title.toLowerCase() === u.name.toLowerCase());
@@ -1999,7 +2019,9 @@ Here is the roster:
     const typed = (p) => p.status === 'pick' && p.pick === 'type';
     await keepMe(I.people.filter(p => !p.skip).map(p => typed(p) ? p.email : p.status === 'pick' ? (p.cands[num(p.pick)] || {}).email : p.gal ? p.gal.email : p.email), unitId[(I.units.find(u => u.parentKey < 0) || {}).key] || top);
     for (const p of I.people) {
-      if (p.status === 'roster') { memId[p.i] = p.memberId; continue; }
+      if (p.status === 'roster') { memId[p.i] = p.memberId;
+        if (p.move !== false && impMoves(p)) { btn.textContent = `Moving ${made.m + 1}...`; await saveMember(p.memberId, { UnitId: unitId[p.unitKey] }); made.m++; }
+        continue; }
       if (p.skip) continue;
       if (p.status === 'pick') { p.gal = typed(p) ? null : p.cands[num(p.pick)]; }
       if (p.status === 'missing' && skip) continue;
@@ -2021,7 +2043,7 @@ Here is the roster:
       if (mid && num(pr && pr.MemberId) !== mid) await setPrimary(num(seat.Id), mid, st.title, uid);
     }
     S.imp = null; S.orgTab = 'people'; await loadAll();
-    toast(`Imported ${made.u} teams, ${made.s} seats, ${made.p} people`);
+    toast(`Imported ${made.u} teams, ${made.s} seats, ${made.p} people${made.m ? `, moved ${made.m}` : ''}`);
   };
 
   /* ===== Admin tab (site owners) ===== */
@@ -2119,7 +2141,7 @@ Here is the roster:
      Nothing else: the group has no role on the site itself, so typing the address of the home page or any other page is refused.
      Each of those has its own permissions, and SharePoint adds a hidden Limited Access role on the site so people can reach them.
      Older versions can leave gaps: Read on the whole site, lists added after the group was set up, people added before Echelon gave access, or by a lead who could not. */
-  const ACC_PRIVATE = ['Ech_ProfileNotes'];
+  const ACC_PRIVATE = ['Ech_ProfileNotes', 'Ech_Feedback'];
   const apiJ = async (path) => { try { const r = await fetch(`${siteUrl}/_api/${path}`, { headers: H, credentials: 'same-origin' }); return r.ok ? r.json() : null; } catch (e) { return null; } };
   const lc = (s) => String(s || '').toLowerCase().trim();
   const rolesOf = (ra, id) => { const a = ((ra && ra.value) || []).find(x => num(x.PrincipalId) === num(id)); return a ? [].concat(a.RoleDefinitionBindings || []) : []; };
@@ -2133,14 +2155,15 @@ Here is the roster:
   const accRoster = () => (S.allMembers || S.members).filter(m => !m.DepartedOn && /@/.test(m.Email || ''));
   const accWho = async () => {
     const group = await apiJ(`${accGq}?$select=Id,Title,AllowMembersEditMembership`);
-    const own = await apiJ('web/associatedownergroup/users?$select=Email');
+    const own = await apiJ('web/associatedownergroup/users?$select=Email,Title');
     const owners = new Set(((own && own.value) || []).map(u => lc(u.Email)));
     const users = group ? (((await apiJ(`${accGq}/users?$select=Id,Email,LoginName,Title`)) || {}).value || []) : [];
     const has = (e) => users.some(u => lc(u.Email) === e || lc(u.LoginName).endsWith('|' + e));
     const seen = new Set(), missing = [];
     for (const m of accRoster()) { const e = lc(m.Email); if (seen.has(e)) continue; seen.add(e); if (!owners.has(e) && !has(e)) missing.push(m); }
     const extra = users.filter(u => u.Email && !seen.has(lc(u.Email)) && !owners.has(lc(u.Email)) && ![...seen].some(e => lc(u.LoginName).endsWith('|' + e)));
-    return { group, missing, extra };
+    const admins = ((own && own.value) || []).map(u => u.Title || u.Email).filter(Boolean).sort();
+    return { group, missing, extra, admins };
   };
   const accCheck = async () => {
     const r = Object.assign({ at: Date.now() }, await accWho());
@@ -2293,6 +2316,7 @@ Here is the roster:
       ${r.group ? '' : `<div class="focus" style="font-size:13px">The ${ACCESS_GROUP} group is not set up yet, so nobody but site owners can use Echelon. Set up access creates it and does everything below.</div>`}
       <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the Echelon page, load the app and save in the Echelon lists, and nothing else: typing the address of the home page or any other page is refused. It cannot change pages, the app code or site settings.</div>
       <table class="acc-t"><tbody>
+        ${row(`Echelon admins (site owners, ${(r.admins || []).length})`, '<span class="chip">Admin</span>', (r.admins || []).map(esc).join(', ') + '. They can use Admin and test mode. Change them in Site permissions, Owners group.')}
         ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
         ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '', r.page && !r.page.ok ? ['page'] : [])}
         ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
@@ -2323,6 +2347,26 @@ Here is the roster:
     catch (e) { S.upd = { err: (e && e.message) || String(e) }; }
     render(); const u = S.upd; announce(u.err ? 'Could not check for updates.' : verNewer(u.j.version, ECH_VERSION) ? `${u.j.version} is out.` : 'You have the newest version.');
   };
+  // Pulls the newest echelon.html (and the list checker) from the public site and saves it over the AppRegistry items.
+  const updInstall = async () => {
+    const u = S.upd, v = u.j.version; if (!S.admin) return toast('Only site owners can update Echelon');
+    if (!confirm(`Update Echelon for everyone on this site from ${ECH_VERSION} to ${v}? It takes effect the next time each person opens Echelon.`)) return;
+    const step = (t) => { u.installing = t; const b = $('upd-install'); if (b) { b.textContent = t; b.disabled = true; } };
+    try {
+      const get = async (f) => { const r = await fetch(UPD_URL + 'app/' + f + '?v=' + encodeURIComponent(v), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`Could not download ${f} (${r.status})`); return r.text(); };
+      step('Downloading...');
+      const app = await get('echelon.html');
+      if (!app.includes(`ECH_VERSION = '${v}'`)) throw new Error('The download is not the version expected. Try again later.');
+      const items = (((await apiJ("web/lists/getbytitle('AppRegistry')/items?$select=Id,Title,Payload&$top=500")) || {}).value) || [];
+      const me = items.find(x => String(x.Payload || '').includes(`ECH_VERSION = '${ECH_VERSION}'`));
+      if (!me) throw new Error('Could not find the AppRegistry item this copy of Echelon runs from');
+      step('Saving...'); await spUpdate('AppRegistry', me.Id, { Payload: app });
+      const chk = items.find(x => x.Title === 'Echelon-Lists'); let note = '';
+      if (chk) { try { const t = await get('echelon-lists.html'); if (/id="echl"/.test(t)) { await spUpdate('AppRegistry', chk.Id, { Payload: t }); note = ' The list checker was updated too.'; } } catch (e) { note = ' The list checker could not be updated; update it from the setup page.'; } }
+      u.done = `Saved into AppRegistry (${me.Title}).${note} Open the list checker next, then reload.`; u.installing = '';
+    } catch (e) { u.installing = ''; toast(`Update stopped: ${e.message}. Nothing was changed if it stopped before saving.`); }
+    render();
+  };
   const updCard = () => {
     const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
     const body = u.busy ? '<div class="muted">Checking...</div>'
@@ -2331,8 +2375,10 @@ Here is the roster:
       : !verNewer(j.version, ECH_VERSION) ? `<div class="chip c-green" id="upd-res">You have the newest version, ${esc(ECH_VERSION)}.</div>`
       : `<div class="focus" id="upd-res" style="font-size:13px"><b>${esc(j.version)} is out.</b> This site runs ${esc(ECH_VERSION)}, ${newer.length} update${newer.length === 1 ? '' : 's'} behind.</div>
         <div class="upd-list">${newer.map(c => `<div><b>${esc(c.v)}</b>${c.date ? ` <span class="muted">${esc(c.date)}</span>` : ''}<ul>${(c.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>
-        <div class="muted">To update: open the setup page, copy the new echelon.html into the Echelon item in AppRegistry, then open the list checker and press Add what's missing.</div>
-        <div class="row"><a class="btn pri" href="${UPD_URL}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`;
+        ${u.done ? `<div class="focus" id="upd-done" style="font-size:13px"><b>Updated to ${esc(j.version)}.</b> ${esc(u.done)}</div>
+        <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}#autofix" id="upd-lists">Open the list checker (adds new lists and columns by itself)</a><button type="button" class="btn" id="upd-reload">Reload Echelon</button></div>`
+        : `<div class="muted">Update now saves the new version into AppRegistry for everyone (SharePoint keeps the old one in the item's version history), then the list checker adds any new lists and columns. Or do it by hand from the setup page.</div>
+        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${UPD_URL}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
     return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
       <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}</div>`;
   };
@@ -2356,10 +2402,10 @@ Here is the roster:
       </div>
       <div class="stk">
         ${updCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
-        <div class="card"><h3>Test mode</h3>
+        ${S.admin ? `        <div class="card"><h3>Test mode</h3>
           <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>
           <div><button type="button" class="btn ${ui.test ? 'pri' : ''}" id="ad-test">${ui.test ? 'Turn test mode off' : 'Turn test mode on'}</button></div>
-        </div>
+        </div>` : ''}
         <div class="card"><h3>SharePoint shortcuts</h3>
           <div class="stk" style="gap:6px">
             <a href="${esc(site)}/_layouts/15/viewlsts.aspx" target="_blank" rel="noopener">Site contents (all lists)</a>
@@ -3427,6 +3473,7 @@ Here is the roster:
       <div class="f"><label for="ts-recap">Recap day</label><select id="ts-recap" class="sel"><option value="" ${rv === '' ? 'selected' : ''}>Same as the team above (${esc(inhName)})</option>${DAYS.map((d, i) => `<option value="${i}" ${rv === String(i) ? 'selected' : ''}>${d}</option>`).join('')}<option value="-1" ${rv === '-1' ? 'selected' : ''}>Off</option></select></div>
       <h4>Accountability</h4>
       <label class="row" style="font-size:13px"><input type="checkbox" id="ts-acct" ${a.on ? 'checked' : ''} /> Take accountability at this level. It covers this team and every team under it. The lead of this team, or anyone above, can take it.</label>
+      ${parentOf(uid) ? (isAdmin() || leadsAcct(parentOf(uid)) ? `<div class="row"><button type="button" class="btn sm" id="ts-up" data-id="${uid}">Move roll call up to ${esc(unitTitle(parentOf(uid)))}</button><span class="muted">Turns it off here and on for ${esc(unitTitle(parentOf(uid)))} with these settings${leadsAcct(parentOf(uid)) && !isAdmin() ? '' : ', with you as someone who can take it'}.</span></div>` : `<div class="muted" style="font-size:12px">Taking it for a higher level? Ask ${esc(((takerOf(parentOf(uid)) || {}).Title) || 'its lead')} or a site owner to turn it on for ${esc(unitTitle(parentOf(uid)))} and add you under Others who can take roll call here.</div>`) : ''}
       <div class="row"><label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="time" ${a.mode !== 'day' ? 'checked' : ''} /> At a set time</label><input type="time" id="ts-time" class="inp" value="${esc(a.time || '07:30')}" aria-label="Accountability time" style="width:120px" />
         <label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="day" ${a.mode === 'day' ? 'checked' : ''} /> For the whole day</label></div>
       <div class="f"><label for="ts-late">When someone is late, send a follow-up task to</label><select id="ts-late" class="sel">${[['sup', 'Their supervisor'], ['person', 'The person who was late'], ['both', 'Both'], ['none', 'Nobody (just record it)']].map(([v, l]) => `<option value="${v}" ${(a.lateTo || 'sup') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -3923,6 +3970,7 @@ Here is the roster:
     const c = sel === 'all' ? null : acctCfg(sel);
     return `<div class="ch"><div><h2 style="font-size:21px">Accountability</h2><div class="muted">${tab === 'trends' ? 'Trends and the manpower forecast for any team under you.' : sel === 'all' ? 'Every roll call under you, today at a glance.' : `${esc(unitTitle(sel))}: ${c.mode === 'day' ? 'for the whole day' : 'roll call at ' + esc(c.time)}, covers ${acctRoster(sel).filter(m => onBoard(m)).length} people`}</div></div>
       <div class="row">${header}
+      ${(() => { const can = (isAdmin() ? S.units : S.units.filter(u => leadsAcct(u.Id))).filter(u => !(unitCfg(u.Id).acct || {}).on).sort(byTitle); return can.length && tab !== 'trends' ? `<select id="ac-new" class="sel" style="width:auto" aria-label="Set up roll call for another team"><option value="">Set up roll call for...</option>${can.map(u => `<option value="${u.Id}">${esc(u.Title)}</option>`).join('')}</select>` : ''; })()}
       <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Roll call</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="false">Recall</button></div>
       ${sel !== 'all' && tab !== 'trends' && (leadsAcct(sel) || isAdmin()) ? `<button type="button" class="btn sm" data-act="tset" data-id="${sel}">Settings</button>` : ''}</div></div>
       ${tab === 'trends' ? renderAcctTrends(sc) : `<div class="card"><div class="row"><label for="ac-day"><b>Day</b></label><input type="date" id="ac-day" class="inp" value="${esc(day)}" max="${todayStr()}" style="width:170px" /></div>
@@ -4122,6 +4170,55 @@ Here is the roster:
       const now = rcSig(), el = document.activeElement, typing = el && root.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !S.modal;
       if (now !== before && !typing && !S.modal) { S.rcLast = now; render(); } else if (now === before) S.rcLast = now;
     } catch (e) {} finally { S.rcBusy = false; }
+  };
+  /* ===== Feedback (Ech_Feedback): anyone sends a bug, idea or question from inside Echelon; admins read, mark and reply ===== */
+  const FB_KINDS = ['Bug', 'Feature', 'Question', 'Other'], FB_ST = ['New', 'Seen', 'Planned', 'Done', 'Won\'t do'];
+  const fbOn = () => !S.missingLists.has(L.feedback);
+  const fbMine = (x) => String(x.FromEmail || '').toLowerCase() === String((S.realMe || S.me || {}).Email || '').toLowerCase();
+  const fbNew = () => isAdmin() && fbOn() ? (S.feedback || []).filter(x => (x.Status || 'New') === 'New').length : 0;
+  // Zomello: when the feedback link is a Zomello board, admins can copy feedback as Zomello cards and paste them on the board.
+  const isZomello = () => /zomello/i.test(fbUrl());
+  const fbZomello = (items) => JSON.stringify({ zomello: 1, cards: items.map(x => ({
+    title: String(x.Title || '').slice(0, 120),
+    description: `From: ${x.FromName || 'someone'}${x.Created ? `, ${String(x.Created).slice(0, 10)}` : ''}\nType: ${x.Kind || 'Other'}\n\n${x.Details || ''}`,
+    labels: [{ Bug: 'Bug', Feature: 'Feature', Question: 'Question' }[x.Kind] || 'Idea'], priority: 'medium' })) }, null, 1);
+  // A Zomello form link (https://host/form/<token>) can take cards straight from here, through Zomello's JSON form API.
+  const zmForm = () => { const m = fbUrl().match(/^(https:\/\/[^/]+)\/form\/([A-Za-z0-9_-]+)/); return m ? { base: m[1] + '/form/' + m[2] } : null; };
+  const zmSend = async (items) => {
+    const f = zmForm(); if (!f) throw new Error('not a form link');
+    const info = await (await fetch(f.base + '/info', { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(r => { if (!r.ok) throw new Error('form ' + r.status); return r; })).json();
+    const typeQ = (info.questions || []).find(q => /type|kind/i.test(q.label || ''));
+    let sent = 0;
+    for (const x of items) {
+      const answers = {}; if (typeQ) { const want = x.Kind || 'Other', opt = (typeQ.options || []).find(o => String(o).toLowerCase() === want.toLowerCase()); answers[typeQ.id] = opt || want; }
+      const r = await fetch(f.base + '/json', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: x.FromName || 'Echelon user', what: String(x.Title || '').slice(0, 200), details: String(x.Details || '').slice(0, 4000), answers, source: 'echelon' }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || ('Zomello said ' + r.status));
+      await spUpdate(L.feedback, x.Id, { Status: 'Seen' }); sent++;
+    }
+    return sent;
+  };
+  const renderFeedback = () => {
+    if (!fbOn()) return `<div class="solo"><div class="card"><h3>Feedback</h3><div class="focus" style="font-size:13px">The Ech_Feedback list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div>${fbUrl() ? `<div class="row"><a class="btn" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback another way</a></div>` : ''}</div></div>`;
+    const all = (S.feedback || []).slice().sort((a, b) => num(b.Id) - num(a.Id)), list = isAdmin() ? all : all.filter(fbMine);
+    const f = S.fbFilter || 'open', shown = list.filter(x => f === 'all' || (f === 'open' ? !['Done', 'Won\'t do'].includes(x.Status || 'New') : (x.Status || 'New') === f));
+    const item = (x) => `<div class="card fb-item" data-fb="${x.Id}">
+        <div class="ch"><div><span class="chip t-blue">${esc(x.Kind || 'Other')}</span> <b>${esc(x.Title)}</b></div><span class="chip ${(x.Status || 'New') === 'New' ? 't-amb' : (x.Status === 'Done' ? 't-grn' : '')}">${esc(x.Status || 'New')}</span></div>
+        <div class="muted" style="font-size:12px">${esc(x.FromName || '')}${x.Created ? `, ${esc(fmtDay(String(x.Created).slice(0, 10)))}` : ''}</div>
+        <div style="white-space:pre-wrap">${esc(x.Details || '')}</div>
+        ${x.Reply ? `<div class="fb-reply"><b>${esc(x.RepliedBy || 'Admin')}:</b> <span style="white-space:pre-wrap">${esc(x.Reply)}</span></div>` : ''}
+        ${isAdmin() ? `<div class="row"><select class="sel" data-fbst="${x.Id}" style="width:auto" aria-label="Status">${FB_ST.map(s => `<option ${s === (x.Status || 'New') ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+          <input class="inp" data-fbrep="${x.Id}" style="flex:1;min-width:200px" placeholder="Reply (the sender sees it here)" value="${esc(x.Reply || '')}" aria-label="Reply" /><button type="button" class="btn sm" data-fbsave="${x.Id}">Save</button></div>` : ''}
+      </div>`;
+    return `<div class="ch"><div><h2 style="font-size:21px">Feedback</h2><div class="muted">Report a problem, ask for a feature or ask a question. ${isAdmin() ? 'You are an admin, so you see everyone\'s and can reply.' : 'Only you and the site admins see what you send.'}</div></div></div>
+      <div class="cols2"><div class="stk">
+        <div class="card"><h3>Send feedback</h3>
+          <div class="fg"><div class="f"><label for="fb-kind">Type</label><select id="fb-kind" class="sel">${FB_KINDS.map(k => `<option>${k}</option>`).join('')}</select></div>
+          <div class="f"><label for="fb-title">In a few words</label><input id="fb-title" class="inp" maxlength="200" /></div></div>
+          <div class="f"><label for="fb-det">Details</label><textarea id="fb-det" style="height:120px" placeholder="What happened or what you would like. Steps to repeat a problem help. No CUI or PII."></textarea></div>
+          <div class="row"><button type="button" class="btn pri" id="fb-send">Send</button>${fbUrl() ? `<a class="btn" href="${esc(fbUrl())}" target="_blank" rel="noopener">Or use the feedback form</a>` : ''}</div>
+        </div></div>
+      <div class="stk">${isAdmin() && isZomello() ? `<div class="card"><div class="row"><button type="button" class="btn pri" id="fb-zm">Send ${fbNew()} new to Zomello</button><span class="muted">${zmForm() ? 'Sends the new feedback to your Zomello form as cards. If Zomello cannot be reached from this network, it copies them for you to paste instead.' : 'Copies the new feedback as Zomello cards and opens your board. Paste it there to add them.'} They are marked Seen here.</span></div></div>` : ''}<div class="row"><b>${isAdmin() ? 'Everyone\'s feedback' : 'What you sent'}</b><div class="seg">${[['open', 'Open'], ['New', 'New'], ['Done', 'Done'], ['all', 'All']].map(([k, l]) => `<button type="button" data-fbf="${k}" aria-selected="${f === k}">${l}</button>`).join('')}</div></div>
+        ${shown.map(item).join('') || '<div class="muted">Nothing here.</div>'}</div></div>`;
   };
   /* ===================== Groups =====================
      Groups sit outside the chain of command: booster club, UCC, a holiday party committee, a short project.
@@ -4360,9 +4457,23 @@ Here is the roster:
     ['DEROS', 'Date eligible for return from overseas: when someone is due to leave the base.'],
     ['Coverage', 'Who fills a seat while the person who holds it is out.']
   ];
+  const HELP_TIPS = [
+    'Start each week on Team > Overview. Red and amber counts are clickable and take you straight to the tasks behind them.',
+    'Hand work to the people directly under you and let them pass it down. Tick Show everyone under me only when you need to skip a level.',
+    'Use a Team task to send one thing to a whole team, and untick types (for example Civilian) or people who should not get it.',
+    'Set priorities on the Tasks page so everyone sees the same order. People can still reorder their own queue.',
+    'Check Workload before giving out more. Amber and red mean that person is already near or over their weekly points.',
+    'Turn on roll call at the level that takes it. If you take it for your boss\'s teams, use Move roll call up in Team settings, or have a site owner add you as someone who can take it.',
+    'Link the org box calendar in Team settings so appointments fill in roll call by themselves.',
+    'Put the week\'s news, goals and countdowns on the team board and pin them, so they show on everyone\'s My queue.',
+    'Press Done with an impact line. The weekly recap and the WAR pull from those lines, so a good line now saves writing later.',
+    'Use Recall when you need everyone to answer fast. Their screens show a red bar until they reply, and you see answers live.',
+    'Send problems and ideas from the Feedback tab. Admins see them in one place and reply there.'
+  ];
   const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
       <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
       <div class="hp-grid">${HELP_PAGES.map(([k, v]) => `<div><b>${esc(k)}</b><p>${esc(v)}</p></div>`).join('')}</div>
+      ${isLead() ? `<h4>Tips for supervisors</h4><ul class="hp-tips">${HELP_TIPS.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <h4>Words you will see</h4>
       <dl class="hp-dl">${HELP_WORDS.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <h4>Keyboard</h4>
@@ -4440,6 +4551,7 @@ Here is the roster:
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
     if (isLead() || acctTaker()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
+    if (fbOn() || isAdmin()) { const k = fbNew(); n.push(['feedback', k ? `Feedback <span class="nbadge">${k}</span>` : 'Feedback']); }
     if (setupSubs().length) n.push(['setup', 'Setup' + accBadge()]); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
     return n;
   };
@@ -4450,7 +4562,7 @@ Here is the roster:
     const nav = navFor();
     const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
     if (!subOk && !nav.some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
-    const body = S.q.trim() ? renderSearch() : { groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
+    const body = S.q.trim() ? renderSearch() : { feedback: renderFeedback, groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
     const hats = myAssignments();
     const hatSel = hats.length > 1 ? `<select id="ech-hat" class="e-hat" aria-label="Switch hat"><option value="all" ${S.hat==='all'?'selected':''}>All hats (${hats.length})</option>${hats.map(a => `<option value="${a.PositionId}" ${String(S.hat)===String(a.PositionId)?'selected':''}>${esc(a.PositionName)}</option>`).join('')}</select>` : '';
     const testing = testOn();
@@ -4484,7 +4596,7 @@ Here is the roster:
       <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send feedback</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
-    fitWidgets(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });
+    fitWidgets(); pickSearch(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });
     a11yAfter(pre);
     // On a phone the tab rows scroll: keep the open tab in view.
     [['.statseg', '[aria-selected="true"]'], ['.e-nav', '[aria-current="page"]']].forEach(([r, c]) => { const sg = root.querySelector(r), on = sg && sg.querySelector(c); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); });
@@ -4576,6 +4688,16 @@ Here is the roster:
   };
 
   // Person save: name, email, team, role, capacity. Moving teams moves their open tasks too.
+  // Long dropdowns in a form (people, teams) get a Find box above them that narrows the list as you type.
+  const pickSearch = () => root.querySelectorAll('.f select, .fg select').forEach(sel => {
+    if (sel.options.length < 10 || sel.dataset.ps || sel.multiple) return; sel.dataset.ps = '1';
+    const box = document.createElement('input'); box.type = 'search'; box.className = 'inp psrch'; box.placeholder = 'Find...'; box.setAttribute('aria-label', 'Find in ' + (sel.getAttribute('aria-label') || (sel.id && root.querySelector(`label[for="${sel.id}"]`) || {}).textContent || 'the list'));
+    box.oninput = () => { const q = box.value.trim().toLowerCase(), all = !!root.querySelector('[data-ownall]:checked'); let first = null;
+      [...sel.options].forEach(o => { const far = o.dataset.far === '1' && !all; o.hidden = q ? !o.textContent.toLowerCase().includes(q) : far; if (!o.hidden && !first) first = o; });
+      if (q && first && sel.selectedOptions[0] && sel.selectedOptions[0].hidden) { sel.value = first.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } };
+    box.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sel.focus(); } };
+    sel.parentNode.insertBefore(box, sel);
+  });
   const saveOrgCfg = async (patch) => {
     if (!orgCfgOk()) throw new Error("Add the Config column on Ech_Settings first: open the list checker and press Add what's missing");
     const body = { Config: JSON.stringify(Object.assign({}, orgCfg(), patch)) };
@@ -4736,6 +4858,25 @@ Here is the roster:
   const wireEvents = () => {
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
+    on('fb-send', async () => {
+      const t = $('fb-title').value.trim(), d = $('fb-det').value.trim(); if (!t) return toast('Say it in a few words first');
+      const me = S.realMe || S.me; await spCreate(L.feedback, { Title: t.slice(0, 200), Kind: $('fb-kind').value, Details: d.slice(0, 4000), FromName: me.Title, FromEmail: String(me.Email || '').toLowerCase(), Status: 'New' });
+      await loadAll(); toast('Sent. Thank you.');
+    });
+    on('fb-zm', async () => {
+      const items = (S.feedback || []).filter(x => (x.Status || 'New') === 'New'); if (!items.length) return toast('No new feedback to send');
+      if (zmForm()) { let n = 0; try { n = await zmSend(items); await loadAll(); return toast(`Sent ${n} card${n === 1 ? '' : 's'} to Zomello`); } catch (e) { await loadAll(); if (n) return toast(`Sent ${n}, then stopped: ${e.message}`); toast('Could not reach Zomello from here, so the cards were copied instead'); } }
+      const left = (S.feedback || []).filter(x => (x.Status || 'New') === 'New');
+      const txt = '```json\n' + fbZomello(left) + '\n```';
+      try { await navigator.clipboard.writeText(txt); } catch (e) { S.modal = null; return prompt('Copy this, then paste it on your Zomello board:', txt); }
+      window.open(fbUrl(), '_blank', 'noopener');
+      await pool(left, x => spUpdate(L.feedback, x.Id, { Status: 'Seen' }), 3); await loadAll(); toast(`Copied ${left.length} card${left.length === 1 ? '' : 's'}. Paste on the Zomello board.`);
+    });
+    root.querySelectorAll('[data-fbf]').forEach(b => b.onclick = () => { S.fbFilter = b.dataset.fbf; render(); });
+    root.querySelectorAll('[data-fbsave]').forEach(b => b.onclick = () => run(async () => { const id = num(b.dataset.fbsave), x = (S.feedback || []).find(y => num(y.Id) === id); const rep = (root.querySelector(`[data-fbrep="${id}"]`) || {}).value || '';
+      await spUpdate(L.feedback, id, { Status: root.querySelector(`[data-fbst="${id}"]`).value, Reply: rep.slice(0, 4000), RepliedBy: rep.trim() && rep !== (x && x.Reply) ? (S.realMe || S.me).Title : ((x && x.RepliedBy) || '') }); await loadAll(); toast('Saved'); }, b));
+    on('upd-install', () => updInstall());
+    on('upd-reload', () => location.reload());
     on('upd-go', () => updCheck());
     // Recall and alerts
     const rcById = (id) => (S.recalls || []).find(x => num(x.Id) === num(id));
@@ -5155,6 +5296,7 @@ Here is the roster:
       render();
     });
     root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { const p = S.imp.people[num(el.dataset.ipick)]; if (el.value === 'skip') p.skip = true; else p.pick = el.value; render(); });
+    root.querySelectorAll('[data-imove]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.imove)].move = el.checked; render(); });
     root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });
     root.querySelectorAll('[data-imail]').forEach(el => el.oninput = () => { S.imp.people[num(el.dataset.imail)].email = el.value.trim(); });
     if ($('imp-parent')) $('imp-parent').onchange = () => { S.imp.parent = num($('imp-parent').value); };
@@ -5397,6 +5539,17 @@ Here is the roster:
         return `${c.name || 'Calendar'}: ${r.n} appointment${r.n === 1 ? '' : 's'} in the next 60 days, ${r.n - r.miss.length} matched to ${who} ${who === 1 ? 'person' : 'people'}${r.miss.length ? `. Not matched: ${r.miss.slice(0, 5).map(x => c.titles ? x.title : `${fmtDay(x.d)} ${x.t1 || ''}`.trim()).join(', ')}${r.miss.length > 5 ? '...' : ''}` : ''}.`; }
         catch (e) { return `${c.name || 'Calendar'}: could not read it (${(e && e.message) || e}). ${/Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message)) ? 'The network or the calendar server blocked it. Save the calendar as an .ics file in this site instead.' : ''}`; } }));
       out.textContent = res.join(' ');
+    });
+    if ($('ac-new')) $('ac-new').onchange = () => { const v = num($('ac-new').value); if (v) { S.modal = { type: 'tset', id: v }; render(); } };
+    on('ts-up', async (btn) => {
+      const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
+      if (!confirm(`Take roll call for ${unitTitle(up)} (and every team under it) instead of ${unitTitle(uid)}?`)) return;
+      const pc = unitCfg(up), takers = new Set([...((pc.acct || {}).takers || []), ...(a.takers || [])].map(num));
+      if (!leadsAcct(up) || isAdmin()) takers.add(num(S.me.Id));
+      a.takers = [...takers].filter(Boolean);
+      await spUpdate(L.units, up, { Settings: JSON.stringify(Object.assign({}, pc, { acct: a })) });
+      await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { acct: Object.assign({}, c.acct || {}, { on: false }) })) });
+      S.modal = null; S.acctUnit = up; S.acctD = null; await loadAll(); toast(`Roll call moved up to ${unitTitle(up)}`);
     });
     on('ts-save', async (btn) => {
       const uid = num(btn.dataset.id), c = unitCfg(uid), rv = $('ts-recap').value, mode = (root.querySelector('[name=ts-mode]:checked') || {}).value || 'time';

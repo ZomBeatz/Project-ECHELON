@@ -1,0 +1,71 @@
+// Tests: moving roll call up, admins list, Update now, the Feedback tab (and Zomello), Find boxes, big teams on their own row, supervisor tips.
+// Runs after the parts before it (npm test), or alone from the state they left (npm run test:part -- update-feedback).
+module.exports = async (h) => {
+  const { pg, ok, as, people, mock, idle, tab, units, M, boxOf, SCHEMA } = h;
+  if (!mock.lists.Ech_Feedback) mock.lists.Ech_Feedback = { fields: ['Title', 'Id', ...SCHEMA.Ech_Feedback], items: [] };
+  const UN = mock.lists.Ech_Units.items, cfg = (id) => JSON.parse(UN.find(u => u.Id === id).Settings || '{}');
+  const keep = { wc: UN.find(u => u.Id === units.wc.Id).Settings, ta: UN.find(u => u.Id === units.ta.Id).Settings };
+
+  // ----- Roll call set up at the wrong level: move it up -----
+  UN.find(u => u.Id === units.ta.Id).Settings = JSON.stringify(Object.assign(cfg(units.ta.Id), { acct: { on: true, mode: 'day', lateTo: 'none' } }));
+  UN.find(u => u.Id === units.wc.Id).Settings = JSON.stringify(Object.assign(cfg(units.wc.Id), { acct: { on: false } }));
+  await as(people.morgan.Email); await pg.click('[data-nav=acct]'); await pg.click('[data-actab=take]').catch(() => {});
+  ok(!!(await pg.$(`#ac-new option[value="${units.wc.Id}"]`)), 'roll call: Set up roll call for another team lists teams without it');
+  await pg.selectOption('#ac-unit', String(units.ta.Id)).catch(() => {}); await pg.click(`[data-act=tset][data-id="${units.ta.Id}"]`);
+  pg.once('dialog', d => d.accept()); await pg.click('#ts-up'); await idle();
+  ok(cfg(units.wc.Id).acct.on && !cfg(units.ta.Id).acct.on && cfg(units.wc.Id).acct.mode === 'day', 'roll call: Move roll call up turns it on above with the same settings and off here');
+  UN.find(u => u.Id === units.wc.Id).Settings = keep.wc; UN.find(u => u.Id === units.ta.Id).Settings = keep.ta;
+
+  // ----- Admin: who the admins are; Update now -----
+  await as(people.morgan.Email); await tab('admin'); await pg.waitForSelector('#acc-re');
+  ok(/Echelon admins \(site owners, 1\)/.test(await pg.textContent('#acc-card')) && !!(await pg.$('#ad-test')), 'admin: lists the site owners, and test mode is there for them');
+  const AR = mock.lists.AppRegistry.items, appBefore = AR.map(x => x.Payload);
+  mock.updInfo = { version: 'v9.9.9', changes: [{ v: 'v9.9.9', items: ['Newest thing'] }] };
+  mock.updApp = "<div id=\"ech\"></div><script>const ECH_VERSION = 'v9.9.9';</script>"; mock.updLists = '<div id="echl"></div>';
+  await pg.click('#upd-go'); await pg.waitForSelector('#upd-install');
+  pg.once('dialog', d => d.accept()); await pg.click('#upd-install'); await pg.waitForSelector('#upd-done', { timeout: 5000 }).catch(() => {});
+  ok(AR.find(x => x.Title === 'Echelon').Payload.includes("'v9.9.9'") && AR.find(x => x.Title === 'Echelon-Lists').Payload === '<div id="echl"></div>', 'Update now: saves the new app and list checker into AppRegistry');
+  ok(/#autofix$/.test(await pg.getAttribute('#upd-lists', 'href')), 'Update now: then opens the list checker to add what is missing');
+  AR.forEach((x, i) => { x.Payload = appBefore[i]; }); mock.updInfo = null; mock.updApp = null; mock.updLists = null;
+
+  // ----- Feedback tab -----
+  await as(people.ashby.Email); await pg.click('[data-nav=feedback]');
+  await pg.selectOption('#fb-kind', 'Bug'); await pg.fill('#fb-title', 'Button does nothing'); await pg.fill('#fb-det', 'Steps here'); await pg.click('#fb-send'); await idle();
+  const fb = mock.lists.Ech_Feedback.items.find(x => x.Title === 'Button does nothing');
+  ok(fb && fb.Kind === 'Bug' && fb.FromEmail === people.ashby.Email.toLowerCase() && fb.Status === 'New', 'feedback: anyone can send it from inside Echelon');
+  await as(people.morgan.Email);
+  ok(/Feedback\s*\d/.test(await pg.textContent('.e-nav [data-nav=feedback]')), 'feedback: admins see how many are new');
+  await pg.click('[data-nav=feedback]'); await pg.selectOption(`[data-fbst="${fb.Id}"]`, 'Done'); await pg.fill(`[data-fbrep="${fb.Id}"]`, 'Fixed it'); await pg.click(`[data-fbsave="${fb.Id}"]`); await idle();
+  ok(fb.Status === 'Done' && fb.Reply === 'Fixed it', 'feedback: admins mark and reply');
+  await as(people.ashby.Email); await pg.click('[data-nav=feedback]'); await pg.click('[data-fbf=all]');
+  ok(/Fixed it/.test(await pg.textContent('main')), 'feedback: the sender sees the reply');
+  const st = mock.lists.Ech_Settings.items[0], keepCfg = st.Config;
+  st.Config = JSON.stringify(Object.assign(JSON.parse(st.Config || '{}'), { feedback: 'https://zomello.example.com/b/abc' }));
+  await as(people.morgan.Email); await pg.click('[data-nav=feedback]');
+  ok(!!(await pg.$('#fb-zm')), 'feedback: a Zomello link gives admins Send to Zomello');
+  st.Config = JSON.stringify(Object.assign(JSON.parse(keepCfg || '{}'), { feedback: 'https://zomello.example.com/form/abc' }));
+  mock.lists.Ech_Feedback.items.push({ Id: 900, Title: 'Dark mode please', Kind: 'Feature', Details: 'Night shift', FromName: 'SrA Test', FromEmail: 'x@us.af.mil', Status: 'New', Reply: null, RepliedBy: null });
+  await as(people.morgan.Email); await pg.click('[data-nav=feedback]'); await pg.click('#fb-zm'); await idle(); await pg.waitForTimeout(500);
+  const zg = (mock.zmGot || [])[0] || {};
+  ok(zg.what === 'Dark mode please' && zg.answers && zg.answers.q1 === 'Feature' && zg.source === 'echelon' && mock.lists.Ech_Feedback.items.find(x => x.Id === 900).Status === 'Seen', 'feedback: sends new feedback to a Zomello form as cards, with its type');
+  st.Config = keepCfg;
+
+  // ----- Find box on long people lists -----
+  await pg.click('.e-new'); await pg.check('#nt-ownall').catch(() => {});
+  const who = M().find(m => !m.DepartedOn && m.Id !== people.morgan.Id && m.UnitId === units.ta.Id), last = who.Title.split(' ').pop();
+  await pg.fill('#nt-owner-wrap .psrch', last);
+  ok(await pg.$$eval('#nt-owner option', (o, l) => o.filter(x => !x.hidden).every(x => x.textContent.includes(l)) && o.some(x => !x.hidden), last), 'find box: typing narrows a long people list');
+  await pg.uncheck('#nt-ownall').catch(() => {});
+
+  // ----- Org chart: a team far bigger than its sister teams gets its own row -----
+  const MEMS = mock.lists.Ech_Members.items, base = MEMS.reduce((n, m) => Math.max(n, m.Id), 0);
+  for (let i = 1; i <= 16; i++) MEMS.push({ Id: base + i, Title: `Amn Temp${i}`, Email: `temp${i}@us.af.mil`, UnitId: units.ta.Id, TeamName: 'Team A', RoleLevel: 'Member' });
+  await as(people.morgan.Email); await tab('org');
+  ok(!!(await pg.$(`.okids-big > ${boxOf(units.ta.Id)}`)), 'org chart: a much bigger team gets its own row under the small ones');
+  mock.lists.Ech_Members.items = MEMS.filter(m => m.Id <= base);
+
+  // ----- Supervisor tips in Help -----
+  await as(people.morgan.Email); await pg.keyboard.press('?');
+  ok(!!(await pg.$('.hp-tips li')), 'help: supervisors get tips');
+  await pg.click('#hp-close').catch(() => {});
+};

@@ -82,6 +82,6 @@ module.exports = async (h) => {
   ok(/not on the Echelon roster/.test(stranger) && /nobody@us\.af\.mil/.test(stranger) && !(await pg.$('[data-nav]')), 'someone not on the roster is stopped and shown their email');
   const roster = mock.lists.Ech_Members.items; mock.lists.Ech_Members.items = [];
   await as('first@us.af.mil');
-  ok(/NCOIC/.test(await pg.textContent('.e-who')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7, 'empty roster: first person in gets NCOIC to set it up');
+  ok(/NCOIC/.test(await pg.textContent('.e-who')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 8, 'empty roster: first person in gets NCOIC to set it up');
   mock.lists.Ech_Members.items = roster;
 };

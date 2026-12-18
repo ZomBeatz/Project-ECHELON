@@ -3,6 +3,17 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.34 (2026-12-17)
+- Feedback tab: anyone sends a bug, feature idea or question from inside Echelon (new Ech_Feedback list). Only the sender and site admins see it. Admins see how many are new, mark each one (New, Seen, Planned, Done, Won't do) and reply, and the sender sees the reply.
+- Zomello: when the feedback link in Admin is a Zomello link, admins get Send to Zomello. With a Zomello form link it sends new feedback straight onto the board as cards (when Zomello's form API is there and the network allows it); otherwise it copies them as a Zomello block to paste.
+- Update now: Check for updates can install the new version. It saves the new app (and the list checker) into AppRegistry for everyone, and SharePoint keeps the old one in version history. Then the list checker opens and adds new lists and columns by itself.
+- Accountability: Set up roll call for another team (top of the page), and Move roll call up to the team above (in Team settings), for when roll call was turned on at the wrong level. Moving it up keeps the settings and adds you as someone who can take it.
+- Import roster: someone already on Echelon in another team is moved to the team the roster puts them in (untick Move here to leave them). When the GAL has two people with one name, the one in the unit most of the roster shares is picked as a Best guess you can change.
+- Long dropdowns in forms (people, teams) have a Find box that narrows the list as you type.
+- Org chart: a team far bigger than its sister teams gets its own row under them, so the small ones are not squeezed beside it.
+- Admin: Who can open Echelon lists the Echelon admins (site owners). Test mode is only for site owners.
+- Help: tips for supervisors.
+
 ## v0.0.33 (2026-12-17)
 - Echelon now picks up what others saved on its own: every 2 minutes, and when you come back to the tab. It waits while a pop-up is open or anything on the page has been typed in or ticked, keeps your place on the page, and only redraws when something changed.
 - Assigning a task lists you and the people directly under you. Tick Show everyone under me for the rest. The task window's Assign to person works the same way, and the box remembers your choice.

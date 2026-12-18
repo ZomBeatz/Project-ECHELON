@@ -126,8 +126,10 @@ module.exports = async (h) => {
     { name: 'Cyber Hangar', seats: [], people: [], teams: [] }] }] };
   await pg.fill('#imp-json', 'Here you go:\n```json\n' + JSON.stringify(impJson, null, 1) + '\n```'); await pg.click('#imp-read'); await pg.waitForTimeout(1800);
   const prev = await pg.textContent('.itree');
-  ok(/GAL: MSgt Lorna Ten Eyck-Barlow/.test(prev) && /On roster/.test(prev) && /Not in the GAL/.test(prev) && await pg.$('[data-ipick]'), 'import preview: found, on roster, not found, and two Tessa Nguyens to pick from');
-  ok(await pg.isDisabled('#imp-go'), 'import waits until every "which one?" is picked');
+  ok(/GAL: MSgt Lorna Ten Eyck-Barlow/.test(prev) && /On roster|Move here/.test(prev) && /Not in the GAL/.test(prev) && await pg.$('[data-ipick]'), 'import preview: found, on roster, not found, and two Tessa Nguyens to pick from');
+  ok(/Best guess/.test(prev) && !(await pg.isDisabled('#imp-go')), 'import: two people with one name, the one in the unit most people share is picked as a best guess');
+  ok(!!(await pg.$('[data-imove]')), 'import: someone already in another team is offered a move');
+  for (let el; (el = await pg.$('[data-imove]:checked'));) { await el.click(); await pg.waitForTimeout(150); }
   await pg.selectOption('[data-ipick]', '0'); await pg.check('#imp-skip'); await pg.selectOption('#imp-parent', String(units.wc.Id)); await pg.click('#imp-go'); await pg.waitForTimeout(2500);
   const co = U().find(u => u.Title === 'Client Operations'), sys = U().find(u => u.Title === 'Systems');
   const lorna = M().find(m => m.Email === 'lorna.teneyckbarlow@us.af.mil'), declan = M().find(m => m.Email === 'declan.orourke@us.af.mil');

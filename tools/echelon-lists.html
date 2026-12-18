@@ -52,7 +52,8 @@
     Ech_GroupMembers: { GroupId: 'N', MemberId: 'N', MemberName: 'T', Role: 'T', Status: 'T', CreatedAt: 'T' },
     Ech_Archive: { ListName: 'T', Period: 'T', UnitId: 'N', Count: 'N', Summary: 'M', ArchivedBy: 'T' },
     Ech_Recalls: { Kind: 'T', UnitId: 'N', Details: 'M', StartedById: 'N', StartedByName: 'T', StartedAt: 'T', EndedAt: 'T', EndedByName: 'T' },
-    Ech_RecallReplies: { RecallId: 'N', MemberId: 'N', MemberName: 'T', UnitId: 'N', Status: 'T', Note: 'T', AnsweredAt: 'T', MarkedBy: 'T' }
+    Ech_RecallReplies: { RecallId: 'N', MemberId: 'N', MemberName: 'T', UnitId: 'N', Status: 'T', Note: 'T', AnsweredAt: 'T', MarkedBy: 'T' },
+    Ech_Feedback: { Kind: 'T', Details: 'M', FromName: 'T', FromEmail: 'T', Status: 'T', Reply: 'M', RepliedBy: 'T' }
   };
   // Lists that grow every day. Echelon asks them only for what changed since the last read (Modified ge ...).
   // Past 5000 items SharePoint refuses that unless Modified is indexed, so the checker adds the index.
@@ -205,7 +206,7 @@
     </div>`;
 
   // Profile notes: people can only read and edit the items they wrote (site owners see all).
-  const PRIVATE = ['Ech_ProfileNotes'];
+  const PRIVATE = ['Ech_ProfileNotes', 'Ech_Feedback'];
   const makePrivate = async (list) => {
     const r = await fetch(listUrl(list), { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'X-RequestDigest': await getDigest(), 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, VERBOSE), body: JSON.stringify({ __metadata: { type: 'SP.List' }, ReadSecurity: 2, WriteSecurity: 2 }) });
     if (!r.ok) throw new Error(`Make ${list} private (${r.status})`);
@@ -302,7 +303,9 @@
   };
 
   const start = async (log) => {
-    try { await check(); if (plan.every(p => p.exists)) await checkPerms(); render(log); }
+    try { await check(); if (plan.every(p => p.exists)) await checkPerms(); render(log);
+      // Opened by Echelon's Update now: add what is missing without another click, once.
+      if (!log && /autofix/.test(location.hash) && !start.auto) { start.auto = 1; const b = root.querySelector('#echl-go'); if (b && !b.disabled) apply(); } }
     catch (e) { main.innerHTML = `<div class="card" style="color:#9b1c1c"><b>Echelon Lists could not run:</b> ${esc(e.message)}</div><div class="card"><a href="${esc(location.pathname)}">Back to Echelon</a></div>`; }
   };
   start('');

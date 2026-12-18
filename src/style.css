@@ -95,7 +95,7 @@
 @media (hover:none){#ech .oadd{opacity:1}}
 #ech .obox-b{display:flex;flex-direction:column;gap:4px;padding:8px}
 #ech .okids{display:flex;flex-wrap:wrap;gap:10px;padding:0 8px 8px;align-items:flex-start}
-#ech .okids>.obox{flex:1 1 240px}
+#ech .okids>.obox{flex:1 1 240px}#ech .okids-big>.obox{flex:1 1 100%}
 #ech .duty summary{font-size:11px;color:var(--sub);cursor:pointer;padding:2px 4px}#ech .duty[open]{display:flex;flex-direction:column;gap:4px}
 #ech .srow{display:flex;flex-direction:column;gap:3px;padding:5px 6px;border:1px dashed var(--line);border-radius:8px;background:var(--soft)}
 #ech .sl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;text-align:left;color:var(--sub)}
@@ -409,3 +409,6 @@
 #ech .pbox{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}#ech .pb summary{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 44px auto;gap:10px;align-items:center;font-size:13px;cursor:pointer;padding:3px 0}#ech .pb summary::marker{color:var(--mut)}#ech .pb-in{margin-left:16px;border-left:2px solid var(--line);padding-left:10px}#ech .pb-ppl{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}#ech .pb-ppl li{display:flex;gap:6px;align-items:center}
 #ech .rcbar{background:#b91c1c;color:#fff;padding:10px 16px;display:flex;flex-direction:column;gap:6px;font-size:14px}#ech .rcbar .rcb-h{font-size:16px}#ech .rcbar .rcb-det{white-space:pre-wrap}#ech .rcbar .rcb-from{font-size:12.5px;opacity:.9}#ech .rcbar .inp{max-width:260px}#ech .rcbar .btn{background:#fff;color:#7f1d1d;border-color:#fff}#ech .rcbar .btn.pri{background:#14532d;color:#fff;border-color:#14532d}#ech .rcbar.rc-ok{background:#fef2f2;color:#7f1d1d;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:6px 16px;border-bottom:1px solid #fecaca}#ech .rcbar.rc-ok .btn{border-color:#fecaca}#ech.dark .rcbar.rc-ok,.dark #ech .rcbar.rc-ok{background:#3b0d0d;color:#fecaca}#ech .rc-team{font-size:13px}
 #ech .aud{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin:4px 0}#ech .aud-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px 12px;max-height:240px;overflow:auto;font-size:13px;margin-top:6px}
+#ech .psrch{height:28px;font-size:12px;margin-bottom:4px;max-width:260px}
+#ech .fb-reply{background:var(--soft);border-radius:8px;padding:6px 10px;font-size:13px}
+#ech .hp-tips{margin:0 0 8px 18px;padding:0;font-size:13px}#ech .hp-tips li{margin:3px 0}

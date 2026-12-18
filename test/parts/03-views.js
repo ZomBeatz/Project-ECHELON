@@ -72,15 +72,15 @@ module.exports = async (h) => {
   await pg.click('#ad-test'); await pg.waitForTimeout(200);
   ok(await pg.isVisible('#ech-test') && /TEST MODE[\s\S]*Only you see this/.test(await pg.textContent('#ech')), 'test mode on: picker and banner');
   await pg.selectOption('#ech-test', 'Member'); await pg.waitForTimeout(200);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 5 && /Member \(test\)/.test(await pg.textContent('.e-who')), 'test mode: viewing as Member shows 4 tabs');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6 && /Member \(test\)/.test(await pg.textContent('.e-who')), 'test mode: viewing as Member shows the member tabs');
   await as(people.morgan.Email);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 5, 'test mode: picked role survives a page refresh');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'test mode: picked role survives a page refresh');
   await pg.selectOption('#ech-test', 'Supervisor'); await pg.waitForTimeout(200);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6 && !(await pg.$('[data-nav=org]')), 'test mode: viewing as Supervisor shows lead tabs, no Work center');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7 && !(await pg.$('[data-nav=org]')), 'test mode: viewing as Supervisor shows lead tabs, no Work center');
   await pg.selectOption('#ech-test', ''); await pg.waitForTimeout(200);
   ok(/NCOIC/.test(await pg.textContent('.e-who')) && !/\(test\)/.test(await pg.textContent('.e-who')), 'test mode: back to real role');
   await pg.selectOption('#ech-test', 'p:' + people.ashby.Id); await pg.waitForTimeout(300);
-  ok(/Hello, A1C Ashby/.test(await pg.textContent('main')) && /Viewing as A1C Ashby/.test(await pg.textContent('#ech')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 5, 'test mode: view as a specific person (their queue, their tabs)');
+  ok(/Hello, A1C Ashby/.test(await pg.textContent('main')) && /Viewing as A1C Ashby/.test(await pg.textContent('#ech')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'test mode: view as a specific person (their queue, their tabs)');
   await as(people.morgan.Email);
   ok(/Hello, A1C Ashby/.test(await pg.textContent('main')), 'test mode: picked person survives a refresh');
   const dt = addTask(Object.assign({ Title: 'Ashby test task' }, own(people.ashby))); await as(people.morgan.Email);
@@ -96,7 +96,7 @@ module.exports = async (h) => {
   await pg.selectOption('#ech-test', ''); await pg.waitForTimeout(200);
   ok(/Hello, SSgt Morgan/.test(await pg.textContent('main')), 'test mode: back to me');
   await as(people.ashby.Email);
-  ok(!(await pg.$('#ech-test')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 5, 'test mode: an Airman never gets the role picker');
+  ok(!(await pg.$('#ech-test')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'test mode: an Airman never gets the role picker');
   await as(people.calloway.Email);
   ok(!(await pg.$('#ech-test')) && !(await pg.$('#ech-testbtn')) && !(await pg.$('[data-nav=org]')), 'test mode and Work center are for admins (site owners) only');
   await as(people.morgan.Email); await pg.click('#ech-testbtn'); await pg.waitForTimeout(200);
@@ -108,11 +108,11 @@ module.exports = async (h) => {
   await as(people.calloway.Email);
   ok(!/Zulu secret/.test(await search('Zulu')), 'purview: a team lead cannot see tasks in a team outside their area');
   await as(people.brandt.Email);
-  ok(/Zulu secret/.test(await search('Zulu')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'purview: a lead sees their team; tabs come from having people under them, not the Role label');
+  ok(/Zulu secret/.test(await search('Zulu')) && (await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7, 'purview: a lead sees their team; tabs come from having people under them, not the Role label');
   await as(people.morgan.Email);
   ok(/Zulu secret/.test(await search('Zulu')), 'purview: the lead above sees every team under them');
   await as(people.eberly.Email);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 5, 'purview: someone with nobody under them gets the member tabs');
+  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'purview: someone with nobody under them gets the member tabs');
   // Break down from the queue, limited to my team
   const down = addTask(Object.assign({ Title: 'Came down from above', DueDate: day(6), Lane: 'Readiness', IsCUI: true }, own(people.brandt)));
   await as(people.brandt.Email);

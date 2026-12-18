@@ -24,7 +24,8 @@ const SCHEMA = {
   Ech_GroupMembers: ['GroupId', 'MemberId', 'MemberName', 'Role', 'Status', 'CreatedAt'],
   Ech_Archive: ['ListName', 'Period', 'UnitId', 'Count', 'Summary', 'ArchivedBy'],
   Ech_Recalls: ['Kind', 'UnitId', 'Details', 'StartedById', 'StartedByName', 'StartedAt', 'EndedAt', 'EndedByName'],
-  Ech_RecallReplies: ['RecallId', 'MemberId', 'MemberName', 'UnitId', 'Status', 'Note', 'AnsweredAt', 'MarkedBy']
+  Ech_RecallReplies: ['RecallId', 'MemberId', 'MemberName', 'UnitId', 'Status', 'Note', 'AnsweredAt', 'MarkedBy'],
+  Ech_Feedback: ['Kind', 'Details', 'FromName', 'FromEmail', 'Status', 'Reply', 'RepliedBy']
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -206,6 +207,8 @@ function seedDemo(mock) {
     UnitId: m.UnitId, TeamName: m.TeamName, Lane: 'Training', DueDate: cl.DueDate, Status: (mi + ii) % 3 === 0 ? 'Done' : (mi + ii) % 4 === 1 ? 'In Progress' : 'Open', Note: mi === 2 && ii === 2 ? 'Mask fitting on the 15th' : ''
   })));
 
+  P('Ech_Feedback', { Title: 'Show the queue as a list', Kind: 'Feature', Details: 'A plain list view of my queue would be easier to print.', FromName: p.ashby.Title, FromEmail: p.ashby.Email, Status: 'New' });
+  P('Ech_Feedback', { Title: 'Calendar date was off by a day', Kind: 'Bug', Details: 'Leave I added for Friday showed on Thursday once.', FromName: p.brandt.Title, FromEmail: p.brandt.Email, Status: 'Done', Reply: 'Fixed in the last update. Thanks for the steps.', RepliedBy: p.morgan.Title });
   P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15, Config: JSON.stringify({ feedback: 'https://github.com/ZomBeatz/Project-ECHELON/issues' }) });
   units.wc.Settings = JSON.stringify({ recapDay: 5, acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' } });
   const A = (m, o) => P('Ech_Absences', Object.assign({ Title: o.Kind + ': ' + m.Title, MemberId: m.Id, MemberName: m.Title, EndDate: o.StartDate, StartTime: '', EndTime: '', Note: '', AddedBy: m.Title }, o));

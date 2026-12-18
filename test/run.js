@@ -29,6 +29,11 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     const q = r.request();
     if (q.url().includes('/_api/')) return r.fulfill(mock.handle(q.method(), q.url(), q.postData(), q.headers()));
     if (/\.ics(\?|$)/.test(q.url())) return mock.ics ? r.fulfill({ status: 200, contentType: 'text/calendar', body: mock.ics }) : r.fulfill({ status: 404, body: '' });
+    if (/^https:\/\/zomello\.example\.com\/form\/abc\/(info|json)$/.test(q.url())) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
+      if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      if (q.url().endsWith('/info')) return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ title: 'Feedback', questions: [{ id: 'q1', label: 'Type', type: 'choice', options: ['Bug', 'Feature', 'Question', 'Issue'] }] }) });
+      (mock.zmGot = mock.zmGot || []).push(JSON.parse(q.postData() || '{}')); return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: '{"ok":true,"card":"form-1"}' }); }
+    { const m = q.url().match(/\/app\/(echelon|echelon-lists)\.html(\?|$)/); if (m) { const t = m[1] === 'echelon' ? mock.updApp : mock.updLists; return t ? r.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: t }) : r.abort(); } }
     if (q.url().endsWith('/app/version.json')) return mock.updInfo ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(mock.updInfo) }) : r.abort();
     return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: page });
   });

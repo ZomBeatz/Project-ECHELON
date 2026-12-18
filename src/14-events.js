@@ -1,6 +1,25 @@
   const wireEvents = () => {
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
+    on('fb-send', async () => {
+      const t = $('fb-title').value.trim(), d = $('fb-det').value.trim(); if (!t) return toast('Say it in a few words first');
+      const me = S.realMe || S.me; await spCreate(L.feedback, { Title: t.slice(0, 200), Kind: $('fb-kind').value, Details: d.slice(0, 4000), FromName: me.Title, FromEmail: String(me.Email || '').toLowerCase(), Status: 'New' });
+      await loadAll(); toast('Sent. Thank you.');
+    });
+    on('fb-zm', async () => {
+      const items = (S.feedback || []).filter(x => (x.Status || 'New') === 'New'); if (!items.length) return toast('No new feedback to send');
+      if (zmForm()) { let n = 0; try { n = await zmSend(items); await loadAll(); return toast(`Sent ${n} card${n === 1 ? '' : 's'} to Zomello`); } catch (e) { await loadAll(); if (n) return toast(`Sent ${n}, then stopped: ${e.message}`); toast('Could not reach Zomello from here, so the cards were copied instead'); } }
+      const left = (S.feedback || []).filter(x => (x.Status || 'New') === 'New');
+      const txt = '```json\n' + fbZomello(left) + '\n```';
+      try { await navigator.clipboard.writeText(txt); } catch (e) { S.modal = null; return prompt('Copy this, then paste it on your Zomello board:', txt); }
+      window.open(fbUrl(), '_blank', 'noopener');
+      await pool(left, x => spUpdate(L.feedback, x.Id, { Status: 'Seen' }), 3); await loadAll(); toast(`Copied ${left.length} card${left.length === 1 ? '' : 's'}. Paste on the Zomello board.`);
+    });
+    root.querySelectorAll('[data-fbf]').forEach(b => b.onclick = () => { S.fbFilter = b.dataset.fbf; render(); });
+    root.querySelectorAll('[data-fbsave]').forEach(b => b.onclick = () => run(async () => { const id = num(b.dataset.fbsave), x = (S.feedback || []).find(y => num(y.Id) === id); const rep = (root.querySelector(`[data-fbrep="${id}"]`) || {}).value || '';
+      await spUpdate(L.feedback, id, { Status: root.querySelector(`[data-fbst="${id}"]`).value, Reply: rep.slice(0, 4000), RepliedBy: rep.trim() && rep !== (x && x.Reply) ? (S.realMe || S.me).Title : ((x && x.RepliedBy) || '') }); await loadAll(); toast('Saved'); }, b));
+    on('upd-install', () => updInstall());
+    on('upd-reload', () => location.reload());
     on('upd-go', () => updCheck());
     // Recall and alerts
     const rcById = (id) => (S.recalls || []).find(x => num(x.Id) === num(id));
@@ -420,6 +439,7 @@
       render();
     });
     root.querySelectorAll('[data-ipick]').forEach(el => el.onchange = () => { const p = S.imp.people[num(el.dataset.ipick)]; if (el.value === 'skip') p.skip = true; else p.pick = el.value; render(); });
+    root.querySelectorAll('[data-imove]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.imove)].move = el.checked; render(); });
     root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });
     root.querySelectorAll('[data-imail]').forEach(el => el.oninput = () => { S.imp.people[num(el.dataset.imail)].email = el.value.trim(); });
     if ($('imp-parent')) $('imp-parent').onchange = () => { S.imp.parent = num($('imp-parent').value); };
@@ -662,6 +682,17 @@
         return `${c.name || 'Calendar'}: ${r.n} appointment${r.n === 1 ? '' : 's'} in the next 60 days, ${r.n - r.miss.length} matched to ${who} ${who === 1 ? 'person' : 'people'}${r.miss.length ? `. Not matched: ${r.miss.slice(0, 5).map(x => c.titles ? x.title : `${fmtDay(x.d)} ${x.t1 || ''}`.trim()).join(', ')}${r.miss.length > 5 ? '...' : ''}` : ''}.`; }
         catch (e) { return `${c.name || 'Calendar'}: could not read it (${(e && e.message) || e}). ${/Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message)) ? 'The network or the calendar server blocked it. Save the calendar as an .ics file in this site instead.' : ''}`; } }));
       out.textContent = res.join(' ');
+    });
+    if ($('ac-new')) $('ac-new').onchange = () => { const v = num($('ac-new').value); if (v) { S.modal = { type: 'tset', id: v }; render(); } };
+    on('ts-up', async (btn) => {
+      const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
+      if (!confirm(`Take roll call for ${unitTitle(up)} (and every team under it) instead of ${unitTitle(uid)}?`)) return;
+      const pc = unitCfg(up), takers = new Set([...((pc.acct || {}).takers || []), ...(a.takers || [])].map(num));
+      if (!leadsAcct(up) || isAdmin()) takers.add(num(S.me.Id));
+      a.takers = [...takers].filter(Boolean);
+      await spUpdate(L.units, up, { Settings: JSON.stringify(Object.assign({}, pc, { acct: a })) });
+      await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { acct: Object.assign({}, c.acct || {}, { on: false }) })) });
+      S.modal = null; S.acctUnit = up; S.acctD = null; await loadAll(); toast(`Roll call moved up to ${unitTitle(up)}`);
     });
     on('ts-save', async (btn) => {
       const uid = num(btn.dataset.id), c = unitCfg(uid), rv = $('ts-recap').value, mode = (root.querySelector('[name=ts-mode]:checked') || {}).value || 'time';

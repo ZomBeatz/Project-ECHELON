@@ -82,7 +82,7 @@
      Nothing else: the group has no role on the site itself, so typing the address of the home page or any other page is refused.
      Each of those has its own permissions, and SharePoint adds a hidden Limited Access role on the site so people can reach them.
      Older versions can leave gaps: Read on the whole site, lists added after the group was set up, people added before Echelon gave access, or by a lead who could not. */
-  const ACC_PRIVATE = ['Ech_ProfileNotes'];
+  const ACC_PRIVATE = ['Ech_ProfileNotes', 'Ech_Feedback'];
   const apiJ = async (path) => { try { const r = await fetch(`${siteUrl}/_api/${path}`, { headers: H, credentials: 'same-origin' }); return r.ok ? r.json() : null; } catch (e) { return null; } };
   const lc = (s) => String(s || '').toLowerCase().trim();
   const rolesOf = (ra, id) => { const a = ((ra && ra.value) || []).find(x => num(x.PrincipalId) === num(id)); return a ? [].concat(a.RoleDefinitionBindings || []) : []; };
@@ -96,14 +96,15 @@
   const accRoster = () => (S.allMembers || S.members).filter(m => !m.DepartedOn && /@/.test(m.Email || ''));
   const accWho = async () => {
     const group = await apiJ(`${accGq}?$select=Id,Title,AllowMembersEditMembership`);
-    const own = await apiJ('web/associatedownergroup/users?$select=Email');
+    const own = await apiJ('web/associatedownergroup/users?$select=Email,Title');
     const owners = new Set(((own && own.value) || []).map(u => lc(u.Email)));
     const users = group ? (((await apiJ(`${accGq}/users?$select=Id,Email,LoginName,Title`)) || {}).value || []) : [];
     const has = (e) => users.some(u => lc(u.Email) === e || lc(u.LoginName).endsWith('|' + e));
     const seen = new Set(), missing = [];
     for (const m of accRoster()) { const e = lc(m.Email); if (seen.has(e)) continue; seen.add(e); if (!owners.has(e) && !has(e)) missing.push(m); }
     const extra = users.filter(u => u.Email && !seen.has(lc(u.Email)) && !owners.has(lc(u.Email)) && ![...seen].some(e => lc(u.LoginName).endsWith('|' + e)));
-    return { group, missing, extra };
+    const admins = ((own && own.value) || []).map(u => u.Title || u.Email).filter(Boolean).sort();
+    return { group, missing, extra, admins };
   };
   const accCheck = async () => {
     const r = Object.assign({ at: Date.now() }, await accWho());
@@ -256,6 +257,7 @@
       ${r.group ? '' : `<div class="focus" style="font-size:13px">The ${ACCESS_GROUP} group is not set up yet, so nobody but site owners can use Echelon. Set up access creates it and does everything below.</div>`}
       <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the Echelon page, load the app and save in the Echelon lists, and nothing else: typing the address of the home page or any other page is refused. It cannot change pages, the app code or site settings.</div>
       <table class="acc-t"><tbody>
+        ${row(`Echelon admins (site owners, ${(r.admins || []).length})`, '<span class="chip">Admin</span>', (r.admins || []).map(esc).join(', ') + '. They can use Admin and test mode. Change them in Site permissions, Owners group.')}
         ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
         ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '', r.page && !r.page.ok ? ['page'] : [])}
         ${row('Load the app (AppRegistry)', r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
@@ -286,6 +288,26 @@
     catch (e) { S.upd = { err: (e && e.message) || String(e) }; }
     render(); const u = S.upd; announce(u.err ? 'Could not check for updates.' : verNewer(u.j.version, ECH_VERSION) ? `${u.j.version} is out.` : 'You have the newest version.');
   };
+  // Pulls the newest echelon.html (and the list checker) from the public site and saves it over the AppRegistry items.
+  const updInstall = async () => {
+    const u = S.upd, v = u.j.version; if (!S.admin) return toast('Only site owners can update Echelon');
+    if (!confirm(`Update Echelon for everyone on this site from ${ECH_VERSION} to ${v}? It takes effect the next time each person opens Echelon.`)) return;
+    const step = (t) => { u.installing = t; const b = $('upd-install'); if (b) { b.textContent = t; b.disabled = true; } };
+    try {
+      const get = async (f) => { const r = await fetch(UPD_URL + 'app/' + f + '?v=' + encodeURIComponent(v), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`Could not download ${f} (${r.status})`); return r.text(); };
+      step('Downloading...');
+      const app = await get('echelon.html');
+      if (!app.includes(`ECH_VERSION = '${v}'`)) throw new Error('The download is not the version expected. Try again later.');
+      const items = (((await apiJ("web/lists/getbytitle('AppRegistry')/items?$select=Id,Title,Payload&$top=500")) || {}).value) || [];
+      const me = items.find(x => String(x.Payload || '').includes(`ECH_VERSION = '${ECH_VERSION}'`));
+      if (!me) throw new Error('Could not find the AppRegistry item this copy of Echelon runs from');
+      step('Saving...'); await spUpdate('AppRegistry', me.Id, { Payload: app });
+      const chk = items.find(x => x.Title === 'Echelon-Lists'); let note = '';
+      if (chk) { try { const t = await get('echelon-lists.html'); if (/id="echl"/.test(t)) { await spUpdate('AppRegistry', chk.Id, { Payload: t }); note = ' The list checker was updated too.'; } } catch (e) { note = ' The list checker could not be updated; update it from the setup page.'; } }
+      u.done = `Saved into AppRegistry (${me.Title}).${note} Open the list checker next, then reload.`; u.installing = '';
+    } catch (e) { u.installing = ''; toast(`Update stopped: ${e.message}. Nothing was changed if it stopped before saving.`); }
+    render();
+  };
   const updCard = () => {
     const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
     const body = u.busy ? '<div class="muted">Checking...</div>'
@@ -294,8 +316,10 @@
       : !verNewer(j.version, ECH_VERSION) ? `<div class="chip c-green" id="upd-res">You have the newest version, ${esc(ECH_VERSION)}.</div>`
       : `<div class="focus" id="upd-res" style="font-size:13px"><b>${esc(j.version)} is out.</b> This site runs ${esc(ECH_VERSION)}, ${newer.length} update${newer.length === 1 ? '' : 's'} behind.</div>
         <div class="upd-list">${newer.map(c => `<div><b>${esc(c.v)}</b>${c.date ? ` <span class="muted">${esc(c.date)}</span>` : ''}<ul>${(c.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>
-        <div class="muted">To update: open the setup page, copy the new echelon.html into the Echelon item in AppRegistry, then open the list checker and press Add what's missing.</div>
-        <div class="row"><a class="btn pri" href="${UPD_URL}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`;
+        ${u.done ? `<div class="focus" id="upd-done" style="font-size:13px"><b>Updated to ${esc(j.version)}.</b> ${esc(u.done)}</div>
+        <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}#autofix" id="upd-lists">Open the list checker (adds new lists and columns by itself)</a><button type="button" class="btn" id="upd-reload">Reload Echelon</button></div>`
+        : `<div class="muted">Update now saves the new version into AppRegistry for everyone (SharePoint keeps the old one in the item's version history), then the list checker adds any new lists and columns. Or do it by hand from the setup page.</div>
+        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${UPD_URL}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
     return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
       <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}</div>`;
   };
@@ -319,10 +343,10 @@
       </div>
       <div class="stk">
         ${updCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
-        <div class="card"><h3>Test mode</h3>
+        ${S.admin ? `        <div class="card"><h3>Test mode</h3>
           <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>
           <div><button type="button" class="btn ${ui.test ? 'pri' : ''}" id="ad-test">${ui.test ? 'Turn test mode off' : 'Turn test mode on'}</button></div>
-        </div>
+        </div>` : ''}
         <div class="card"><h3>SharePoint shortcuts</h3>
           <div class="stk" style="gap:6px">
             <a href="${esc(site)}/_layouts/15/viewlsts.aspx" target="_blank" rel="noopener">Site contents (all lists)</a>

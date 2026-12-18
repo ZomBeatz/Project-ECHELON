@@ -22,7 +22,12 @@ module.exports = async (h) => {
   await pg.click('#imp-read'); await pg.waitForTimeout(1800);
   ok(!(await pg.$('[data-ipick]')) && !/1 CS/.test(await pg.textContent('.itree')), 'GAL unit: the person in your unit is picked, not the one elsewhere');
   ok(JSON.parse(st.items[0].Config).galUnit === '99 XS', 'GAL unit: remembered for next time');
-  await pg.click('#imp-clear').catch(() => {});
+  const tessa = h.M().find(m => m.Email === 'tessa.lindqvist@us.af.mil');
+  if (tessa && await pg.$('[data-imove]')) {
+    await pg.selectOption('#imp-parent', String(units.wc.Id)); await pg.click('#imp-go'); await pg.waitForTimeout(2000);
+    const up = mock.lists.Ech_Units.items.find(u => u.Title === 'Unit Pick');
+    ok(up && h.M().find(m => m.Id === tessa.Id).UnitId === up.Id, 'import: someone already on Echelon is moved to the team the roster puts them in');
+  } else { ok(false, 'import: someone already on Echelon is offered a move'); await pg.click('#imp-clear').catch(() => {}); }
 
   // ----- Who can open Echelon: ignore a problem that cannot be fixed -----
   await tab('admin'); await pg.waitForSelector('#acc-re');

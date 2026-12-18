@@ -14,6 +14,7 @@
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
     if (isLead() || acctTaker()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
+    if (fbOn() || isAdmin()) { const k = fbNew(); n.push(['feedback', k ? `Feedback <span class="nbadge">${k}</span>` : 'Feedback']); }
     if (setupSubs().length) n.push(['setup', 'Setup' + accBadge()]); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
     return n;
   };
@@ -24,7 +25,7 @@
     const nav = navFor();
     const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
     if (!subOk && !nav.some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
-    const body = S.q.trim() ? renderSearch() : { groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
+    const body = S.q.trim() ? renderSearch() : { feedback: renderFeedback, groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
     const hats = myAssignments();
     const hatSel = hats.length > 1 ? `<select id="ech-hat" class="e-hat" aria-label="Switch hat"><option value="all" ${S.hat==='all'?'selected':''}>All hats (${hats.length})</option>${hats.map(a => `<option value="${a.PositionId}" ${String(S.hat)===String(a.PositionId)?'selected':''}>${esc(a.PositionName)}</option>`).join('')}</select>` : '';
     const testing = testOn();
@@ -58,7 +59,7 @@
       <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send feedback</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
-    fitWidgets(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });
+    fitWidgets(); pickSearch(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });
     a11yAfter(pre);
     // On a phone the tab rows scroll: keep the open tab in view.
     [['.statseg', '[aria-selected="true"]'], ['.e-nav', '[aria-current="page"]']].forEach(([r, c]) => { const sg = root.querySelector(r), on = sg && sg.querySelector(c); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); });
@@ -150,6 +151,16 @@
   };
 
   // Person save: name, email, team, role, capacity. Moving teams moves their open tasks too.
+  // Long dropdowns in a form (people, teams) get a Find box above them that narrows the list as you type.
+  const pickSearch = () => root.querySelectorAll('.f select, .fg select').forEach(sel => {
+    if (sel.options.length < 10 || sel.dataset.ps || sel.multiple) return; sel.dataset.ps = '1';
+    const box = document.createElement('input'); box.type = 'search'; box.className = 'inp psrch'; box.placeholder = 'Find...'; box.setAttribute('aria-label', 'Find in ' + (sel.getAttribute('aria-label') || (sel.id && root.querySelector(`label[for="${sel.id}"]`) || {}).textContent || 'the list'));
+    box.oninput = () => { const q = box.value.trim().toLowerCase(), all = !!root.querySelector('[data-ownall]:checked'); let first = null;
+      [...sel.options].forEach(o => { const far = o.dataset.far === '1' && !all; o.hidden = q ? !o.textContent.toLowerCase().includes(q) : far; if (!o.hidden && !first) first = o; });
+      if (q && first && sel.selectedOptions[0] && sel.selectedOptions[0].hidden) { sel.value = first.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } };
+    box.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sel.focus(); } };
+    sel.parentNode.insertBefore(box, sel);
+  });
   const saveOrgCfg = async (patch) => {
     if (!orgCfgOk()) throw new Error("Add the Config column on Ech_Settings first: open the list checker and press Add what's missing");
     const body = { Config: JSON.stringify(Object.assign({}, orgCfg(), patch)) };
