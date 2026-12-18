@@ -25,6 +25,9 @@ const SCHEMA = {
   Ech_Archive: ['ListName', 'Period', 'UnitId', 'Count', 'Summary', 'ArchivedBy'],
   Ech_Recalls: ['Kind', 'UnitId', 'Details', 'StartedById', 'StartedByName', 'StartedAt', 'EndedAt', 'EndedByName'],
   Ech_RecallReplies: ['RecallId', 'MemberId', 'MemberName', 'UnitId', 'Status', 'Note', 'AnsweredAt', 'MarkedBy'],
+  Ech_Accounts: ['MemberId', 'MemberName', 'UnitId', 'Account', 'Status', 'Expires', 'Note', 'UpdatedBy'],
+  Ech_PerfFeedback: ['MemberId', 'MemberName', 'UnitId', 'Kind', 'DoneOn', 'RecordedBy'],
+  Ech_Duties: ['MemberId', 'MemberName', 'UnitId', 'Duty', 'StartDate', 'EndDate', 'Letter', 'UpdatedBy'],
   Ech_Feedback: ['Kind', 'Details', 'FromName', 'FromEmail', 'Status', 'Reply', 'RepliedBy']
 };
 
@@ -207,6 +210,14 @@ function seedDemo(mock) {
     UnitId: m.UnitId, TeamName: m.TeamName, Lane: 'Training', DueDate: cl.DueDate, Status: (mi + ii) % 3 === 0 ? 'Done' : (mi + ii) % 4 === 1 ? 'In Progress' : 'Open', Note: mi === 2 && ii === 2 ? 'Mask fitting on the 15th' : ''
   })));
 
+  Object.values(p).forEach((m, i) => {
+    const AC = (a, st, ex) => P('Ech_Accounts', { Title: `${m.Title}: ${a}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Account: a, Status: st, Expires: ex || '', Note: '', UpdatedBy: p.morgan.Title });
+    AC('NIPR', 'Active', day(200 + i * 20)); AC('SIPR', i % 3 === 0 ? 'Pending' : 'Active', i % 3 === 1 ? day(12) : day(300));
+    if (i % 2 === 0) AC('Admin (elevated)', i % 4 === 0 ? 'Active' : 'Expired', i % 4 === 0 ? day(90) : day(-5));
+    P('Ech_PerfFeedback', { Title: `${m.Title}: Initial`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Kind: 'Initial', DoneOn: day(-150 - i * 7), RecordedBy: p.morgan.Title });
+    if (i % 2) P('Ech_PerfFeedback', { Title: `${m.Title}: Midterm`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Kind: 'Midterm', DoneOn: day(-20 - i), RecordedBy: p.morgan.Title });
+  });
+  [['Unit Deployment Manager', -200, 160, true], ['Safety Rep', -90, 20, true], ['Fitness Program Manager', -30, 335, false], ['Key Control Custodian', -400, -3, true]].forEach(([d, s0, e0, l], i) => { const m = Object.values(p)[i + 1]; if (m) P('Ech_Duties', { Title: `${m.Title}: ${d}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Duty: d, StartDate: day(s0), EndDate: day(e0), Letter: l, UpdatedBy: p.morgan.Title }); });
   P('Ech_Feedback', { Title: 'Show the queue as a list', Kind: 'Feature', Details: 'A plain list view of my queue would be easier to print.', FromName: p.ashby.Title, FromEmail: p.ashby.Email, Status: 'New' });
   P('Ech_Feedback', { Title: 'Calendar date was off by a day', Kind: 'Bug', Details: 'Leave I added for Friday showed on Thursday once.', FromName: p.brandt.Title, FromEmail: p.brandt.Email, Status: 'Done', Reply: 'Fixed in the last update. Thanks for the steps.', RepliedBy: p.morgan.Title });
   P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15, Config: JSON.stringify({ feedback: 'https://github.com/ZomBeatz/Project-ECHELON/issues' }) });

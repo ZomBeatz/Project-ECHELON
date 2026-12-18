@@ -40,7 +40,7 @@
     'Send problems and ideas from the Feedback tab. Admins see them in one place and reply there.'
   ];
   const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
-      <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
+      <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${S.guideId ? `<a class="btn sm pri" href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener" id="hp-guide">Open the full guide</a>` : ''}${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
       <div class="hp-grid">${HELP_PAGES.map(([k, v]) => `<div><b>${esc(k)}</b><p>${esc(v)}</p></div>`).join('')}</div>
       ${isLead() ? `<h4>Tips for supervisors</h4><ul class="hp-tips">${HELP_TIPS.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <h4>Words you will see</h4>

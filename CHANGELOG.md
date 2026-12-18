@@ -3,6 +3,14 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.35 (2026-12-17)
+- Team > Records: three things kept for the people under you. Only supervisors over a person and admins change them; people see their own on My log, read only.
+- Accounts: one column per account type (each team picks its types in Team settings, for example NIPR, SIPR, Admin, BUEM). Set Active, Pending, Expired or Not needed and the date it ends or renews. Ending within 30 days, expired and pending are flagged.
+- Feedback sessions: only the type (Initial, Midterm, Final, Objectives set) and the date. Someone more than 60 days past arrival with no initial feedback is flagged.
+- Additional duties: duty, start date, expected end date, and whether the appointment letter is on file. Duties ending within 30 days are flagged.
+- Full guide: an optional how-to guide for everyone, kept as its own AppRegistry item (Echelon-Guide). Admin > Full guide adds or updates it, Update now keeps it current, and Help shows Open the full guide when it is there.
+- New lists Ech_Accounts, Ech_PerfFeedback and Ech_Duties (list checker).
+
 ## v0.0.34 (2026-12-17)
 - Feedback tab: anyone sends a bug, feature idea or question from inside Echelon (new Ech_Feedback list). Only the sender and site admins see it. Admins see how many are new, mark each one (New, Seen, Planned, Done, Won't do) and reply, and the sender sees the reply.
 - Zomello: when the feedback link in Admin is a Zomello link, admins get Send to Zomello. With a Zomello form link it sends new feedback straight onto the board as cards (when Zomello's form API is there and the network allows it); otherwise it copies them as a Zomello block to paste.

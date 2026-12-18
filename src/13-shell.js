@@ -25,7 +25,7 @@
     const nav = navFor();
     const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
     if (!subOk && !nav.some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
-    const body = S.q.trim() ? renderSearch() : { feedback: renderFeedback, groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
+    const body = S.q.trim() ? renderSearch() : { records: renderRecords, feedback: renderFeedback, groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
     const hats = myAssignments();
     const hatSel = hats.length > 1 ? `<select id="ech-hat" class="e-hat" aria-label="Switch hat"><option value="all" ${S.hat==='all'?'selected':''}>All hats (${hats.length})</option>${hats.map(a => `<option value="${a.PositionId}" ${String(S.hat)===String(a.PositionId)?'selected':''}>${esc(a.PositionName)}</option>`).join('')}</select>` : '';
     const testing = testOn();

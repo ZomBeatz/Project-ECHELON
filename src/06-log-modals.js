@@ -21,7 +21,7 @@
     const led = ledLog();
 
     return `<div class="solo">
-      ${S.logWeek ? recapCard(true) : ''}
+      ${S.logWeek ? recapCard(true) : ''}${myRecordsCard()}
       <div class="card">
         <h3>Log an Accomplishment</h3>
         <div class="fg">
@@ -56,6 +56,7 @@
     if (S.modal.type === 'help') return helpModal();
     if (S.modal.type === 'watch') return renderWatchModal();
     if (S.modal.type === 'person') return renderPersonModal();
+    if (/^rec(Acc|Perf|Duty)$/.test(S.modal.type)) return renderRecModal();
     if (S.modal.type === 'bd') return renderBreakdown();
     if (S.modal.type === 'dlg') return renderDlgModal();
     if (S.modal.type === 'look') return renderLook();

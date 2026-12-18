@@ -6,10 +6,10 @@ require('./build-app.js'); // echelon.html is built from src/ first
 fs.rmSync(OUT, { recursive: true, force: true });
 for (const d of ['app', 'demo', 'download']) fs.mkdirSync(path.join(OUT, d), { recursive: true });
 const cp = (from, to) => fs.copyFileSync(path.join(R, from), path.join(OUT, to));
-cp('echelon.html', 'app/echelon.html'); cp('tools/echelon-lists.html', 'app/echelon-lists.html');
+cp('echelon.html', 'app/echelon.html'); cp('tools/echelon-lists.html', 'app/echelon-lists.html'); cp('tools/echelon-guide.html', 'app/echelon-guide.html');
 cp('test/mock.js', 'demo/mock.js'); cp('demo/seed.js', 'demo/seed.js'); cp('site/demo-boot.js', 'demo-boot.js');
 // Download copies, the exact code this version runs. .txt so browsers show them instead of running them.
-cp('echelon.html', 'download/echelon.html.txt'); cp('loader.html', 'download/loader.html.txt'); cp('tools/echelon-lists.html', 'download/echelon-lists.html.txt');
+cp('echelon.html', 'download/echelon.html.txt'); cp('loader.html', 'download/loader.html.txt'); cp('tools/echelon-lists.html', 'download/echelon-lists.html.txt'); cp('tools/echelon-guide.html', 'download/echelon-guide.html.txt');
 // What changed: the newest CHANGELOG entry, shown in the demo's What changed panel.
 const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const cl = fs.readFileSync(path.join(R, 'CHANGELOG.md'), 'utf8').split(/\n(?=## )/).find(x => x.startsWith('## ' + VERSION)) || '';

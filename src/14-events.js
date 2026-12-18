@@ -1,6 +1,33 @@
   const wireEvents = () => {
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
+    if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
+    root.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { S.recTab = b.dataset.rtab; render(); });
+    root.querySelectorAll('[data-recacc]').forEach(b => b.onclick = () => { S.modal = { type: 'recAcc', mid: num(b.dataset.recacc), acc: b.dataset.acc }; render(); });
+    root.querySelectorAll('[data-recperf]').forEach(b => b.onclick = () => { S.modal = { type: 'recPerf', mid: num(b.dataset.recperf) }; render(); });
+    root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
+    const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
+    on('ra-save', async () => {
+      const m = recWho(), a = S.modal.acc, r = accOf(m.Id, a); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, Expires: $('ra-exp').value || '', Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
+      if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, body);
+      S.modal = null; await loadAll(); toast(`${a} saved for ${m.Title}`);
+    });
+    on('rp-save', async () => {
+      const m = recWho(); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      const d = $('rp-date').value; if (!d) return toast('Pick the date');
+      await spCreate(L.perf, { Title: `${m.Title}: ${$('rp-kind').value}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Kind: $('rp-kind').value, DoneOn: d, RecordedBy: asWho() });
+      await loadAll(); toast('Feedback recorded');
+    });
+    root.querySelectorAll('[data-rpdel]').forEach(b => b.onclick = () => run(async () => { if (!confirm('Remove this feedback session?')) return; await spRecycle(L.perf, num(b.dataset.rpdel), 'Remove feedback'); await loadAll(); toast('Removed'); }, b));
+    on('rd-save', async (btn) => {
+      const m = recWho(), id = num(btn.dataset.id), duty = $('rd-duty').value.trim(); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      if (!duty) return toast('Name the duty');
+      const body = { Title: `${m.Title}: ${duty}`.slice(0, 250), MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Duty: duty, StartDate: $('rd-start').value || '', EndDate: $('rd-end').value || '', Letter: $('rd-letter').checked, UpdatedBy: asWho() };
+      if (id) await spUpdate(L.duties, id, body); else await spCreate(L.duties, body);
+      S.modal = null; await loadAll(); toast('Duty saved');
+    });
+    on('rd-del', async (btn) => { if (!confirm('Remove this duty?')) return; await spRecycle(L.duties, num(btn.dataset.id), 'Remove duty'); S.modal = null; await loadAll(); toast('Removed'); });
     on('fb-send', async () => {
       const t = $('fb-title').value.trim(), d = $('fb-det').value.trim(); if (!t) return toast('Say it in a few words first');
       const me = S.realMe || S.me; await spCreate(L.feedback, { Title: t.slice(0, 200), Kind: $('fb-kind').value, Details: d.slice(0, 4000), FromName: me.Title, FromEmail: String(me.Email || '').toLowerCase(), Status: 'New' });
@@ -18,6 +45,7 @@
     root.querySelectorAll('[data-fbf]').forEach(b => b.onclick = () => { S.fbFilter = b.dataset.fbf; render(); });
     root.querySelectorAll('[data-fbsave]').forEach(b => b.onclick = () => run(async () => { const id = num(b.dataset.fbsave), x = (S.feedback || []).find(y => num(y.Id) === id); const rep = (root.querySelector(`[data-fbrep="${id}"]`) || {}).value || '';
       await spUpdate(L.feedback, id, { Status: root.querySelector(`[data-fbst="${id}"]`).value, Reply: rep.slice(0, 4000), RepliedBy: rep.trim() && rep !== (x && x.Reply) ? (S.realMe || S.me).Title : ((x && x.RepliedBy) || '') }); await loadAll(); toast('Saved'); }, b));
+    on('gd-add', (btn) => guideAdd(btn));
     on('upd-install', () => updInstall());
     on('upd-reload', () => location.reload());
     on('upd-go', () => updCheck());
@@ -700,6 +728,7 @@
       const cal = [...root.querySelectorAll('.ts-cal')].map(r => ({ name: r.querySelector('.ts-caln').value.trim(), url: r.querySelector('.ts-calu').value.trim(), titles: r.querySelector('.ts-calt').checked })).filter(x => x.url);
       const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value, sort: $('ts-sort') ? $('ts-sort').value : 'rank', skipTypes: vals('ts-skipt'), skip: vals('ts-skip').map(num), takers: vals('ts-taker').map(num) } });
       if (rv === '') delete next.recapDay; else next.recapDay = Number(rv);
+      if ($('ts-accts')) { const at = [...new Set($('ts-accts').value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 20); if (at.length) next.accounts = at; else delete next.accounts; }
       const na = $('ts-notify') ? $('ts-notify').value : '', up = parentOf(uid) ? notifyAt(parentOf(uid)) : '';
       if (na && up && na > up) return toast(`The alert can't be later than ${unitTitle(parentOf(uid))}'s (${time12(up)}). Pick ${time12(up)} or earlier.`);
       const kidsLater = subtreeIds(uid).slice(1).map(id => ({ id, t: unitCfg(id).notifyAt })).filter(x => x.t && na && x.t > na);
@@ -1177,7 +1206,7 @@
 
   // Counts who uses Echelon (Admin, Usage). One small write per person per day.
   const markSeen = async () => { const me = S.realMe; if (!me || me._boot || !hasCol(S.allMembers, 'LastSeen') || me.LastSeen === todayStr()) return; try { await spUpdate(L.members, me.Id, { LastSeen: todayStr() }); me.LastSeen = todayStr(); } catch (e) {} };
-  loadAll().then(() => { markSeen(); accAuto(); });
+  loadAll().then(() => { markSeen(); accAuto(); guideCheck(); });
   // Recalls reach people without a reload: check every minute, and whenever the tab comes back into view.
   setInterval(rcPoll, 60000); setInterval(bgRefresh, 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { rcPoll(); bgRefresh(); } });

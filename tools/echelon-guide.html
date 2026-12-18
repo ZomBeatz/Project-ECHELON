@@ -1,0 +1,122 @@
+<style>
+#echg{font:15px/1.6 "Segoe UI",system-ui,sans-serif;color:#1f2937;background:#f6f7f9;max-width:1100px;margin:10px auto;border:1px solid #e2e6ec;border-radius:12px;display:grid;grid-template-columns:230px minmax(0,1fr)}
+#echg .ban{grid-column:1/-1;background:#007a33;color:#fff;text-align:center;font-weight:700;font-size:12px;padding:3px;border-radius:12px 12px 0 0}
+#echg nav{padding:18px 14px;border-right:1px solid #e2e6ec;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}
+#echg nav b{display:block;margin-bottom:8px}#echg nav a{display:block;color:#1e3a8a;text-decoration:none;padding:3px 6px;border-radius:6px;font-size:14px}#echg nav a:hover{background:#e8eefc}
+#echg main{padding:20px 28px;background:#fff;border-radius:0 0 12px 0}
+#echg h1{font-size:26px;margin:0 0 6px}#echg h2{font-size:20px;margin:28px 0 6px;padding-top:8px;border-top:1px solid #eef0f3}#echg h3{font-size:16px;margin:16px 0 4px}
+#echg .tip{background:#eef6ff;border-left:4px solid #3b82f6;padding:8px 12px;border-radius:6px;margin:10px 0}
+#echg .warn{background:#fff7e6;border-left:4px solid #d97706;padding:8px 12px;border-radius:6px;margin:10px 0}
+#echg kbd{background:#f1f3f6;border:1px solid #d6dae1;border-radius:4px;padding:0 5px;font-size:13px}
+#echg table{border-collapse:collapse;width:100%;font-size:14px}#echg td,#echg th{border-bottom:1px solid #eef0f3;padding:5px 8px;text-align:left;vertical-align:top}
+@media (max-width:800px){#echg{grid-template-columns:1fr}#echg nav{position:static;border-right:0;border-bottom:1px solid #e2e6ec;max-height:none}}
+</style>
+<div id="echg">
+<div class="ban">UNCLASSIFIED // CUI WHERE MARKED. DO NOT ENTER CLASSIFIED INFORMATION OR PHI</div>
+<nav aria-label="Guide contents"><b>Echelon guide</b>
+<a href="#g-start">Getting started</a><a href="#g-queue">My queue</a><a href="#g-tasks">Making tasks</a><a href="#g-teamtask">Team tasks and checklists</a>
+<a href="#g-team">Team pages</a><a href="#g-records">Records</a><a href="#g-cal">Calendar</a><a href="#g-acct">Accountability</a><a href="#g-recall">Recall and alerts</a>
+<a href="#g-groups">Groups</a><a href="#g-log">My log and reports</a><a href="#g-setup">Work center setup</a><a href="#g-admin">Admin</a><a href="#g-feedback">Feedback</a><a href="#g-sup">Tips for supervisors</a><a href="#g-keys">Keyboard</a><a href="#g-privacy">What not to put in</a>
+<a href="#" id="echg-back">Back to Echelon</a></nav>
+<main>
+<h1>Echelon guide</h1>
+<p>Echelon is your team's tasks, calendar, roll call and records in one page on this SharePoint site. Everything is saved in SharePoint lists on this site. Nothing leaves it.</p>
+
+<h2 id="g-start">Getting started</h2>
+<p>Open the Echelon page on this site. If you see "You're not on the Echelon roster", ask your supervisor to add you, or a site owner if nobody is set up yet.</p>
+<p>Across the top are the tabs. What you see depends on your place in the org chart: anyone with people under them gets the Team tab with more pages, and site owners get Setup and Admin.</p>
+<div class="tip">Press <kbd>?</kbd> anywhere for quick help, and <kbd>/</kbd> to search every task, person and group.</div>
+
+<h2 id="g-queue">My queue</h2>
+<p>Everything you need to do, in order. The top card is your focus: the most important thing right now, based on priority, due date and what your supervisor has put first.</p>
+<h3>Working a task</h3>
+<p>Press <b>Start</b> when you begin, <b>Done</b> when you finish. Add an impact line when you finish (what it changed, in a sentence). Those lines feed your weekly recap and the weekly report, so a good line now saves writing later.</p>
+<h3>Snooze and your own order</h3>
+<p>Snooze hides a task until a day you pick. Drag tasks to put them in your own order; it only changes your view.</p>
+<h3>New for you</h3>
+<p>New tasks, replies and posts show with a dot until you open them.</p>
+
+<h2 id="g-tasks">Making tasks</h2>
+<p>Press <b>New</b>. Give it a title, who does it, a due date and a priority. "Who does it" lists you and the people directly under you. Tick <b>Show everyone under me</b> to reach further down. Long lists have a <b>Find</b> box.</p>
+<p>You can give a task to a seat (for example "Supervisor, Team A") instead of a person, so it follows whoever sits there.</p>
+<h3>Subtasks and handing off</h3>
+<p>Open a task to add steps, subtasks and comments, or to hand it to someone else. The task keeps its history.</p>
+
+<h2 id="g-teamtask">Team tasks and checklists</h2>
+<p>A <b>Team task</b> or <b>Question</b> goes to everyone on a team at once, and each person gets their own copy. After you pick the team, untick types of people (Active duty, Guard/Reserve, Civilian, Contractor) or open <b>Choose people</b> to tick people one by one.</p>
+<p>A <b>Checklist</b> is a list of items everyone works through (for example in-processing). Progress shows by person and by team.</p>
+
+<h2 id="g-team">Team pages</h2>
+<table><tr><th>Page</th><th>What it is for</th></tr>
+<tr><td>Overview</td><td>Counts that need attention. Every count is clickable.</td></tr>
+<tr><td>Tasks</td><td>Everything your people are working, by person or by team, and the priorities order.</td></tr>
+<tr><td>Board</td><td>The team board: news, goals, countdowns, links, checklists and rewards. Pin a widget to show it on everyone's My queue.</td></tr>
+<tr><td>Workload</td><td>Weekly points per person against what they can carry. Amber and red mean near or over.</td></tr>
+<tr><td>Weekly report</td><td>The WAR, built from impact lines.</td></tr>
+<tr><td>Status board, Coverage, Manpower</td><td>Who is where, who covers whom, arrivals and DEROS.</td></tr>
+<tr><td>Records</td><td>Accounts, feedback sessions and additional duties (below).</td></tr></table>
+
+<h2 id="g-records">Records</h2>
+<p>Team &gt; Records keeps three things for the people under you. Only supervisors over a person and site owners change them. People see their own on My log, read only.</p>
+<h3>Accounts</h3>
+<p>One column per account type (for example NIPR, SIPR, Admin, BUEM). Click a cell to set Active, Pending, Expired or Not needed, and the date it ends or renews. Accounts ending within 30 days, expired or pending are flagged. Each team picks its account types in Team settings, and teams under it follow unless they set their own.</p>
+<h3>Feedback</h3>
+<p>Only the type (Initial, Midterm, Final, Objectives set) and the date are kept. Nothing said in the session goes in Echelon. Someone more than 60 days past arrival with no initial feedback is flagged.</p>
+<h3>Additional duties</h3>
+<p>Duty, start date, expected end date and whether the appointment letter is on file. Duties ending within 30 days are flagged.</p>
+
+<h2 id="g-cal">Calendar</h2>
+<p>Leave, TDY, appointments and other time away. Add your own, or add one for someone under you. Outlook events can be brought in from an .ics file.</p>
+<h3>Linked org box calendars</h3>
+<p>In Team settings, link a shared calendar by its .ics address. The easiest way: in Outlook open the org box calendar, choose File, Save Calendar, and save the .ics into a library on this site. Echelon reads it each time it loads (at most every 15 minutes) and puts each appointment on the right person's calendar, matched by attendee email or a unique last name. Titles are hidden unless the team turns on Show titles, because they can hold medical details.</p>
+
+<h2 id="g-acct">Accountability</h2>
+<p>Turn roll call on at the level that takes it, in Team settings. It covers that team and every team under it.</p>
+<ul><li><b>Time or whole day:</b> roll call at a set time, or for the day.</li>
+<li><b>The calendar fills it in:</b> full-day leave or TDY sets the status by itself; an appointment over roll call time shows as Appointment.</li>
+<li><b>Leave people out:</b> by type (for example civilians) or one by one, and sort by rank or last name.</li>
+<li><b>Others who can take it:</b> name anyone, from any team, to take a team's roll call.</li>
+<li><b>Set up at the wrong level?</b> In Team settings use <b>Move roll call up</b>, or use <b>Set up roll call for</b> at the top of Accountability.</li>
+<li><b>Alerts:</b> pick a time; after it, leads see who is still not accounted for.</li></ul>
+
+<h2 id="g-recall">Recall and alerts</h2>
+<p>From Accountability, Recall. Everyone it reaches gets a red bar at the top of Echelon until they answer. Leads watch answers come in live and can mark people who answered another way.</p>
+
+<h2 id="g-groups">Groups</h2>
+<p>Groups cut across teams (a committee, a project, a booster club). Owners and moderators post, hand out group tasks and add people, depending on the group's settings. Anyone can ask to join an open group.</p>
+
+<h2 id="g-log">My log and reports</h2>
+<p>My log lists what you finished, your weekly recap, and your records. Log an accomplishment that was not a task here too.</p>
+
+<h2 id="g-setup">Work center setup</h2>
+<p>The org chart: teams, seats (lead, deputy, team lead, duty positions) and people. Drag people between teams. <b>+</b> on a team adds people from the GAL, a sub-team or a seat.</p>
+<h3>Import a roster</h3>
+<p>Copy the GenAI prompt, attach your recall or alpha roster in GenAI.mil, and paste its answer back. Everyone is looked up in the GAL. Fill in <b>Your unit as it shows in GAL names</b> so the right person is picked when two share a name; without it, Echelon guesses from the unit most of the roster shares. People already on Echelon in another team are moved to where the roster puts them, unless you untick Move here.</p>
+
+<h2 id="g-admin">Admin (site owners)</h2>
+<ul><li><b>Who can open Echelon:</b> checks the access group, the page, the app and every list, and fixes what is missing. Ignore a problem only IT can fix. It also lists the admins.</li>
+<li><b>Updates:</b> Check for updates, then Update now to install for everyone. The list checker then adds any new lists and columns.</li>
+<li><b>Feedback button:</b> an optional outside link (a form, list, mailbox or Zomello board).</li>
+<li><b>Backup, archive, rank check, test mode.</b></li></ul>
+
+<h2 id="g-feedback">Feedback</h2>
+<p>The Feedback tab sends a bug, idea or question to the site admins. Only you and the admins see it, and their reply shows under it.</p>
+
+<h2 id="g-sup">Tips for supervisors</h2>
+<ul><li>Start the week on Overview and work the red counts first.</li>
+<li>Hand work to the people directly under you and let them pass it down.</li>
+<li>Set priorities on Team &gt; Tasks so everyone sees the same order.</li>
+<li>Check Workload before giving out more.</li>
+<li>Keep Records current at each feedback session and when accounts or duties change.</li>
+<li>Pin the week's news and goals on the team board.</li>
+<li>Use Recall when you need everyone to answer fast.</li></ul>
+
+<h2 id="g-keys">Keyboard</h2>
+<table><tr><td><kbd>/</kbd></td><td>Search everything</td></tr><tr><td><kbd>?</kbd></td><td>Quick help</td></tr><tr><td><kbd>Esc</kbd></td><td>Close a window or menu</td></tr><tr><td>Arrow keys</td><td>Move through an open menu</td></tr></table>
+
+<h2 id="g-privacy">What not to put in</h2>
+<div class="warn">No classified information, no PHI (medical details), and no passwords. Keep PII to what the task needs. Profile notes and feedback are private to whoever wrote them and the admins; everything else is visible to the people on Echelon.</div>
+</main></div>
+<script>
+(function () { var b = document.getElementById('echg-back'); if (b) b.onclick = function (e) { e.preventDefault(); var u = new URL(location.href); u.searchParams.delete('app'); u.hash = ''; location.href = u.toString(); }; })();
+</script>

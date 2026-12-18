@@ -303,11 +303,25 @@
       if (!me) throw new Error('Could not find the AppRegistry item this copy of Echelon runs from');
       step('Saving...'); await spUpdate('AppRegistry', me.Id, { Payload: app });
       const chk = items.find(x => x.Title === 'Echelon-Lists'); let note = '';
+      const gd = items.find(x => x.Title === 'Echelon-Guide');
+      if (gd) { try { const t = await get('echelon-guide.html'); if (/id="echg"/.test(t)) await spUpdate('AppRegistry', gd.Id, { Payload: t }); } catch (e) {} }
       if (chk) { try { const t = await get('echelon-lists.html'); if (/id="echl"/.test(t)) { await spUpdate('AppRegistry', chk.Id, { Payload: t }); note = ' The list checker was updated too.'; } } catch (e) { note = ' The list checker could not be updated; update it from the setup page.'; } }
       u.done = `Saved into AppRegistry (${me.Title}).${note} Open the list checker next, then reload.`; u.installing = '';
     } catch (e) { u.installing = ''; toast(`Update stopped: ${e.message}. Nothing was changed if it stopped before saving.`); }
     render();
   };
+  // The full guide is optional: its own AppRegistry item (Echelon-Guide). Help shows a button when it is there.
+  const guideCheck = async () => { const j = await apiJ("web/lists/getbytitle('AppRegistry')/items?$select=Id&$filter=Title eq 'Echelon-Guide'&$top=1"); S.guideId = num((((j || {}).value || [])[0] || {}).Id); };
+  const guideAdd = async (btn) => {
+    try { btn.textContent = 'Downloading...'; const r = await fetch(UPD_URL + 'app/echelon-guide.html', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('download ' + r.status);
+      const t = await r.text(); if (!/id="echg"/.test(t)) throw new Error('the download is not the guide');
+      btn.textContent = 'Saving...'; if (S.guideId) await spUpdate('AppRegistry', S.guideId, { Payload: t }); else await spCreate('AppRegistry', { Title: 'Echelon-Guide', Payload: t });
+      await guideCheck(); toast('The full guide is on this site. Help has a button for it.'); }
+    catch (e) { toast(`Could not add the guide: ${e.message}. You can paste echelon-guide.html from the setup page into an AppRegistry item named Echelon-Guide.`); }
+    render();
+  };
+  const guideCard = () => `<div class="card"><h3>Full guide</h3><div class="muted">An optional how-to guide for everyone, kept as its own AppRegistry item (Echelon-Guide). When it is there, Help shows Open the full guide.</div>
+    <div class="row"><button type="button" class="btn" id="gd-add">${S.guideId ? 'Update the guide' : 'Add the guide'}</button>${S.guideId ? `<a href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener">Open it</a>` : ''}</div></div>`;
   const updCard = () => {
     const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
     const body = u.busy ? '<div class="muted">Checking...</div>'
@@ -342,7 +356,7 @@
         </div>
       </div>
       <div class="stk">
-        ${updCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
+        ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         ${S.admin ? `        <div class="card"><h3>Test mode</h3>
           <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>
           <div><button type="button" class="btn ${ui.test ? 'pri' : ''}" id="ad-test">${ui.test ? 'Turn test mode off' : 'Turn test mode on'}</button></div>
