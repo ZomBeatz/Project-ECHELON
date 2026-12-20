@@ -9,20 +9,22 @@ module.exports = async (h) => {
 
   // ----- 1. A gains list with no teams adds the people not on Echelon as Incoming, sorted to the section it names -----
   await as(people.morgan.Email); await tab('org'); await pg.click('[data-act=orgTab][data-tab=import]');
-  await pg.fill('#imp-json', JSON.stringify({ echelon: 1, people: [{ name: 'Amn Gains One', projected: true, arrives: day(20), team: 'Team B', afsc: '1d731' }, { name: 'A1C Gains Two', projected: true }, { name: 'A1C Ashby' }] }));
+  await pg.fill('#imp-json', JSON.stringify({ echelon: 1, people: [{ name: 'Amn Gains One', projected: true, arrives: day(20), team: units.tb.Title, afsc: '1d731' }, { name: 'A1C Gains Two', projected: true }, { name: people.ashby.Title }] }));
   await pg.click('#imp-read'); await pg.waitForTimeout(1500);
   const inc = await pg.$eval('#imp-inc', b => b.checked).catch(() => false), pv = await pg.textContent('.itree');
-  ok(inc && /Incoming: Team B/.test(pv) && /Incoming: not placed yet/.test(pv), 'inbounds: a gains list offers to add new people as Incoming, under the section it names or not placed yet');
+  ok(inc && pv.includes('Incoming: ' + units.tb.Title) && /Incoming: not placed yet/.test(pv), 'inbounds: a gains list offers to add new people as Incoming, under the section it names or not placed yet');
   await pg.click('#imp-go'); await pg.waitForTimeout(1500);
   const g1 = byName('Amn Gains One'), g2 = byName('A1C Gains Two');
   ok(g1 && Number(g1.UnitId) === Number(units.tb.Id) && g1.ArrivalDate === day(20) && g1.AFSC === '1D731', 'inbounds: a gain the list puts in Team B goes under Team B, with arrival date and AFSC');
   ok(g2 && Number(g2.UnitId) === 0 && String(g2.ArrivalDate || '') > day(0), 'inbounds: a gain with no section waits in Incoming, not placed yet, with a guessed arrival date');
-  ok(M().filter(m => m.Title === 'A1C Ashby').length === 1, 'inbounds: someone already on Echelon is not added again');
+  ok(M().filter(m => m.Title === people.ashby.Title).length === 1, 'inbounds: someone already on Echelon is not added again');
   await tab('org'); await pg.click('[data-act=orgTab][data-tab=people]');
   ok(/A1C Gains Two/.test(await pg.textContent('.oinc-pool').catch(() => '')), 'inbounds: the unplaced gain shows in the pool to drag to a section');
 
   // ----- 2. Upgrade training on Team > Records, and the supervisor's reminder on My queue -----
-  const ash = people.ashby, TR = () => mock.lists.Ech_Training.items;
+  // A plain member of Team A (no seat), so Team A's supervisor leads them directly.
+  const seated = new Set(mock.lists.Ech_Assignments.items.filter(a => !a.EndDate).map(a => Number(a.MemberId)));
+  const ash = live().find(m => Number(m.UnitId) === Number(units.ta.Id) && m.Email && !seated.has(Number(m.Id)) && !(m.ArrivalDate && m.ArrivalDate > day(0))) || people.ashby, TR = () => mock.lists.Ech_Training.items;
   await as(people.calloway.Email); await tab('records'); await pg.click('[data-rtab=training]');
   ok(/Upgrade training/.test(await pg.textContent('main')), 'training: Records has a Training tab');
   await pg.click(`[data-rectr="${ash.Id}"]`); await pg.selectOption('#rt-lvl', '5-level'); await pg.fill('#rt-start', day(-200));
@@ -31,7 +33,7 @@ module.exports = async (h) => {
   ok(tr && tr.Level === '5-level' && tr.StartDate === day(-200) && Number(tr.CDCDone) === 2 && Number(tr.CDCTotal) === 4 && Number(tr.TasksTotal) === 40 && tr.CheckedOn === day(-40), 'training: a supervisor records level, start date, CDCs and core tasks');
   ok(/2 of 4/.test(await pg.textContent('table.rec-t')) && /over 30 days/.test(await pg.textContent('table.rec-t')), 'training: the table shows progress and flags a check older than 30 days');
   await pg.click('.e-nav [data-nav=queue]'); await idle();
-  ok(/Upgrade training check due/.test(await pg.textContent('#tr-due').catch(() => '')) && /A1C Ashby/.test(await pg.textContent('#tr-due').catch(() => '')), 'training: the supervisor gets a reminder on My queue when a check is over 30 days old');
+  ok(/Upgrade training check due/.test(await pg.textContent('#tr-due').catch(() => '')) && (await pg.textContent('#tr-due').catch(() => '')).includes(ash.Title), 'training: the supervisor gets a reminder on My queue when a check is over 30 days old');
   await pg.click(`#tr-due [data-rectr="${ash.Id}"]`); await pg.click('#rt-save'); await idle();
   ok(TR().find(x => x.Id === tr.Id).CheckedOn === day(0) && !(await pg.$('#tr-due')), 'training: saving a check from the reminder clears it');
   await as(ash.Email); await pg.click('[data-nav=log]');
@@ -49,7 +51,7 @@ module.exports = async (h) => {
 
   // ----- 8. Work building on each person, and an alert for one building -----
   const teamA = live().filter(m => Number(m.UnitId) === Number(units.ta.Id) && !(m.ArrivalDate && m.ArrivalDate > day(0)));
-  teamA.forEach(m => { m.Building = ''; }); ash.Building = '1234'; people.brandt.Building = '1234';
+  teamA.forEach(m => { m.Building = ''; }); const bA = teamA.filter(m => m.Email && m.Id !== people.calloway.Id); bA.slice(0, 2).forEach(m => { m.Building = '1234'; });
   const inB = teamA.filter(m => m.Building === '1234').length;
   await as(people.calloway.Email); await tab('acct'); await pg.click('[data-actab=recall]'); await pg.waitForSelector('#rc-start');
   await pg.selectOption('#rc-unit', String(units.ta.Id)); await idle();
@@ -61,7 +63,7 @@ module.exports = async (h) => {
   await pg.click('#rc-go'); await idle();
   const rc = mock.lists.Ech_Recalls.items.slice().sort((a, b) => b.Id - a.Id)[0];
   ok(rc && rc.Building === '1234' && rc.Kind === 'Alert', 'building: the alert keeps the building');
-  await as(ash.Email);
+  await as(bA[0].Email);
   const inBar = !!(await pg.$(`#rc-bar-${rc.Id}`));
   const other = teamA.find(m => m.Building !== '1234' && m.Id !== people.calloway.Id && m.Email);
   let outBar = false; if (other) { await as(other.Email); outBar = !!(await pg.$(`#rc-bar-${rc.Id}`)); }
@@ -94,7 +96,7 @@ module.exports = async (h) => {
   await as(people.fairbanks.Email);
   ok(!!(await pg.$('#ech-admin')), 'admins: someone picked gets the admin tools even if they are not a site owner');
   await as(people.morgan.Email); await tab('admin');
-  pg.once('dialog', d => d.accept()); await pg.click(`[data-admdel="${people.fairbanks.Email.toLowerCase()}"]`); await idle();
+  await pg.click(`[data-admdel="${people.fairbanks.Email.toLowerCase()}"]`); await idle();
   pg.once('dialog', d => d.accept()); await pg.click(`[data-admdel="${people.morgan.Email.toLowerCase()}"]`); await idle();
   ok(!(cfg().admins || []).length && /Nobody is picked yet/.test(await pg.textContent('#adm-card')), 'admins: removing the last admin goes back to every site owner, after asking');
 };
