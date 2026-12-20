@@ -31,6 +31,12 @@ module.exports = async (h) => {
     mock.lists.Ech_Tasks.items = T().filter(x => x.Id !== t.Id);
   } else ok(false, 'privacy: needs two plain members of Team A');
 
+  // ----- Anyone adds a to-do for themselves from the dashboard -----
+  await as(w1.Email); await pg.fill('#q-add', 'Call the vendor about the loaner'); await pg.press('#q-add', 'Enter'); await idle(); await pg.waitForTimeout(400);
+  const td = T().find(x => x.Title === 'Call the vendor about the loaner');
+  ok(td && Number(td.OwnerMemberId) === Number(w1.Id) && td.Status === 'Open' && /Call the vendor/.test(await pg.textContent('main')), 'dashboard: a to-do typed on the dashboard goes on your own list');
+  if (td) mock.lists.Ech_Tasks.items = T().filter(x => x.Id !== td.Id);
+
   // ----- Workers: only what they need on top, their team and groups in the menu -----
   await as(w1.Email);
   const nv = await pg.$$eval('.e-nav [data-nav]', x => x.map(n => n.dataset.nav));

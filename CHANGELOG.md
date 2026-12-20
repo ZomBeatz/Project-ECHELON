@@ -5,7 +5,7 @@ The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
 ## v0.0.46 (2026-12-20)
 Easier for everyone:
-- My queue is now My dashboard.
+- My queue is now My dashboard. Anyone can type a to-do for themselves at the top of Up next and press Enter.
 - Workers (nobody under them, no roll call to take) see only what they need on top: My dashboard, Calendar, My log and Feedback, plus Groups while they are in a group. My team and Groups are in their round menu.
 - Leads get a Your people card on their dashboard: to hand out, overdue, blocked and open, each one press away from Team > Tasks.
 - New starts with what you need: for one person, for everyone on a team, a question for a team, a checklist, or (NCOICs) a big goal. Each shows only the boxes it uses. Lane, size and Part of a bigger task moved under More options.

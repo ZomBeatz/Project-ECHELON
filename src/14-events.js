@@ -275,6 +275,14 @@
       S.view = who.length > 1 ? 'board' : 'queue'; await loadAll();
     });
 
+    // A to-do for yourself, straight from the dashboard.
+    const qAdd = async () => { if (!num(S.me.Id)) { toast('Add yourself to the roster first'); return; } const t = ($('q-add') || {}).value ? $('q-add').value.trim() : ''; if (!t) { toast('Type what you need to do'); return; }
+      const nt = await spCreate(L.tasks, { Title: t.slice(0, 250), Kind: 'Task', Lane: focusOn() || 'Mission', Priority: 'Normal', Status: 'Open', DueDate: $('q-add-due').value || addDays(3), Details: '', Effort: 1, ParentTaskId: 0, IsCUI: false, IsPinned: false, CompletedAt: '',
+        OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, AssignedSeatId: 0, UnitId: num(S.me.UnitId), TeamName: S.me.TeamName || '' });
+      if (nt && nt.Id) await logUpdate(nt.Id, 'Created', `by ${S.me.Title}`);
+      toast('Added to your dashboard'); await loadAll(); const f = $('q-add'); if (f) f.focus(); };
+    on('q-add-btn', qAdd);
+    if ($('q-add')) $('q-add').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); run(qAdd, $('q-add-btn')); } };
     on('nc-save', async () => {
       const title = $('nc-title').value.trim(), rawItems = $('nc-items').value.split(/\r?\n|,/).map(x => x.trim()).filter(Boolean);
       if (!title || !rawItems.length) return toast('Enter title and items');
