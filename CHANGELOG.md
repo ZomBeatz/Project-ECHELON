@@ -12,7 +12,7 @@ Easier for everyone:
 - Hand out and Split into steps use plain words (they were Delegate and Break down). Help explains both, and calls an Intent a big goal and an RFI a question.
 - Words across the app say dashboard instead of queue.
 - Work center: every team shows + Add or change, so you no longer have to hover to find it (it did not show on phones or tablets).
-- Privacy: a worker no longer sees or opens a teammate's tasks in Echelon. People see their own tasks, what they handed out, their group's tasks and, for leads, everything in the teams they lead and under them. Admins with admin tools on see everything. This is what Echelon shows: anyone on the site can still open the Ech_Tasks list in SharePoint itself.
+- Privacy: a worker no longer sees or opens a teammate's tasks in Echelon. People see their own tasks, what they handed out, their group's tasks and, for leads, everything in the teams they lead and under them. Admins with admin tools on see everything. Each task says who can open it. This is what Echelon shows: anyone on the site can still open the Ech_Tasks list in SharePoint itself.
 
 ## v0.0.45 (2026-12-20)
 Team feedback:

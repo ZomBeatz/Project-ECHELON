@@ -22,6 +22,8 @@ module.exports = async (h) => {
     ok(!!(await pg.$(`main [data-act=openModal][data-id="${t.Id}"]`)), 'privacy: the person it is for finds it');
     await pg.click(`main [data-act=openModal][data-id="${t.Id}"]`); await idle();
     ok(/Only for w1/.test(await pg.textContent('.modal')), 'privacy: the person it is for can open it');
+    const ws = await pg.textContent('#md-who').catch(() => '');
+    ok(ws.includes(w1.Title) && ws.includes(people.calloway.Title) && !ws.includes(w2.Title), 'privacy: the task says who can open it: them and their leads, not teammates');
     await pg.click('#md-close');
     await as(people.calloway.Email);
     await search('Kilo private');
