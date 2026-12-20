@@ -158,7 +158,7 @@
         <h4>Subtasks (${kids.length})</h4>
         ${kids.map(k => `<div class="ch" style="font-size:13px;"><span>${k.Status === 'Done' ? '✓' : '○'} <button type="button" class="lnk" data-act="openModal" data-id="${k.Id}">${esc(k.Title)}</button> <span class="muted">${ownerOf(k)}</span></span><span class="row">${dueChip(k)}<span class="chip">${esc(k.Status)}</span></span></div>`).join('')}
         <div class="row">
-          <input id="sub-title" class="inp grow" maxlength="250" placeholder="Break down: add subtask title..." />
+          <input id="sub-title" class="inp grow" maxlength="250" placeholder="Add a step for someone..." />
           <select id="sub-owner" class="sel" style="width:auto;max-width:240px" aria-label="Subtask owner">${memOpts(0)}</select>
           <select id="sub-eff" class="sel" style="width:auto" aria-label="Subtask effort">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e} pts</option>`).join('')}</select>
           <input id="sub-due" type="date" class="inp" style="width:auto" aria-label="Subtask due" value="${esc(String(t.DueDate || '').slice(0, 10))}" ${t.DueDate ? `max="${esc(String(t.DueDate).slice(0, 10))}"` : ''} />

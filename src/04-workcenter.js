@@ -110,7 +110,7 @@
           <button type="button" class="otog" data-act="ocol" data-id="${u.Id}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(u.Title)}">${shut ? '▸' : '▾'}</button>
           <strong class="grow">${esc(u.Title)}</strong>
           <span class="oh-sub">${all} ${all === 1 ? 'person' : 'people'}${T ? ` · ${T.band.label}` : ''}</span>
-          <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a sub-team, or a seat to ${esc(u.Title)}" aria-label="Add to ${esc(u.Title)}">+</button>
+          <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a sub-team, or a seat to ${esc(u.Title)}" aria-label="Add to or change ${esc(u.Title)}">+ Add or change</button>
         </div>
         ${shut ? '' : `<div class="obox-b">${seatHtml}${people.map(m => prow(m)).join('')}${!people.length && !held.size ? '<div class="muted" style="font-size:12px">No one here yet. Use + to add people or drag them here.</div>' : ''}${incHtml}</div>
         ${kids.length ? kidRows(kids) : ''}`}
@@ -126,7 +126,7 @@
             <button type="button" class="btn sm" data-act="ocolAll">${S.collapsed.size ? 'Expand all' : 'Collapse all'}</button>
             ${scoped ? '' : '<button type="button" class="btn sm" id="gal-check">Check names against the GAL</button>'}
             ${roots.length || scoped ? '' : '<button type="button" class="btn sm pri" data-act="addTo" data-id="0">+ Add the first team</button>'}</div></div>
-        <div class="muted">Hover a team and press <b>+</b> to add people, set its lead, add a team under it, or rename or delete it. Click anyone to edit them, or drag them to another team. Leads (and anyone covering for them) can see and assign work for their team and every team under it.</div>
+        <div class="muted">Press <b>+ Add or change</b> on a team to add people, set its lead, add a team under it, or rename or delete it. Press anyone's name to edit them or move them, or drag them to another team. Leads (and anyone covering for them) can see and assign work for their team and every team under it.</div>
         <div id="galfix-res" aria-live="polite">${galFixes()}</div>
         ${scoped || !roots.length ? '' : `<div class="obox oinc-pool"><div class="obox-h"><strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong><button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button></div>
           <div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('') || '<div class="muted" style="font-size:12px">Gains not in the GAL yet, or not given to a section yet, wait here. Add them, then drag each one to a section.</div>'}</div></div>`}

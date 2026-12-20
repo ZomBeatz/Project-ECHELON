@@ -58,30 +58,30 @@
     const card = (k, icon, title, sub, body) => `<div class="choice ${ch === k ? 'on' : ''}"><label class="row" style="cursor:pointer"><input type="radio" name="dlg-c" value="${k}" ${ch === k ? 'checked' : ''} data-act="dlgChoice" data-c="${k}" /><span class="grow"><b>${title}</b><span class="muted" style="display:block;font-size:12px">${sub}</span></span></label>${ch === k ? `<div class="choice-b">${body}</div>` : ''}</div>`;
     const load = (m) => esc(loadLabel(wl, m.Id));
     const simple = `
-      ${card('pass', '', 'Pass it to one person', 'The whole task becomes theirs. You track it under Delegated.',
+      ${card('pass', '', 'Pass it to one person', 'The whole task becomes theirs. You still see how it is going.',
         `<div class="f"><label for="dlg-who">Give it to</label><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select></div>${lightest ? `<div class="muted" style="font-size:12px">Suggested: ${esc(lightest.m.Title)} has the most room.</div>` : ''}`)}
-      ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy, like a checklist. Your task shows how many are done.',
+      ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy. Your task shows how many are done.',
         `<div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
          ${below.length > tier.length ? `<label class="row" style="font-size:13px"><input type="checkbox" id="dlg-deep" /> Everyone under me instead (${below.length} people, all levels)</label>` : ''}`)}
       ${teams.length ? card('teams', '', 'One task per team I oversee', 'Each team lead gets a task for their team, and can pass it on again.',
         `<table><tbody>${teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))); return `<tr class="dlg-t"><td><input type="checkbox" class="dlg-tk" checked aria-label="Include ${esc(k.Title)}" /></td><td><b>${esc(k.Title)}</b></td>
           <td><input class="inp dlg-tt" value="${esc(t.Title)} (${esc(k.Title)})" aria-label="Task for ${esc(k.Title)}" /></td>
           <td><select class="sel dlg-tw" aria-label="Who for ${esc(k.Title)}">${ppl.sort(byRank).map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (lead)' : ''}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></td></tr>`; }).join('')}</tbody></table>`) : ''}
-      ${card('steps', '', 'Break it into steps', 'Different subtasks for different people (the Break down window).', '<div class="muted">Opens the Break down window.</div>')}
+      ${card('steps', '', 'Break it into steps', 'Different pieces for different people.', '<div class="muted">Next you list the steps and pick who does each.</div>')}
       ${ch !== 'steps' ? `<div class="fg">
         <div class="f"><label for="dlg-due">Due back to you</label><input id="dlg-due" type="date" class="inp" value="${esc(due)}" ${due ? `max="${esc(due)}"` : ''} /></div>
         <div class="f"><label for="dlg-note">Note to them (optional)</label><input id="dlg-note" class="inp" maxlength="500" placeholder="Intent, what good looks like, who to call" /></div>
       </div>` : ''}
-      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">${ch === 'steps' ? 'Open Break down' : 'Delegate'}</button><span class="muted">Your task stays in your queue and shows their progress.</span></div>`;
+      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">${ch === 'steps' ? 'Next: list the steps' : 'Hand it out'}</button><span class="muted">Your task stays on your dashboard and shows their progress.</span></div>`;
     const advanced = `
       <div class="muted">Build exactly what goes to whom. Add rows with the buttons, then change any title, person, points, priority, due date or note.</div>
       <div class="row"><button type="button" class="btn sm" data-dla="tier">+ Each person next in chain (${tier.length})</button>${teams.length ? `<button type="button" class="btn sm" data-dla="teams">+ Each team lead (${teams.length})</button>` : ''}${below.length > tier.length ? `<button type="button" class="btn sm" data-dla="all">+ Everyone under me (${below.length})</button>` : ''}<button type="button" class="btn sm" data-dla="blank">+ Blank row</button><button type="button" class="btn sm" data-dla="clear">Clear</button></div>
       <div class="scroll"><table><thead><tr><th>Task</th><th>Who</th><th>Pts</th><th>Priority</th><th>Due</th><th></th></tr></thead><tbody id="dla-rows"></tbody></table></div>
       <div class="f"><label for="dla-note">Note added to every task (optional)</label><input id="dla-note" class="inp" maxlength="500" /></div>
       <label class="row" style="font-size:13px"><input type="checkbox" id="dla-pass" /> Hand my task over too: if there is exactly one row, give that person my task instead of making a copy</label>
-      <div class="row"><button type="button" class="btn pri" id="dla-go" data-id="${t.Id}">Delegate</button><span class="muted" id="dla-count"></span></div>`;
+      <div class="row"><button type="button" class="btn pri" id="dla-go" data-id="${t.Id}">Hand it out</button><span class="muted" id="dla-count"></span></div>`;
     return `<div class="veil" id="ech-veil"><div class="modal wide" role="dialog" aria-label="Delegate">
-      <div class="ch"><h3>Delegate: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="ch"><h3>Hand out: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="row">${chipFor(Object.assign({ _type: 'task', id: t.Id }, t))}${fromOf(t) ? `<span class="muted">From ${esc(fromOf(t))}</span>` : ''}</div>
       ${!tier.length ? '<div class="focus">You have nobody under you yet. Set yourself as a team lead in the Work center.</div>' : ''}
       <div class="seg"><button type="button" data-act="dlgMode" data-mode="simple" aria-selected="${mode === 'simple'}">Simple</button><button type="button" data-act="dlgMode" data-mode="adv" aria-selected="${mode === 'adv'}">Advanced</button></div>

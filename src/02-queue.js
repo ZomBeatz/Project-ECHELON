@@ -113,7 +113,7 @@
     const t = it._type === 'task' ? taskById(it.id) : null, mine = !testPerson() && !num(it.PriorityRank), keyA = `data-key="${esc(qKey(it))}" data-title="${esc(it.Title)}"`;
     const more = (!big && it.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
       (t && canDelegate(t) && nextTier().length ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Pass this down your chain">Hand out</button>` : '') +
-      (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Split this into subtasks for your team">Break down</button>` : '') +
+      (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Split this into pieces for different people">Split into steps</button>` : '') +
       (mine ? `<button type="button" class="btn sm" data-act="snooze" ${keyA} title="Snooze until later">Later</button>` : '');
     return `<button type="button" class="${c} pri" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>` +
       (big && it.Status !== 'In Progress' ? `<button type="button" class="${c}" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
@@ -156,6 +156,18 @@
     return `<div class="card" id="own-card"><h3>You are here as a site owner</h3><div class="muted" style="margin-bottom:8px">Site owners always have Admin and Setup. You are not on the roster, so no one can hand you work. Add yourself if you also take tasks.</div>
       <div class="row"><label for="own-team">Team</label><select id="own-team" class="sel" style="width:auto">${unitOptsFor(0)}</select><button type="button" class="btn pri" id="own-join">Add me to the roster</button><button type="button" class="btn" id="own-hide">Not now</button></div></div>`;
   };
+  // Leads: how their people are doing, at the top of the dashboard, with one press to act on it.
+  const leadSummary = () => {
+    if (!isLead() || testPerson() || !S.me || S.me._boot) return '';
+    const below = careBelow(); if (!below.length) return '';
+    const ids = new Set(below.map(m => num(m.Id))), open = S.tasks.filter(t => t.Kind !== 'Personal' && isOpen(t.Status) && ids.has(num((ownerMember(t) || {}).Id)));
+    const inc = myIncoming(), late = open.filter(isLate).length, blk = open.filter(t => t.Status === 'Blocked').length;
+    const out = below.filter(m => absOn(m.Id, todayStr()).some(a => fullDay(a) && !a._ext)).length;
+    const tile = (n, l, go, cls) => `<button type="button" class="tile ${n && cls ? cls : ''}" data-lsgo="${go}"><b>${n}</b><span>${l}</span></button>`;
+    return `<div class="card" id="lead-sum"><div class="ch"><h3>Your people</h3><span class="muted">${below.length} ${below.length === 1 ? 'person reports' : 'people report'} to you${out ? `, ${out} out today` : ''}.</span></div>
+      <div class="tiles">${tile(inc.length, 'To hand out', 'needs', 'warn')}${tile(late, 'Overdue', 'stuck', 'bad')}${tile(blk, 'Blocked', 'stuck', 'bad')}${tile(open.length, 'Open with your people', 'open', '')}</div>
+      <div class="row"><button type="button" class="btn sm pri" data-nav="new">New task</button><button type="button" class="btn sm" data-lsgo="open">See who has what</button></div></div>`;
+  };
   const renderQueue = () => {
     const { q, blocked, snoozed } = myItems(), top = q[0], rest = q.slice(1), keys = q.filter(x => !num(x.PriorityRank)).map(qKey), own = !testPerson();
     const doneToday = S.tasks.filter(t => num(t.OwnerMemberId) === num(S.me.Id) && t.Status === 'Done' && t.Kind !== 'Personal' && localDay(t.CompletedAt || '') === todayStr());
@@ -188,7 +200,7 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${ownerCard()}${hero}
+      ${ownerCard()}${hero}${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
       ${dueBackCard()}${trainingCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}

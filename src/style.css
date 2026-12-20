@@ -90,9 +90,7 @@
 #ech .obox-h{display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--soft);border-bottom:1px solid var(--line);border-radius:7px 7px 0 0}
 #ech .oh-sub{font-size:11px;color:var(--sub)}
 #ech .otog{border:0;background:none;cursor:pointer;color:var(--sub);font-size:13px;padding:0 2px}
-#ech .oadd{width:26px;height:26px;border-radius:50%;border:1px solid var(--acc);background:var(--acc);color:var(--accFg,#fff);font-weight:800;font-size:16px;line-height:1;cursor:pointer;opacity:0;transition:opacity .12s}
-#ech .obox-h:hover .oadd,#ech .obox:focus-within>.obox-h .oadd,#ech .oadd:focus{opacity:1}
-@media (hover:none){#ech .oadd{opacity:1}}
+#ech .oadd{height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--acc);background:var(--panel);color:var(--acc);font-weight:700;font-size:12px;line-height:1;cursor:pointer;white-space:nowrap}#ech .oadd:hover,#ech .oadd:focus{background:var(--acc);color:var(--accFg,#fff)}
 #ech .obox-b{display:flex;flex-direction:column;gap:4px;padding:8px}
 #ech .okids{display:flex;flex-wrap:wrap;gap:10px;padding:0 8px 8px;align-items:flex-start}
 #ech .okids>.obox{flex:1 1 240px}#ech .okids-big>.obox{flex:1 1 100%}

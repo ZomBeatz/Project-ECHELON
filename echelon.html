@@ -91,9 +91,7 @@
 #ech .obox-h{display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--soft);border-bottom:1px solid var(--line);border-radius:7px 7px 0 0}
 #ech .oh-sub{font-size:11px;color:var(--sub)}
 #ech .otog{border:0;background:none;cursor:pointer;color:var(--sub);font-size:13px;padding:0 2px}
-#ech .oadd{width:26px;height:26px;border-radius:50%;border:1px solid var(--acc);background:var(--acc);color:var(--accFg,#fff);font-weight:800;font-size:16px;line-height:1;cursor:pointer;opacity:0;transition:opacity .12s}
-#ech .obox-h:hover .oadd,#ech .obox:focus-within>.obox-h .oadd,#ech .oadd:focus{opacity:1}
-@media (hover:none){#ech .oadd{opacity:1}}
+#ech .oadd{height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--acc);background:var(--panel);color:var(--acc);font-weight:700;font-size:12px;line-height:1;cursor:pointer;white-space:nowrap}#ech .oadd:hover,#ech .oadd:focus{background:var(--acc);color:var(--accFg,#fff)}
 #ech .obox-b{display:flex;flex-direction:column;gap:4px;padding:8px}
 #ech .okids{display:flex;flex-wrap:wrap;gap:10px;padding:0 8px 8px;align-items:flex-start}
 #ech .okids>.obox{flex:1 1 240px}#ech .okids-big>.obox{flex:1 1 100%}
@@ -601,7 +599,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.45'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.46'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1105,7 +1103,7 @@
     const t = it._type === 'task' ? taskById(it.id) : null, mine = !testPerson() && !num(it.PriorityRank), keyA = `data-key="${esc(qKey(it))}" data-title="${esc(it.Title)}"`;
     const more = (!big && it.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
       (t && canDelegate(t) && nextTier().length ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Pass this down your chain">Hand out</button>` : '') +
-      (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Split this into subtasks for your team">Break down</button>` : '') +
+      (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Split this into pieces for different people">Split into steps</button>` : '') +
       (mine ? `<button type="button" class="btn sm" data-act="snooze" ${keyA} title="Snooze until later">Later</button>` : '');
     return `<button type="button" class="${c} pri" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>` +
       (big && it.Status !== 'In Progress' ? `<button type="button" class="${c}" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
@@ -1148,6 +1146,18 @@
     return `<div class="card" id="own-card"><h3>You are here as a site owner</h3><div class="muted" style="margin-bottom:8px">Site owners always have Admin and Setup. You are not on the roster, so no one can hand you work. Add yourself if you also take tasks.</div>
       <div class="row"><label for="own-team">Team</label><select id="own-team" class="sel" style="width:auto">${unitOptsFor(0)}</select><button type="button" class="btn pri" id="own-join">Add me to the roster</button><button type="button" class="btn" id="own-hide">Not now</button></div></div>`;
   };
+  // Leads: how their people are doing, at the top of the dashboard, with one press to act on it.
+  const leadSummary = () => {
+    if (!isLead() || testPerson() || !S.me || S.me._boot) return '';
+    const below = careBelow(); if (!below.length) return '';
+    const ids = new Set(below.map(m => num(m.Id))), open = S.tasks.filter(t => t.Kind !== 'Personal' && isOpen(t.Status) && ids.has(num((ownerMember(t) || {}).Id)));
+    const inc = myIncoming(), late = open.filter(isLate).length, blk = open.filter(t => t.Status === 'Blocked').length;
+    const out = below.filter(m => absOn(m.Id, todayStr()).some(a => fullDay(a) && !a._ext)).length;
+    const tile = (n, l, go, cls) => `<button type="button" class="tile ${n && cls ? cls : ''}" data-lsgo="${go}"><b>${n}</b><span>${l}</span></button>`;
+    return `<div class="card" id="lead-sum"><div class="ch"><h3>Your people</h3><span class="muted">${below.length} ${below.length === 1 ? 'person reports' : 'people report'} to you${out ? `, ${out} out today` : ''}.</span></div>
+      <div class="tiles">${tile(inc.length, 'To hand out', 'needs', 'warn')}${tile(late, 'Overdue', 'stuck', 'bad')}${tile(blk, 'Blocked', 'stuck', 'bad')}${tile(open.length, 'Open with your people', 'open', '')}</div>
+      <div class="row"><button type="button" class="btn sm pri" data-nav="new">New task</button><button type="button" class="btn sm" data-lsgo="open">See who has what</button></div></div>`;
+  };
   const renderQueue = () => {
     const { q, blocked, snoozed } = myItems(), top = q[0], rest = q.slice(1), keys = q.filter(x => !num(x.PriorityRank)).map(qKey), own = !testPerson();
     const doneToday = S.tasks.filter(t => num(t.OwnerMemberId) === num(S.me.Id) && t.Status === 'Done' && t.Kind !== 'Personal' && localDay(t.CompletedAt || '') === todayStr());
@@ -1180,7 +1190,7 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${ownerCard()}${hero}
+      ${ownerCard()}${hero}${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
       ${dueBackCard()}${trainingCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
@@ -1802,7 +1812,7 @@
           <button type="button" class="otog" data-act="ocol" data-id="${u.Id}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(u.Title)}">${shut ? '▸' : '▾'}</button>
           <strong class="grow">${esc(u.Title)}</strong>
           <span class="oh-sub">${all} ${all === 1 ? 'person' : 'people'}${T ? ` · ${T.band.label}` : ''}</span>
-          <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a sub-team, or a seat to ${esc(u.Title)}" aria-label="Add to ${esc(u.Title)}">+</button>
+          <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a sub-team, or a seat to ${esc(u.Title)}" aria-label="Add to or change ${esc(u.Title)}">+ Add or change</button>
         </div>
         ${shut ? '' : `<div class="obox-b">${seatHtml}${people.map(m => prow(m)).join('')}${!people.length && !held.size ? '<div class="muted" style="font-size:12px">No one here yet. Use + to add people or drag them here.</div>' : ''}${incHtml}</div>
         ${kids.length ? kidRows(kids) : ''}`}
@@ -1818,7 +1828,7 @@
             <button type="button" class="btn sm" data-act="ocolAll">${S.collapsed.size ? 'Expand all' : 'Collapse all'}</button>
             ${scoped ? '' : '<button type="button" class="btn sm" id="gal-check">Check names against the GAL</button>'}
             ${roots.length || scoped ? '' : '<button type="button" class="btn sm pri" data-act="addTo" data-id="0">+ Add the first team</button>'}</div></div>
-        <div class="muted">Hover a team and press <b>+</b> to add people, set its lead, add a team under it, or rename or delete it. Click anyone to edit them, or drag them to another team. Leads (and anyone covering for them) can see and assign work for their team and every team under it.</div>
+        <div class="muted">Press <b>+ Add or change</b> on a team to add people, set its lead, add a team under it, or rename or delete it. Press anyone's name to edit them or move them, or drag them to another team. Leads (and anyone covering for them) can see and assign work for their team and every team under it.</div>
         <div id="galfix-res" aria-live="polite">${galFixes()}</div>
         ${scoped || !roots.length ? '' : `<div class="obox oinc-pool"><div class="obox-h"><strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong><button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button></div>
           <div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('') || '<div class="muted" style="font-size:12px">Gains not in the GAL yet, or not given to a section yet, wait here. Add them, then drag each one to a section.</div>'}</div></div>`}
@@ -2873,7 +2883,7 @@ Here is the roster:
         <h4>Subtasks (${kids.length})</h4>
         ${kids.map(k => `<div class="ch" style="font-size:13px;"><span>${k.Status === 'Done' ? '✓' : '○'} <button type="button" class="lnk" data-act="openModal" data-id="${k.Id}">${esc(k.Title)}</button> <span class="muted">${ownerOf(k)}</span></span><span class="row">${dueChip(k)}<span class="chip">${esc(k.Status)}</span></span></div>`).join('')}
         <div class="row">
-          <input id="sub-title" class="inp grow" maxlength="250" placeholder="Break down: add subtask title..." />
+          <input id="sub-title" class="inp grow" maxlength="250" placeholder="Add a step for someone..." />
           <select id="sub-owner" class="sel" style="width:auto;max-width:240px" aria-label="Subtask owner">${memOpts(0)}</select>
           <select id="sub-eff" class="sel" style="width:auto" aria-label="Subtask effort">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e} pts</option>`).join('')}</select>
           <input id="sub-due" type="date" class="inp" style="width:auto" aria-label="Subtask due" value="${esc(String(t.DueDate || '').slice(0, 10))}" ${t.DueDate ? `max="${esc(String(t.DueDate).slice(0, 10))}"` : ''} />
@@ -2944,30 +2954,30 @@ Here is the roster:
     const card = (k, icon, title, sub, body) => `<div class="choice ${ch === k ? 'on' : ''}"><label class="row" style="cursor:pointer"><input type="radio" name="dlg-c" value="${k}" ${ch === k ? 'checked' : ''} data-act="dlgChoice" data-c="${k}" /><span class="grow"><b>${title}</b><span class="muted" style="display:block;font-size:12px">${sub}</span></span></label>${ch === k ? `<div class="choice-b">${body}</div>` : ''}</div>`;
     const load = (m) => esc(loadLabel(wl, m.Id));
     const simple = `
-      ${card('pass', '', 'Pass it to one person', 'The whole task becomes theirs. You track it under Delegated.',
+      ${card('pass', '', 'Pass it to one person', 'The whole task becomes theirs. You still see how it is going.',
         `<div class="f"><label for="dlg-who">Give it to</label><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select></div>${lightest ? `<div class="muted" style="font-size:12px">Suggested: ${esc(lightest.m.Title)} has the most room.</div>` : ''}`)}
-      ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy, like a checklist. Your task shows how many are done.',
+      ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy. Your task shows how many are done.',
         `<div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
          ${below.length > tier.length ? `<label class="row" style="font-size:13px"><input type="checkbox" id="dlg-deep" /> Everyone under me instead (${below.length} people, all levels)</label>` : ''}`)}
       ${teams.length ? card('teams', '', 'One task per team I oversee', 'Each team lead gets a task for their team, and can pass it on again.',
         `<table><tbody>${teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))); return `<tr class="dlg-t"><td><input type="checkbox" class="dlg-tk" checked aria-label="Include ${esc(k.Title)}" /></td><td><b>${esc(k.Title)}</b></td>
           <td><input class="inp dlg-tt" value="${esc(t.Title)} (${esc(k.Title)})" aria-label="Task for ${esc(k.Title)}" /></td>
           <td><select class="sel dlg-tw" aria-label="Who for ${esc(k.Title)}">${ppl.sort(byRank).map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (lead)' : ''}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></td></tr>`; }).join('')}</tbody></table>`) : ''}
-      ${card('steps', '', 'Break it into steps', 'Different subtasks for different people (the Break down window).', '<div class="muted">Opens the Break down window.</div>')}
+      ${card('steps', '', 'Break it into steps', 'Different pieces for different people.', '<div class="muted">Next you list the steps and pick who does each.</div>')}
       ${ch !== 'steps' ? `<div class="fg">
         <div class="f"><label for="dlg-due">Due back to you</label><input id="dlg-due" type="date" class="inp" value="${esc(due)}" ${due ? `max="${esc(due)}"` : ''} /></div>
         <div class="f"><label for="dlg-note">Note to them (optional)</label><input id="dlg-note" class="inp" maxlength="500" placeholder="Intent, what good looks like, who to call" /></div>
       </div>` : ''}
-      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">${ch === 'steps' ? 'Open Break down' : 'Delegate'}</button><span class="muted">Your task stays in your queue and shows their progress.</span></div>`;
+      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">${ch === 'steps' ? 'Next: list the steps' : 'Hand it out'}</button><span class="muted">Your task stays on your dashboard and shows their progress.</span></div>`;
     const advanced = `
       <div class="muted">Build exactly what goes to whom. Add rows with the buttons, then change any title, person, points, priority, due date or note.</div>
       <div class="row"><button type="button" class="btn sm" data-dla="tier">+ Each person next in chain (${tier.length})</button>${teams.length ? `<button type="button" class="btn sm" data-dla="teams">+ Each team lead (${teams.length})</button>` : ''}${below.length > tier.length ? `<button type="button" class="btn sm" data-dla="all">+ Everyone under me (${below.length})</button>` : ''}<button type="button" class="btn sm" data-dla="blank">+ Blank row</button><button type="button" class="btn sm" data-dla="clear">Clear</button></div>
       <div class="scroll"><table><thead><tr><th>Task</th><th>Who</th><th>Pts</th><th>Priority</th><th>Due</th><th></th></tr></thead><tbody id="dla-rows"></tbody></table></div>
       <div class="f"><label for="dla-note">Note added to every task (optional)</label><input id="dla-note" class="inp" maxlength="500" /></div>
       <label class="row" style="font-size:13px"><input type="checkbox" id="dla-pass" /> Hand my task over too: if there is exactly one row, give that person my task instead of making a copy</label>
-      <div class="row"><button type="button" class="btn pri" id="dla-go" data-id="${t.Id}">Delegate</button><span class="muted" id="dla-count"></span></div>`;
+      <div class="row"><button type="button" class="btn pri" id="dla-go" data-id="${t.Id}">Hand it out</button><span class="muted" id="dla-count"></span></div>`;
     return `<div class="veil" id="ech-veil"><div class="modal wide" role="dialog" aria-label="Delegate">
-      <div class="ch"><h3>Delegate: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="ch"><h3>Hand out: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="row">${chipFor(Object.assign({ _type: 'task', id: t.Id }, t))}${fromOf(t) ? `<span class="muted">From ${esc(fromOf(t))}</span>` : ''}</div>
       ${!tier.length ? '<div class="focus">You have nobody under you yet. Set yourself as a team lead in the Work center.</div>' : ''}
       <div class="seg"><button type="button" data-act="dlgMode" data-mode="simple" aria-selected="${mode === 'simple'}">Simple</button><button type="button" data-act="dlgMode" data-mode="adv" aria-selected="${mode === 'adv'}">Advanced</button></div>
@@ -4460,12 +4470,12 @@ Here is the roster:
   const renderBreakdown = () => {
     const t = taskById(S.modal.id); if (!t) return '';
     const kids = childrenOf(t.Id);
-    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Break down">
-      <div class="ch"><h3>Break down: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      <div class="muted">One row per subtask. Paste a list into a box to fill several rows at once. Subtasks keep this task's lane, priority and CUI marking, and can't be due after ${t.DueDate ? esc(fmtDay(t.DueDate)) : 'it'}.</div>
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Split into steps">
+      <div class="ch"><h3>Split into steps: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted">One row per step: what it is and who does it. Paste a list into a box to fill several rows at once. Subtasks keep this task's lane, priority and CUI marking, and can't be due after ${t.DueDate ? esc(fmtDay(t.DueDate)) : 'it'}.</div>
       ${kids.length ? `<div class="muted">Already has ${kids.length}: ${kids.map(k => esc(k.Title)).join(', ')}</div>` : ''}
-      <div class="scroll"><table><thead><tr><th>Subtask</th><th>Who</th><th>Pts</th><th>Due</th></tr></thead><tbody id="bd-rows">${[0, 1, 2].map(() => bdRow(t)).join('')}</tbody></table></div>
-      <div class="row"><button type="button" class="btn sm" id="bd-more">+ Row</button><span class="grow"></span><button type="button" class="btn pri" id="bd-go" data-id="${t.Id}">Create subtasks</button></div>
+      <div class="scroll"><table><thead><tr><th>Step</th><th>Who</th><th>Pts</th><th>Due</th></tr></thead><tbody id="bd-rows">${[0, 1, 2].map(() => bdRow(t)).join('')}</tbody></table></div>
+      <div class="row"><button type="button" class="btn sm" id="bd-more">+ Row</button><span class="grow"></span><button type="button" class="btn pri" id="bd-go" data-id="${t.Id}">Send the steps</button></div>
     </div></div>`;
   };
 
@@ -6477,6 +6487,8 @@ Here is the roster:
     /* ----- Team tasks ----- */
     root.querySelectorAll('[data-dview]').forEach(b => b.onclick = () => { S.dlgView = b.dataset.dview; render(); });
     root.querySelectorAll('[data-dtf]').forEach(b => b.onclick = () => { S.dlgTF = b.dataset.dtf; render(); });
+    root.querySelectorAll('[data-lsgo]').forEach(b => b.onclick = () => { const k = b.dataset.lsgo; S.view = 'delegate'; S.dlgView = 'people'; S.dlgF = k === 'stuck' ? 'stuck' : 'all'; render();
+      if (k === 'needs') { const n = root.querySelector('.needs'); if (n) n.scrollIntoView({ block: 'start' }); } });
     root.querySelectorAll('[data-dtile]').forEach(b => b.onclick = () => {
       const k = b.dataset.dtile;
       if (k === 'needs') { const n = root.querySelector('.needs'); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }

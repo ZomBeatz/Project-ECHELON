@@ -920,6 +920,8 @@
     /* ----- Team tasks ----- */
     root.querySelectorAll('[data-dview]').forEach(b => b.onclick = () => { S.dlgView = b.dataset.dview; render(); });
     root.querySelectorAll('[data-dtf]').forEach(b => b.onclick = () => { S.dlgTF = b.dataset.dtf; render(); });
+    root.querySelectorAll('[data-lsgo]').forEach(b => b.onclick = () => { const k = b.dataset.lsgo; S.view = 'delegate'; S.dlgView = 'people'; S.dlgF = k === 'stuck' ? 'stuck' : 'all'; render();
+      if (k === 'needs') { const n = root.querySelector('.needs'); if (n) n.scrollIntoView({ block: 'start' }); } });
     root.querySelectorAll('[data-dtile]').forEach(b => b.onclick = () => {
       const k = b.dataset.dtile;
       if (k === 'needs') { const n = root.querySelector('.needs'); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
