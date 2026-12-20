@@ -249,7 +249,7 @@
   const shopPrioCard = () => { const tg = focusTargets(); if (!tg.length) return '';
     const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : (orgCfg().prios || []), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
     const tOpts = (p) => open.filter(t => !(p.tasks || []).includes(num(t.Id))).map(t => `<option value="${t.Id}">${esc(String(t.Title).slice(0, 70))} (${esc(t.OwnerName || '')})</option>`).join('');
-    return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My queue. Link tasks to one and those tasks and their subtasks move up.</span></div>
+    return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My dashboard. Link tasks to one and those tasks and their subtasks move up.</span></div>
         <select id="sp-for" class="sel" style="width:auto" aria-label="Priorities for">${tg.map(x => `<option value="${x.uid}" ${x.uid === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
       ${raw.length ? `<ol class="plist">${raw.map((p, i) => `<li><span class="num">${i + 1}</span><span class="grow"><b>${esc(p.t)}</b>${p.why ? ` <span class="muted">${esc(p.why)}</span>` : ''}${p.until ? ` <span class="chip">${String(p.until).slice(0, 10) < todayStr() ? 'Ended' : 'Until'} ${esc(fmtDay(p.until))}</span>` : ''}
           <span class="row" style="margin-top:3px">${(p.tasks || []).map(id => `<span class="chip">${esc((taskById(id) || {}).Title || 'Task ' + id)} <button type="button" class="lnk" data-spunlink="${i}" data-id="${id}" aria-label="Unlink">x</button></span>`).join('')}
@@ -304,7 +304,7 @@
   };
   const canEditDash = (uid) => isAdmin() || areaOf(S.me, 'all').has(num(uid));
   /* ===================== Team widgets =====================
-     Each Ech_DashBlocks item is a widget. "Pinned" means it shows on the team's My queue. */
+     Each Ech_DashBlocks item is a widget. "Pinned" means it shows on the team's My dashboard. */
   const WDESC = { note: 'Text with headings, bold, bullets and links. Good for news.', list: 'A checklist everyone can see.', links: 'Quick links to forms and sites.', image: 'A picture or flyer.',
     objective: 'A goal with a progress bar. Can follow a task.', deadline: 'A countdown to a date.', reward: 'Something to earn, with progress toward it.', html: 'Your own HTML and CSS, for a custom look.' };
   const WNAME = { note: 'News or note', list: 'Checklist', links: 'Links', image: 'Picture', objective: 'Goal', deadline: 'Countdown', reward: 'Reward', html: 'Custom' };
@@ -440,7 +440,7 @@
     if (!S.dashUnit || !units.some(u => num(u.Id) === num(S.dashUnit))) S.dashUnit = num((leadUnitsOf(S.me, S.hat).map(id => units.find(u => num(u.Id) === id)).find(Boolean) || units[0]).Id);
     const u = units.find(x => num(x.Id) === num(S.dashUnit)), can = canEditDash(u.Id), edit = S.dashEdit && can;
     const blocks = (S.dash || []).filter(b => num(b.UnitId) === num(u.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || num(a.Id) - num(b.Id));
-    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My queue.' : 'Your team sees this. Widgets marked "on queue" also show next to their queue.') : 'From your leads'}</div></div>
+    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My dashboard.' : 'Your team sees this. Widgets marked "on queue" also show next to their queue.') : 'From your leads'}</div></div>
         <div class="row">${units.length > 1 ? `<select id="tm-unit" class="sel" style="width:auto" aria-label="Which team board">${units.map(x => `<option value="${x.Id}" ${num(x.Id) === num(u.Id) ? 'selected' : ''}>${esc(x.Title)}</option>`).join('')}</select>` : ''}
         ${can ? `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Team settings</button><button type="button" class="btn ${edit ? 'pri' : ''}" id="tm-edit">${edit ? 'Done editing' : 'Edit board'}</button>` : ''}</div></div>
       <div class="wgrid ${edit ? 'editing' : ''}">${blocks.map(b => widgetHtml(b, { edit })).join('')}${edit ? '<button type="button" class="wadd" data-act="wgal"><b>+</b><span>Add a widget</span></button>' : ''}
@@ -477,7 +477,7 @@
       <div class="f"><label>Size</label><div class="seg" role="group" aria-label="Size">${WSIZES.map(([k, l]) => `<button type="button" data-bksz="${k}" aria-selected="${w0 === k}">${l}</button>`).join('')}</div><input type="hidden" id="bk-w" value="${esc(w0)}" /></div>
       <div class="f"><label>Color</label><div class="sws">${COLORS.map(c => `<button type="button" class="sw ${c0 === c ? 'on' : ''}" data-bkc="${c}" style="--c:${COLOR_HEX[c]}" title="${c || 'Plain'}" aria-label="${c || 'Plain'}"></button>`).join('')}</div><input type="hidden" id="bk-c" value="${esc(c0)}" /></div>
       <label class="qsw"><input type="checkbox" id="bk-must" ${d.must ? 'checked' : ''} /><span><b>Teams below can't hide it</b><span class="muted">For must-see items like safety notices. Otherwise each team's leads choose what shows on their people's queue.</span></span></label>
-      <label class="qsw"><input type="checkbox" id="bk-pin" ${pin0 ? 'checked' : ''} /><span><b>Show on My queue</b><span class="muted">Everyone on the team sees it beside their tasks, under "From your team".</span></span></label>
+      <label class="qsw"><input type="checkbox" id="bk-pin" ${pin0 ? 'checked' : ''} /><span><b>Show on My dashboard</b><span class="muted">Everyone on the team sees it beside their tasks, under "From your team".</span></span></label>
       <div class="row"><button type="button" class="btn pri" id="bk-save" data-id="${b ? b.Id : ''}" data-kind="${esc(kind)}">${b ? 'Save' : 'Add to the board'}</button>${b ? '' : '<button type="button" class="btn" data-act="wgal">Back</button>'}</div>
       </div><div class="bk-side"><div class="wg-sub">Preview</div><div id="bk-prev"></div></div></div>
     </div></div>`;

@@ -91,6 +91,7 @@
     }
     const t = taskById(S.modal.id);
     if (!t) return '';
+    if (!canSeeTask(t)) return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Task"><div class="ch"><h3>Not your task</h3><button type="button" class="btn sm" id="md-close">Close</button></div><div class="muted">Only the person it is for, whoever handed it out and their leads can open this task.</div></div></div>`;
     const mine = num(t.OwnerMemberId) === num(S.me.Id) || mySeatIds().has(num(t.AssignedSeatId));
     const boss = (isLead() && inScope(t.TeamName)) || testOn();
     const gave = num(t.DelegatedById) === num(S.me.Id) && !mine;

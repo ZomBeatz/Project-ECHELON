@@ -1,6 +1,6 @@
   // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
   const HELP_PAGES = [
-    ['My queue', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
+    ['My dashboard', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
     ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, Weekly report, Status board, Coverage and Manpower. Members see their team, their lead and who is out.'],
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task in your queue.'],
@@ -34,7 +34,7 @@
     'Check Workload before giving out more. Amber and red mean that person is already near or over their weekly points.',
     'Turn on roll call at the level that takes it. If you take it for your boss\'s teams, use Move roll call up in Team settings, or have a site owner add you as someone who can take it.',
     'Link the org box calendar in Team settings so appointments fill in roll call by themselves.',
-    'Put the week\'s news, goals and countdowns on the team board and pin them, so they show on everyone\'s My queue.',
+    'Put the week\'s news, goals and countdowns on the team board and pin them, so they show on everyone\'s My dashboard.',
     'Press Done with an impact line. The weekly recap and the WAR pull from those lines, so a good line now saves writing later.',
     'Use Recall when you need everyone to answer fast. Their screens show a red bar until they reply, and you see answers live.',
     'Send problems and ideas from the Feedback tab. Admins see them in one place and reply there.'

@@ -8,7 +8,7 @@
   const lastSub = () => (S.lastSub = S.lastSub || {});
   const initials = (name) => String(name || '').replace(/^(Brig Gen|Maj Gen|Lt Gen|Lt Col|2d Lt|1st Lt|CMSgt|SMSgt|MSgt|TSgt|SSgt|SrA|A1C|Amn|AB|Capt|Maj|Col|Gen|CIV|CTR)\s+/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
   const navFor = () => {
-    const nn = S.view === 'queue' ? 0 : newsItems().length, n = [['queue', nn ? `My queue <span class="nbadge nb-calm" title="New for you">${nn}</span>` : 'My queue']];
+    const nn = S.view === 'queue' ? 0 : newsItems().length, n = [['queue', nn ? `My dashboard <span class="nbadge nb-calm" title="New for you">${nn}</span>` : 'My dashboard']];
     if (isLead()) n.push(['status', 'Team']); else n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }

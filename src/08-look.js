@@ -211,7 +211,7 @@
     if (tab === 'colors') return `<div class="muted">Pick from the wheel or type a hex code. These win over dark mode, so pick colors that read well together.</div>
       <div class="cols2"><div class="stk">${COLOR_KEYS.slice(0, 5).map(([k, l]) => colorIn('col.' + k, col[k], l)).join('')}</div><div class="stk">${colorIn('accent', p.accent, 'Accent (buttons, highlights)')}${COLOR_KEYS.slice(5).map(([k, l]) => colorIn('col.' + k, col[k], l)).join('')}</div></div>`;
     if (tab === 'bg') return `<div class="lkprev" style="background:${esc(pageBg(p) || 'var(--bg)')}"></div>
-      <div class="lkrow">${selIn('bgWhere', p.bgWhere || 'queue', [['queue', 'Behind My queue only'], ['all', 'Behind every page']], 'Show it')}<label class="lkrow"><input type="checkbox" data-lkp="bgFixed" data-bool="1" ${p.bgFixed ? 'checked' : ''} /> Stays put when you scroll</label></div>
+      <div class="lkrow">${selIn('bgWhere', p.bgWhere || 'queue', [['queue', 'Behind My dashboard only'], ['all', 'Behind every page']], 'Show it')}<label class="lkrow"><input type="checkbox" data-lkp="bgFixed" data-bool="1" ${p.bgFixed ? 'checked' : ''} /> Stays put when you scroll</label></div>
       <div class="muted" style="font-size:12px">Layers stack top to bottom, like a sticker sheet: patterns over gradients over pictures. The page color (Colors tab) sits under everything.</div>
       ${ls.map((l, i) => layerEd(l, i, ls.length)).join('') || '<div class="muted">No layers yet.</div>'}
       ${ls.length < 6 ? `<div class="row"><span class="muted">Add</span>${LAYER_KINDS.map(([k, n]) => `<button type="button" class="btn sm" data-lkadd="${k}">${esc(n)}</button>`).join('')}</div>` : '<div class="muted">Six layers is the most.</div>'}`;

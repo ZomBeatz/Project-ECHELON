@@ -126,7 +126,7 @@
     // Shows the match in bold so you can see why something came up.
     const hl = (s) => { s = String(s ?? ''); const i = s.toLowerCase().indexOf(q); return i < 0 || !q ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); };
     const snip = (s) => { s = String(s ?? ''); const i = s.toLowerCase().indexOf(q); if (i < 0) return ''; const a = Math.max(0, i - 50); return (a ? '...' : '') + hl(s.slice(a, i + q.length + 70)) + (i + q.length + 70 < s.length ? '...' : ''); };
-    const tHit = S.tasks.filter(t => inScope(t.TeamName) && has(t.Title, t.Details, t.OwnerName))
+    const tHit = S.tasks.filter(t => inScope(t.TeamName) && canSeeTask(t) && has(t.Title, t.Details, t.OwnerName))
       .sort((a, b) => (a.Status === 'Done') - (b.Status === 'Done') || String(a.DueDate || '9').localeCompare(String(b.DueDate || '9'))).slice(0, 60);
     const wHit = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && has(w.Title, w.Note));
     const pHit = S.members.filter(m => has(m.Title, m.Email, unitTitle(m.UnitId))).slice(0, 30);

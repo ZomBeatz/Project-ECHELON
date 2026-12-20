@@ -733,6 +733,17 @@
   const assignable = () => S.members.filter(m => inScope(m.TeamName) || m.TeamName === S.me.TeamName || num(m.Id) === num(S.me.Id));
   const inScope = (team) => { const t = myTeams(); return !t || t.has(team); };
   const scopedMembers = () => S.members.filter(m => inScope(m.TeamName));
+  /* Whose tasks you can open in Echelon: your own (or your seat's), what you handed out, tasks in the teams you lead and every team under them,
+     your groups' tasks, and a task above one you can see (so "Part of" makes sense). A worker no longer sees a teammate's task.
+     Admins with admin tools on, and test mode, see everything. This is what Echelon shows: anyone with access to the site can still open the
+     Ech_Tasks list itself in SharePoint. */
+  const canSeeTask = (t, d = 0) => { if (!t || !S.me) return false;
+    if (adminView() || testOn() || S.me._boot) return true;
+    const me = num(S.me.Id);
+    if (num(t.OwnerMemberId) === me || num(t.DelegatedById) === me || mySeatIds().has(num(t.AssignedSeatId))) return true;
+    if (isLead() && inScope(t.TeamName)) return true;
+    if (num(t.GroupId) && inGrp(t.GroupId)) return true;
+    return d < 4 && childrenOf(t.Id).some(k => canSeeTask(k, d + 1)); };
 
   /* ===== Parent/Child Rollup ===== */
   // Lookups built once per load (the arrays are replaced on every load), so views don't rescan big lists.
@@ -1099,7 +1110,7 @@
     // Shows the match in bold so you can see why something came up.
     const hl = (s) => { s = String(s ?? ''); const i = s.toLowerCase().indexOf(q); return i < 0 || !q ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); };
     const snip = (s) => { s = String(s ?? ''); const i = s.toLowerCase().indexOf(q); if (i < 0) return ''; const a = Math.max(0, i - 50); return (a ? '...' : '') + hl(s.slice(a, i + q.length + 70)) + (i + q.length + 70 < s.length ? '...' : ''); };
-    const tHit = S.tasks.filter(t => inScope(t.TeamName) && has(t.Title, t.Details, t.OwnerName))
+    const tHit = S.tasks.filter(t => inScope(t.TeamName) && canSeeTask(t) && has(t.Title, t.Details, t.OwnerName))
       .sort((a, b) => (a.Status === 'Done') - (b.Status === 'Done') || String(a.DueDate || '9').localeCompare(String(b.DueDate || '9'))).slice(0, 60);
     const wHit = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()) && has(w.Title, w.Note));
     const pHit = S.members.filter(m => has(m.Title, m.Email, unitTitle(m.UnitId))).slice(0, 30);
@@ -2791,6 +2802,7 @@ Here is the roster:
     }
     const t = taskById(S.modal.id);
     if (!t) return '';
+    if (!canSeeTask(t)) return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Task"><div class="ch"><h3>Not your task</h3><button type="button" class="btn sm" id="md-close">Close</button></div><div class="muted">Only the person it is for, whoever handed it out and their leads can open this task.</div></div></div>`;
     const mine = num(t.OwnerMemberId) === num(S.me.Id) || mySeatIds().has(num(t.AssignedSeatId));
     const boss = (isLead() && inScope(t.TeamName)) || testOn();
     const gave = num(t.DelegatedById) === num(S.me.Id) && !mine;
@@ -3119,7 +3131,7 @@ Here is the roster:
   const shopPrioCard = () => { const tg = focusTargets(); if (!tg.length) return '';
     const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : (orgCfg().prios || []), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
     const tOpts = (p) => open.filter(t => !(p.tasks || []).includes(num(t.Id))).map(t => `<option value="${t.Id}">${esc(String(t.Title).slice(0, 70))} (${esc(t.OwnerName || '')})</option>`).join('');
-    return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My queue. Link tasks to one and those tasks and their subtasks move up.</span></div>
+    return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My dashboard. Link tasks to one and those tasks and their subtasks move up.</span></div>
         <select id="sp-for" class="sel" style="width:auto" aria-label="Priorities for">${tg.map(x => `<option value="${x.uid}" ${x.uid === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
       ${raw.length ? `<ol class="plist">${raw.map((p, i) => `<li><span class="num">${i + 1}</span><span class="grow"><b>${esc(p.t)}</b>${p.why ? ` <span class="muted">${esc(p.why)}</span>` : ''}${p.until ? ` <span class="chip">${String(p.until).slice(0, 10) < todayStr() ? 'Ended' : 'Until'} ${esc(fmtDay(p.until))}</span>` : ''}
           <span class="row" style="margin-top:3px">${(p.tasks || []).map(id => `<span class="chip">${esc((taskById(id) || {}).Title || 'Task ' + id)} <button type="button" class="lnk" data-spunlink="${i}" data-id="${id}" aria-label="Unlink">x</button></span>`).join('')}
@@ -3174,7 +3186,7 @@ Here is the roster:
   };
   const canEditDash = (uid) => isAdmin() || areaOf(S.me, 'all').has(num(uid));
   /* ===================== Team widgets =====================
-     Each Ech_DashBlocks item is a widget. "Pinned" means it shows on the team's My queue. */
+     Each Ech_DashBlocks item is a widget. "Pinned" means it shows on the team's My dashboard. */
   const WDESC = { note: 'Text with headings, bold, bullets and links. Good for news.', list: 'A checklist everyone can see.', links: 'Quick links to forms and sites.', image: 'A picture or flyer.',
     objective: 'A goal with a progress bar. Can follow a task.', deadline: 'A countdown to a date.', reward: 'Something to earn, with progress toward it.', html: 'Your own HTML and CSS, for a custom look.' };
   const WNAME = { note: 'News or note', list: 'Checklist', links: 'Links', image: 'Picture', objective: 'Goal', deadline: 'Countdown', reward: 'Reward', html: 'Custom' };
@@ -3310,7 +3322,7 @@ Here is the roster:
     if (!S.dashUnit || !units.some(u => num(u.Id) === num(S.dashUnit))) S.dashUnit = num((leadUnitsOf(S.me, S.hat).map(id => units.find(u => num(u.Id) === id)).find(Boolean) || units[0]).Id);
     const u = units.find(x => num(x.Id) === num(S.dashUnit)), can = canEditDash(u.Id), edit = S.dashEdit && can;
     const blocks = (S.dash || []).filter(b => num(b.UnitId) === num(u.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || num(a.Id) - num(b.Id));
-    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My queue.' : 'Your team sees this. Widgets marked "on queue" also show next to their queue.') : 'From your leads'}</div></div>
+    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My dashboard.' : 'Your team sees this. Widgets marked "on queue" also show next to their queue.') : 'From your leads'}</div></div>
         <div class="row">${units.length > 1 ? `<select id="tm-unit" class="sel" style="width:auto" aria-label="Which team board">${units.map(x => `<option value="${x.Id}" ${num(x.Id) === num(u.Id) ? 'selected' : ''}>${esc(x.Title)}</option>`).join('')}</select>` : ''}
         ${can ? `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Team settings</button><button type="button" class="btn ${edit ? 'pri' : ''}" id="tm-edit">${edit ? 'Done editing' : 'Edit board'}</button>` : ''}</div></div>
       <div class="wgrid ${edit ? 'editing' : ''}">${blocks.map(b => widgetHtml(b, { edit })).join('')}${edit ? '<button type="button" class="wadd" data-act="wgal"><b>+</b><span>Add a widget</span></button>' : ''}
@@ -3347,7 +3359,7 @@ Here is the roster:
       <div class="f"><label>Size</label><div class="seg" role="group" aria-label="Size">${WSIZES.map(([k, l]) => `<button type="button" data-bksz="${k}" aria-selected="${w0 === k}">${l}</button>`).join('')}</div><input type="hidden" id="bk-w" value="${esc(w0)}" /></div>
       <div class="f"><label>Color</label><div class="sws">${COLORS.map(c => `<button type="button" class="sw ${c0 === c ? 'on' : ''}" data-bkc="${c}" style="--c:${COLOR_HEX[c]}" title="${c || 'Plain'}" aria-label="${c || 'Plain'}"></button>`).join('')}</div><input type="hidden" id="bk-c" value="${esc(c0)}" /></div>
       <label class="qsw"><input type="checkbox" id="bk-must" ${d.must ? 'checked' : ''} /><span><b>Teams below can't hide it</b><span class="muted">For must-see items like safety notices. Otherwise each team's leads choose what shows on their people's queue.</span></span></label>
-      <label class="qsw"><input type="checkbox" id="bk-pin" ${pin0 ? 'checked' : ''} /><span><b>Show on My queue</b><span class="muted">Everyone on the team sees it beside their tasks, under "From your team".</span></span></label>
+      <label class="qsw"><input type="checkbox" id="bk-pin" ${pin0 ? 'checked' : ''} /><span><b>Show on My dashboard</b><span class="muted">Everyone on the team sees it beside their tasks, under "From your team".</span></span></label>
       <div class="row"><button type="button" class="btn pri" id="bk-save" data-id="${b ? b.Id : ''}" data-kind="${esc(kind)}">${b ? 'Save' : 'Add to the board'}</button>${b ? '' : '<button type="button" class="btn" data-act="wgal">Back</button>'}</div>
       </div><div class="bk-side"><div class="wg-sub">Preview</div><div id="bk-prev"></div></div></div>
     </div></div>`;
@@ -3582,7 +3594,7 @@ Here is the roster:
     if (tab === 'colors') return `<div class="muted">Pick from the wheel or type a hex code. These win over dark mode, so pick colors that read well together.</div>
       <div class="cols2"><div class="stk">${COLOR_KEYS.slice(0, 5).map(([k, l]) => colorIn('col.' + k, col[k], l)).join('')}</div><div class="stk">${colorIn('accent', p.accent, 'Accent (buttons, highlights)')}${COLOR_KEYS.slice(5).map(([k, l]) => colorIn('col.' + k, col[k], l)).join('')}</div></div>`;
     if (tab === 'bg') return `<div class="lkprev" style="background:${esc(pageBg(p) || 'var(--bg)')}"></div>
-      <div class="lkrow">${selIn('bgWhere', p.bgWhere || 'queue', [['queue', 'Behind My queue only'], ['all', 'Behind every page']], 'Show it')}<label class="lkrow"><input type="checkbox" data-lkp="bgFixed" data-bool="1" ${p.bgFixed ? 'checked' : ''} /> Stays put when you scroll</label></div>
+      <div class="lkrow">${selIn('bgWhere', p.bgWhere || 'queue', [['queue', 'Behind My dashboard only'], ['all', 'Behind every page']], 'Show it')}<label class="lkrow"><input type="checkbox" data-lkp="bgFixed" data-bool="1" ${p.bgFixed ? 'checked' : ''} /> Stays put when you scroll</label></div>
       <div class="muted" style="font-size:12px">Layers stack top to bottom, like a sticker sheet: patterns over gradients over pictures. The page color (Colors tab) sits under everything.</div>
       ${ls.map((l, i) => layerEd(l, i, ls.length)).join('') || '<div class="muted">No layers yet.</div>'}
       ${ls.length < 6 ? `<div class="row"><span class="muted">Add</span>${LAYER_KINDS.map(([k, n]) => `<button type="button" class="btn sm" data-lkadd="${k}">${esc(n)}</button>`).join('')}</div>` : '<div class="muted">Six layers is the most.</div>'}`;
@@ -4599,7 +4611,7 @@ Here is the roster:
   const dutyChip = (x) => { const d = daysTo(x.EndDate); return d === null ? '<span class="muted">No end date</span>' : d < 0 ? `<span class="chip t-red">Ended ${esc(fmtDay(String(x.EndDate).slice(0, 10)))}</span>` : d <= 30 ? `<span class="chip t-amb">Ends ${esc(fmtDay(String(x.EndDate).slice(0, 10)))}</span>` : `<span class="chip">Ends ${esc(fmtDay(String(x.EndDate).slice(0, 10)))}</span>`; };
 
   /* Upgrade training (Ech_Training): one row per level a person trains for, the newest row is the current one.
-     Months count from the start date. Supervisors get a nudge on My queue when someone they directly lead has had no check in 30 days. */
+     Months count from the start date. Supervisors get a nudge on My dashboard when someone they directly lead has had no check in 30 days. */
   const TR_LVL = ['3-level', '5-level', '7-level', '9-level', 'Other'], TR_ST = ['In training', 'Paused', 'Completed'];
   const trOf = (mid) => (S.training || []).filter(x => num(x.MemberId) === num(mid)).sort((a, b) => num(b.Id) - num(a.Id))[0];
   const trMonths = (r) => { const st = String((r && r.StartDate) || '').slice(0, 10); if (!st) return null;
@@ -4642,7 +4654,7 @@ Here is the roster:
     }
     if (tab === 'training') {
       const due = ppl.filter(m => trDue(trOf(m.Id))).length, inT = ppl.filter(m => trOpen(trOf(m.Id))).length;
-      return head + `<div class="card"><div class="ch"><h3>Upgrade training</h3><span class="muted">${due ? `<span class="chip t-amb">${due} check${due > 1 ? 's' : ''} due</span> ` : ''}${inT} in training. Months count from the start date. A check older than 30 days puts a reminder on their supervisor's My queue.</span></div>
+      return head + `<div class="card"><div class="ch"><h3>Upgrade training</h3><span class="muted">${due ? `<span class="chip t-amb">${due} check${due > 1 ? 's' : ''} due</span> ` : ''}${inT} in training. Months count from the start date. A check older than 30 days puts a reminder on their supervisor's My dashboard.</span></div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th><th>Training</th><th>Started</th><th>Months</th><th>CDCs</th><th>Core tasks</th><th>Last check</th><th></th></tr></thead><tbody>
         ${ppl.map(m => { const r = trOf(m.Id), mo = trMonths(r), cur = r && r.Status !== 'Completed';
           return `<tr>${nm(m)}<td>${trChip(r)}</td><td>${r && r.StartDate ? esc(fmtDay(String(r.StartDate).slice(0, 10))) : '<span class="muted">Not set</span>'}</td><td>${cur && mo !== null ? mo : ''}</td>
@@ -5100,7 +5112,7 @@ Here is the roster:
 
   // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
   const HELP_PAGES = [
-    ['My queue', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
+    ['My dashboard', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
     ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, Weekly report, Status board, Coverage and Manpower. Members see their team, their lead and who is out.'],
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task in your queue.'],
@@ -5134,7 +5146,7 @@ Here is the roster:
     'Check Workload before giving out more. Amber and red mean that person is already near or over their weekly points.',
     'Turn on roll call at the level that takes it. If you take it for your boss\'s teams, use Move roll call up in Team settings, or have a site owner add you as someone who can take it.',
     'Link the org box calendar in Team settings so appointments fill in roll call by themselves.',
-    'Put the week\'s news, goals and countdowns on the team board and pin them, so they show on everyone\'s My queue.',
+    'Put the week\'s news, goals and countdowns on the team board and pin them, so they show on everyone\'s My dashboard.',
     'Press Done with an impact line. The weekly recap and the WAR pull from those lines, so a good line now saves writing later.',
     'Use Recall when you need everyone to answer fast. Their screens show a red bar until they reply, and you see answers live.',
     'Send problems and ideas from the Feedback tab. Admins see them in one place and reply there.'
@@ -5214,7 +5226,7 @@ Here is the roster:
   const lastSub = () => (S.lastSub = S.lastSub || {});
   const initials = (name) => String(name || '').replace(/^(Brig Gen|Maj Gen|Lt Gen|Lt Col|2d Lt|1st Lt|CMSgt|SMSgt|MSgt|TSgt|SSgt|SrA|A1C|Amn|AB|Capt|Maj|Col|Gen|CIV|CTR)\s+/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
   const navFor = () => {
-    const nn = S.view === 'queue' ? 0 : newsItems().length, n = [['queue', nn ? `My queue <span class="nbadge nb-calm" title="New for you">${nn}</span>` : 'My queue']];
+    const nn = S.view === 'queue' ? 0 : newsItems().length, n = [['queue', nn ? `My dashboard <span class="nbadge nb-calm" title="New for you">${nn}</span>` : 'My dashboard']];
     if (isLead()) n.push(['status', 'Team']); else n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }

@@ -298,6 +298,17 @@
   const assignable = () => S.members.filter(m => inScope(m.TeamName) || m.TeamName === S.me.TeamName || num(m.Id) === num(S.me.Id));
   const inScope = (team) => { const t = myTeams(); return !t || t.has(team); };
   const scopedMembers = () => S.members.filter(m => inScope(m.TeamName));
+  /* Whose tasks you can open in Echelon: your own (or your seat's), what you handed out, tasks in the teams you lead and every team under them,
+     your groups' tasks, and a task above one you can see (so "Part of" makes sense). A worker no longer sees a teammate's task.
+     Admins with admin tools on, and test mode, see everything. This is what Echelon shows: anyone with access to the site can still open the
+     Ech_Tasks list itself in SharePoint. */
+  const canSeeTask = (t, d = 0) => { if (!t || !S.me) return false;
+    if (adminView() || testOn() || S.me._boot) return true;
+    const me = num(S.me.Id);
+    if (num(t.OwnerMemberId) === me || num(t.DelegatedById) === me || mySeatIds().has(num(t.AssignedSeatId))) return true;
+    if (isLead() && inScope(t.TeamName)) return true;
+    if (num(t.GroupId) && inGrp(t.GroupId)) return true;
+    return d < 4 && childrenOf(t.Id).some(k => canSeeTask(k, d + 1)); };
 
   /* ===== Parent/Child Rollup ===== */
   // Lookups built once per load (the arrays are replaced on every load), so views don't rescan big lists.
