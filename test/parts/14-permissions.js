@@ -105,6 +105,9 @@ module.exports = async (h) => {
   await pg.click('#md-close').catch(() => {}); await as(setup);
   const srec = M().find(m => m.Email === setup);
   ok(srec && srec.RoleLevel === 'NCOIC' && srec.Title === 'MSgt Setup Person' && M().some(m => m.Email === nu.email) && !/not on the Echelon roster/.test(await pg.textContent('body')), 'setup: the person setting up goes on the roster when they add the first person, so they are not locked out');
+  const setCfg = () => JSON.parse((mock.lists.Ech_Settings.items[0] || {}).Config || '{}');
+  ok((setCfg().admins || []).includes(setup), 'setup: the person setting up becomes the first Echelon admin');
+  if (mock.lists.Ech_Settings.items[0]) { const c = setCfg(); delete c.admins; mock.lists.Ech_Settings.items[0].Config = JSON.stringify(c); }
   mock.lists.Ech_Members.items = roster0; mock.user.Title = title0;
   await as(me);
   // Check for updates: lists what changed since this version, or says it is the newest, or that the site could not be reached

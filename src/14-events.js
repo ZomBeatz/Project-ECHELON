@@ -5,6 +5,7 @@
     root.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { S.recTab = b.dataset.rtab; render(); });
     root.querySelectorAll('[data-recacc]').forEach(b => b.onclick = () => { S.modal = { type: 'recAcc', mid: num(b.dataset.recacc), acc: b.dataset.acc }; render(); });
     root.querySelectorAll('[data-recperf]').forEach(b => b.onclick = () => { S.modal = { type: 'recPerf', mid: num(b.dataset.recperf) }; render(); });
+    root.querySelectorAll('[data-rectr]').forEach(b => b.onclick = () => { S.modal = { type: 'recTr', mid: num(b.dataset.rectr) }; render(); });
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
@@ -26,6 +27,32 @@
       const body = { Title: `${m.Title}: ${duty}`.slice(0, 250), MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Duty: duty, StartDate: $('rd-start').value || '', EndDate: $('rd-end').value || '', Letter: $('rd-letter').checked, UpdatedBy: asWho() };
       if (id) await spUpdate(L.duties, id, body); else await spCreate(L.duties, body);
       S.modal = null; await loadAll(); toast('Duty saved');
+    });
+    // Echelon admins (Admin tab)
+    const admMine = () => { const me = String((S.realMe && S.realMe.Email) || '').toLowerCase().trim(); return /@/.test(me) ? me : myIds()[0]; };
+    on('adm-me', async () => { const e = admMine(); if (!e) return toast('Could not read your email');
+      await saveOrgCfg({ admins: [e] }); render(); toast(num(S.realMe && S.realMe.Id) ? 'Only you are an Echelon admin now' : 'Saved. Add yourself to the roster too, or site owners stay admins'); });
+    on('adm-add', async () => { const e = ($('adm-pick') || {}).value; if (!e) return toast('Pick someone first');
+      const l = adminList(), mine = admMine(), next = [...new Set((l.length ? l : (mine ? [mine] : [])).concat([e]))];
+      await saveOrgCfg({ admins: next }); render(); toast(l.length ? 'Admin added' : 'Admin added, with you'); });
+    root.querySelectorAll('[data-admdel]').forEach(b => b.onclick = () => run(async () => { const e = b.dataset.admdel, next = adminList().filter(x => x !== e);
+      if (!next.length && !confirm('With nobody picked, every site owner is an Echelon admin again. Remove the last admin?')) return;
+      if (next.length && myIds().includes(e) && !confirm('Remove yourself? You will lose the Admin tab and admin tools.')) return;
+      await saveOrgCfg({ admins: next }); render(); toast('Removed'); }, b));
+    on('rt-save', async (btn) => {
+      const m = recWho(), id = num(btn.dataset.id); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      const n3 = (k) => { const v = $(k).value; return v === '' ? null : Math.max(0, Math.min(999, Math.round(num(v)))); };
+      const body = { Title: `${m.Title}: ${$('rt-lvl').value} training`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Level: $('rt-lvl').value, Status: $('rt-st').value, StartDate: $('rt-start').value || '',
+        CDCDone: n3('rt-cdc'), CDCTotal: n3('rt-cdct'), TasksDone: n3('rt-tk'), TasksTotal: n3('rt-tkt'), CheckedOn: $('rt-chk').value || todayStr(), Note: $('rt-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
+      if (id) await spUpdate(L.training, id, body); else await spCreate(L.training, body);
+      S.modal = null; await loadAll(); toast(`Training saved for ${m.Title}`);
+    });
+    on('tr-copy', async (btn) => {
+      const ids = new Set(subtreeIds(num(btn.dataset.scope))), rows = S.members.filter(m => ids.has(num(m.UnitId)) && trOpen(trOf(m.Id))).sort(byRank).map(m => { const r = trOf(m.Id);
+        return [m.Title, r.Level, r.StartDate ? String(r.StartDate).slice(0, 10) : '', trMonths(r) === null ? '' : trMonths(r), num(r.CDCTotal) ? `${num(r.CDCDone)}/${num(r.CDCTotal)}` : '', num(r.TasksTotal) ? `${num(r.TasksDone)}/${num(r.TasksTotal)}` : '', r.CheckedOn ? String(r.CheckedOn).slice(0, 10) : ''].join('\t'); });
+      if (!rows.length) return toast('Nobody here is in training');
+      const txt = ['Name\tTraining\tStarted\tMonths\tCDCs\tCore tasks\tLast check', ...rows].join('\n');
+      try { await navigator.clipboard.writeText(txt); toast(`Copied ${rows.length} ${rows.length === 1 ? 'person' : 'people'}. Paste into the slide table or Excel.`); } catch (e) { toast('Could not copy here'); }
     });
     on('rd-del', async (btn) => { if (!confirm('Remove this duty?')) return; await spRecycle(L.duties, num(btn.dataset.id), 'Remove duty'); S.modal = null; await loadAll(); toast('Removed'); });
     on('fb-send', async () => {
@@ -51,7 +78,11 @@
     on('upd-go', () => updCheck());
     // Recall and alerts
     const rcById = (id) => (S.recalls || []).find(x => num(x.Id) === num(id));
-    const rcRead = () => { const d = S.rcDraft || { kind: 'Recall' }; if ($('rc-unit')) { d.unit = num($('rc-unit').value); d.title = $('rc-title').value.trim(); d.det = $('rc-det').value.trim(); } S.rcDraft = d; return d; };
+    const rcRead = () => { const d = S.rcDraft || { kind: 'Recall' }; if ($('rc-unit')) { d.unit = num($('rc-unit').value); d.title = $('rc-title').value.trim(); d.det = $('rc-det').value.trim(); d.bldg = $('rc-bldg') ? $('rc-bldg').value : ''; } S.rcDraft = d; return d; };
+    if ($('rc-bldg')) $('rc-bldg').onchange = () => { rcRead(); S.rcConfirm = false; render(); };
+    on('rc-mails', async () => { const d = rcRead(), l = rcPeople({ UnitId: d.unit, Building: d.bldg }).map(m => String(m.Email || '').trim()).filter(e => /@/.test(e));
+      if (!l.length) return toast('Nobody there has an email yet');
+      try { await navigator.clipboard.writeText(l.join('; ')); toast(`Copied ${l.length} email${l.length === 1 ? '' : 's'}. Paste them into the To line in Outlook.`); } catch (e) { toast('Copy did not work in this browser'); } });
     root.querySelectorAll('[data-rcans]').forEach(b => b.onclick = async () => { const r = rcById(b.dataset.id); if (!r) return; b.disabled = true;
       await rcAnswer(r, S.me, b.dataset.rcans, (($('rc-note-' + r.Id) || {}).value || '').trim(), ''); if (S.rcEdit) delete S.rcEdit[r.Id]; toast('Answer sent'); await loadAll(); });
     root.querySelectorAll('[data-rcedit]').forEach(b => b.onclick = () => { S.rcEdit = Object.assign(S.rcEdit || {}, { [b.dataset.rcedit]: true }); render(); });
@@ -67,7 +98,9 @@
     on('rc-ask', () => { const d = rcRead(); if (!d.title) { toast('Type a message first'); $('rc-title').focus(); return; } S.rcConfirm = true; render(); });
     on('rc-no', () => { S.rcConfirm = false; render(); });
     on('rc-go', async (b) => { const d = rcRead(); if (!d.title) return; b.disabled = true;
-      await spCreate(L.recalls, { Title: d.title.slice(0, 250), Kind: d.kind, UnitId: num(d.unit), Details: d.det || '', StartedById: num(S.me.Id), StartedByName: S.me.Title, StartedAt: new Date().toISOString(), EndedAt: '', EndedByName: '' });
+      const rec = { Title: d.title.slice(0, 250), Kind: d.kind, UnitId: num(d.unit), Details: d.det || '', StartedById: num(S.me.Id), StartedByName: S.me.Title, StartedAt: new Date().toISOString(), EndedAt: '', EndedByName: '' };
+      if (d.bldg) rec.Building = d.bldg;
+      try { await spCreate(L.recalls, rec); } catch (e) { b.disabled = false; if (d.bldg) throw new Error("Ech_Recalls needs the new Building column first: run the list checker and press Add what's missing"); throw e; }
       S.rcDraft = null; S.rcConfirm = false; S.rcFil = ''; toast(`${d.kind} started`); await loadAll(); });
     root.querySelectorAll('details[data-pbk]').forEach(d => d.ontoggle = () => { S.pbSt = S.pbSt || {}; S.pbSt[d.dataset.pbk] = d.open; });
     // A site owner not on the roster adds themselves.
@@ -492,6 +525,7 @@
     root.querySelectorAll('[data-ilater]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.ilater)].later = el.checked; render(); });
     root.querySelectorAll('[data-iarr]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iarr)].arrives = el.value; });
     if ($('imp-only')) $('imp-only').onchange = (e) => { S.imp.only = e.target.checked; render(); };
+    if ($('imp-inc')) $('imp-inc').onchange = (e) => { S.imp.inc = e.target.checked; render(); };
     root.querySelectorAll('[data-iupd]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iupd)].upd = el.checked; render(); });
     root.querySelectorAll('[data-imove]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.imove)].move = el.checked; render(); });
     root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });
@@ -754,6 +788,9 @@
       out.textContent = res.join(' ');
     });
     if ($('ac-new')) $('ac-new').onchange = () => { const v = num($('ac-new').value); if (v) { S.modal = { type: 'tset', id: v }; render(); } };
+    // Roll call: Find narrows the rows as you type, and stays while you mark people.
+    if ($('ac-find')) { const f = $('ac-find'), apply = () => { const v = f.value.trim().toLowerCase(); let n = 0; S.acFind = f.value; root.querySelectorAll('.acr[data-acq]').forEach(r => { r.hidden = !!v && !r.dataset.acq.includes(v); if (!r.hidden) n++; }); const c = $('ac-findn'); if (c) c.textContent = v ? `${n} shown` : ''; };
+      f.oninput = apply; f.defaultValue = f.value; if (f.value) apply(); }
     root.querySelectorAll('[data-pickq]').forEach(q => q.oninput = () => { const v = q.value.trim().toLowerCase(), l = root.querySelector(`[data-pick="${q.dataset.pickq}"]`); if (l) l.querySelectorAll('.pick-row').forEach(r => { r.hidden = !!v && !r.textContent.toLowerCase().includes(v); }); });
     root.querySelectorAll('[data-acnothere]').forEach(b => b.onclick = () => run(async () => {
       const m = S.members.find(x => num(x.Id) === num(b.dataset.acnothere)); if (!m) return;
@@ -780,6 +817,8 @@
     on('upd-base-save', async () => { const v = $('upd-base').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://');
       await saveOrgCfg({ updBase: v === UPD_DEF ? '' : v }); S.upd = null; await loadAll(); toast(v ? 'Saved. Press Check for updates to try it.' : 'Back to the normal address'); });
     on('upd-base-reset', async () => { await saveOrgCfg({ updBase: '' }); S.upd = null; await loadAll(); toast('Back to the normal address'); });
+    on('snow-save', async () => { const v = $('snow-url').value.trim().replace(/\/+$/, ''); if (v && !/^https:\/\/[^\s/?#]+$/i.test(v)) return toast('Use just the address, starting with https://, like https://yourinstance.servicenowservices.com');
+      await saveOrgCfg({ snow: v }); render(); toast(v ? 'Saved. Ticket numbers in tasks now open in ServiceNow.' : 'ServiceNow links turned off'); });
     on('rl-save', async () => { const v = $('rl-url').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://'); await saveOrgCfg({ recallUrl: v }); await loadAll(); toast(v ? 'Saved. Recall now links to it.' : 'Link removed'); });
     on('ts-up', async (btn) => {
       const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });

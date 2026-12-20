@@ -4,7 +4,7 @@ const SCHEMA = {
   AppRegistry: ['Payload'],
   Ech_Units: ['ParentUnitId', 'SortOrder', 'Settings'],
   Ech_Positions: ['UnitId', 'SeatType', 'IsLead'],
-  Ech_Members: ['Email', 'UnitId', 'TeamName', 'RoleLevel', 'Capacity', 'DepartedOn', 'Prefs', 'LastSeen', 'ArrivalDate', 'DEROS', 'MemberType', 'DutyStart', 'RankDate', 'SepDate', 'AFSC', 'DutyTitle'],
+  Ech_Members: ['Email', 'UnitId', 'TeamName', 'RoleLevel', 'Capacity', 'DepartedOn', 'Prefs', 'LastSeen', 'ArrivalDate', 'DEROS', 'MemberType', 'DutyStart', 'RankDate', 'SepDate', 'AFSC', 'DutyTitle', 'AEFI', 'Building'],
   Ech_Assignments: ['PositionId', 'PositionName', 'UnitId', 'MemberId', 'MemberName', 'AssignType', 'EndDate'],
   Ech_Tasks: ['Kind', 'Lane', 'Priority', 'Status', 'DueDate', 'OwnerMemberId', 'OwnerName', 'UnitId', 'TeamName', 'Details', 'IsCCPriority', 'CompletedAt',
     'AssignedSeatId', 'ParentTaskId', 'AnswerOptions', 'IsCUI', 'Effort', 'IsPinned', 'LogCategory',
@@ -23,11 +23,12 @@ const SCHEMA = {
   Ech_GroupPosts: ['GroupId', 'AuthorId', 'AuthorName', 'Body', 'Urgent', 'CreatedAt', 'ReplyTo', 'Slots', 'DueDate'],
   Ech_GroupMembers: ['GroupId', 'MemberId', 'MemberName', 'Role', 'Status', 'CreatedAt'],
   Ech_Archive: ['ListName', 'Period', 'UnitId', 'Count', 'Summary', 'ArchivedBy'],
-  Ech_Recalls: ['Kind', 'UnitId', 'Details', 'StartedById', 'StartedByName', 'StartedAt', 'EndedAt', 'EndedByName'],
+  Ech_Recalls: ['Kind', 'UnitId', 'Details', 'StartedById', 'StartedByName', 'StartedAt', 'EndedAt', 'EndedByName', 'Building'],
   Ech_RecallReplies: ['RecallId', 'MemberId', 'MemberName', 'UnitId', 'Status', 'Note', 'AnsweredAt', 'MarkedBy'],
   Ech_Accounts: ['MemberId', 'MemberName', 'UnitId', 'Account', 'Status', 'Expires', 'Note', 'UpdatedBy'],
   Ech_PerfFeedback: ['MemberId', 'MemberName', 'UnitId', 'Kind', 'DoneOn', 'RecordedBy'],
   Ech_Duties: ['MemberId', 'MemberName', 'UnitId', 'Duty', 'StartDate', 'EndDate', 'Letter', 'UpdatedBy'],
+  Ech_Training: ['MemberId', 'MemberName', 'UnitId', 'Level', 'Status', 'StartDate', 'CDCDone', 'CDCTotal', 'TasksDone', 'TasksTotal', 'CheckedOn', 'Note', 'UpdatedBy'],
   Ech_Feedback: ['Kind', 'Details', 'FromName', 'FromEmail', 'Status', 'Reply', 'RepliedBy']
 };
 

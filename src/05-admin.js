@@ -352,7 +352,7 @@
   const renderAdmin = () => {
     const miss = adminChecks(), site = siteUrl;
     if (!S.acc) { S.acc = { loading: true }; setTimeout(accRun, 0); }
-    return `<div class="ch"><div><h2 style="font-size:21px">Admin</h2><div class="muted">Site owners are Echelon admins. Maintenance tools live here. Running Echelon ${ECH_VERSION}.</div></div></div>
+    return `<div class="ch"><div><h2 style="font-size:21px">Admin</h2><div class="muted">${adminsLive().length ? 'Only the Echelon admins below see this tab.' : 'Site owners are Echelon admins until you pick who is, under Echelon admins.'} Maintenance tools live here. Running Echelon ${ECH_VERSION}.</div></div></div>
     <div class="cols2">
       <div class="stk">
         <div class="card"><h3>Lists and columns</h3>
@@ -367,8 +367,10 @@
         </div>
       </div>
       <div class="stk">
+        ${adminsCard()}
         <div class="card" id="recall-link"><h3>Official recall roster</h3><div class="muted">Keep personal phone numbers and home addresses in your unit's approved recall roster, not in Echelon: anyone on the roster can open the Ech_ lists in SharePoint, and Echelon's backups and exports copy them. Put its address here and Recall shows an Open official recall roster button.</div>
           <div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div></div>
+        ${snowCard()}
         ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         ${S.admin ? `        <div class="card"><h3>Test mode</h3>
           <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>
@@ -387,6 +389,27 @@
     </div>`;
   };
 
+  /* ServiceNow ticket links. Echelon cannot call ServiceNow itself (the instance would have to allow this site and give it a key),
+     so it links ticket numbers in a task's title or details to the instance an admin sets here. */
+  const SNOW_RE = /\b(?:INC|RITM|REQ|SCTASK|TASK|CHG|PRB)\d{7,10}\b/g;
+  const snowUrl = () => { const v = String(orgCfg().snow || '').trim().replace(/\/+$/, ''); return /^https:\/\/[^\s/?#]+$/i.test(v) ? v : ''; };
+  const snowRow = (t) => { const base = snowUrl(); if (!base || !t) return '';
+    const nums = [...new Set(`${t.Title || ''} ${t.Details || ''}`.toUpperCase().match(SNOW_RE) || [])].slice(0, 8); if (!nums.length) return '';
+    return `<div class="row md-read" style="font-size:13px"><span class="muted">ServiceNow:</span>${nums.map(n => `<a href="${esc(`${base}/text_search_exact_match.do?sysparm_search=${encodeURIComponent(n)}`)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join(' ')}</div>`; };
+  const snowCard = () => `<div class="card" id="snow-card"><h3>ServiceNow ticket links</h3><div class="muted">Your ServiceNow address, for example https://yourinstance.servicenowservices.com. Ticket numbers (INC, RITM, REQ, SCTASK, TASK, CHG, PRB) in a task's title or details then open the ticket. Echelon does not read or change tickets: that would need your ServiceNow admins to allow this site.</div>
+      ${orgCfgOk() ? `<div class="row"><input id="snow-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().snow || '')}" placeholder="https://..." aria-label="ServiceNow address" /><button type="button" class="btn sm" id="snow-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
+  // Who sees the Admin tab and admin tools. Leaving it empty keeps the old rule (every site owner).
+  const adminsCard = () => {
+    const l = adminList(), live = adminsLive(), low = (e) => String(e || '').toLowerCase().trim();
+    const who = (e) => { const m = (S.allMembers || []).find(x => low(x.Email) === e); return m ? m.Title : e; };
+    const opts = S.members.filter(m => low(m.Email) && !l.includes(low(m.Email))).sort(byLast);
+    if (!orgCfgOk()) return `<div class="card" id="adm-card"><h3>Echelon admins</h3><div class="muted">Every site owner is an Echelon admin. To pick who is, add the Config column on Ech_Settings with the list checker first.</div></div>`;
+    return `<div class="card" id="adm-card"><h3>Echelon admins</h3>
+      <div class="muted">${live.length ? 'Only these people see the Admin tab and the admin tools in their menu.' : l.length ? 'None of the admins below is on the roster any more, so every site owner is an admin until you add someone who is.' : 'Nobody is picked yet, so every site owner is an Echelon admin. Pick who should be, starting with yourself.'} This only changes Echelon: site owners still manage SharePoint itself.</div>
+      ${l.map(e => `<div class="row"><span class="grow"><b>${esc(who(e))}</b> <span class="muted">${esc(e)}</span></span><button type="button" class="lnk" data-admdel="${esc(e)}">Remove</button></div>`).join('')}
+      ${l.length ? '' : '<div class="row"><button type="button" class="btn pri" id="adm-me">Make it just me</button></div>'}
+      <div class="row"><select id="adm-pick" class="sel" style="flex:1;min-width:200px" aria-label="Add an Echelon admin"><option value="">Add someone on the roster...</option>${opts.map(m => `<option value="${esc(low(m.Email))}">${esc(m.Title)}</option>`).join('')}</select><button type="button" class="btn" id="adm-add">Add</button></div></div>`;
+  };
   const fbUrl = () => { const u = String(orgCfg().feedback || '').trim(); return /^(https:\/\/|mailto:)/i.test(u) ? u : ''; };
   const renderOrgSettings = () => {
     const dcapCol = !S.settings || hasCol([S.settings], 'DefaultCapacity');
