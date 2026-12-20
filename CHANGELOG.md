@@ -3,6 +3,16 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.45 (2026-12-20)
+Team feedback:
+- Inbounds: a gains or inbound list with no teams can add the people not on Echelon yet as Incoming. Each goes under the section the list names (GenAI adds "team" when the list shows it), or waits in Incoming, not placed yet, to drag to a section. People already on Echelon are only updated.
+- Upgrade training: Team > Records > Training keeps each person's level (3, 5, 7, 9 or other), date they entered training, months in training, CDC volumes and core tasks done, and the last check. A supervisor gets "Upgrade training check due" on My queue when someone they lead directly has had no check in 30 days. Copy table gives a line per person for the CuOps slides. People see their own on My log. New list Ech_Training (list checker).
+- AEFI: each person has an AEFI (Edit person, or the roster import reads it). Manpower shows people by AEFI code per team and says whether the codes are balanced. New Ech_Members column AEFI.
+- Echelon admins: Admin > Echelon admins picks who sees the Admin tab and admin tools (Make it just me, Add, Remove). Until someone is picked, site owners are admins as before. The person setting up a new roster becomes the first admin. If none of the picked admins is on the roster any more, site owners are admins again.
+- Roll call: a Find box narrows a long roll call to the names or team you type.
+- Work building: each person has a Work building (Edit person). A recall or alert can go to only the people in one building, and Copy their emails gives an Outlook To line for them. New columns Ech_Members.Building and Ech_Recalls.Building (list checker).
+- ServiceNow: Admin > ServiceNow ticket links. Ticket numbers (INC, RITM, REQ, SCTASK, TASK, CHG, PRB) in a task's title or details open the ticket. Echelon does not read or change tickets.
+
 ## v0.0.44 (2026-12-18)
 - Incoming spot under every section on the org chart (Work center). It lists gains who are not here yet or not in the GAL yet, with their arrival date and AFSC. "+ Add" puts someone there by rank and name, no GAL account needed.
 - "Incoming, not placed yet" pool above the chart for gains not given to a section yet. Drag each one to a section to distribute them, or change Section in Edit person.

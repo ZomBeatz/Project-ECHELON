@@ -10,8 +10,12 @@
   const rcOn = () => !S.missingLists.has(L.recalls) && !S.missingLists.has(L.rreplies);
   const rcLive = () => (S.recalls || []).filter(r => !r.EndedAt).sort((a, b) => num(b.Id) - num(a.Id));
   const rcKind = (r) => r.Kind === 'Alert' ? 'Alert' : 'Recall';
-  const rcCovers = (r, m) => !!m && !m._boot && subtreeIds(r.UnitId).includes(num(m.UnitId));
-  const rcPeople = (r) => { const ids = subtreeIds(r.UnitId); return S.allMembers.filter(m => !m.DepartedOn && ids.includes(num(m.UnitId))).sort(byRank); };
+  // A recall or alert can be for one building only (Ech_Recalls.Building, matched to each person's Work building without case).
+  const bldgOf = (m) => String((m && m.Building) || '').trim().replace(/\s+/g, ' ');
+  const rcInBldg = (r, m) => !String(r.Building || '').trim() || bldgOf(m).toLowerCase() === String(r.Building).trim().replace(/\s+/g, ' ').toLowerCase();
+  const rcCovers = (r, m) => !!m && !m._boot && subtreeIds(r.UnitId).includes(num(m.UnitId)) && rcInBldg(r, m);
+  const rcPeople = (r) => { const ids = subtreeIds(r.UnitId); return S.allMembers.filter(m => !m.DepartedOn && ids.includes(num(m.UnitId)) && rcInBldg(r, m)).sort(byRank); };
+  const rcWhere = (r) => `${unitTitle(r.UnitId)}${String(r.Building || '').trim() ? `, building ${String(r.Building).trim()}` : ''}`;
   const rcReply = (r, mid) => (S.rreplies || []).filter(x => num(x.RecallId) === num(r.Id) && num(x.MemberId) === num(mid)).sort((a, b) => num(b.Id) - num(a.Id))[0];
   // Leads see the board for a recall that touches their area; admins see every one.
   const rcArea = () => isAdmin() ? null : areaOf(S.me, 'all');
@@ -39,14 +43,14 @@
     });
     // Leads also see recalls under them that do not cover them, as a slim line.
     const watch = rcLive().filter(r => !rcCovers(r, S.me) && rcSees(r)).map(r => { const ppl = rcMyPeople(r), c = rcCount(r, ppl);
-      return `<div class="rcbar rc-ok" role="status"><span><b>${rcKind(r)} under way:</b> ${esc(r.Title)} (${esc(unitTitle(r.UnitId))}). ${ppl.length - c.none} of ${ppl.length} answered.</span><span class="row"><button type="button" class="btn sm" data-rcboard="${r.Id}">Open the board</button></span></div>`; });
+      return `<div class="rcbar rc-ok" role="status"><span><b>${rcKind(r)} under way:</b> ${esc(r.Title)} (${esc(rcWhere(r))}). ${ppl.length - c.none} of ${ppl.length} answered.</span><span class="row"><button type="button" class="btn sm" data-rcboard="${r.Id}">Open the board</button></span></div>`; });
     return bars.concat(watch).join('');
   };
 
   const rcSummary = (r) => {
     const ppl = rcMyPeople(r), c = rcCount(r, ppl), names = (st) => ppl.filter(m => { const a = rcReply(r, m.Id); return st ? a && a.Status === st : !a; }).map(m => m.Title);
     const parts = RC_ANS[rcKind(r)].map(o => `${o} ${c[o] || 0}`).concat([`no answer ${c.none}`]).join(', ');
-    return `${rcKind(r)}: ${r.Title}. ${unitTitle(r.UnitId)}, started ${rcTime(r.StartedAt)} by ${r.StartedByName}${r.EndedAt ? `, ended ${rcTime(r.EndedAt)}` : ''}. ${ppl.length} people: ${parts}.`
+    return `${rcKind(r)}: ${r.Title}. ${rcWhere(r)}, started ${rcTime(r.StartedAt)} by ${r.StartedByName}${r.EndedAt ? `, ended ${rcTime(r.EndedAt)}` : ''}. ${ppl.length} people: ${parts}.`
       + (c["Can't make it"] ? ` Can't make it: ${names("Can't make it").join(', ')}.` : '') + (c['En route'] ? ` En route: ${names('En route').join(', ')}.` : '') + (c.none ? ` No answer: ${names('').join(', ')}.` : '');
   };
 
@@ -69,7 +73,7 @@
     const tr = list.map(m => { const a = rcReply(r, m.Id);
       return `<tr><td>${esc(m.Title)}</td><td>${esc(unitTitle(m.UnitId))}</td><td>${a ? `<span class="chip ${RC_CLS[a.Status] || 't-blue'}">${esc(a.Status)}</span>` : '<span class="chip t-red">No answer</span>'}</td>
         <td>${a ? esc(rcTime(a.AnsweredAt)) : ''}</td><td>${a ? esc(a.Note || '') + (a.MarkedBy ? ` <span class="muted">(marked by ${esc(a.MarkedBy)})</span>` : '') : ''}</td><td>${can && num(m.Id) !== num(S.me.Id) ? mark(m) : ''}</td></tr>`; }).join('') || `<tr><td colspan="6" class="muted">Nobody here.</td></tr>`;
-    return `<div class="card rc-board" id="rc-board-${r.Id}"><div class="ch"><div><h3>${k}: ${esc(r.Title)}</h3><div class="muted">${esc(unitTitle(r.UnitId))} and every team under it. Started by ${esc(r.StartedByName)} at ${esc(rcTime(r.StartedAt))}${r.EndedAt ? `. Ended ${esc(rcTime(r.EndedAt))}${r.EndedByName ? ` by ${esc(r.EndedByName)}` : ''}` : ''}.</div>${r.Details ? `<div style="font-size:13px">${esc(r.Details)}</div>` : ''}</div>
+    return `<div class="card rc-board" id="rc-board-${r.Id}"><div class="ch"><div><h3>${k}: ${esc(r.Title)}</h3><div class="muted">${esc(unitTitle(r.UnitId))} and every team under it${String(r.Building || '').trim() ? `, only people in building ${esc(String(r.Building).trim())}` : ''}. Started by ${esc(r.StartedByName)} at ${esc(rcTime(r.StartedAt))}${r.EndedAt ? `. Ended ${esc(rcTime(r.EndedAt))}${r.EndedByName ? ` by ${esc(r.EndedByName)}` : ''}` : ''}.</div>${r.Details ? `<div style="font-size:13px">${esc(r.Details)}</div>` : ''}</div>
         <b style="font-size:20px">${ppl.length - c.none}/${ppl.length}</b></div>
       <div class="row">${chip('', 'Everyone', ppl.length, 't-blue')}${opts.map(o => chip(o, o, c[o] || 0, RC_CLS[o])).join('')}${chip('none', 'No answer', c.none, 't-red')}</div>
       <div class="stk" style="gap:5px">${rows.join('')}</div>
@@ -79,14 +83,18 @@
 
   const rcStartCard = () => {
     const scopes = scopeOpts(); if (!scopes.length) return '';
-    const d = S.rcDraft || { kind: 'Recall', unit: num(scopes[0].u.Id), title: '', det: '' }, n = rcPeople({ UnitId: d.unit }).length;
+    const d = S.rcDraft || { kind: 'Recall', unit: num(scopes[0].u.Id), title: '', det: '', bldg: '' }, all = rcPeople({ UnitId: d.unit });
+    const blds = [...new Map(all.filter(m => bldgOf(m)).map(m => [bldgOf(m).toLowerCase(), bldgOf(m)])).values()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const bldg = blds.find(b => b.toLowerCase() === String(d.bldg || '').toLowerCase()) || '', who = rcPeople({ UnitId: d.unit, Building: bldg }), n = who.length;
     return `<div class="card" id="rc-start"><h3>Start a recall or alert</h3>
       <div class="muted">Everyone in the team you pick, and every team under it, sees a red bar on every page of Echelon until they answer. It only reaches people who open Echelon: call the people who don't answer and mark them here.</div>
       <div class="seg" role="radiogroup" aria-label="Kind"><button type="button" data-rckind="Recall" aria-selected="${d.kind === 'Recall'}">Recall: everyone says where they are</button><button type="button" data-rckind="Alert" aria-selected="${d.kind === 'Alert'}">Alert: everyone confirms they read it</button></div>
       <div class="f"><label for="rc-unit">Who</label><select id="rc-unit" class="sel">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === num(d.unit) ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)} and under</option>`).join('')}</select></div>
+      ${blds.length ? `<div class="f"><label for="rc-bldg">Building</label><select id="rc-bldg" class="sel"><option value="">Every building (${all.length})</option>${blds.map(b => `<option value="${esc(b)}" ${b === bldg ? 'selected' : ''}>Only building ${esc(b)} (${all.filter(m => bldgOf(m).toLowerCase() === b.toLowerCase()).length})</option>`).join('')}</select>
+        <div class="muted" style="font-size:12px">From each person's Work building in Edit person.${all.length - all.filter(m => bldgOf(m)).length ? ` ${all.length - all.filter(m => bldgOf(m)).length} here have no building set and are left out when you pick one.` : ''}${bldg ? ' <button type="button" class="lnk" id="rc-mails">Copy their emails</button> to also send it in Outlook.' : ''}</div></div>` : ''}
       <div class="f"><label for="rc-title">Message</label><input id="rc-title" class="inp" maxlength="200" value="${esc(d.title)}" placeholder="${d.kind === 'Recall' ? 'e.g. Recall exercise. Report to the squadron by 0800.' : 'e.g. Base closed today for weather. Stay home.'}" /></div>
       <div class="f"><label for="rc-det">Details (optional)</label><textarea id="rc-det" class="inp" rows="2" maxlength="1000">${esc(d.det)}</textarea></div>
-      ${S.rcConfirm ? `<div class="focus" style="font-size:13px">Send this ${d.kind.toLowerCase()} to ${n} ${n === 1 ? 'person' : 'people'} in ${esc(unitTitle(d.unit))}?</div>
+      ${S.rcConfirm ? `<div class="focus" style="font-size:13px">Send this ${d.kind.toLowerCase()} to ${n} ${n === 1 ? 'person' : 'people'} in ${esc(unitTitle(d.unit))}${bldg ? `, building ${esc(bldg)}` : ''}?</div>
         <div class="row"><button type="button" class="btn pri" id="rc-go">Yes, start it</button><button type="button" class="btn" id="rc-no">Cancel</button></div>`
         : `<div class="row"><button type="button" class="btn pri" id="rc-ask">Start ${d.kind.toLowerCase()}</button></div>`}</div>`;
   };
