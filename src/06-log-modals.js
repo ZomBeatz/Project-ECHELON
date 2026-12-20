@@ -64,6 +64,7 @@
     if (S.modal.type === 'watch') return renderWatchModal();
     if (S.modal.type === 'person') return renderPersonModal();
     if (/^rec(Acc|Perf|Duty|Tr)$/.test(S.modal.type)) return renderRecModal();
+    if (S.modal.type === 'acctPrint') return renderAcctPrint();
     if (S.modal.type === 'away') return renderAwayModal();
     if (S.modal.type === 'bd') return renderBreakdown();
     if (S.modal.type === 'dlg') return renderDlgModal();

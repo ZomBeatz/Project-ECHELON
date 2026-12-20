@@ -3,6 +3,9 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.48 (2026-12-20)
+- Accountability: Print sheet, for taking roll call without a computer. A paper sheet of everyone on the roll call, A to Z and grouped by team, with boxes for Present, Late and Out, and columns for time in, initials, signature and a note. Each column can be turned off. It can fill in who is already out from the calendar, or what is already saved, and adds blank rows for people not on the list, plus Taken by and signature lines at the bottom. Pick any day, including tomorrow. The classification line prints at the top and bottom of every page. Save as PDF works too.
+
 ## v0.0.47 (2026-12-20)
 Import everything:
 - One import for every kind of personnel data. Besides teams, seats, people and personnel dates, each person can now bring additional duties (start, end, appointment letter), account status (status, end date, note), feedback session dates, upgrade training (level, status, start, CDC volumes, core tasks, last check) and other work info (label and value, for example Security clearance). The GenAI prompt asks for all of it, only when the product shows it.

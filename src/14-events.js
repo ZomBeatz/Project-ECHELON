@@ -153,6 +153,7 @@
       if (act === 'evNew') { S.modal = { type: 'ev', day: S.view === 'queue' ? (S.qDay || todayStr()) : (S.calDay || todayStr()) }; render(); return; }
       if (act === 'calOutlook') { S.modal = { type: 'outlook' }; render(); return; }
       if (act === 'snooze') { S.modal = { type: 'snooze', key: b.dataset.key, title: b.dataset.title }; render(); return; }
+      if (act === 'acctPrint') { S.modal = { type: 'acctPrint', uid: id, day: S.acctDay || todayStr() }; render(); return; }
       if (act === 'awayNew') { S.modal = { type: 'away', mid: id || num(S.me.Id) }; render(); return; }
       if (act === 'tset') { S.modal = { type: 'tset', id }; render(); return; }
       if (act === 'moveP') { S.modal = { type: 'move', id }; render(); return; }
@@ -884,6 +885,9 @@
     root.querySelectorAll('.ac-note').forEach(s => s.oninput = () => { acRow(s.dataset.mid).note = s.value; });
     root.querySelectorAll('.ac-send').forEach(s => s.onchange = () => { acRow(s.dataset.mid).send = s.value; });
     if ($('ac-allp')) $('ac-allp').onclick = () => { Object.values(S.acctD.rows).forEach(r => { if (!r.st) r.st = 'Present'; }); render(); };
+    root.querySelectorAll('[data-apo]').forEach(el => el.onchange = () => { S.acPrint = Object.assign(apOpts(), { [el.dataset.apo]: el.checked }); });
+    on('ap-go', () => { const o = Object.assign(apOpts(), { blank: Math.max(0, Math.min(30, num($('ap-blank').value))) }); S.acPrint = o;
+      const day = $('ap-day').value || S.modal.day; acctPrintGo(acctSheet(num(S.modal.uid), day, o)); });
     on('ac-copy', async () => { const [uid, day] = S.acctD.key.split('|'); try { await navigator.clipboard.writeText(acctReport(num(uid), day)); } catch (e) {} toast('Report copied'); });
     on('ac-save', async () => {
       const [u, day] = S.acctD.key.split('|'), uid = num(u), c = acctCfg(uid), now = new Date().toISOString(), hasLate = hasCol(S.acct, 'LateTaskId') || !S.acct.length;

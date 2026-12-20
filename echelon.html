@@ -605,7 +605,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.47'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.48'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -2909,6 +2909,7 @@ Here is the roster:
     if (S.modal.type === 'watch') return renderWatchModal();
     if (S.modal.type === 'person') return renderPersonModal();
     if (/^rec(Acc|Perf|Duty|Tr)$/.test(S.modal.type)) return renderRecModal();
+    if (S.modal.type === 'acctPrint') return renderAcctPrint();
     if (S.modal.type === 'away') return renderAwayModal();
     if (S.modal.type === 'bd') return renderBreakdown();
     if (S.modal.type === 'dlg') return renderDlgModal();
@@ -4504,7 +4505,7 @@ Here is the roster:
       ${(() => { const can = (isAdmin() ? S.units : S.units.filter(u => leadsAcct(u.Id))).filter(u => !(unitCfg(u.Id).acct || {}).on).sort(byTitle); return can.length && tab !== 'trends' ? `<select id="ac-new" class="sel" style="width:auto" aria-label="Set up roll call for another team"><option value="">Set up roll call for...</option>${can.map(u => `<option value="${u.Id}">${esc(u.Title)}</option>`).join('')}</select>` : ''; })()}
       <div class="seg"><button type="button" data-actab="take" aria-selected="${tab === 'take'}">Roll call</button><button type="button" data-actab="trends" aria-selected="${tab === 'trends'}">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="false">Recall</button></div>
       ${sel !== 'all' && tab !== 'trends' && (leadsAcct(sel) || isAdmin()) ? `<button type="button" class="btn sm" data-act="tset" data-id="${sel}">Settings</button>` : ''}</div></div>
-      ${tab === 'trends' ? renderAcctTrends(sc) : `<div class="card"><div class="row"><label for="ac-day"><b>Day</b></label><input type="date" id="ac-day" class="inp" value="${esc(day)}" max="${todayStr()}" style="width:170px" /></div>
+      ${tab === 'trends' ? renderAcctTrends(sc) : `<div class="card"><div class="row"><label for="ac-day"><b>Day</b></label><input type="date" id="ac-day" class="inp" value="${esc(day)}" max="${todayStr()}" style="width:170px" />${sel === 'all' ? '' : `<span class="grow"></span><button type="button" class="btn sm" data-act="acctPrint" data-id="${sel}" title="A paper sheet to take roll call without a computer, with room to initial and sign">Print sheet</button>`}</div>
         ${sel === 'all' ? '' : canTake(sel) ? renderAcctTake(sel, day) : renderAcctView(sel, day)}</div>${sel === 'all' ? renderAcctAll(units, day) : ''}`}`;
   };
 
@@ -4606,6 +4607,53 @@ Here is the roster:
     </div></div>`;
   };
 
+  /* ===================== Printed roll call sheet =====================
+     For taking accountability without a computer: names A to Z (by team if asked), boxes to tick, and room to initial and sign.
+     Printed from a hidden frame so nothing else on the page prints. The classification line is at the top and bottom of every page. */
+  const AP_DEF = { init: true, sign: false, time: true, boxes: true, note: true, outs: true, saved: false, team: true, blank: 5, foot: true };
+  const apOpts = () => Object.assign({}, AP_DEF, S.acPrint || {});
+  const acctSheet = (uid, day, o) => { const c = acctCfg(uid), roster = acctRoster(uid, day).slice().sort(byLast), outs = outsFor(uid);
+    const pre = (m) => { const r = o.saved ? acctRec(day, m.Id) : null; if (r) return r.Status + (r.ArrivedAt ? ' ' + r.ArrivedAt : '');
+      const a = o.outs ? outAtRoll(m, day, c) : null; return a ? awayLabel(a) : ''; };
+    // Widths in points; Name takes what is left.
+    const cols = [['Name', 0], ['Team', 80]].concat(o.boxes ? [['P', 22], ['L', 22], ['Out', 26]] : [], o.time ? [['Time in', 46]] : [], o.init ? [['Initials', 50]] : [], o.sign ? [['Signature', 110]] : [], o.note ? [['Note / reason', o.sign ? 90 : 140]] : []);
+    const box = '<span class="bx"></span>';
+    const row = (m, n) => `<tr><td class="n">${n}</td><td>${m ? esc(m.Title) : ''}</td><td>${m ? esc(m.TeamName || '') : ''}</td>${o.boxes ? `<td class="c">${box}</td><td class="c">${box}</td><td class="c">${box}</td>` : ''}${o.time ? '<td></td>' : ''}${o.init ? '<td></td>' : ''}${o.sign ? '<td></td>' : ''}${o.note ? `<td class="pre">${m ? esc(pre(m)) : ''}</td>` : ''}</tr>`;
+    const groups = o.team ? [...new Set(roster.map(m => m.TeamName || ''))].sort().map(t => [t, roster.filter(m => (m.TeamName || '') === t)]) : [['', roster]];
+    let n = 0; const span = cols.length + 1;
+    const body = groups.map(([t, ppl]) => (o.team && groups.length > 1 ? `<tr class="g"><td colspan="${span}">${esc(t || 'No team')} (${ppl.length})</td></tr>` : '') + ppl.map(m => row(m, ++n)).join('')).join('')
+      + (o.blank > 0 ? `<tr class="g"><td colspan="${span}">Not on the list</td></tr>` + Array.from({ length: Math.min(30, o.blank) }, () => row(null, '')).join('') : '');
+    const ban = 'UNCLASSIFIED // CUI WHERE MARKED';
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Roll call ${esc(unitTitle(uid))} ${esc(day)}</title><style>
+      @page{size:letter portrait;margin:.45in .4in}*{box-sizing:border-box}body{font:11px Arial,Helvetica,sans-serif;color:#000;margin:0}
+      .ban{font-weight:700;text-align:center;font-size:11px;letter-spacing:.04em}.top{position:running(x)}
+      h1{font-size:16px;margin:6px 0 2px}.sub{font-size:11px;margin-bottom:6px}.key{font-size:10px;margin:0 0 6px}
+      table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}tfoot{display:table-footer-group}
+      th,td{border:1px solid #000;padding:0 4px;height:24px;vertical-align:middle;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+      th{background:#e6e6e6;font-size:10px;text-align:left;height:20px}td.n{width:26px;text-align:right;font-size:10px;color:#333}td.c{text-align:center}
+      td.pre{font-size:10px;color:#333}tr.g td{background:#f2f2f2;font-weight:700;height:20px;font-size:11px}td{font-size:12px}tr{page-break-inside:avoid}
+      .bx{display:inline-block;width:12px;height:12px;border:1px solid #000}
+      .foot{margin-top:14px;display:flex;gap:18px;page-break-inside:avoid}.foot div{flex:1;border-top:1px solid #000;padding-top:3px;font-size:10px;margin-top:26px}
+      th.bn,td.bn{border:0;height:auto;padding:2px 0;background:none;white-space:normal}td.n{width:auto}
+    </style></head><body><table><colgroup><col style="width:22pt">${cols.map(([, w]) => `<col${w ? ` style="width:${w}pt"` : ''}>`).join('')}</colgroup><thead><tr><th class="bn" colspan="${span}"><div class="ban">${ban}</div>
+      <h1>Roll call: ${esc(unitTitle(uid))}</h1><div class="sub">${esc(fmtDay(day))}${c.mode === 'day' ? '' : ` at ${esc(time12(c.time))}`} &nbsp; ${roster.length} assigned &nbsp; Printed ${esc(new Date().toLocaleString(undefined, { hour12: false }))} from Echelon</div>
+      ${o.boxes ? `<div class="key">P = present, L = late (write the time in), Out = not in today (write why: ${esc(outs.slice(0, 6).join(', '))}). Blank = not here.</div>` : ''}</th></tr>
+      <tr><th>#</th>${cols.map(([h]) => `<th>${h}</th>`).join('')}</tr></thead>
+      <tfoot><tr><td class="bn" colspan="${span}"><div class="ban">${ban}</div></td></tr></tfoot><tbody>${body}</tbody></table>
+      ${o.foot ? '<div class="foot"><div>Taken by (rank, name)</div><div>Signature</div><div>Time</div></div><div class="foot"><div>Entered in Echelon by</div><div>Date</div></div>' : ''}
+      <div class="ban" style="margin-top:10px">${ban}</div></body></html>`; };
+  const acctPrintGo = (html) => { const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f); const d = f.contentWindow.document; d.open(); d.write(html); d.close();
+    setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Printing is blocked here. Try another browser.'); } setTimeout(() => f.remove(), 60000); }, 250); };
+  const renderAcctPrint = () => { const md = S.modal, o = apOpts(), u = S.units.find(x => num(x.Id) === num(md.uid));
+    const ck = (k, l, t) => `<label class="row" style="gap:6px;font-size:13px" ${t ? `title="${esc(t)}"` : ''}><input type="checkbox" data-apo="${k}" ${o[k] ? 'checked' : ''} /> ${l}</label>`;
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Print roll call sheet"><div class="ch"><h3>Print roll call sheet</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted" style="font-size:13px">${esc(u ? u.Title : '')}: a paper sheet to take roll call without a computer. Enter it in Echelon afterward.</div>
+      <div class="fg"><div class="f"><label for="ap-day">Day</label><input type="date" id="ap-day" class="inp" value="${esc(md.day)}" /></div>
+      <div class="f"><label for="ap-blank">Blank rows for people not on the list</label><input type="number" id="ap-blank" class="inp" min="0" max="30" value="${num(o.blank)}" /></div></div>
+      <div class="f"><b style="font-size:13px">Columns</b>${ck('boxes', 'Boxes to tick: P, L, Out')}${ck('time', 'Time in')}${ck('init', 'Initials', 'Each person initials next to their name')}${ck('sign', 'Signature', 'Each person signs next to their name')}${ck('note', 'Note / reason')}</div>
+      <div class="f"><b style="font-size:13px">Fill in</b>${ck('outs', 'Who is already out (leave, TDY and so on from the calendar)')}${ck('saved', 'What is already saved for that day')}${ck('team', 'Group by team')}${ck('foot', 'Taken by and signature lines at the bottom')}</div>
+      <div class="row"><button type="button" class="btn pri" id="ap-go">Print</button><span class="muted" style="font-size:12px">Your browser's print window opens. Choose a printer, or Save as PDF.</span></div></div></div>`; };
   /* ===================== Recall and alerts (Ech_Recalls, Ech_RecallReplies) =====================
      A lead starts a recall (everyone says where they are) or an alert (everyone confirms they read it)
      for a team and every team under it. Everyone it covers sees a red bar on every page until they answer.
@@ -5858,6 +5906,7 @@ Here is the roster:
       if (act === 'evNew') { S.modal = { type: 'ev', day: S.view === 'queue' ? (S.qDay || todayStr()) : (S.calDay || todayStr()) }; render(); return; }
       if (act === 'calOutlook') { S.modal = { type: 'outlook' }; render(); return; }
       if (act === 'snooze') { S.modal = { type: 'snooze', key: b.dataset.key, title: b.dataset.title }; render(); return; }
+      if (act === 'acctPrint') { S.modal = { type: 'acctPrint', uid: id, day: S.acctDay || todayStr() }; render(); return; }
       if (act === 'awayNew') { S.modal = { type: 'away', mid: id || num(S.me.Id) }; render(); return; }
       if (act === 'tset') { S.modal = { type: 'tset', id }; render(); return; }
       if (act === 'moveP') { S.modal = { type: 'move', id }; render(); return; }
@@ -6589,6 +6638,9 @@ Here is the roster:
     root.querySelectorAll('.ac-note').forEach(s => s.oninput = () => { acRow(s.dataset.mid).note = s.value; });
     root.querySelectorAll('.ac-send').forEach(s => s.onchange = () => { acRow(s.dataset.mid).send = s.value; });
     if ($('ac-allp')) $('ac-allp').onclick = () => { Object.values(S.acctD.rows).forEach(r => { if (!r.st) r.st = 'Present'; }); render(); };
+    root.querySelectorAll('[data-apo]').forEach(el => el.onchange = () => { S.acPrint = Object.assign(apOpts(), { [el.dataset.apo]: el.checked }); });
+    on('ap-go', () => { const o = Object.assign(apOpts(), { blank: Math.max(0, Math.min(30, num($('ap-blank').value))) }); S.acPrint = o;
+      const day = $('ap-day').value || S.modal.day; acctPrintGo(acctSheet(num(S.modal.uid), day, o)); });
     on('ac-copy', async () => { const [uid, day] = S.acctD.key.split('|'); try { await navigator.clipboard.writeText(acctReport(num(uid), day)); } catch (e) {} toast('Report copied'); });
     on('ac-save', async () => {
       const [u, day] = S.acctD.key.split('|'), uid = num(u), c = acctCfg(uid), now = new Date().toISOString(), hasLate = hasCol(S.acct, 'LateTaskId') || !S.acct.length;
