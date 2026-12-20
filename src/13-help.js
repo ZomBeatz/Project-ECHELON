@@ -1,12 +1,12 @@
   // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
   const HELP_PAGES = [
     ['My dashboard', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
-    ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, Weekly report, Status board, Coverage and Manpower. Workers open My team from their round menu: their team, their lead and who is out.'],
+    ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, WAR, Status board, Coverage and Manpower. Workers open My team from their round menu: their team, their lead and who is out.'],
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task on your dashboard.'],
     ['Accountability', 'Roll call. Leads see who has checked in and who is missing, at the times the team set.'],
     ['Recall', 'A lead asks everyone in a team and the teams under it to say where they are (or, for an alert, to confirm they read it). A red bar stays on every page until you answer. Leads see who answered on Accountability, Recall.'],
-    ['My log', 'Your record of finished work and wins, ready for your weekly report and your evaluation.']
+    ['My log', 'Your record of finished work and wins, ready for the WAR (weekly action report) and your evaluation.']
   ];
   const HELP_WORDS = [
     ['Task', 'One piece of work for one person, or for a seat.'],

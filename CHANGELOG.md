@@ -3,6 +3,17 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.50 (2026-12-20)
+- Accounts (Team > Records), reworked:
+  - Supervisors add a column with + Column, and change or remove one with Edit on its header. Each column can say how often someone must log in to keep access (every N days) and whether each person updates their own status and login date.
+  - Statuses: Active, Waiting on me, Waiting on Supervisor, Waiting on CL, Waiting on SM, Waiting on WCO, Expired, Not needed. Waiting on list sets the offices for a team (add your own).
+  - People keep their own accounts current from My log: pick a status, press Logged in today, or set an earlier date if they forgot. A reminder card shows on My dashboard a week before a login is due. Overdue logins count as needing attention.
+  - New column Ech_Accounts.LastLogin (list checker). The roster import reads Waiting on statuses and last login dates.
+- WAR: Weekly report is now WAR (weekly action report). Leads see who has put nothing on the WAR this week, the percent for each team under them (click a team to look closer), and can copy a reminder to paste into Teams or email.
+- Accountability: the Out for list turns blue when a reason is picked, so it is clear the person is out.
+- Look templates use plain, readable fonts (no handwriting, comic or typewriter body text). If you picked one before, pick it again to get the new fonts.
+- Demo: a welcome card on the first visit explains how to switch people and look around. How to look around in the top bar opens it again. Demo accounts show login dates and Waiting on statuses.
+
 ## v0.0.49 (2026-12-20)
 - One task to all your teams at once (like Complete CBTs), easier to find:
   - New task: the choice is now "For everyone on my teams". Send to starts on All my teams, and Some of my teams shows a box for each team to tick. Each person gets their own copy.

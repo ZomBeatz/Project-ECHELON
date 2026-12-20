@@ -9,12 +9,36 @@
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
-      const m = recWho(), a = S.modal.acc || ($('ra-name') ? $('ra-name').value.trim().slice(0, 40) : ''); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      const m = recWho(), a = S.modal.acc || ($('ra-name') ? $('ra-name').value.trim().slice(0, 40) : ''); if (!canRec(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
       if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
       const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, Expires: $('ra-exp').value || '', Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
+      if ($('ra-login')) { if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.'); body.LastLogin = $('ra-login').value || ''; }
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, body);
       S.modal = null; await loadAll(); toast(`${a} saved for ${m.Title}`);
     });
+    on('ra-today', () => { $('ra-login').value = todayStr(); });
+    // Logged in today, from My log or My dashboard.
+    root.querySelectorAll('[data-acclog]').forEach(b => b.onclick = async () => { const a = b.dataset.acclog, me = S.me; if (!accSelf(me, a)) return;
+      if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.');
+      const r = accOf(me.Id, a), body = { LastLogin: todayStr(), UpdatedBy: asWho() };
+      if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, Object.assign({ Title: `${me.Title}: ${a}`, MemberId: num(me.Id), MemberName: me.Title, UnitId: num(me.UnitId), Account: a, Status: 'Active', Expires: '', Note: '' }, body));
+      await loadAll(); toast(`${a}: logged in today`); });
+    // Account columns (supervisors): add or change one, and the Waiting on list.
+    root.querySelectorAll('[data-acccol]').forEach(b => b.onclick = () => { S.modal = { type: 'accCol', uid: S.recSc, acc: b.dataset.acccol }; render(); });
+    on('acc-waitbtn', () => { S.modal = { type: 'accWait', uid: S.recSc }; render(); });
+    const accCfgSave = async (uid, patch) => { await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, unitCfg(uid), patch)) }); };
+    on('aw-go', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
+      const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15); const c = unitCfg(uid);
+      if (l.length) c.accWait = l; else delete c.accWait; await spUpdate(L.units, uid, { Settings: JSON.stringify(c) }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
+    on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
+      const a = S.modal.acc || ($('ac-name') ? $('ac-name').value.trim().slice(0, 40) : ''); if (!a) return toast('Name the account');
+      const c = unitCfg(uid), list = accTypes(uid).slice(); if (!list.includes(a)) list.push(a);
+      const set = Object.assign({}, c.accSet || {}, { [a]: { every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked } });
+      await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set }); S.modal = null; await loadAll(); toast(`${a} saved`); });
+    on('ac-coldel', async () => { const uid = num(S.modal.uid), a = S.modal.acc; if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
+      if (!confirm(`Remove the ${a} column from ${unitTitle(uid)} and the teams under it? Records already saved stay.`)) return;
+      const c = unitCfg(uid), set = Object.assign({}, c.accSet || {}); delete set[a];
+      await accCfgSave(uid, { accounts: accTypes(uid).filter(x => x !== a), accSet: set }); S.modal = null; await loadAll(); toast(`${a} removed`); });
     on('ra-del', async () => { const m = recWho(), a = S.modal.acc; if (!canRec(m)) return toast('Only their supervisors and admins can change this');
       if (!confirm(`Stop tracking ${a} for ${m.Title}? Its record goes to the site recycle bin.`)) return;
       for (const x of (S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && x.Account === a)) await spRecycle(L.accts, x.Id, 'Remove account');
@@ -234,12 +258,16 @@
     on('lg-add', async () => { const v = $('lg-title').value.trim(); if (v) await addLog(v, $('lg-det').value.trim(), $('lg-cat').value, { OnWar: $('lg-war').checked, Customer: $('lg-cust').value.trim(), Importance: $('lg-lvl').value }); });
     on('wr-save', async (btn) => {
       const t = taskById(btn.dataset.id);
-      if (!(!S.tasks.length || hasCol(S.tasks, 'OnWar'))) return toast('The weekly report columns are not on this site yet. A site owner can add them in Admin, list checker.');
+      if (!(!S.tasks.length || hasCol(S.tasks, 'OnWar'))) return toast('The WAR columns are not on this site yet. A site owner can add them in Admin, list checker.');
       await spUpdate(L.tasks, t.Id, { Title: $('wr-t').value.trim().slice(0, 250) || t.Title, Customer: $('wr-c').value.trim(), Importance: $('wr-l').value, Details: $('wr-i').value.trim(), OnWar: $('wr-on').checked });
       S.modal = null; await loadAll(); toast('Saved');
     });
     root.querySelectorAll('[data-war]').forEach(b => b.onclick = () => { const n = num(b.dataset.war); S.warWeek = n ? shiftDay(warRange()[0], n * 7) : mondayOf(todayStr()); render(); });
     if ($('war-scope')) $('war-scope').onchange = () => { S.warScope = num($('war-scope').value); render(); };
+    root.querySelectorAll('[data-warsc]').forEach(b => b.onclick = () => { S.warScope = num(b.dataset.warsc); render(); });
+    on('war-nudge', async () => { const names = [...root.querySelectorAll('#war-input .chip')].map(c => c.textContent.replace(' (away)', '')).join(', ');
+      const txt = `WAR reminder: please add your inputs for the week of ${fmtDay(warRange()[0])} in Echelon (My log, or when you finish a task). Still missing: ${names}`;
+      try { await navigator.clipboard.writeText(txt); } catch (e) {} toast('Reminder copied'); });
     const warNow = () => { const [f, t] = warRange(), ids = S.warScope ? new Set(S.members.filter(m => num(m.UnitId) === num(S.warScope)).map(m => num(m.Id))) : warPeople(); return warList(f, t, ids); };
     on('war-copy', async () => { const list = warNow();
       try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([warHtml(list)], { type: 'text/html' }), 'text/plain': new Blob([warText(list)], { type: 'text/plain' }) })]); toast('Copied. Paste it into OneNote as a table.'); }

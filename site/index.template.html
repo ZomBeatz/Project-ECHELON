@@ -32,12 +32,23 @@ body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!i
 .site .logo{width:48px;height:48px;border-radius:6px;background:#0b1f4b;color:#f5b942;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
 .site h1{font-size:22px;font-weight:600;margin:0}.site nav{font-size:14px;color:#605e5c;margin-top:4px}
 .canvas{max-width:1240px;margin:0 auto;padding:16px 24px 40px}
+/* First visit: how to look around. A card low on the page with no dimming, so the app's classification line stays in view. */
+.welcome{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(640px,calc(100vw - 24px));max-height:62vh;overflow:auto;background:#fff;border:1px solid #c8c6c4;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:16px 20px;z-index:2147483000;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#323130}
+.welcome h2{font-size:18px;margin:0 0 6px}.welcome ul{margin:6px 0;padding-left:20px}.welcome li{margin:4px 0}.welcome .r{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.welcome button{font:inherit;border:1px solid #c8c6c4;background:#fff;border-radius:6px;padding:5px 14px;cursor:pointer}.welcome button.p{background:#0b1f4b;border-color:#0b1f4b;color:#fff}
 </style></head><body>
 <div class="demo"><b>DEMO {{VERSION}}</b><button type="button" id="d-more" class="mob" aria-expanded="false">Switch person</button><span class="dsk">Sample data, saved only in this browser. <span class="nocui">Public site: no CUI, PII or real unit information.</span></span>
 <label><b>See it as</b> <select id="d-as" aria-label="Switch person"></select></label><span id="d-quick"></span>
-<button type="button" id="d-news">What changed</button><button type="button" id="d-reset">Reset demo</button><span class="sp"></span>
+<button type="button" id="d-help">How to look around</button><button type="button" id="d-news">What changed</button><button type="button" id="d-reset">Reset demo</button><span class="sp"></span>
 <a class="b go" href="setup.html">How to set this up</a><a class="b" href="https://github.com/ZomBeatz/Project-ECHELON">GitHub</a>
 <div class="news" id="news" hidden><div class="news-h"><b>What changed in {{VERSION}}</b><button type="button" id="n-x">Close</button></div><ul>{{NEWS}}</ul></div></div>
+<div class="welcome" id="welcome" role="dialog" aria-labelledby="w-h" hidden><h2 id="w-h">Welcome to the Echelon demo</h2>
+<div>Echelon is a task and team app that runs inside SharePoint. Everything here is made-up sample data, kept only in this browser. Click around freely: nothing you do here goes anywhere.</div>
+<ul><li><b>See it as different people.</b> Echelon looks different depending on who you are. Use the buttons in the gray bar at the very top (Flight Commander, Work center NCOIC, Supervisor, Team lead, Airman, App admin) to switch. The page reloads as that person. The <b>See it as</b> list has everyone.</li>
+<li><b>Move around with the tabs</b> in the dark blue bar inside the app: My queue, Team, Calendar, Accountability and more. Leads see more tabs than Airmen.</li>
+<li><b>Things to try:</b> as the NCOIC, open Team, then Tasks, and hand a task to all your teams. Take roll call under Accountability. As an Airman, mark a task done and add it to the WAR from My log.</li>
+<li><b>Start over</b> any time with Reset demo. <b>What changed</b> lists the newest features.</li></ul>
+<div class="r"><button type="button" id="w-x" class="p">Start looking around</button></div></div>
 <div class="suite"><span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>SharePoint</span></div>
 <div class="site"><div class="logo">E</div><div><h1>Demo Squadron</h1><nav>Home &nbsp; Documents &nbsp; Pages &nbsp; Site contents</nav></div></div>
 <div class="canvas">
@@ -64,6 +75,13 @@ window.ECH_APPS = { 'Echelon': 'app/echelon.html' + '?v={{VERSION}}', 'Echelon-L
   var news = document.getElementById('news'), nb = document.getElementById('d-news'), seen = 'echelon-demo-news-seen';
   var showNews = function (o) { news.hidden = !o; nb.setAttribute('aria-expanded', o); fit(); };
   nb.onclick = function () { showNews(news.hidden); }; document.getElementById('n-x').onclick = function () { showNews(false); try { localStorage.setItem(seen, '{{VERSION}}'); } catch (e) {} };
+  // Welcome card: on the first visit, and from How to look around.
+  var wel = document.getElementById('welcome'), wkey = 'echelon-demo-welcome';
+  var showWel = function (o) { wel.hidden = !o; if (o) document.getElementById('w-x').focus(); };
+  document.getElementById('d-help').onclick = function () { showWel(wel.hidden); };
+  document.getElementById('w-x').onclick = function () { showWel(false); try { localStorage.setItem(wkey, '1'); } catch (e) {} };
+  addEventListener('keydown', function (e) { if (e.key === 'Escape' && !wel.hidden) document.getElementById('w-x').click(); });
+  try { if (!localStorage.getItem(wkey)) setTimeout(function () { showWel(true); }, 600); } catch (e) {}
   document.getElementById('d-reset').onclick = function () { if (confirm('Put all demo data back to the starting sample?')) { d.reset(); location.reload(); } };
 })();
 </script></body></html>

@@ -255,6 +255,7 @@
 #ech .ab-Leave,#ech .ab-Pass{background:#dbeafe;color:#1e3a8a}#ech .ab-TDY,#ech .ab-Training{background:#ede9fe;color:#4c1d95}#ech .ab-Quarters{background:#fee2e2;color:#7f1d1d}#ech .ab-Appointment{background:#fef3c7;color:#78350f}
 #ech .acl{display:flex;flex-direction:column}#ech .acr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)}#ech .acr.late{background:var(--amb)}#ech .acr.unm b{color:var(--sub)}
 #ech .acr .ac-out{width:auto}#ech .acr .ac-time{width:110px}#ech .acr .ac-note{width:200px}#ech .acr .ac-send{width:auto}
+#ech .acr .ac-out.on{background:var(--acc);color:var(--accFg,#fff);border-color:var(--acc);font-weight:600}#ech .acr .ac-out.on option{background:var(--panel,#fff);color:var(--ink,#000)}
 #ech .tbars{display:flex;align-items:flex-end;gap:2px;height:90px;margin:6px 0}#ech .tbar{flex:1;height:100%;display:flex;flex-direction:column-reverse;background:var(--soft);border-radius:2px;overflow:hidden}
 #ech .tbar i,#ech .key{display:block}#ech .p{background:#7fb79a}#ech .l{background:#e3b25a}#ech .o{background:#93b4e0}#ech .n{background:#d98282}
 #ech .key{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 8px;vertical-align:middle}
@@ -605,7 +606,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.49'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.50'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -783,6 +784,10 @@
   const PFIELDS = [['ArrivalDate', 'Arrived on station (DAS)', 'd'], ['DutyStart', 'Duty start', 'd'], ['DEROS', 'DEROS / leaving', 'd'], ['RankDate', 'Date of rank', 'd'],
     ['SepDate', 'Separation or retirement (DOS)', 'd'], ['AFSC', 'Duty AFSC', 't'], ['DutyTitle', 'Duty title', 't'], ['AEFI', 'AEFI (AEF indicator)', 't'], ['Building', 'Work building', 't']];
   // Which Ech_Members columns exist (asked once). Used where no loaded person can tell, such as the first import into an empty roster.
+  // Columns a list has (cached), so a save leaves out ones an older site does not have yet.
+  const listCols = async (list) => { S.cols = S.cols || {}; if (S.cols[list]) return S.cols[list];
+    try { const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${list}')/fields?$select=InternalName`, { headers: H, credentials: 'same-origin' }); if (r.ok) S.cols[list] = new Set(((await r.json()).value || []).map(f => f.InternalName)); } catch (e) { /* unknown */ }
+    return S.cols[list] || new Set(); };
   const memCols = async () => { if (S.memCols) return S.memCols;
     try { const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${L.members}')/fields?$select=InternalName`, { headers: H, credentials: 'same-origin' });
       if (r.ok) S.memCols = new Set(((await r.json()).value || []).map(f => f.InternalName)); } catch (e) { /* fall back to what loaded people show */ }
@@ -1199,7 +1204,7 @@
       ${ownerCard()}${hero}${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
-      ${dueBackCard()}${trainingCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
+      ${dueBackCard()}${accLoginCard()}${trainingCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
       ${num(S.me.Id) && own ? `<div class="card"><div class="row" style="flex-wrap:nowrap"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${addDays(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div></div>` : ''}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${snoozedCard(snoozed || [])}
@@ -1727,7 +1732,9 @@
   const impD = (v) => impDay(v) || undefined;
   const impOne = (v, list) => { const s = impTxt(v, 40).toLowerCase(); return s ? list.find(x => x.toLowerCase() === s) || list.find(x => x.toLowerCase().startsWith(s)) || '' : ''; };
   const impClean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ''));
-  const impAccSt = (v) => { const s = impTxt(v, 40); return impOne(s, ACC_ST) || (/not ?need|n\/a|none/i.test(s) ? 'Not needed' : /expir|lock|disab|revok/i.test(s) ? 'Expired' : /pend|wait|submit|process|request/i.test(s) ? 'Pending' : /activ|open|good|current|yes/i.test(s) ? 'Active' : ''); };
+  const impAccSt = (v) => { const s = impTxt(v, 40), w = s.match(/^wait(?:ing)?\s+(?:on|for)\s+(.+)$/i);
+    if (w) return /^(me|member|them|person|user|individual)$/i.test(w[1].trim()) ? 'Waiting on me' : `Waiting on ${w[1].trim().slice(0, 30)}`;
+    return impOne(s, ACC_ST) || (/not ?need|n\/a|none/i.test(s) ? 'Not needed' : /expir|lock|disab|revok/i.test(s) ? 'Expired' : /pend|wait|submit|process|request/i.test(s) ? 'Pending' : /activ|open|good|current|yes/i.test(s) ? 'Active' : ''); };
   const impLvl = (v) => { const s = impTxt(v, 30); const m = s.match(/\b([3579])\b|([3579])-?(?:level|lvl)/i); return m ? `${m[1] || m[2]}-level` : s ? 'Other' : ''; };
   const impRec = (p) => {
     const r = { duties: [], accounts: [], feedback: [], training: [], other: {} };
@@ -1735,7 +1742,7 @@
       const duty = impTxt(impKey(d, 'duty', 'name', 'title'), 120); if (duty) r.duties.push(impClean({ Duty: duty, StartDate: impD(impKey(d, 'start', 'startdate', 'appointed', 'since')), EndDate: impD(impKey(d, 'end', 'enddate', 'until')), Letter: impYes(impKey(d, 'letter', 'appointmentletter')) })); });
     impArr(impKey(p, 'accounts', 'account')).forEach(a => { if (typeof a === 'string') a = { account: a };
       const acc = impTxt(impKey(a, 'account', 'name', 'type', 'system'), 40); if (!acc) return;
-      r.accounts.push(impClean({ Account: acc, Status: impAccSt(impKey(a, 'status', 'state')), Expires: impD(impKey(a, 'expires', 'ends', 'enddate', 'renew', 'renews', 'expiration', 'due')), Note: impTxt(impKey(a, 'note', 'notes'), 200) })); });
+      r.accounts.push(impClean({ Account: acc, Status: impAccSt(impKey(a, 'status', 'state')), Expires: impD(impKey(a, 'expires', 'ends', 'enddate', 'renew', 'renews', 'expiration', 'due')), Note: impTxt(impKey(a, 'note', 'notes'), 200), LastLogin: impD(impKey(a, 'lastlogin', 'loggedin', 'lastloggedin', 'lastlogon')) })); });
     impArr(impKey(p, 'feedback', 'feedbacks', 'feedbacksessions')).forEach(f => { const date = impD(impKey(f, 'date', 'doneon', 'done', 'on'));
       if (date) r.feedback.push({ Kind: impOne(impKey(f, 'kind', 'type'), PERF_K) || 'Other', DoneOn: date }); });
     impArr(impKey(p, 'training', 'upgradetraining', 'ugt')).forEach(t => { const lvl = impLvl(impKey(t, 'level', 'skilllevel', 'for', 'upgradeto')); if (!lvl) return;
@@ -1765,7 +1772,7 @@
       if (!cur) ops.push({ kind: 'duties', label: `Add duty ${d.Duty}`, run: (m) => spCreate(L.duties, Object.assign(base(m, d.Duty), { StartDate: '', EndDate: '', Letter: false }, d, { UpdatedBy: asWho() })) });
       else { const ch = impChanged(cur, Object.assign({}, d, { Duty: undefined })); delete ch.Duty; if (Object.keys(ch).length) ops.push({ kind: 'duties', label: `Update duty ${d.Duty}`, run: () => spUpdate(L.duties, cur.Id, Object.assign(ch, { UpdatedBy: asWho() })) }); } });
     if (on('accounts')) last(r.accounts, 'Account').forEach(a => { const cur = mid ? (S.accts || []).filter(x => num(x.MemberId) === num(mid) && String(x.Account || '').toLowerCase() === a.Account.toLowerCase()).sort((x, y) => num(y.Id) - num(x.Id))[0] : null;
-      const want = Object.assign({}, a); delete want.Account;
+      const want = Object.assign({}, a); delete want.Account; if (!hasCol(S.accts || [], 'LastLogin')) delete want.LastLogin;
       if (!cur) ops.push({ kind: 'accounts', label: `Add account ${a.Account}${a.Status ? ' (' + a.Status + ')' : ''}`, run: (m) => spCreate(L.accts, Object.assign(base(m, a.Account), { Account: a.Account, Status: '', Expires: '', Note: '' }, want, { UpdatedBy: asWho() })) });
       else { const ch = impChanged(cur, want); if (Object.keys(ch).length) ops.push({ kind: 'accounts', label: `Update account ${a.Account}`, run: () => spUpdate(L.accts, cur.Id, Object.assign(ch, { UpdatedBy: asWho() })) }); } });
     if (on('feedback')) r.feedback.filter((f, i, l) => l.findIndex(x => x.Kind === f.Kind && x.DoneOn === f.DoneOn) === i).forEach(f => {
@@ -2092,7 +2099,7 @@ PERSONNEL INFO (add each one to a person ONLY if the product shows it; never gue
 
 RECORDS (add to a person ONLY what the product shows; leave out the rest):
 - "duties": additional duties, as a list: [ { "duty": "Unit Security Manager", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "letter": true } ]. "letter" means an appointment letter is on file.
-- "accounts": account status, as a list: [ { "account": "SIPR", "status": "Active", "expires": "YYYY-MM-DD", "note": "short note" } ]. Status is one of Active, Pending, Expired, Not needed.
+- "accounts": account status, as a list: [ { "account": "SIPR", "status": "Active", "expires": "YYYY-MM-DD", "note": "short note" } ]. Status is one of Active, Waiting on me (the person), Waiting on <office> (for example Waiting on SM), Pending, Expired, Not needed. Add "lastLogin": "YYYY-MM-DD" if the product shows the last login.
 - "feedback": feedback session dates, as a list: [ { "kind": "Initial", "date": "YYYY-MM-DD" } ]. Kind is one of Initial, Midterm, Final, Objectives set, Other. Never copy what was said in a session.
 - "training": upgrade training, as a list: [ { "level": "5-level", "status": "In training", "start": "YYYY-MM-DD", "cdcDone": 2, "cdcTotal": 4, "tasksDone": 30, "tasksTotal": 50, "checked": "YYYY-MM-DD" } ]. Level is 3-level, 5-level, 7-level, 9-level or Other. Status is In training, Paused or Completed.
 - "other": any other work information about the person that the product shows and that fits none of the above, as label and value: { "Security clearance": "Secret", "Shop": "Client Systems" }. Never put personal details here (see PRIVACY RULES), and nothing medical, financial, legal or about family.
@@ -2878,9 +2885,9 @@ Here is the roster:
           <div class="f"><label>Category</label><select id="lg-cat" class="sel">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
         </div>
         <div class="f"><label>Impact (numbers, mission effect)</label><textarea id="lg-det"></textarea></div>
-        <div class="fg"><div class="f"><label for="lg-cust">Customer (for the weekly report)</label><input id="lg-cust" class="inp" maxlength="200" placeholder="Who it was for" /></div>
+        <div class="fg"><div class="f"><label for="lg-cust">Customer (for the WAR)</label><input id="lg-cust" class="inp" maxlength="200" placeholder="Who it was for" /></div>
           <div class="f"><label for="lg-lvl">Importance</label><select id="lg-lvl" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option>${l}</option>`).join('')}</select></div></div>
-        <label class="row" style="font-size:13px"><input type="checkbox" id="lg-war" checked /> Put this on the weekly report (WAR)</label>
+        <label class="row" style="font-size:13px"><input type="checkbox" id="lg-war" checked /> Put this on the WAR (weekly action report)</label>
         <div><button type="button" id="lg-add" class="btn pri">Add to log</button></div>
       </div>
       <div class="card">
@@ -2914,6 +2921,7 @@ Here is the roster:
     if (S.modal.type === 'person') return renderPersonModal();
     if (/^rec(Acc|Perf|Duty|Tr)$/.test(S.modal.type)) return renderRecModal();
     if (S.modal.type === 'acctPrint') return renderAcctPrint();
+    if (S.modal.type === 'accCol' || S.modal.type === 'accWait') return renderAccSetModal();
     if (S.modal.type === 'away') return renderAwayModal();
     if (S.modal.type === 'bd') return renderBreakdown();
     if (S.modal.type === 'dlg') return renderDlgModal();
@@ -3644,14 +3652,14 @@ Here is the roster:
   const themeCode = (p) => { const j = JSON.stringify(Object.assign({ v: 1 }, lookOf(p))); return 'ECH1:' + btoa(unescape(encodeURIComponent(j))); };
   const readTheme = (code) => { const t = String(code || '').trim().replace(/^ECH1:/, ''); const o = JSON.parse(decodeURIComponent(escape(atob(t)))); if (!o || typeof o !== 'object') throw new Error('bad'); return lookOf(o); };
   const THEMES = [
-    { name: 'Paper notebook', accent: '#9a3412', font: 'Georgia, "Times New Roman", serif', fontHead: '"Segoe Print", "Comic Sans MS", cursive', col: { bg: '#f7f1e3', panel: '#fffdf6', ink: '#3b2f22', sub: '#6b5a45', line: '#e3d6bb' }, layers: [{ k: 'pattern', pat: 'hstripes', c1: '#93c5fd', a: 35, z: 28 }, { k: 'pattern', pat: 'noise', c1: '#000000', a: 100, z: 30 }], card: { radius: 4, shadow: 'lifted' }, bgWhere: 'all' },
-    { name: 'Green terminal', accent: '#22c55e', font: '"Lucida Console", Monaco, monospace', col: { bg: '#050a05', panel: '#0b140b', ink: '#b6f7c2', sub: '#5fbf74', line: '#1f3b22', soft: '#0f1f10', navy: '#020602', navInk: '#4ade80', link: '#4ade80' }, layers: [{ k: 'pattern', pat: 'hstripes', c1: '#22c55e', a: 8, z: 4 }], card: { radius: 0, shadow: 'glow', alpha: 92 }, bgWhere: 'all' },
-    { name: 'Arcade night', accent: '#ec4899', fontHead: 'Impact, "Arial Black", sans-serif', col: { bg: '#12052e', panel: '#1d0b45', ink: '#f5e9ff', sub: '#c4b5fd', line: '#3b1d73', soft: '#26105a', navy: '#0b0220', navInk: '#f9a8d4', link: '#f472b6' }, layers: [{ k: 'pattern', pat: 'grid', c1: '#ec4899', a: 22, z: 34 }, { k: 'radial', c1: '#7c3aed', c2: '#12052e', a: 70, x: 50, y: 0 }], card: { radius: 14, shadow: 'glow', alpha: 88, blur: 6 }, bgWhere: 'all' },
-    { name: 'Field camo', accent: '#65a30d', font: 'Bahnschrift, "Segoe UI", sans-serif', col: { bg: '#4d5532', panel: '#f3f1e6', ink: '#23261a', sub: '#4d5236', line: '#c9c6ad', navy: '#2f3520' }, layers: [{ k: 'pattern', pat: 'dots', c1: '#2f3520', a: 70, z: 46 }, { k: 'pattern', pat: 'waves', c1: '#7a6a43', a: 55, z: 60 }, { k: 'pattern', pat: 'dots', c1: '#8b956a', a: 60, z: 30 }], card: { radius: 2, shadow: 'lifted' }, square: true, bgWhere: 'all' },
+    { name: 'Paper notebook', accent: '#9a3412', font: 'Georgia, Cambria, "Times New Roman", serif', fontHead: 'Georgia, Cambria, "Times New Roman", serif', col: { bg: '#f7f1e3', panel: '#fffdf6', ink: '#3b2f22', sub: '#6b5a45', line: '#e3d6bb' }, layers: [{ k: 'pattern', pat: 'hstripes', c1: '#93c5fd', a: 35, z: 28 }, { k: 'pattern', pat: 'noise', c1: '#000000', a: 100, z: 30 }], card: { radius: 4, shadow: 'lifted' }, bgWhere: 'all' },
+    { name: 'Green terminal', accent: '#22c55e', fontHead: 'Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace', col: { bg: '#050a05', panel: '#0b140b', ink: '#b6f7c2', sub: '#5fbf74', line: '#1f3b22', soft: '#0f1f10', navy: '#020602', navInk: '#4ade80', link: '#4ade80' }, layers: [{ k: 'pattern', pat: 'hstripes', c1: '#22c55e', a: 8, z: 4 }], card: { radius: 0, shadow: 'glow', alpha: 92 }, bgWhere: 'all' },
+    { name: 'Arcade night', accent: '#ec4899', fontHead: '"Segoe UI", "Helvetica Neue", Arial, sans-serif', col: { bg: '#12052e', panel: '#1d0b45', ink: '#f5e9ff', sub: '#c4b5fd', line: '#3b1d73', soft: '#26105a', navy: '#0b0220', navInk: '#f9a8d4', link: '#f472b6' }, layers: [{ k: 'pattern', pat: 'grid', c1: '#ec4899', a: 22, z: 34 }, { k: 'radial', c1: '#7c3aed', c2: '#12052e', a: 70, x: 50, y: 0 }], card: { radius: 14, shadow: 'glow', alpha: 88, blur: 6 }, bgWhere: 'all' },
+    { name: 'Field camo', accent: '#65a30d', font: '"Segoe UI", "Helvetica Neue", Arial, sans-serif', fontHead: 'Bahnschrift, "Segoe UI", Arial, sans-serif', col: { bg: '#4d5532', panel: '#f3f1e6', ink: '#23261a', sub: '#4d5236', line: '#c9c6ad', navy: '#2f3520' }, layers: [{ k: 'pattern', pat: 'dots', c1: '#2f3520', a: 70, z: 46 }, { k: 'pattern', pat: 'waves', c1: '#7a6a43', a: 55, z: 60 }, { k: 'pattern', pat: 'dots', c1: '#8b956a', a: 60, z: 30 }], card: { radius: 2, shadow: 'lifted' }, square: true, bgWhere: 'all' },
     { name: 'Ocean glass', accent: '#0284c7', col: { panel: '#ffffff', navy: '#0c4a6e' }, layers: [{ k: 'radial', c1: '#e0f2fe', c2: '#7dd3fc', c3: '#1e3a8a', x: 20, y: 0 }], card: { radius: 18, shadow: 'lifted', alpha: 70, blur: 12 }, bgWhere: 'all' },
-    { name: 'Sunset', accent: '#ea580c', fontHead: 'Constantia, Georgia, serif', layers: [{ k: 'linear', c1: '#fde68a', c2: '#fb923c', c3: '#be185d', ang: 160 }], col: { navy: '#7c2d12' }, card: { radius: 20, alpha: 85, blur: 8, shadow: 'soft' }, bgWhere: 'all' },
-    { name: 'Blueprint', accent: '#38bdf8', font: 'Consolas, "Courier New", monospace', col: { bg: '#0b3d91', panel: '#0e4aa8', ink: '#e0f2fe', sub: '#bae6fd', line: '#5b8fd8', soft: '#0d4499', navy: '#072a66', navInk: '#ffffff', link: '#7dd3fc' }, layers: [{ k: 'pattern', pat: 'grid', c1: '#ffffff', a: 18, z: 20 }, { k: 'pattern', pat: 'grid', c1: '#ffffff', a: 10, z: 100 }], card: { radius: 0, shadow: 'none', alpha: 80 }, bgWhere: 'all' },
-    { name: 'Candy shop', accent: '#db2777', font: '"Trebuchet MS", sans-serif', fontHead: '"Comic Sans MS", cursive', col: { bg: '#fdf2f8', panel: '#ffffff', navy: '#be185d' }, layers: [{ k: 'pattern', pat: 'stripes', c1: '#fbcfe8', a: 80, z: 40 }, { k: 'pattern', pat: 'dots', c1: '#a5f3fc', a: 90, z: 22 }], card: { radius: 22, shadow: 'hard', border: 2 }, bgWhere: 'all' },
+    { name: 'Sunset', accent: '#ea580c', fontHead: 'Georgia, Cambria, serif', layers: [{ k: 'linear', c1: '#fde68a', c2: '#fb923c', c3: '#be185d', ang: 160 }], col: { navy: '#7c2d12' }, card: { radius: 20, alpha: 85, blur: 8, shadow: 'soft' }, bgWhere: 'all' },
+    { name: 'Blueprint', accent: '#38bdf8', fontHead: 'Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace', col: { bg: '#0b3d91', panel: '#0e4aa8', ink: '#e0f2fe', sub: '#bae6fd', line: '#5b8fd8', soft: '#0d4499', navy: '#072a66', navInk: '#ffffff', link: '#7dd3fc' }, layers: [{ k: 'pattern', pat: 'grid', c1: '#ffffff', a: 18, z: 20 }, { k: 'pattern', pat: 'grid', c1: '#ffffff', a: 10, z: 100 }], card: { radius: 0, shadow: 'none', alpha: 80 }, bgWhere: 'all' },
+    { name: 'Candy shop', accent: '#db2777', font: '"Segoe UI", "Helvetica Neue", Arial, sans-serif', fontHead: '"Trebuchet MS", "Segoe UI", Arial, sans-serif', col: { bg: '#fdf2f8', panel: '#ffffff', navy: '#be185d' }, layers: [{ k: 'pattern', pat: 'stripes', c1: '#fbcfe8', a: 80, z: 40 }, { k: 'pattern', pat: 'dots', c1: '#a5f3fc', a: 90, z: 22 }], card: { radius: 22, shadow: 'hard', border: 2 }, bgWhere: 'all' },
     { name: 'Carbon', accent: '#f59e0b', col: { bg: '#111111', panel: '#1b1b1b', ink: '#f5f5f5', sub: '#a3a3a3', line: '#333333', soft: '#222222', navy: '#000000', link: '#fbbf24' }, layers: [{ k: 'pattern', pat: 'carbon', c1: '#262626', a: 100, z: 20 }], card: { radius: 6, shadow: 'strong' }, bgWhere: 'all' },
     { name: 'Starfield', accent: '#a78bfa', col: { bg: '#030712', panel: '#111827', ink: '#e5e7eb', sub: '#9ca3af', line: '#1f2937', soft: '#1f2937', navy: '#030712' }, layers: [{ k: 'pattern', pat: 'stars', c1: '#ffffff', a: 80, z: 60 }, { k: 'radial', c1: '#312e81', c2: '#030712', a: 80, x: 80, y: 20 }], card: { radius: 12, alpha: 85, blur: 4, shadow: 'lifted' }, bgWhere: 'all' }
   ];
@@ -3971,7 +3979,7 @@ Here is the roster:
     ['From your team', 'The cards on the right come from your leads: news, goals, countdowns. Your own calendar for the day is there too.'],
     ['Calendar and log', 'Put leave and appointments on the Calendar so your supervisor can plan around them. Finished work lands in My log, ready for awards and evaluations. Customize makes this page yours.']];
   const TIPS_L = [['The Team tab', 'Everything about your people is under Team. Overview shows what needs you. Tasks shows who is doing what, what you handed out, and Priorities. Board holds the widgets your team sees.'],
-    ['Workload and reports', 'Workload, the weekly report, the status board and coverage are along the top of the Team tab too. Click any number on Overview to see what is behind it.'],
+    ['Workload and reports', 'Workload, the WAR (weekly action report), the status board and coverage are along the top of the Team tab too. Click any number on Overview to see what is behind it.'],
     ['Accountability', 'Turn it on in a team\'s settings, take it each day, and see trends and who is out over the next two weeks.']];
   const tourKey = () => 'ech-tour-' + String((S.realMe || S.me || {}).Email || '').toLowerCase();
   const tourSteps = () => isLead() ? [TIPS_M[0], ...TIPS_L] : TIPS_M;
@@ -3994,14 +4002,31 @@ Here is the roster:
   const warRange = () => { const mon = S.warWeek || mondayOf(todayStr()); return [mon, shiftDay(mon, 6)]; };
   const warPeople = () => { const ids = new Set([num(S.me.Id)]); (isLead() ? everyoneBelow() : []).forEach(m => ids.add(num(m.Id))); return ids; };
   const warLvlChip = (l) => l ? `<span class="chip lvl-${esc(l)}">${esc(l)}</span>` : '';
+  /* Leads: who has put nothing on the WAR this week, and with teams under teams, what percent of each team has. */
+  const warInputCard = (team, list, sc) => {
+    const done = new Set(list.map(t => num(t.OwnerMemberId))), ppl = S.members.filter(m => team.has(num(m.Id))), miss = ppl.filter(m => !done.has(num(m.Id))).sort(byRank);
+    const roots = sc ? [sc] : leadUnitsOf(S.me, 'all').filter(id => !leadUnitsOf(S.me, 'all').some(o => o !== id && subtreeIds(o).includes(id)));
+    const rows = []; roots.forEach(r => { const kids = kidUnits(r).sort(byTitle); if (!kids.length) { if (roots.length > 1) rows.push({ u: { Id: r, Title: unitTitle(r) }, ids: subtreeIds(r) }); return; }
+      if (ppl.some(m => num(m.UnitId) === num(r))) rows.push({ u: { Id: r, Title: `${unitTitle(r)} (staff)` }, ids: [num(r)], staff: true });
+      kids.forEach(k => rows.push({ u: k, ids: subtreeIds(k.Id) })); });
+    const tr = rows.map(x => { const p = ppl.filter(m => x.ids.includes(num(m.UnitId))), n = p.filter(m => done.has(num(m.Id))).length, pc = p.length ? Math.round(n / p.length * 100) : 0; return Object.assign(x, { p, n, pc }); }).filter(x => x.p.length);
+    const pct = ppl.length ? Math.round((ppl.length - miss.length) / ppl.length * 100) : 0;
+    return `<div class="card" id="war-input"><div class="ch"><h3>WAR input this week: ${ppl.length - miss.length} of ${ppl.length} (${pct}%)</h3><span class="muted">Anyone with at least one item on the WAR this week counts.</span></div>
+      ${tr.length ? `<div class="tscroll"><table class="tt war-pct"><thead><tr><th>Team</th><th>People</th><th>Put something in</th><th style="width:40%">Percent</th></tr></thead><tbody>${tr.map(x => `<tr><td>${x.staff ? esc(x.u.Title) : `<button type="button" class="lnk" data-warsc="${x.u.Id}">${esc(x.u.Title)}</button>`}</td><td>${x.p.length}</td><td>${x.n}</td>
+        <td><div class="row" style="gap:6px;flex-wrap:nowrap"><div style="flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden"><div style="height:100%;width:${x.pc}%;background:${x.pc >= 80 ? 'var(--grnInk,#1a7f37)' : x.pc >= 50 ? 'var(--ambInk,#9a6700)' : 'var(--redInk,#cf222e)'}"></div></div><b>${x.pc}%</b></div></td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${miss.length ? `<div><b>Nothing on the WAR yet (${miss.length}):</b></div><div class="row" style="flex-wrap:wrap;gap:6px">${miss.map(m => `<span class="chip" title="${esc(unitTitle(m.UnitId))}">${esc(m.Title)}${awayFull(m.Id, from0()) ? ' (away)' : ''}</span>`).join('')}</div>
+        <div class="row"><button type="button" class="btn sm" id="war-nudge" title="Copies their names and a short note you can paste into Teams or email">Copy a reminder</button></div>` : '<div class="muted">Everyone has put something on the WAR this week.</div>'}</div>`; };
+  const from0 = () => warRange()[0];
   const renderWar = () => {
-    const [from, to] = warRange(), team = S.warScope ? new Set(S.members.filter(m => num(m.UnitId) === num(S.warScope)).map(m => num(m.Id))) : warPeople();
-    const list = warList(from, to, team), teams = isLead() ? [...new Set([...team.size && !S.warScope ? team : warPeople()].map(id => num((S.members.find(m => num(m.Id) === id) || {}).UnitId)))].map(id => S.units.find(u => num(u.Id) === id)).filter(Boolean) : [];
+    const wpAll = warPeople(), scopes = isLead() ? scopeOpts() : [], sc = scopes.some(x => num(x.u.Id) === num(S.warScope)) ? num(S.warScope) : 0;
+    const [from, to] = warRange(), team = sc ? new Set(S.members.filter(m => subtreeIds(sc).includes(num(m.UnitId)) && wpAll.has(num(m.Id))).map(m => num(m.Id))) : wpAll;
+    const list = warList(from, to, team), teams = scopes.map(x => x.u);
     const wp = warPeople(), missing = S.tasks.filter(t => t.Status === 'Done' && !onWar(t) && wp.has(num(t.OwnerMemberId)) && warDay(t) >= from && warDay(t) <= to).length;
     return `<div class="calbar"><div class="row"><button type="button" class="btn" data-war="0">This week</button><button type="button" class="btn icon" data-war="-1" aria-label="Week before">‹</button><button type="button" class="btn icon" data-war="1" aria-label="Week after">›</button>
         <h2 class="cal-lbl">Week of ${esc(parseDay(from).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))} to ${esc(parseDay(to).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }))}</h2></div>
-        <div class="row">${teams.length > 1 ? `<select id="war-scope" class="sel" style="width:auto" aria-label="Which team"><option value="">Everyone in my area</option>${teams.map(u => `<option value="${u.Id}" ${num(S.warScope) === num(u.Id) ? 'selected' : ''}>${esc(u.Title)}</option>`).join('')}</select>` : ''}
+        <div class="row">${teams.length > 1 ? `<select id="war-scope" class="sel" style="width:auto" aria-label="Which team"><option value="">Everyone in my area</option>${scopes.map(x => `<option value="${x.u.Id}" ${sc === num(x.u.Id) ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>` : ''}
         <button type="button" class="btn" id="war-csv" ${list.length ? '' : 'disabled'}>Excel (CSV)</button><button type="button" class="btn pri" id="war-copy" ${list.length ? '' : 'disabled'}>Copy for OneNote</button></div></div>
+      ${isLead() ? warInputCard(team, list, sc) : ''}
       <div class="card"><div class="ch"><h3>Weekly accomplishments (${list.length})</h3><span class="muted">People add these from My log, or when they finish a task. Highest importance first.</span></div>
         ${list.length ? `<div class="tscroll"><table class="wtab"><thead><tr><th>Who</th><th>Customer</th><th>What they did</th><th>Impact</th><th>Importance</th><th></th></tr></thead><tbody>
         ${list.map(t => `<tr><td>${esc(t.OwnerName)}</td><td>${esc(t.Customer || '')}</td><td>${esc(t.Title)}</td><td>${esc(t.Details || '')}</td><td>${warLvlChip(t.Importance)}</td><td><button type="button" class="btn sm" data-act="war" data-id="${t.Id}">Edit</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nothing on the WAR for this week yet.</div>'}
@@ -4011,18 +4036,18 @@ Here is the roster:
   const warText = (list) => (list.some(t => yes(t.IsCUI)) ? 'CUI\n' : '') + list.map(t => `${yes(t.IsCUI) ? '(CUI) ' : ''}${t.OwnerName} | ${t.Customer || ''} | ${t.Title} | ${t.Details || ''} | ${t.Importance || ''}`).join('\n');
   const renderWarModal = () => {
     const t = taskById(S.modal.id); if (!t) return '';
-    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Weekly report entry">
-      <div class="ch"><h3>Weekly report (WAR)</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="WAR entry">
+      <div class="ch"><h3>WAR (weekly action report)</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="f"><label for="wr-t">What was done</label><input id="wr-t" class="inp" maxlength="250" value="${esc(t.Title)}" /></div>
       <div class="fg"><div class="f"><label for="wr-c">Customer</label><input id="wr-c" class="inp" maxlength="200" value="${esc(t.Customer || '')}" placeholder="Who it was for" /></div>
         <div class="f"><label for="wr-l">Importance</label><select id="wr-l" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option ${t.Importance === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="f"><label for="wr-i">Impact</label><textarea id="wr-i" placeholder="What changed because of it. Numbers help.">${esc(t.Details || '')}</textarea></div>
-      <label class="row" style="font-size:13px"><input type="checkbox" id="wr-on" ${onWar(t) || !t.Customer ? 'checked' : ''} /> Put this on the weekly report</label>
+      <label class="row" style="font-size:13px"><input type="checkbox" id="wr-on" ${onWar(t) || !t.Customer ? 'checked' : ''} /> Put this on the WAR</label>
       <div class="row"><button type="button" class="btn pri" id="wr-save" data-id="${t.Id}">Save</button></div></div></div>`;
   };
 
   // The Team tab: one place for leads, with these pages along the top. Members just get the People page.
-  const statusSubs = () => isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Board'], ['workload', 'Workload'], ['war', 'Weekly report'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower'], ['records', 'Records']] : [];
+  const statusSubs = () => isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Board'], ['workload', 'Workload'], ['war', 'WAR'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower'], ['records', 'Records']] : [];
   const statusSeg = (g) => `<div class="seg statseg">${(tabGroups()[g || 'status'] || []).map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`;
 
   /* ===================== Schedule: leave, quarters, appointments ===================== */
@@ -4403,7 +4428,7 @@ Here is the roster:
       <div class="acl">${roster.map(m => { const r = d.rows[num(m.Id)] || {}, mid = num(m.Id), outs = outsFor(uid), out = !!r.st && !['Present', 'Late', 'Not here'].includes(r.st), fq = String(S.acFind || '').trim().toLowerCase();
         return `<div class="acr ${r.st === 'Late' ? 'late' : ''} ${!r.st ? 'unm' : ''}" data-acq="${esc(`${m.Title} ${m.TeamName || ''}`.toLowerCase())}" ${fq && roster.length > 8 && !`${m.Title} ${m.TeamName || ''}`.toLowerCase().includes(fq) ? 'hidden' : ''}><div class="grow"><b>${esc(m.Title)}</b> <span class="muted">${esc(m.TeamName || '')}</span>${r.auto ? ' <span class="muted" style="font-size:12px">(from their schedule)</span>' : ''}${r.hint ? ` <span class="chip">${esc(awayLabel(r.hint))}</span>` : ''}${r.saved ? `<div class="muted" style="font-size:12px">Reported by ${esc(r.saved.TakenBy || '')}</div>` : ''}</div>
           <div class="seg">${['Present', 'Late', 'Not here'].map(st => `<button type="button" data-acst="${mid}" data-st="${st}" aria-selected="${r.st === st}">${st}</button>`).join('')}</div>
-          <select class="sel ac-out" data-mid="${mid}" aria-label="Out for"><option value="">Out for...</option>${(out && !outs.includes(r.st) ? [r.st] : []).concat(outs).map(k => `<option ${r.st === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+          <select class="sel ac-out ${out ? 'on' : ''}" data-mid="${mid}" aria-label="Out for"><option value="">Out for...</option>${(out && !outs.includes(r.st) ? [r.st] : []).concat(outs).map(k => `<option ${r.st === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
           ${!r.saved ? `<button type="button" class="lnk" data-act="awayNew" data-id="${mid}">TDY or deployed</button> ` : ''}${!r.saved ? `<button type="button" class="lnk" data-acnothere="${mid}" title="They are not here yet. Set when they arrive; they are left off roll call until then.">Not here yet</button>` : ''}
           ${r.st === 'Late' ? `<input type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" class="inp ac-time" data-mid="${mid}" value="${esc(r.time || '')}" aria-label="Arrived at" title="Arrived at" />${r.saved && r.saved.Status === 'Late' ? '' : sendSel(mid, r.send || c.lateTo)}` : ''}
           ${r.st === 'Late' || r.st === 'Not here' || out ? `<input class="inp ac-note" data-mid="${mid}" value="${esc(r.note || '')}" placeholder="Note (optional)" maxlength="200" />` : ''}
@@ -4789,6 +4814,21 @@ Here is the roster:
   const ACC_ST = ['Active', 'Pending', 'Expired', 'Not needed'], PERF_K = ['Initial', 'Midterm', 'Final', 'Objectives set', 'Other'];
   const ACC_DEF = ['NIPR', 'SIPR', 'Admin (elevated)', 'BUEM'];
   const accTypes = (uid) => { const v = cfgUp(uid, 'accounts'); return Array.isArray(v) && v.length ? v : ACC_DEF; };
+  /* Per account column, set by a supervisor (Team settings JSON "accSet", the nearest team up that sets it wins):
+     every = days between logins to keep access (0 = not needed), self = the person updates their own status and login. */
+  const accSetOf = (uid, a) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const c = unitCfg(id).accSet; if (c && c[a]) return Object.assign({ every: 0, self: false }, c[a]); id = parentOf(id); } return { every: 0, self: false }; };
+  // Offices an account can be waiting on (Team settings "accWait"); the person picks one as the status.
+  const ACC_WAIT = ['Supervisor', 'CL', 'SM', 'WCO'];
+  const accWait = (uid) => { const v = cfgUp(uid, 'accWait'); return Array.isArray(v) && v.length ? v : ACC_WAIT; };
+  const accStatuses = (uid) => ['Active', 'Waiting on me'].concat(accWait(uid).map(o => `Waiting on ${o}`), ['Expired', 'Not needed']);
+  // Login to keep access: when the next one is due (null = not tracked).
+  const accLoginDue = (uid, a, r) => { const ev = num(accSetOf(uid, a).every); if (!ev || !r || r.Status === 'Not needed') return null; const l = String(r.LastLogin || '').slice(0, 10); return l ? addDaysTo(l, ev) : todayStr(); };
+  const addDaysTo = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+  const accLoginChip = (uid, a, r) => { const due = accLoginDue(uid, a, r); if (!due) return ''; const d = daysTo(due), l = String((r && r.LastLogin) || '').slice(0, 10);
+    return !l ? '<span class="chip t-red">Never logged in</span>' : d < 0 ? `<span class="chip t-red">Log in overdue</span>` : d <= 7 ? `<span class="chip t-amb">Log in by ${esc(fmtDay(due))}</span>` : `<span class="muted" style="font-size:12px">Logged in ${esc(fmtDay(l))}</span>`; };
+  const accSelf = (m, a) => !!m && !!S.me && num(m.Id) === num(S.me.Id) && accSetOf(m.UnitId, a).self;
+  // Who can add and change account columns for a team: admins, and leads of that team or one above it.
+  const canAccCols = (uid) => isAdmin() || testOn() || leadUnitsOf(S.me, 'all').some(id => subtreeIds(id).includes(num(uid)));
   const recOn = (k) => !S.missingLists.has(L[k]);
   const canRec = (m) => canProfile(m);
   const daysTo = (d) => d ? Math.round((new Date(String(d).slice(0, 10) + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 864e5) : null;
@@ -4799,12 +4839,15 @@ Here is the roster:
   const accOf = (mid, a) => (S.accts || []).filter(x => num(x.MemberId) === num(mid) && x.Account === a).sort((p, q) => num(q.Id) - num(p.Id))[0];
   const accChip = (r) => {
     if (!r || !r.Status) return '<span class="muted">Not set</span>';
+    if (/^Waiting on me$/i.test(r.Status)) return '<span class="chip t-amb">Waiting on them</span>';
+    if (/^Waiting on /i.test(r.Status)) return `<span class="chip t-blue">${esc(r.Status)}</span>`;
     const d = daysTo(r.Expires), exp = r.Expires ? ` ${fmtDay(String(r.Expires).slice(0, 10))}` : '';
     if (r.Status === 'Active' && d !== null && d < 0) return `<span class="chip t-red">Expired${exp}</span>`;
     if (r.Status === 'Active' && d !== null && d <= 30) return `<span class="chip t-amb">Active, ends${exp}</span>`;
     return `<span class="chip ${{ Active: 't-grn', Pending: 't-amb', Expired: 't-red' }[r.Status] || ''}">${esc(r.Status)}${r.Status === 'Active' && exp ? `, ends${exp}` : ''}</span>`;
   };
-  const accBad = (r) => !!r && (r.Status === 'Expired' || r.Status === 'Pending' || (r.Status === 'Active' && daysTo(r.Expires) !== null && daysTo(r.Expires) <= 30));
+  const accBad = (r, uid, a) => !!r && (r.Status === 'Expired' || r.Status === 'Pending' || /^Waiting on /i.test(r.Status || '') || (r.Status === 'Active' && daysTo(r.Expires) !== null && daysTo(r.Expires) <= 30)
+    || (uid && a ? (() => { const d = accLoginDue(uid, a, r); return d && daysTo(d) <= 7; })() : false));
   const perfOf = (mid) => (S.perf || []).filter(x => num(x.MemberId) === num(mid)).sort((a, b) => String(b.DoneOn).localeCompare(String(a.DoneOn)));
   const dutiesOf = (mid) => (S.duties || []).filter(x => num(x.MemberId) === num(mid)).sort((a, b) => String(a.EndDate || '9').localeCompare(String(b.EndDate || '9')));
   const dutyChip = (x) => { const d = daysTo(x.EndDate); return d === null ? '<span class="muted">No end date</span>' : d < 0 ? `<span class="chip t-red">Ended ${esc(fmtDay(String(x.EndDate).slice(0, 10)))}</span>` : d <= 30 ? `<span class="chip t-amb">Ends ${esc(fmtDay(String(x.EndDate).slice(0, 10)))}</span>` : `<span class="chip">Ends ${esc(fmtDay(String(x.EndDate).slice(0, 10)))}</span>`; };
@@ -4828,7 +4871,7 @@ Here is the roster:
 
   const renderRecords = () => {
     const scopes = scopeOpts(), sc = scopes.some(x => num(x.u.Id) === num(S.recScope)) ? num(S.recScope) : num((scopes[0] || { u: {} }).u.Id);
-    const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training' }[tab];
+    S.recSc = sc; const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training' }[tab];
     const ids = new Set(subtreeIds(sc)), ppl = S.members.filter(m => ids.has(num(m.UnitId)) && (canRec(m) || num(m.Id) === num(S.me.Id))).sort(byRank);
     const head = `<div class="ch"><div><h2 style="font-size:21px">Records</h2><div class="muted">Accounts, feedback sessions, additional duties and upgrade training for the people under you. Only supervisors over a person and admins change them; people see their own on My log.</div></div>
       <div class="row"><select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
@@ -4837,11 +4880,14 @@ Here is the roster:
     if (!ppl.length) return head + '<div class="card muted">Nobody here.</div>';
     const nm = (m) => `<td><b>${esc(m.Title)}</b><div class="muted" style="font-size:12px">${esc(unitTitle(m.UnitId))}</div></td>`;
     if (tab === 'accounts') {
-      const types = [...new Set(accTypes(sc).concat(ppl.flatMap(accFor)))], bad = ppl.reduce((n, m) => n + accFor(m).filter(a => accBad(accOf(m.Id, a))).length, 0);
+      const types = [...new Set(accTypes(sc).concat(ppl.flatMap(accFor)))], bad = ppl.reduce((n, m) => n + accFor(m).filter(a => accBad(accOf(m.Id, a), m.UnitId, a)).length, 0), cols = canAccCols(sc);
+      const show = (m, a) => { const r = accOf(m.Id, a); return accChip(r) + (accLoginChip(m.UnitId, a, r) ? `<div>${accLoginChip(m.UnitId, a, r)}</div>` : ''); };
       const cell = (m, a) => !accFor(m).includes(a) ? (canRec(m) ? `<button type="button" class="lnk muted" data-recacc="${m.Id}" data-acc="${esc(a)}" title="Not tracked for ${esc(m.Title)}. Click to track it for them.">-</button>` : '<span class="muted">-</span>')
-        : canRec(m) ? `<button type="button" class="lnk" data-recacc="${m.Id}" data-acc="${esc(a)}">${accChip(accOf(m.Id, a))}</button>` : accChip(accOf(m.Id, a));
-      return head + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. Each team's accounts are in Team settings (teams under it use the same list unless they set their own). + on a row tracks another account just for that person.</span></div>
-        <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(a => `<th>${esc(a)}</th>`).join('')}<th></th></tr></thead><tbody>
+        : canRec(m) || accSelf(m, a) ? `<button type="button" class="lnk" data-recacc="${m.Id}" data-acc="${esc(a)}">${show(m, a)}</button>` : show(m, a);
+      const th = (a) => { const st = accSetOf(sc, a); return `<th>${esc(a)}${st.every ? `<div class="muted" style="font-size:11px;font-weight:400">Log in every ${num(st.every)} days</div>` : ''}${st.self ? '<div class="muted" style="font-size:11px;font-weight:400">They update it</div>' : ''}${cols ? ` <button type="button" class="lnk" data-acccol="${esc(a)}" aria-label="Change the ${esc(a)} column" title="Change this column">Edit</button>` : ''}</th>`; };
+      return head + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.</span>
+        ${cols ? `<div class="row"><button type="button" class="btn sm pri" data-acccol="">+ Column</button><button type="button" class="btn sm" id="acc-waitbtn" title="The offices an account can be waiting on">Waiting on list</button></div>` : ''}</div>
+        <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(th).join('')}<th></th></tr></thead><tbody>
         ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td>${cell(m, a)}</td>`).join('')}<td>${canRec(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div></div>`;
     }
@@ -4878,10 +4924,11 @@ Here is the roster:
     const shell = (title, body) => `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(title)}"><div class="ch"><h3>${esc(title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>${body}</div></div>`;
     if (md.type === 'recAcc') { const r = md.acc ? accOf(m.Id, md.acc) || {} : {}, team = accTypes(m.UnitId).includes(md.acc), known = [...new Set((S.accts || []).map(x => x.Account).concat(ACC_DEF))].filter(a => a && !accFor(m).includes(a));
       return shell(md.acc ? `${m.Title}: ${md.acc}` : `${m.Title}: track another account`, `${md.acc ? '' : `<div class="f"><label for="ra-name">Account</label><input id="ra-name" class="inp" maxlength="40" list="ra-known" placeholder="e.g. JWICS, CAC PIN reset, SharePoint admin" /><datalist id="ra-known">${known.map(a => `<option value="${esc(a)}">`).join('')}</datalist><div class="muted" style="font-size:12px">Just for ${esc(m.Title)}. To track it for a whole team, add it in Team settings.</div></div>`}
-        ${md.acc && !team ? `<div class="muted" style="font-size:12px">Tracked just for ${esc(m.Title)} (their team does not list it).</div>` : md.acc && !accFor(m).includes(md.acc) ? '' : ''}<div class="fg"><div class="f"><label for="ra-st">Status</label><select id="ra-st" class="sel">${['', ...ACC_ST].map(s => `<option value="${s}" ${s === (r.Status || '') ? 'selected' : ''}>${s || 'Not set'}</option>`).join('')}</select></div>
+        ${md.acc && !team ? `<div class="muted" style="font-size:12px">Tracked just for ${esc(m.Title)} (their team does not list it).</div>` : md.acc && !accFor(m).includes(md.acc) ? '' : ''}<div class="fg"><div class="f"><label for="ra-st">Status</label><select id="ra-st" class="sel">${['', ...new Set(accStatuses(m.UnitId).concat(r.Status ? [r.Status] : []))].map(s => `<option value="${esc(s)}" ${s === (r.Status || '') ? 'selected' : ''}>${s ? esc(s) : 'Not set'}</option>`).join('')}</select></div>
         <div class="f"><label for="ra-exp">Ends or renews on</label><input id="ra-exp" type="date" class="inp" value="${esc(String(r.Expires || '').slice(0, 10))}" /></div></div>
+        ${md.acc && accSetOf(m.UnitId, md.acc).every ? `<div class="f"><label for="ra-login">Last logged in</label><div class="row"><input id="ra-login" type="date" class="inp" style="width:170px" max="${todayStr()}" value="${esc(String(r.LastLogin || '').slice(0, 10))}" /><button type="button" class="btn sm" id="ra-today">Today</button></div><div class="muted" style="font-size:12px">Needs a login every ${num(accSetOf(m.UnitId, md.acc).every)} days to keep access. ${accLoginChip(m.UnitId, md.acc, r)}</div></div>` : ''}
         <div class="f"><label for="ra-note">Note (no passwords or PII)</label><input id="ra-note" class="inp" maxlength="200" value="${esc(r.Note || '')}" placeholder="e.g. waiting on 2875, ticket number" /></div>
-        <div class="row"><button type="button" class="btn pri" id="ra-save">Save</button>${md.acc && !team && r.Id ? `<button type="button" class="btn" id="ra-del">Stop tracking for them</button>` : ''}${r.UpdatedBy ? `<span class="muted">Last changed by ${esc(r.UpdatedBy)}</span>` : ''}</div>
+        <div class="row"><button type="button" class="btn pri" id="ra-save">Save</button>${md.acc && !team && r.Id && canRec(m) ? `<button type="button" class="btn" id="ra-del">Stop tracking for them</button>` : ''}${r.UpdatedBy ? `<span class="muted">Last changed by ${esc(r.UpdatedBy)}</span>` : ''}</div>
         ${md.acc && team ? `<div class="muted" style="font-size:12px">Their team tracks ${esc(md.acc)}. If ${esc(m.Title)} does not need it, set Status to Not needed.</div>` : ''}`); }
     if (md.type === 'recPerf') { const h = perfOf(m.Id);
       return shell(`${m.Title}: feedback`, `<div class="fg"><div class="f"><label for="rp-kind">Type</label><select id="rp-kind" class="sel">${PERF_K.map(k => `<option>${k}</option>`).join('')}</select></div>
@@ -4907,17 +4954,38 @@ Here is the roster:
   };
 
   // Your own records, read only, on My log.
+  // One of your accounts: its status, login reminder, and (when your supervisor lets you) Update and Logged in today.
+  const accMineRow = (me, a, r) => { const self = accSelf(me, a), ev = num(accSetOf(me.UnitId, a).every);
+    return `<div class="row" style="gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><b style="min-width:110px">${esc(a)}</b>${accChip(r)} ${accLoginChip(me.UnitId, a, r)}<span class="grow"></span>
+      ${self && ev ? `<button type="button" class="btn sm pri" data-acclog="${esc(a)}">Logged in today</button>` : ''}${self ? `<button type="button" class="btn sm" data-recacc="${me.Id}" data-acc="${esc(a)}">Update</button>` : ''}</div>`; };
+  // My dashboard: your account logins due within a week.
+  const accLoginCard = () => { const me = S.me; if (!me || !num(me.Id) || !recOn('accts')) return '';
+    const due = accFor(me).map(a => [a, accOf(me.Id, a)]).filter(([a, r]) => { const d = accLoginDue(me.UnitId, a, r); return d && daysTo(d) <= 7; }); if (!due.length) return '';
+    return `<div class="card alertc" id="acc-due"><h3>Log in to keep your access</h3><div class="muted">These accounts lock if you do not log in. Log in, then press the button. Forgot to press it? Use Update to set the date.</div>
+      <div class="acc-mine">${due.map(([a, r]) => accMineRow(me, a, r)).join('')}</div></div>`; };
   const myRecordsCard = () => {
     const me = S.me; if (!me || !num(me.Id)) return '';
-    const acc = recOn('accts') ? accFor(me).map(a => [a, accOf(me.Id, a)]).filter(([, r]) => r) : [], pf = recOn('perf') ? perfOf(me.Id) : [], du = recOn('duties') ? dutiesOf(me.Id) : [];
+    const acc = recOn('accts') ? accFor(me).map(a => [a, accOf(me.Id, a)]).filter(([a, r]) => r || accSelf(me, a)) : [], pf = recOn('perf') ? perfOf(me.Id) : [], du = recOn('duties') ? dutiesOf(me.Id) : [];
     const tr = recOn('training') ? trOf(me.Id) : null, trm = trMonths(tr);
     if (!acc.length && !pf.length && !du.length && !tr) return '';
-    return `<div class="card" id="my-rec"><h3>Your records</h3><div class="muted">Kept by your supervisor. Ask them if something is wrong.</div>
-      ${acc.length ? `<div class="row">${acc.map(([a, r]) => `<span>${esc(a)}: ${accChip(r)}</span>`).join(' ')}</div>` : ''}
+    return `<div class="card" id="my-rec"><h3>Your records</h3><div class="muted">Kept by your supervisor. Ask them if something is wrong. Accounts marked Update are yours to keep current.</div>
+      ${acc.length ? `<div class="acc-mine">${acc.map(([a, r]) => accMineRow(me, a, r)).join('')}</div>` : ''}
       ${pf.length ? `<div><b>Feedback:</b> ${pf.map(x => `${esc(x.Kind)} ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}`).join(', ')}</div>` : ''}
       ${du.length ? `<div><b>Additional duties:</b> ${du.map(x => `${esc(x.Duty)} ${dutyChip(x)}`).join(' ')}</div>` : ''}
       ${tr ? `<div><b>Upgrade training:</b> ${trChip(tr)}${trOpen(tr) && trm !== null ? ` month ${trm}` : ''}${trOpen(tr) && num(tr.CDCTotal) ? `, CDCs ${num(tr.CDCDone)} of ${num(tr.CDCTotal)}` : ''}${trOpen(tr) && num(tr.TasksTotal) ? `, core tasks ${num(tr.TasksDone)} of ${num(tr.TasksTotal)}` : ''}</div>` : ''}</div>`;
   };
+
+  // Supervisors: add or change an account column (name, login every N days, who updates it), and the Waiting on list.
+  const renderAccSetModal = () => { const md = S.modal, uid = num(md.uid), shell = (title, body) => `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(title)}"><div class="ch"><h3>${esc(title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>${body}</div></div>`;
+    if (md.type === 'accWait') return shell('Waiting on list', `<div class="muted" style="font-size:13px">For ${esc(unitTitle(uid))} and the teams under it. An account's status can be Waiting on me, Waiting on one of these, Active, Expired or Not needed.</div>
+      <div class="f"><label for="aw-list">Offices, separated by commas</label><input id="aw-list" class="inp" value="${esc(accWait(uid).join(', '))}" /></div>
+      <div class="row"><button type="button" class="btn pri" id="aw-go">Save</button></div>`);
+    const a = md.acc, st = a ? accSetOf(uid, a) : { every: 0, self: true }, inList = a && accTypes(uid).includes(a);
+    return shell(a ? `Column: ${a}` : 'Add an account column', `<div class="muted" style="font-size:13px">For everyone in ${esc(unitTitle(uid))} and the teams under it.</div>
+      ${a ? '' : `<div class="f"><label for="ac-name">Account</label><input id="ac-name" class="inp" maxlength="40" placeholder="e.g. JWICS, SharePoint admin, Remedy" /></div>`}
+      <div class="f"><label for="ac-every">Log in every how many days to keep access</label><input id="ac-every" type="number" min="0" max="999" class="inp" style="width:120px" value="${num(st.every) || ''}" placeholder="Not needed" /><div class="muted" style="font-size:12px">Leave blank if logging in is not needed. People get a reminder a week before.</div></div>
+      <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-self" ${st.self ? 'checked' : ''} /> Each person updates their own status and login date (on My log)</label>
+      <div class="row"><button type="button" class="btn pri" id="ac-colgo">Save</button>${inList ? `<button type="button" class="btn" id="ac-coldel">Remove column</button>` : ''}</div>`); };
   /* ===================== Ask AI (browser-level link to your GenAI) =====================
      Each person connects their own GenAI: the address, model and key stay in THIS browser's
      localStorage, under their own sign-in. Nothing goes in a list, a backup or an export.
@@ -5316,12 +5384,12 @@ Here is the roster:
   // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
   const HELP_PAGES = [
     ['My dashboard', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
-    ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, Weekly report, Status board, Coverage and Manpower. Workers open My team from their round menu: their team, their lead and who is out.'],
+    ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, WAR, Status board, Coverage and Manpower. Workers open My team from their round menu: their team, their lead and who is out.'],
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task on your dashboard.'],
     ['Accountability', 'Roll call. Leads see who has checked in and who is missing, at the times the team set.'],
     ['Recall', 'A lead asks everyone in a team and the teams under it to say where they are (or, for an alert, to confirm they read it). A red bar stays on every page until you answer. Leads see who answered on Accountability, Recall.'],
-    ['My log', 'Your record of finished work and wins, ready for your weekly report and your evaluation.']
+    ['My log', 'Your record of finished work and wins, ready for the WAR (weekly action report) and your evaluation.']
   ];
   const HELP_WORDS = [
     ['Task', 'One piece of work for one person, or for a seat.'],
@@ -5768,12 +5836,36 @@ Here is the roster:
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
-      const m = recWho(), a = S.modal.acc || ($('ra-name') ? $('ra-name').value.trim().slice(0, 40) : ''); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      const m = recWho(), a = S.modal.acc || ($('ra-name') ? $('ra-name').value.trim().slice(0, 40) : ''); if (!canRec(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
       if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
       const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, Expires: $('ra-exp').value || '', Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
+      if ($('ra-login')) { if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.'); body.LastLogin = $('ra-login').value || ''; }
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, body);
       S.modal = null; await loadAll(); toast(`${a} saved for ${m.Title}`);
     });
+    on('ra-today', () => { $('ra-login').value = todayStr(); });
+    // Logged in today, from My log or My dashboard.
+    root.querySelectorAll('[data-acclog]').forEach(b => b.onclick = async () => { const a = b.dataset.acclog, me = S.me; if (!accSelf(me, a)) return;
+      if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.');
+      const r = accOf(me.Id, a), body = { LastLogin: todayStr(), UpdatedBy: asWho() };
+      if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, Object.assign({ Title: `${me.Title}: ${a}`, MemberId: num(me.Id), MemberName: me.Title, UnitId: num(me.UnitId), Account: a, Status: 'Active', Expires: '', Note: '' }, body));
+      await loadAll(); toast(`${a}: logged in today`); });
+    // Account columns (supervisors): add or change one, and the Waiting on list.
+    root.querySelectorAll('[data-acccol]').forEach(b => b.onclick = () => { S.modal = { type: 'accCol', uid: S.recSc, acc: b.dataset.acccol }; render(); });
+    on('acc-waitbtn', () => { S.modal = { type: 'accWait', uid: S.recSc }; render(); });
+    const accCfgSave = async (uid, patch) => { await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, unitCfg(uid), patch)) }); };
+    on('aw-go', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
+      const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15); const c = unitCfg(uid);
+      if (l.length) c.accWait = l; else delete c.accWait; await spUpdate(L.units, uid, { Settings: JSON.stringify(c) }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
+    on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
+      const a = S.modal.acc || ($('ac-name') ? $('ac-name').value.trim().slice(0, 40) : ''); if (!a) return toast('Name the account');
+      const c = unitCfg(uid), list = accTypes(uid).slice(); if (!list.includes(a)) list.push(a);
+      const set = Object.assign({}, c.accSet || {}, { [a]: { every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked } });
+      await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set }); S.modal = null; await loadAll(); toast(`${a} saved`); });
+    on('ac-coldel', async () => { const uid = num(S.modal.uid), a = S.modal.acc; if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
+      if (!confirm(`Remove the ${a} column from ${unitTitle(uid)} and the teams under it? Records already saved stay.`)) return;
+      const c = unitCfg(uid), set = Object.assign({}, c.accSet || {}); delete set[a];
+      await accCfgSave(uid, { accounts: accTypes(uid).filter(x => x !== a), accSet: set }); S.modal = null; await loadAll(); toast(`${a} removed`); });
     on('ra-del', async () => { const m = recWho(), a = S.modal.acc; if (!canRec(m)) return toast('Only their supervisors and admins can change this');
       if (!confirm(`Stop tracking ${a} for ${m.Title}? Its record goes to the site recycle bin.`)) return;
       for (const x of (S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && x.Account === a)) await spRecycle(L.accts, x.Id, 'Remove account');
@@ -5993,12 +6085,16 @@ Here is the roster:
     on('lg-add', async () => { const v = $('lg-title').value.trim(); if (v) await addLog(v, $('lg-det').value.trim(), $('lg-cat').value, { OnWar: $('lg-war').checked, Customer: $('lg-cust').value.trim(), Importance: $('lg-lvl').value }); });
     on('wr-save', async (btn) => {
       const t = taskById(btn.dataset.id);
-      if (!(!S.tasks.length || hasCol(S.tasks, 'OnWar'))) return toast('The weekly report columns are not on this site yet. A site owner can add them in Admin, list checker.');
+      if (!(!S.tasks.length || hasCol(S.tasks, 'OnWar'))) return toast('The WAR columns are not on this site yet. A site owner can add them in Admin, list checker.');
       await spUpdate(L.tasks, t.Id, { Title: $('wr-t').value.trim().slice(0, 250) || t.Title, Customer: $('wr-c').value.trim(), Importance: $('wr-l').value, Details: $('wr-i').value.trim(), OnWar: $('wr-on').checked });
       S.modal = null; await loadAll(); toast('Saved');
     });
     root.querySelectorAll('[data-war]').forEach(b => b.onclick = () => { const n = num(b.dataset.war); S.warWeek = n ? shiftDay(warRange()[0], n * 7) : mondayOf(todayStr()); render(); });
     if ($('war-scope')) $('war-scope').onchange = () => { S.warScope = num($('war-scope').value); render(); };
+    root.querySelectorAll('[data-warsc]').forEach(b => b.onclick = () => { S.warScope = num(b.dataset.warsc); render(); });
+    on('war-nudge', async () => { const names = [...root.querySelectorAll('#war-input .chip')].map(c => c.textContent.replace(' (away)', '')).join(', ');
+      const txt = `WAR reminder: please add your inputs for the week of ${fmtDay(warRange()[0])} in Echelon (My log, or when you finish a task). Still missing: ${names}`;
+      try { await navigator.clipboard.writeText(txt); } catch (e) {} toast('Reminder copied'); });
     const warNow = () => { const [f, t] = warRange(), ids = S.warScope ? new Set(S.members.filter(m => num(m.UnitId) === num(S.warScope)).map(m => num(m.Id))) : warPeople(); return warList(f, t, ids); };
     on('war-copy', async () => { const list = warNow();
       try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([warHtml(list)], { type: 'text/html' }), 'text/plain': new Blob([warText(list)], { type: 'text/plain' }) })]); toast('Copied. Paste it into OneNote as a table.'); }

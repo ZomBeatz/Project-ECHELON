@@ -203,7 +203,7 @@
       ${ownerCard()}${hero}${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
-      ${dueBackCard()}${trainingCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
+      ${dueBackCard()}${accLoginCard()}${trainingCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
       ${num(S.me.Id) && own ? `<div class="card"><div class="row" style="flex-wrap:nowrap"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${addDays(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div></div>` : ''}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${snoozedCard(snoozed || [])}

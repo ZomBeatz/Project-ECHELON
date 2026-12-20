@@ -166,7 +166,7 @@
     ['From your team', 'The cards on the right come from your leads: news, goals, countdowns. Your own calendar for the day is there too.'],
     ['Calendar and log', 'Put leave and appointments on the Calendar so your supervisor can plan around them. Finished work lands in My log, ready for awards and evaluations. Customize makes this page yours.']];
   const TIPS_L = [['The Team tab', 'Everything about your people is under Team. Overview shows what needs you. Tasks shows who is doing what, what you handed out, and Priorities. Board holds the widgets your team sees.'],
-    ['Workload and reports', 'Workload, the weekly report, the status board and coverage are along the top of the Team tab too. Click any number on Overview to see what is behind it.'],
+    ['Workload and reports', 'Workload, the WAR (weekly action report), the status board and coverage are along the top of the Team tab too. Click any number on Overview to see what is behind it.'],
     ['Accountability', 'Turn it on in a team\'s settings, take it each day, and see trends and who is out over the next two weeks.']];
   const tourKey = () => 'ech-tour-' + String((S.realMe || S.me || {}).Email || '').toLowerCase();
   const tourSteps = () => isLead() ? [TIPS_M[0], ...TIPS_L] : TIPS_M;
@@ -189,14 +189,31 @@
   const warRange = () => { const mon = S.warWeek || mondayOf(todayStr()); return [mon, shiftDay(mon, 6)]; };
   const warPeople = () => { const ids = new Set([num(S.me.Id)]); (isLead() ? everyoneBelow() : []).forEach(m => ids.add(num(m.Id))); return ids; };
   const warLvlChip = (l) => l ? `<span class="chip lvl-${esc(l)}">${esc(l)}</span>` : '';
+  /* Leads: who has put nothing on the WAR this week, and with teams under teams, what percent of each team has. */
+  const warInputCard = (team, list, sc) => {
+    const done = new Set(list.map(t => num(t.OwnerMemberId))), ppl = S.members.filter(m => team.has(num(m.Id))), miss = ppl.filter(m => !done.has(num(m.Id))).sort(byRank);
+    const roots = sc ? [sc] : leadUnitsOf(S.me, 'all').filter(id => !leadUnitsOf(S.me, 'all').some(o => o !== id && subtreeIds(o).includes(id)));
+    const rows = []; roots.forEach(r => { const kids = kidUnits(r).sort(byTitle); if (!kids.length) { if (roots.length > 1) rows.push({ u: { Id: r, Title: unitTitle(r) }, ids: subtreeIds(r) }); return; }
+      if (ppl.some(m => num(m.UnitId) === num(r))) rows.push({ u: { Id: r, Title: `${unitTitle(r)} (staff)` }, ids: [num(r)], staff: true });
+      kids.forEach(k => rows.push({ u: k, ids: subtreeIds(k.Id) })); });
+    const tr = rows.map(x => { const p = ppl.filter(m => x.ids.includes(num(m.UnitId))), n = p.filter(m => done.has(num(m.Id))).length, pc = p.length ? Math.round(n / p.length * 100) : 0; return Object.assign(x, { p, n, pc }); }).filter(x => x.p.length);
+    const pct = ppl.length ? Math.round((ppl.length - miss.length) / ppl.length * 100) : 0;
+    return `<div class="card" id="war-input"><div class="ch"><h3>WAR input this week: ${ppl.length - miss.length} of ${ppl.length} (${pct}%)</h3><span class="muted">Anyone with at least one item on the WAR this week counts.</span></div>
+      ${tr.length ? `<div class="tscroll"><table class="tt war-pct"><thead><tr><th>Team</th><th>People</th><th>Put something in</th><th style="width:40%">Percent</th></tr></thead><tbody>${tr.map(x => `<tr><td>${x.staff ? esc(x.u.Title) : `<button type="button" class="lnk" data-warsc="${x.u.Id}">${esc(x.u.Title)}</button>`}</td><td>${x.p.length}</td><td>${x.n}</td>
+        <td><div class="row" style="gap:6px;flex-wrap:nowrap"><div style="flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden"><div style="height:100%;width:${x.pc}%;background:${x.pc >= 80 ? 'var(--grnInk,#1a7f37)' : x.pc >= 50 ? 'var(--ambInk,#9a6700)' : 'var(--redInk,#cf222e)'}"></div></div><b>${x.pc}%</b></div></td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${miss.length ? `<div><b>Nothing on the WAR yet (${miss.length}):</b></div><div class="row" style="flex-wrap:wrap;gap:6px">${miss.map(m => `<span class="chip" title="${esc(unitTitle(m.UnitId))}">${esc(m.Title)}${awayFull(m.Id, from0()) ? ' (away)' : ''}</span>`).join('')}</div>
+        <div class="row"><button type="button" class="btn sm" id="war-nudge" title="Copies their names and a short note you can paste into Teams or email">Copy a reminder</button></div>` : '<div class="muted">Everyone has put something on the WAR this week.</div>'}</div>`; };
+  const from0 = () => warRange()[0];
   const renderWar = () => {
-    const [from, to] = warRange(), team = S.warScope ? new Set(S.members.filter(m => num(m.UnitId) === num(S.warScope)).map(m => num(m.Id))) : warPeople();
-    const list = warList(from, to, team), teams = isLead() ? [...new Set([...team.size && !S.warScope ? team : warPeople()].map(id => num((S.members.find(m => num(m.Id) === id) || {}).UnitId)))].map(id => S.units.find(u => num(u.Id) === id)).filter(Boolean) : [];
+    const wpAll = warPeople(), scopes = isLead() ? scopeOpts() : [], sc = scopes.some(x => num(x.u.Id) === num(S.warScope)) ? num(S.warScope) : 0;
+    const [from, to] = warRange(), team = sc ? new Set(S.members.filter(m => subtreeIds(sc).includes(num(m.UnitId)) && wpAll.has(num(m.Id))).map(m => num(m.Id))) : wpAll;
+    const list = warList(from, to, team), teams = scopes.map(x => x.u);
     const wp = warPeople(), missing = S.tasks.filter(t => t.Status === 'Done' && !onWar(t) && wp.has(num(t.OwnerMemberId)) && warDay(t) >= from && warDay(t) <= to).length;
     return `<div class="calbar"><div class="row"><button type="button" class="btn" data-war="0">This week</button><button type="button" class="btn icon" data-war="-1" aria-label="Week before">‹</button><button type="button" class="btn icon" data-war="1" aria-label="Week after">›</button>
         <h2 class="cal-lbl">Week of ${esc(parseDay(from).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))} to ${esc(parseDay(to).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }))}</h2></div>
-        <div class="row">${teams.length > 1 ? `<select id="war-scope" class="sel" style="width:auto" aria-label="Which team"><option value="">Everyone in my area</option>${teams.map(u => `<option value="${u.Id}" ${num(S.warScope) === num(u.Id) ? 'selected' : ''}>${esc(u.Title)}</option>`).join('')}</select>` : ''}
+        <div class="row">${teams.length > 1 ? `<select id="war-scope" class="sel" style="width:auto" aria-label="Which team"><option value="">Everyone in my area</option>${scopes.map(x => `<option value="${x.u.Id}" ${sc === num(x.u.Id) ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>` : ''}
         <button type="button" class="btn" id="war-csv" ${list.length ? '' : 'disabled'}>Excel (CSV)</button><button type="button" class="btn pri" id="war-copy" ${list.length ? '' : 'disabled'}>Copy for OneNote</button></div></div>
+      ${isLead() ? warInputCard(team, list, sc) : ''}
       <div class="card"><div class="ch"><h3>Weekly accomplishments (${list.length})</h3><span class="muted">People add these from My log, or when they finish a task. Highest importance first.</span></div>
         ${list.length ? `<div class="tscroll"><table class="wtab"><thead><tr><th>Who</th><th>Customer</th><th>What they did</th><th>Impact</th><th>Importance</th><th></th></tr></thead><tbody>
         ${list.map(t => `<tr><td>${esc(t.OwnerName)}</td><td>${esc(t.Customer || '')}</td><td>${esc(t.Title)}</td><td>${esc(t.Details || '')}</td><td>${warLvlChip(t.Importance)}</td><td><button type="button" class="btn sm" data-act="war" data-id="${t.Id}">Edit</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nothing on the WAR for this week yet.</div>'}
@@ -206,17 +223,17 @@
   const warText = (list) => (list.some(t => yes(t.IsCUI)) ? 'CUI\n' : '') + list.map(t => `${yes(t.IsCUI) ? '(CUI) ' : ''}${t.OwnerName} | ${t.Customer || ''} | ${t.Title} | ${t.Details || ''} | ${t.Importance || ''}`).join('\n');
   const renderWarModal = () => {
     const t = taskById(S.modal.id); if (!t) return '';
-    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Weekly report entry">
-      <div class="ch"><h3>Weekly report (WAR)</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="WAR entry">
+      <div class="ch"><h3>WAR (weekly action report)</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="f"><label for="wr-t">What was done</label><input id="wr-t" class="inp" maxlength="250" value="${esc(t.Title)}" /></div>
       <div class="fg"><div class="f"><label for="wr-c">Customer</label><input id="wr-c" class="inp" maxlength="200" value="${esc(t.Customer || '')}" placeholder="Who it was for" /></div>
         <div class="f"><label for="wr-l">Importance</label><select id="wr-l" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option ${t.Importance === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="f"><label for="wr-i">Impact</label><textarea id="wr-i" placeholder="What changed because of it. Numbers help.">${esc(t.Details || '')}</textarea></div>
-      <label class="row" style="font-size:13px"><input type="checkbox" id="wr-on" ${onWar(t) || !t.Customer ? 'checked' : ''} /> Put this on the weekly report</label>
+      <label class="row" style="font-size:13px"><input type="checkbox" id="wr-on" ${onWar(t) || !t.Customer ? 'checked' : ''} /> Put this on the WAR</label>
       <div class="row"><button type="button" class="btn pri" id="wr-save" data-id="${t.Id}">Save</button></div></div></div>`;
   };
 
   // The Team tab: one place for leads, with these pages along the top. Members just get the People page.
-  const statusSubs = () => isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Board'], ['workload', 'Workload'], ['war', 'Weekly report'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower'], ['records', 'Records']] : [];
+  const statusSubs = () => isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Board'], ['workload', 'Workload'], ['war', 'WAR'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower'], ['records', 'Records']] : [];
   const statusSeg = (g) => `<div class="seg statseg">${(tabGroups()[g || 'status'] || []).map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`;
 

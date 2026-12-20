@@ -254,6 +254,7 @@
 #ech .ab-Leave,#ech .ab-Pass{background:#dbeafe;color:#1e3a8a}#ech .ab-TDY,#ech .ab-Training{background:#ede9fe;color:#4c1d95}#ech .ab-Quarters{background:#fee2e2;color:#7f1d1d}#ech .ab-Appointment{background:#fef3c7;color:#78350f}
 #ech .acl{display:flex;flex-direction:column}#ech .acr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)}#ech .acr.late{background:var(--amb)}#ech .acr.unm b{color:var(--sub)}
 #ech .acr .ac-out{width:auto}#ech .acr .ac-time{width:110px}#ech .acr .ac-note{width:200px}#ech .acr .ac-send{width:auto}
+#ech .acr .ac-out.on{background:var(--acc);color:var(--accFg,#fff);border-color:var(--acc);font-weight:600}#ech .acr .ac-out.on option{background:var(--panel,#fff);color:var(--ink,#000)}
 #ech .tbars{display:flex;align-items:flex-end;gap:2px;height:90px;margin:6px 0}#ech .tbar{flex:1;height:100%;display:flex;flex-direction:column-reverse;background:var(--soft);border-radius:2px;overflow:hidden}
 #ech .tbar i,#ech .key{display:block}#ech .p{background:#7fb79a}#ech .l{background:#e3b25a}#ech .o{background:#93b4e0}#ech .n{background:#d98282}
 #ech .key{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 8px;vertical-align:middle}

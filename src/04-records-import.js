@@ -14,7 +14,9 @@
   const impD = (v) => impDay(v) || undefined;
   const impOne = (v, list) => { const s = impTxt(v, 40).toLowerCase(); return s ? list.find(x => x.toLowerCase() === s) || list.find(x => x.toLowerCase().startsWith(s)) || '' : ''; };
   const impClean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ''));
-  const impAccSt = (v) => { const s = impTxt(v, 40); return impOne(s, ACC_ST) || (/not ?need|n\/a|none/i.test(s) ? 'Not needed' : /expir|lock|disab|revok/i.test(s) ? 'Expired' : /pend|wait|submit|process|request/i.test(s) ? 'Pending' : /activ|open|good|current|yes/i.test(s) ? 'Active' : ''); };
+  const impAccSt = (v) => { const s = impTxt(v, 40), w = s.match(/^wait(?:ing)?\s+(?:on|for)\s+(.+)$/i);
+    if (w) return /^(me|member|them|person|user|individual)$/i.test(w[1].trim()) ? 'Waiting on me' : `Waiting on ${w[1].trim().slice(0, 30)}`;
+    return impOne(s, ACC_ST) || (/not ?need|n\/a|none/i.test(s) ? 'Not needed' : /expir|lock|disab|revok/i.test(s) ? 'Expired' : /pend|wait|submit|process|request/i.test(s) ? 'Pending' : /activ|open|good|current|yes/i.test(s) ? 'Active' : ''); };
   const impLvl = (v) => { const s = impTxt(v, 30); const m = s.match(/\b([3579])\b|([3579])-?(?:level|lvl)/i); return m ? `${m[1] || m[2]}-level` : s ? 'Other' : ''; };
   const impRec = (p) => {
     const r = { duties: [], accounts: [], feedback: [], training: [], other: {} };
@@ -22,7 +24,7 @@
       const duty = impTxt(impKey(d, 'duty', 'name', 'title'), 120); if (duty) r.duties.push(impClean({ Duty: duty, StartDate: impD(impKey(d, 'start', 'startdate', 'appointed', 'since')), EndDate: impD(impKey(d, 'end', 'enddate', 'until')), Letter: impYes(impKey(d, 'letter', 'appointmentletter')) })); });
     impArr(impKey(p, 'accounts', 'account')).forEach(a => { if (typeof a === 'string') a = { account: a };
       const acc = impTxt(impKey(a, 'account', 'name', 'type', 'system'), 40); if (!acc) return;
-      r.accounts.push(impClean({ Account: acc, Status: impAccSt(impKey(a, 'status', 'state')), Expires: impD(impKey(a, 'expires', 'ends', 'enddate', 'renew', 'renews', 'expiration', 'due')), Note: impTxt(impKey(a, 'note', 'notes'), 200) })); });
+      r.accounts.push(impClean({ Account: acc, Status: impAccSt(impKey(a, 'status', 'state')), Expires: impD(impKey(a, 'expires', 'ends', 'enddate', 'renew', 'renews', 'expiration', 'due')), Note: impTxt(impKey(a, 'note', 'notes'), 200), LastLogin: impD(impKey(a, 'lastlogin', 'loggedin', 'lastloggedin', 'lastlogon')) })); });
     impArr(impKey(p, 'feedback', 'feedbacks', 'feedbacksessions')).forEach(f => { const date = impD(impKey(f, 'date', 'doneon', 'done', 'on'));
       if (date) r.feedback.push({ Kind: impOne(impKey(f, 'kind', 'type'), PERF_K) || 'Other', DoneOn: date }); });
     impArr(impKey(p, 'training', 'upgradetraining', 'ugt')).forEach(t => { const lvl = impLvl(impKey(t, 'level', 'skilllevel', 'for', 'upgradeto')); if (!lvl) return;
@@ -52,7 +54,7 @@
       if (!cur) ops.push({ kind: 'duties', label: `Add duty ${d.Duty}`, run: (m) => spCreate(L.duties, Object.assign(base(m, d.Duty), { StartDate: '', EndDate: '', Letter: false }, d, { UpdatedBy: asWho() })) });
       else { const ch = impChanged(cur, Object.assign({}, d, { Duty: undefined })); delete ch.Duty; if (Object.keys(ch).length) ops.push({ kind: 'duties', label: `Update duty ${d.Duty}`, run: () => spUpdate(L.duties, cur.Id, Object.assign(ch, { UpdatedBy: asWho() })) }); } });
     if (on('accounts')) last(r.accounts, 'Account').forEach(a => { const cur = mid ? (S.accts || []).filter(x => num(x.MemberId) === num(mid) && String(x.Account || '').toLowerCase() === a.Account.toLowerCase()).sort((x, y) => num(y.Id) - num(x.Id))[0] : null;
-      const want = Object.assign({}, a); delete want.Account;
+      const want = Object.assign({}, a); delete want.Account; if (!hasCol(S.accts || [], 'LastLogin')) delete want.LastLogin;
       if (!cur) ops.push({ kind: 'accounts', label: `Add account ${a.Account}${a.Status ? ' (' + a.Status + ')' : ''}`, run: (m) => spCreate(L.accts, Object.assign(base(m, a.Account), { Account: a.Account, Status: '', Expires: '', Note: '' }, want, { UpdatedBy: asWho() })) });
       else { const ch = impChanged(cur, want); if (Object.keys(ch).length) ops.push({ kind: 'accounts', label: `Update account ${a.Account}`, run: () => spUpdate(L.accts, cur.Id, Object.assign(ch, { UpdatedBy: asWho() })) }); } });
     if (on('feedback')) r.feedback.filter((f, i, l) => l.findIndex(x => x.Kind === f.Kind && x.DoneOn === f.DoneOn) === i).forEach(f => {
