@@ -192,6 +192,7 @@
     if (hasCol(S.allMembers, 'Capacity')) body.Capacity = v.Capacity === '' || v.Capacity == null ? null : num(v.Capacity);
     if (hasCol(S.allMembers, 'MemberType') && 'MemberType' in v) body.MemberType = v.MemberType || '';
     PFIELDS.forEach(([c]) => { if (hasCol(S.allMembers, c) && c in v) body[c] = v[c] || ''; });
+    if (hasCol(S.allMembers, 'OtherInfo') && 'OtherInfo' in v) body.OtherInfo = v.OtherInfo || '';
     await spUpdate(L.members, id, body);
     const moved = body.TeamName !== m.TeamName, renamed = title !== m.Title;
     if (moved || renamed) {

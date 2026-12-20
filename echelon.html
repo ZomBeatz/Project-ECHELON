@@ -434,6 +434,12 @@
 #ech .ntk-b span { font-size: 12.5px; color: var(--sub); }
 #ech .ntk-b[aria-checked="true"] { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc) inset; background: var(--accT); }
 #ech .ntk-b:hover { border-color: var(--acc); }
+/* Roll call people lists: one name per line, A to Z, even when SharePoint's own styles change labels, columns or wrapping */
+#ech .pick-list{columns:auto !important;column-count:1 !important;display:block !important}
+#ech .pick-list .pick-row{display:grid !important;grid-template-columns:auto minmax(0,1fr) minmax(0,40%) !important;width:auto !important;float:none !important;margin:0 !important;break-inside:avoid}
+#ech .pick-list .pick-row input{margin:0;width:auto;height:auto}
+#ech .pick-list .pick-n,#ech .pick-list .pick-t{display:block !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#ech .pick-list .pick-t{text-align:right;font-size:12px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -599,7 +605,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.46'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.47'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1701,6 +1707,94 @@
     }).join('');
     return `<ul class="verl">${out}</ul>${rows.length < 2 ? '<div class="muted" style="font-size:12.5px">Changes show here once someone saves it again. If they never do, version history may be off for Ech_Tasks: a site owner turns it on in the list checker.</div>' : ''}`;
   };
+  /* ===================== Import: records for each person =====================
+     The roster import (Work center > Import roster) also reads, for each person: "duties" (additional duties), "accounts",
+     "feedback" (session dates), "training" (upgrade training) and "other" (any other work info, label and value).
+     Several GenAI answers can be pasted together; the same person in two of them is merged.
+     Re-importing updates what is there and never makes duplicates. An import never deletes anything. */
+  const IMP_KINDS = [['info', 'Personnel info'], ['duties', 'Additional duties'], ['accounts', 'Accounts'], ['feedback', 'Feedback sessions'], ['training', 'Upgrade training'], ['other', 'Other info']];
+  const IMP_REC_LIST = { duties: 'duties', accounts: 'accts', feedback: 'perf', training: 'training' };
+  const impArr = (v) => Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : typeof v === 'string' && v.trim() ? v.split(/[;\n]/).map(x => x.trim()).filter(Boolean) : [];
+  const impTxt = (v, n) => String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, n || 120);
+  // A value by any of a few key names, ignoring case, spaces and punctuation.
+  const impKey = (o, ...ks) => { if (!o || typeof o !== 'object') return undefined; for (const k of ks) { const hit = Object.keys(o).find(x => x.toLowerCase().replace(/[^a-z]/g, '') === k); if (hit != null && o[hit] != null && String(o[hit]).trim() !== '') return o[hit]; } return undefined; };
+  const impNum = (v) => v == null || String(v).trim() === '' || isNaN(Number(v)) ? undefined : Math.max(0, Math.min(999, Math.round(Number(v))));
+  const impYes = (v) => v === undefined ? undefined : v === true || /^(true|yes|y|1|on file|signed)$/i.test(String(v).trim());
+  const impD = (v) => impDay(v) || undefined;
+  const impOne = (v, list) => { const s = impTxt(v, 40).toLowerCase(); return s ? list.find(x => x.toLowerCase() === s) || list.find(x => x.toLowerCase().startsWith(s)) || '' : ''; };
+  const impClean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ''));
+  const impAccSt = (v) => { const s = impTxt(v, 40); return impOne(s, ACC_ST) || (/not ?need|n\/a|none/i.test(s) ? 'Not needed' : /expir|lock|disab|revok/i.test(s) ? 'Expired' : /pend|wait|submit|process|request/i.test(s) ? 'Pending' : /activ|open|good|current|yes/i.test(s) ? 'Active' : ''); };
+  const impLvl = (v) => { const s = impTxt(v, 30); const m = s.match(/\b([3579])\b|([3579])-?(?:level|lvl)/i); return m ? `${m[1] || m[2]}-level` : s ? 'Other' : ''; };
+  const impRec = (p) => {
+    const r = { duties: [], accounts: [], feedback: [], training: [], other: {} };
+    impArr(impKey(p, 'duties', 'additionalduties', 'duty')).forEach(d => { if (typeof d === 'string') d = { duty: d };
+      const duty = impTxt(impKey(d, 'duty', 'name', 'title'), 120); if (duty) r.duties.push(impClean({ Duty: duty, StartDate: impD(impKey(d, 'start', 'startdate', 'appointed', 'since')), EndDate: impD(impKey(d, 'end', 'enddate', 'until')), Letter: impYes(impKey(d, 'letter', 'appointmentletter')) })); });
+    impArr(impKey(p, 'accounts', 'account')).forEach(a => { if (typeof a === 'string') a = { account: a };
+      const acc = impTxt(impKey(a, 'account', 'name', 'type', 'system'), 40); if (!acc) return;
+      r.accounts.push(impClean({ Account: acc, Status: impAccSt(impKey(a, 'status', 'state')), Expires: impD(impKey(a, 'expires', 'ends', 'enddate', 'renew', 'renews', 'expiration', 'due')), Note: impTxt(impKey(a, 'note', 'notes'), 200) })); });
+    impArr(impKey(p, 'feedback', 'feedbacks', 'feedbacksessions')).forEach(f => { const date = impD(impKey(f, 'date', 'doneon', 'done', 'on'));
+      if (date) r.feedback.push({ Kind: impOne(impKey(f, 'kind', 'type'), PERF_K) || 'Other', DoneOn: date }); });
+    impArr(impKey(p, 'training', 'upgradetraining', 'ugt')).forEach(t => { const lvl = impLvl(impKey(t, 'level', 'skilllevel', 'for', 'upgradeto')); if (!lvl) return;
+      r.training.push(impClean({ Level: lvl, Status: impOne(impKey(t, 'status'), TR_ST) || undefined, StartDate: impD(impKey(t, 'start', 'startdate', 'entered', 'enteredtraining', 'datentered')),
+        CDCDone: impNum(impKey(t, 'cdcdone', 'volumesdone')), CDCTotal: impNum(impKey(t, 'cdctotal', 'volumes', 'volumestotal')), TasksDone: impNum(impKey(t, 'tasksdone', 'coredone', 'coretasksdone')),
+        TasksTotal: impNum(impKey(t, 'taskstotal', 'coretotal', 'coretaskstotal')), CheckedOn: impD(impKey(t, 'checked', 'checkedon', 'lastcheck')), Note: impTxt(impKey(t, 'note', 'notes'), 200) })); });
+    const o = impKey(p, 'other', 'otherinfo');
+    if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).slice(0, 40).forEach(k => { const v = impTxt(o[k], 200), l = impTxt(k, 60); if (l && v) r.other[l] = v; });
+    return r;
+  };
+  const impRecMerge = (a, b) => { ['duties', 'accounts', 'feedback', 'training'].forEach(k => a[k].push(...b[k])); Object.assign(a.other, b.other); return a; };
+  // Other info lives on the person (Ech_Members.OtherInfo, JSON of label: value).
+  const otherOf = (m) => { try { const o = JSON.parse((m && m.OtherInfo) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+  // Edit person: "Label: value" lines back to JSON.
+  const otherSave = (txt) => { const o = {}; String(txt || '').split('\n').forEach(l => { const i = l.indexOf(':'); if (i > 0) { const k = impTxt(l.slice(0, i), 60), v = impTxt(l.slice(i + 1), 200); if (k && v) o[k] = v; } }); return Object.keys(o).length ? JSON.stringify(o).slice(0, 8000) : ''; };
+  // Fields in "want" that differ from the saved item.
+  const impChanged = (cur, want) => Object.fromEntries(Object.entries(want).filter(([k, v]) => typeof v === 'boolean' ? yes(cur[k]) !== v : typeof v === 'number' ? (cur[k] == null || cur[k] === '' || num(cur[k]) !== v)
+    : (/^\d{4}-\d{2}-\d{2}$/.test(v) ? String(cur[k] || '').slice(0, 10) : String(cur[k] == null ? '' : cur[k]).trim()) !== v));
+  /* What an import would add or change in one person's records. mid 0 = a new person (everything is added).
+     Each step: { kind, label, run(m) } where m is the saved person. */
+  const recPlan = (p, mid, what, cols) => {
+    const r = p.rec, ops = []; if (!r || p.skip || p.upd === false) return ops;
+    const on = (k) => (!what || what[k] !== false) && (k === 'other' ? !!(cols && cols.has('OtherInfo')) : recOn(IMP_REC_LIST[k]));
+    const base = (m, what2) => ({ Title: `${m.Title}: ${what2}`.slice(0, 250), MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId) });
+    const last = (list, key) => [...new Map(list.map(x => [String(x[key]).toLowerCase(), x])).values()]; // the same thing twice: the later one wins
+    if (on('duties')) last(r.duties, 'Duty').forEach(d => { const cur = mid ? dutiesOf(mid).find(x => String(x.Duty || '').toLowerCase() === d.Duty.toLowerCase()) : null;
+      if (!cur) ops.push({ kind: 'duties', label: `Add duty ${d.Duty}`, run: (m) => spCreate(L.duties, Object.assign(base(m, d.Duty), { StartDate: '', EndDate: '', Letter: false }, d, { UpdatedBy: asWho() })) });
+      else { const ch = impChanged(cur, Object.assign({}, d, { Duty: undefined })); delete ch.Duty; if (Object.keys(ch).length) ops.push({ kind: 'duties', label: `Update duty ${d.Duty}`, run: () => spUpdate(L.duties, cur.Id, Object.assign(ch, { UpdatedBy: asWho() })) }); } });
+    if (on('accounts')) last(r.accounts, 'Account').forEach(a => { const cur = mid ? (S.accts || []).filter(x => num(x.MemberId) === num(mid) && String(x.Account || '').toLowerCase() === a.Account.toLowerCase()).sort((x, y) => num(y.Id) - num(x.Id))[0] : null;
+      const want = Object.assign({}, a); delete want.Account;
+      if (!cur) ops.push({ kind: 'accounts', label: `Add account ${a.Account}${a.Status ? ' (' + a.Status + ')' : ''}`, run: (m) => spCreate(L.accts, Object.assign(base(m, a.Account), { Account: a.Account, Status: '', Expires: '', Note: '' }, want, { UpdatedBy: asWho() })) });
+      else { const ch = impChanged(cur, want); if (Object.keys(ch).length) ops.push({ kind: 'accounts', label: `Update account ${a.Account}`, run: () => spUpdate(L.accts, cur.Id, Object.assign(ch, { UpdatedBy: asWho() })) }); } });
+    if (on('feedback')) r.feedback.filter((f, i, l) => l.findIndex(x => x.Kind === f.Kind && x.DoneOn === f.DoneOn) === i).forEach(f => {
+      if (mid && perfOf(mid).some(x => x.Kind === f.Kind && String(x.DoneOn || '').slice(0, 10) === f.DoneOn)) return;
+      ops.push({ kind: 'feedback', label: `Add ${f.Kind} feedback ${f.DoneOn}`, run: (m) => spCreate(L.perf, Object.assign(base(m, f.Kind), f, { RecordedBy: asWho() })) }); });
+    if (on('training')) last(r.training, 'Level').forEach(t => { const cur = mid ? (S.training || []).filter(x => num(x.MemberId) === num(mid) && x.Level === t.Level).sort((x, y) => num(y.Id) - num(x.Id))[0] : null;
+      if (!cur) ops.push({ kind: 'training', label: `Add ${t.Level} training`, run: (m) => spCreate(L.training, Object.assign(base(m, `${t.Level} training`), { Status: 'In training', StartDate: '', CDCDone: null, CDCTotal: null, TasksDone: null, TasksTotal: null, CheckedOn: todayStr(), Note: '' }, t, { UpdatedBy: asWho() })) });
+      else { const ch = impChanged(cur, t); delete ch.Level; if (Object.keys(ch).length) ops.push({ kind: 'training', label: `Update ${t.Level} training`, run: () => spUpdate(L.training, cur.Id, Object.assign(ch, { UpdatedBy: asWho() })) }); } });
+    if (on('other') && Object.keys(r.other).length) { const m0 = mid ? S.allMembers.find(x => num(x.Id) === num(mid)) : null, had = otherOf(m0), next = Object.assign({}, had, r.other);
+      const ch = Object.keys(r.other).filter(k => had[k] !== r.other[k]);
+      if (ch.length) ops.push({ kind: 'other', label: `Other info: ${ch.join(', ')}`, run: (m) => spUpdate(L.members, m.Id, { OtherInfo: JSON.stringify(Object.assign(otherOf(S.allMembers.find(x => num(x.Id) === num(m.Id)) || m), r.other)).slice(0, 8000) }) }); }
+    return ops;
+  };
+  // Which kinds of data this import has (for the "What to import" boxes).
+  const impHas = (I) => IMP_KINDS.filter(([k]) => I.people.some(p => k === 'info' ? Object.keys(p.info || {}).length || p.arrives : p.rec && (k === 'other' ? Object.keys(p.rec.other).length : p.rec[k].length)));
+  const impWhatOk = (I, k) => !I.what || I.what[k] !== false;
+  const impInfoDiff = (I, p, IC) => impWhatOk(I, 'info') ? impDiff(p, IC) : {};
+  const impInfoNew = (I, p, IC) => impWhatOk(I, 'info') ? Object.fromEntries(Object.entries(p.info || {}).filter(([c]) => IC.has(c))) : {};
+  // Run every record step for one saved person. Returns how many were saved.
+  const recApply = async (I, p, mid, IC, btn) => { const m = S.allMembers.find(x => num(x.Id) === num(mid)); if (!m) return 0; let n = 0;
+    for (const op of recPlan(p, mid, I.what, IC)) { if (btn) btn.textContent = `Saving records ${n + 1}...`; await op.run(m); n++; }
+    return n; };
+  const recChip = (I, p, mid, IC) => { const ops = recPlan(p, mid, I.what, IC); if (!ops.length) return '';
+    const by = {}; ops.forEach(o => { by[o.kind] = (by[o.kind] || 0) + 1; });
+    const nm = { duties: ['duty', 'duties'], accounts: ['account', 'accounts'], feedback: ['feedback date', 'feedback dates'], training: ['training', 'training'], other: ['other info', 'other info'] };
+    return `<span class="chip t-blue" title="${esc(ops.map(o => o.label).join('\n'))}">${esc(Object.keys(by).map(k => `${by[k]} ${nm[k][by[k] > 1 ? 1 : 0]}`).join(', '))}</span>`; };
+  // Several GenAI answers pasted together: every top-level { ... } is read.
+  const jsonBlocks = (text) => { const s = String(text || '').replace(/```(json)?/gi, ''), out = []; let d = 0, st = -1, q = false, e = false;
+    for (let i = 0; i < s.length; i++) { const c = s[i];
+      if (q) { if (e) e = false; else if (c === '\\') e = true; else if (c === '"') q = false; continue; }
+      if (c === '"') { if (d > 0) q = true; continue; }
+      if (c === '{') { if (!d) st = i; d++; } else if (c === '}' && d) { d--; if (!d && st >= 0) { out.push(s.slice(st, i + 1)); st = -1; } } }
+    return out; };
   /* ===== GAL lookup through SharePoint's people picker (stays inside the tenant) ===== */
   // DoD GAL display names look like "ASHBY, IRIS A SSgt USAF ACC 99 XS/SCOO". We turn that into "SSgt Iris Ashby".
   const RANKS = ['Brig Gen', 'Maj Gen', 'Lt Gen', 'Lt Col', '2d Lt', '2nd Lt', '1st Lt', 'CMSgt', 'SMSgt', 'MSgt', 'TSgt', 'SSgt', 'SrA', 'A1C', 'Amn', 'AB', 'Capt', 'Maj', 'Col', 'Gen', 'CIV', 'CTR'];
@@ -1960,7 +2054,7 @@
   const IMPORT_PROMPT = `You are helping keep ECHELON, a tasking app for a US Air Force unit, up to date. I will give you a personnel product: an alpha roster, recall roster, org chart, unit manning document, gains and losses list, DEROS or PCS report, or any other list of people. It may cover the whole unit or only part of it, and each product shows different columns. Turn what it actually shows into JSON. Never add people, teams or details that are not in the product.
 
 PRIVACY RULES (most important):
-- Output ONLY rank, name, work email address (if shown), team names, duty titles, and the work dates and codes listed under PERSONNEL INFO.
+- Output ONLY rank, name, work email address (if shown), team names, duty titles, the work dates and codes listed under PERSONNEL INFO, and the work records listed under RECORDS.
 - Do NOT output phone numbers, home addresses, room or building numbers, dates of birth, SSNs or DoD ID numbers, personal email, family members, medical or duty status details, or any other personal details, even if the roster shows them.
 
 TWO SHAPES (pick one):
@@ -1991,6 +2085,15 @@ PERSONNEL INFO (add each one to a person ONLY if the product shows it; never gue
 - "afsc": duty AFSC (for example "1D771"). Civilians: the series, like "2210".
 - "dutyTitle": duty title, also for people who are not in a lead seat.
 - "aefi": AEF indicator (AEFI) code, exactly as shown (for example "A2").
+
+RECORDS (add to a person ONLY what the product shows; leave out the rest):
+- "duties": additional duties, as a list: [ { "duty": "Unit Security Manager", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "letter": true } ]. "letter" means an appointment letter is on file.
+- "accounts": account status, as a list: [ { "account": "SIPR", "status": "Active", "expires": "YYYY-MM-DD", "note": "short note" } ]. Status is one of Active, Pending, Expired, Not needed.
+- "feedback": feedback session dates, as a list: [ { "kind": "Initial", "date": "YYYY-MM-DD" } ]. Kind is one of Initial, Midterm, Final, Objectives set, Other. Never copy what was said in a session.
+- "training": upgrade training, as a list: [ { "level": "5-level", "status": "In training", "start": "YYYY-MM-DD", "cdcDone": 2, "cdcTotal": 4, "tasksDone": 30, "tasksTotal": 50, "checked": "YYYY-MM-DD" } ]. Level is 3-level, 5-level, 7-level, 9-level or Other. Status is In training, Paused or Completed.
+- "other": any other work information about the person that the product shows and that fits none of the above, as label and value: { "Security clearance": "Secret", "Shop": "Client Systems" }. Never put personal details here (see PRIVACY RULES), and nothing medical, financial, legal or about family.
+- A product may have only one of these (for example a training tracker or an accounts list). Then use the "people" shape with just the names and that data.
+- I may give you several products. Answer each one with its own JSON, or all in one; ECHELON merges the same person across answers.
 
 OUTPUT: only the JSON below, no other text.
 
@@ -2043,22 +2146,25 @@ Here is the roster:
       if (was !== info[c]) d[c] = [was, info[c]]; }); return d; };
   const pfLabel = (c) => (PFIELDS.find(f => f[0] === c) || [c, c])[1];
   const parseImport = (text) => {
-    let s = String(text || '').replace(/```(json)?/gi, '');
-    const a = s.indexOf('{'), b = s.lastIndexOf('}');
-    if (a < 0 || b < a) throw new Error('No JSON found. Paste the whole answer from GenAI.');
-    let j; try { j = JSON.parse(s.slice(a, b + 1)); } catch (e) { throw new Error('That JSON has a mistake in it (' + e.message + '). Ask GenAI to fix it, or fix it here.'); }
-    const roots = Array.isArray(j.teams) ? j.teams : j.name ? [j] : [], flatList = !roots.length && Array.isArray(j.people) ? j.people : null;
+    // One or more GenAI answers: each top-level { ... } is read, and the same person in two of them is merged.
+    const blocks = jsonBlocks(text); if (!blocks.length) throw new Error('No JSON found. Paste the whole answer from GenAI.');
+    const js = blocks.map((b, i) => { try { return JSON.parse(b); } catch (e) { throw new Error(`${blocks.length > 1 ? `Answer ${i + 1}: ` : ''}that JSON has a mistake in it (${e.message}). Ask GenAI to fix it, or fix it here.`); } });
+    const roots = js.flatMap(j => Array.isArray(j.teams) ? j.teams : j.name && !j.people ? [j] : []), loose = js.flatMap(j => Array.isArray(j.people) && !Array.isArray(j.teams) ? j.people : []);
+    const flatList = !roots.length && loose.length ? loose : null;
     if (!roots.length && !flatList) throw new Error('The JSON has no "teams" and no "people".');
     const units = [], people = [], seen = new Map();
     const person = (p, unitKey, seat) => {
       const name = String((p && (p.name || p.Name)) || '').trim(); if (!name) return null;
       const email = String(p.email || '').toLowerCase().trim();
       const key = email || name.toLowerCase();
-      const info = impInfo(p);
-      if (seen.has(key)) { const x = seen.get(key); if (seat) x.seats.push(seat); Object.assign(x.info, info); return x; }
+      const info = impInfo(p), rec = impRec(p);
+      // The same person from another answer: keep their team, add the new info and records.
+      const twin = seen.get(key) || (!email && [...seen.values()].find(x => { const a = splitName(x.name), b = splitName(name); return a.last && a.first && a.last.toLowerCase() === b.last.toLowerCase() && a.first.toLowerCase() === b.first.toLowerCase(); }));
+      if (twin) { const x = twin; if (seat) x.seats.push(seat); Object.assign(x.info, info); impRecMerge(x.rec, rec); if (!x.email && /@/.test(email)) x.email = email;
+        if (x.unitKey < 0 && unitKey >= 0) x.unitKey = unitKey; if (p.projected || impDay(p.arrives)) { x.later = true; x.arrives = x.arrives || impDay(p.arrives); } if (!x.team) x.team = String(p.team || p.section || p.office || '').trim().slice(0, 100); return x; }
       // A future "arrived" date means they are not here yet.
       let arr = impDay(p.arrives); if (!arr && info.ArrivalDate > todayStr()) { arr = info.ArrivalDate; delete info.ArrivalDate; }
-      const x = { i: people.length, name, email: /@/.test(email) ? email : '', unitKey, seats: seat ? [seat] : [], check: !!p.check, status: 'new', cands: [], pick: '', later: !!(p.projected || arr), arrives: arr, info,
+      const x = { i: people.length, name, email: /@/.test(email) ? email : '', unitKey, seats: seat ? [seat] : [], check: !!p.check, status: 'new', cands: [], pick: '', later: !!(p.projected || arr), arrives: arr, info, rec,
         team: String(p.team || p.section || p.office || '').trim().slice(0, 100) };
       seen.set(key, x); people.push(x); return x;
     };
@@ -2079,14 +2185,17 @@ Here is the roster:
     // A plain list of people (a DEROS report, part of the unit): no teams, so it updates people already on Echelon.
     // A gains or inbound list can also add the people not on Echelon yet as Incoming (see incTeam).
     if (flatList) flatList.forEach(p => person(p, -1));
+    else loose.forEach(p => person(p, -1)); // lists with no teams pasted with a roster: their people are merged into it
     people.forEach(p => { const have = p.email && onRoster(p.email); if (have) { p.status = 'roster'; p.memberId = num(have.Id); } });
     const inc = !!flatList && people.some(p => p.later);
     if (flatList) people.forEach(p => { p.later = true; }); // anyone added from a plain list is coming in, until unticked
-    return { units, people, flat: !!flatList, only: !!flatList, inc };
+    return { units, people, flat: !!flatList, only: !!flatList, inc, n: blocks.length, what: {} };
   };
   // Incoming from a plain list: the section the list names, when exactly one team you can edit has that name. Otherwise Not placed yet (0).
   const incTeam = (p) => { const n = String(p.team || '').trim().toLowerCase(); if (!n) return 0;
     const hit = S.units.filter(u => inOrg(u.Id) && String(u.Title || '').trim().toLowerCase() === n); return hit.length === 1 ? num(hit[0].Id) : 0; };
+  // Where an incoming person goes: the section picked in the preview, else the one the list names, else Not placed yet.
+  const incUnit = (p) => p.toUnit != null ? num(p.toUnit) : incTeam(p);
   const incAdding = (I) => I.flat && I.inc ? I.people.filter(p => p.status !== 'roster' && !p.skip) : [];
   // Someone already on Echelon with the same last name and first name (and rank, if two match). Only a single clear match counts.
   const rosterByName = (name) => { const n = splitName(name); if (!n.last || !n.first) return null;
@@ -2144,10 +2253,10 @@ Here is the roster:
     const mail = (p) => `<input class="inp" data-imail="${p.i}" style="width:210px;height:28px;font-size:12px" placeholder="email (optional)" value="${esc(p.email)}" aria-label="Email for ${esc(p.name)}" />`;
     const skipBox = (p) => `<label class="row" style="font-size:12px;gap:4px"><input type="checkbox" data-iskip="${p.i}" ${p.skip ? 'checked' : ''} aria-label="Skip ${esc(p.name)}" />Skip</label>`;
     // Someone already on Echelon in another team is moved to where the roster puts them, unless unticked.
-    const incTo = (p) => { const t = incTeam(p); return `<span class="chip t-blue" title="${t ? 'The list names this section' : 'Drag them to a section later, or set Section in Edit person'}">Incoming: ${esc(t ? unitTitle(t) : 'not placed yet')}</span>`; };
+    const incTo = (p) => { const t = incUnit(p); return `<select class="sel" data-iteam="${p.i}" style="width:auto;height:28px;font-size:12px" aria-label="Section for ${esc(p.name)}" title="Where they go. Not placed yet waits above the org chart for you to drag to a section."><option value="0">Incoming: not placed yet</option>${S.units.filter(u => inOrg(u.Id)).slice().sort(byTitle).map(u => `<option value="${u.Id}" ${num(u.Id) === t ? 'selected' : ''}>Incoming: ${esc(u.Title)}</option>`).join('')}</select>`; };
     const chip = (p) => I.only && p.status === 'roster' ? '<span class="chip t-grn">On roster</span>' : I.only && !I.inc && !['pick', 'new'].includes(p.status) ? '<span class="chip">Not on Echelon: skipped</span>' : I.only && I.inc && !p.skip && p.status !== 'new' ? incTo(p) + chipGal(p) : p.status === 'roster' ? (() => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)), from = m ? unitTitle(m.UnitId) : '', to = I.units[p.unitKey] ? I.units[p.unitKey].name : '';
         return m && from && to && from.toLowerCase() !== to.toLowerCase() ? `<span class="chip t-amb">In ${esc(from)}</span><label class="row" style="font-size:12px;gap:4px"><input type="checkbox" data-imove="${p.i}" ${p.move === false ? '' : 'checked'} />Move here</label>` : '<span class="chip t-grn">On roster</span>'; })()
-      : chipGal(p);
+      : chipGal(p) + (p.unitKey < 0 && !p.skip ? incTo(p) : '');
     function chipGal(p) { return p.skip ? `<span class="chip">Skipped</span>${skipBox(p)}`
       : p.status === 'found' ? `<span class="chip t-blue" title="${esc(p.gal.display)}">GAL: ${esc(p.gal.name)}</span>${skipBox(p)}`
       : p.status === 'pick' ? `<select class="sel" data-ipick="${p.i}" style="width:auto;height:28px;font-size:12px" aria-label="Which ${esc(p.name)}"><option value="">Which one? (${p.cands.length} in the GAL)</option>${p.cands.map((g, k) => `<option value="${k}" ${String(p.pick) === String(k) ? 'selected' : ''}>${esc(g.display)}</option>`).join('')}<option value="type" ${p.pick === 'type' ? 'selected' : ''}>None of these: type an email</option><option value="skip">Skip this person</option></select>${p.pick === 'type' ? mail(p) : ''}${skipBox(p)}`
@@ -2156,26 +2265,29 @@ Here is the roster:
     const later = (p) => (I.only && !I.inc) || p.status === 'roster' || p.skip ? '' : `<label class="row" style="font-size:12px;gap:4px" title="Not here yet: left off roll call until they arrive"><input type="checkbox" data-ilater="${p.i}" ${p.later ? 'checked' : ''} />Not here yet</label>${p.later ? `<input type="date" class="inp" data-iarr="${p.i}" style="width:150px;height:28px;font-size:12px" value="${esc(p.arrives || '')}" aria-label="Arrives on" title="Arrives on (leave empty if not known; 30 days from now is used)" />` : ''}`;
     const IC = I.cols || new Set();
     // Personnel info: what would change for people already here (tick to update), and what new people come with.
-    const infoChip = (p) => { if (p.skip) return ''; const keys = Object.keys(p.info || {}).filter(c => IC.has(c)); if (!keys.length) return '';
-      if (p.status !== 'roster') return `<span class="chip" title="${esc(keys.map(c => `${pfLabel(c)}: ${p.info[c]}`).join('\n'))}">+ ${keys.length} info</span>`;
-      const d = impDiff(p, IC), ch = Object.keys(d); if (!ch.length) return '';
-      return `<label class="row" style="font-size:12px;gap:4px" title="${esc(ch.map(c => `${pfLabel(c)}: ${d[c][0] || '(blank)'} to ${d[c][1]}`).join('\n'))}"><input type="checkbox" data-iupd="${p.i}" ${p.upd === false ? '' : 'checked'} />Update ${esc(ch.map(pfLabel).join(', '))}</label>`; };
+    const infoChip = (p) => { if (p.skip) return ''; const keys = Object.keys(p.info || {}).filter(c => IC.has(c));
+      if (p.status !== 'roster') return (keys.length && impWhatOk(I, 'info') ? `<span class="chip" title="${esc(keys.map(c => `${pfLabel(c)}: ${p.info[c]}`).join('\n'))}">+ ${keys.length} info</span>` : '') + recChip(I, p, 0, IC);
+      const d = impInfoDiff(I, p, IC), ch = Object.keys(d), rc = recChip(I, Object.assign({}, p, { upd: true }), p.memberId, IC); if (!ch.length && !rc) return '';
+      return `<label class="row" style="font-size:12px;gap:4px" title="${esc(ch.map(c => `${pfLabel(c)}: ${d[c][0] || '(blank)'} to ${d[c][1]}`).join('\n'))}"><input type="checkbox" data-iupd="${p.i}" ${p.upd === false ? '' : 'checked'} />Update${ch.length ? ' ' + esc(ch.map(pfLabel).join(', ')) : ''}</label>${p.upd === false ? '' : rc}`; };
     const line = (p, seat) => `<div class="irow"><span class="grow">${seat ? `<span class="muted">${esc(seat)}: </span>` : ''}<strong>${esc(p.name)}</strong>${p.check ? ' <span class="chip t-amb">GenAI was unsure</span>' : ''}${p.guess && p.status === 'pick' ? ' <span class="chip t-blue" title="Picked because most people on this roster are in that unit. Change it if it is wrong.">Best guess</span>' : ''}</span>${chip(p)}${infoChip(p)}${later(p)}</div>`;
     const tree = I.units.map(u => `<div class="iunit" style="margin-left:${u.depth * 18}px"><div class="irow"><strong>${esc(u.name)}</strong>${S.units.some(x => x.Title.toLowerCase() === u.name.toLowerCase()) ? '<span class="chip">Team exists, will reuse</span>' : '<span class="chip t-blue">New team</span>'}</div>
-      ${u.seats.map(st => st.holder ? line(st.holder, st.title) : `<div class="irow muted">${esc(st.title)}: vacant</div>`).join('')}${u.people.map(p => line(p)).join('')}</div>`).join('') + (I.flat ? `<div class="iunit">${I.people.map(p => line(p)).join('')}</div>` : '');
+      ${u.seats.map(st => st.holder ? line(st.holder, st.title) : `<div class="irow muted">${esc(st.title)}: vacant</div>`).join('')}${u.people.map(p => line(p)).join('')}</div>`).join('') + (I.flat ? `<div class="iunit">${I.people.map(p => line(p)).join('')}</div>` : I.people.some(p => p.unitKey < 0) ? `<div class="iunit"><div class="irow"><strong>From lists with no teams</strong><span class="muted" style="font-size:12px">People on Echelon are updated. New ones go in as Incoming.</span></div>${I.people.filter(p => p.unitKey < 0).map(p => line(p)).join('')}</div>` : '');
     const n = { u: I.units.length, s: I.units.reduce((a, u) => a + u.seats.length, 0), p: I.people.filter(p => p.status !== 'roster' && !p.skip).length, mv: I.people.filter(p => p.status === 'roster' && p.move !== false && impMoves(p)).length,
-      up: I.people.filter(p => p.status === 'roster' && p.upd !== false && Object.keys(impDiff(p, IC)).length).length };
+      up: I.people.filter(p => p.status === 'roster' && p.upd !== false && Object.keys(impInfoDiff(I, p, IC)).length).length,
+      r: I.people.filter(p => !p.skip).reduce((a, p) => a + recPlan(p, p.status === 'roster' ? p.memberId : 0, I.what, IC).length, 0) };
+    const has = impHas(I);
     const noCol = [...new Set(I.people.flatMap(p => Object.keys(p.info || {})))].filter(c => !IC.has(c));
     const adding = incAdding(I), need = I.only && !adding.length ? 0 : I.people.filter(p => p.status === 'pick' && p.pick === '' && !p.skip).length, gone = adding.length ? 0 : I.people.filter(p => p.status !== 'roster' && !p.skip).length;
     return intro + `<div class="card">
         <div class="ch"><h3>Preview</h3><span class="muted">${I.note ? esc(I.note) : ''}</span></div>
+        ${has.length ? `<div class="row" style="font-size:13px;flex-wrap:wrap"><b>What to import${I.n > 1 ? ` (from ${I.n} answers)` : ''}:</b>${has.map(([k, l]) => `<label class="row" style="gap:4px"><input type="checkbox" data-iwhat="${k}" ${impWhatOk(I, k) ? 'checked' : ''} /> ${esc(l)}</label>`).join('')}</div>` : ''}
         <label class="row" style="font-size:13px"><input type="checkbox" id="imp-only" ${I.only ? 'checked' : ''} ${I.flat ? 'disabled' : ''} /> Only update info for people already on Echelon (add nobody, change no teams or seats, move nobody)${I.flat ? '. This list has no teams, so it updates the people already on Echelon.' : '. Use this for products that cover part of the unit.'}</label>
         ${I.flat ? `<label class="row" style="font-size:13px"><input type="checkbox" id="imp-inc" ${I.inc ? 'checked' : ''} /> Add the people not on Echelon as Incoming (for a gains or inbound list). Each goes under the section the list names, or waits in Incoming, not placed yet, for you to drag to a section.</label>` : ''}
         ${I.only ? '' : `<div class="row" style="font-size:13px"><label for="imp-parent">Put it under</label><select id="imp-parent" class="sel" style="width:auto">${unitOptsFor(I.parent || 0, true)}</select>`}
           <label class="row"><input type="checkbox" id="imp-skip" ${I.skip ? 'checked' : ''} /> Skip people not found in the GAL</label></div>
         ${noCol.length ? `<div class="focus" style="font-size:13px">The roster has ${esc(noCol.map(pfLabel).join(', '))}, but Ech_Members has no column for ${noCol.length === 1 ? 'it' : 'them'} yet, so ${noCol.length === 1 ? 'it is' : 'they are'} skipped. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing, then preview again.' : 'Ask a site owner to run the list checker.'}</div>` : ''}
         <div class="itree">${tree}</div>
-        <div class="donebar"><span class="muted">${I.only ? `${n.up} to update${gone ? `, ${gone} not on Echelon (skipped)` : ''}${adding.length ? `, ${adding.length} to add as Incoming${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}` : ''}` : `${n.u} teams, ${n.s} seats, ${n.p} new people${n.mv ? `, ${n.mv} moved` : ''}${n.up ? `, ${n.up} updated` : ''}${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}`}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>${I.only ? (adding.length ? 'Import' : 'Update info') : 'Import'}</button></span></div>
+        <div class="donebar"><span class="muted">${I.only ? `${n.up} to update${n.r ? `, ${n.r} record change${n.r > 1 ? 's' : ''}` : ''}${gone ? `, ${gone} not on Echelon (skipped)` : ''}${adding.length ? `, ${adding.length} to add as Incoming${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}` : ''}` : `${n.u} teams, ${n.s} seats, ${n.p} new people${n.mv ? `, ${n.mv} moved` : ''}${n.up ? `, ${n.up} updated` : ''}${n.r ? `, ${n.r} record change${n.r > 1 ? 's' : ''}` : ''}${need ? `. Pick the right person for ${need} name${need > 1 ? 's' : ''} first, type an email, or skip them.` : ''}`}</span><span class="row"><button type="button" class="btn" id="imp-clear2">Cancel</button><button type="button" class="btn pri" id="imp-go" ${need || I.busy ? 'disabled' : ''}>${I.only ? (adding.length ? 'Import' : 'Update info') : 'Import'}</button></span></div>
       </div>`;
   };
 
@@ -2183,13 +2295,14 @@ Here is the roster:
   const runImport = async (btn) => {
     const I = S.imp, unitId = {}, memId = {}, IC = I.cols || await memCols();
     // Only update info: change the personnel fields of people already on Echelon, nothing else.
-    if (I.only) { let up = 0;
+    if (I.only) { let up = 0, rc = 0;
       for (const p of I.people) { if (p.skip || p.upd === false) continue;
         let mid = p.status === 'roster' ? num(p.memberId) : 0;
         if (!mid && p.status === 'pick' && p.pick !== '' && p.pick !== 'type') { const ex = onRoster((p.cands[num(p.pick)] || {}).email || ''); if (ex) mid = num(ex.Id); }
         if (!mid) continue; p.memberId = mid;
-        const d = impDiff(p, IC), patch = Object.fromEntries(Object.keys(d).map(c => [c, d[c][1]])); if (!Object.keys(patch).length) continue;
-        btn.textContent = `Updating ${up + 1}...`; await saveMember(mid, patch); up++; }
+        const d = impInfoDiff(I, p, IC), patch = Object.fromEntries(Object.keys(d).map(c => [c, d[c][1]]));
+        if (Object.keys(patch).length) { btn.textContent = `Updating ${up + 1}...`; await saveMember(mid, patch); up++; }
+        rc += await recApply(I, p, mid, IC, btn); }
       // A gains or inbound list: the people not on Echelon go in as Incoming, under the section the list names or Not placed yet.
       let add = 0, placed = 0;
       for (const p of incAdding(I)) {
@@ -2197,19 +2310,21 @@ Here is the roster:
         const g = p.gal, email = (g ? g.email : String(p.email || '')).toLowerCase().trim();
         if (email && !/@/.test(email)) continue;
         if (email && onRoster(email)) continue;
-        const uid = incTeam(p), u = S.units.find(x => num(x.Id) === uid);
+        const uid = incUnit(p), u = S.units.find(x => num(x.Id) === uid);
         const arrive = p.later ? (p.arrives && p.arrives > todayStr() ? p.arrives : localISO(new Date(Date.now() + 30 * 864e5))) : '';
-        const info = Object.fromEntries(Object.entries(p.info || {}).filter(([c]) => IC.has(c)));
+        const info = impInfoNew(I, p, IC);
         btn.textContent = `Adding ${add + 1}...`;
         const nm = await spCreate(L.members, Object.assign({ Title: g ? g.name : p.name, Email: email, UnitId: uid, TeamName: u ? u.Title : '', RoleLevel: 'Member' }, info, arrive && IC.has('ArrivalDate') ? { ArrivalDate: arrive } : {}));
         if (email) { await accessAdd(email, g && g.key); S.acc = null; }
-        S.allMembers.push(Object.assign({}, nm, { Email: email })); add++; if (uid) placed++;
+        S.allMembers.push(Object.assign({}, nm, { Title: g ? g.name : p.name, Email: email, UnitId: uid })); add++; if (uid) placed++;
+        rc += await recApply(I, p, num(nm.Id), IC, btn);
       }
       S.imp = null; S.orgTab = 'people'; await loadAll();
-      return toast(add ? `Updated ${up}, added ${add} as Incoming${add - placed ? ` (${add - placed} not placed yet: drag them to a section)` : ''}` : `Updated ${up} ${up === 1 ? 'person' : 'people'}. Nobody was added or moved.`); }
+      const rcs = rc ? `, saved ${rc} record change${rc > 1 ? 's' : ''}` : '';
+      return toast(add ? `Updated ${up}, added ${add} as Incoming${add - placed ? ` (${add - placed} not placed yet: drag them to a section)` : ''}${rcs}` : `Updated ${up} ${up === 1 ? 'person' : 'people'}${rcs}. Nobody was added or moved.`); }
     { const g = I.people.filter(p => p.guess && p.status === 'pick' && !p.skip); if (g.length && !confirm(`${g.length} ${g.length === 1 ? 'person was' : 'people were'} matched by best guess: ${g.slice(0, 8).map(p => p.name).join(', ')}${g.length > 8 ? '...' : ''}. Import with those picks? (Cancel to check them first.)`)) return; }
     const top = num($('imp-parent').value), skip = $('imp-skip').checked;
-    let made = { u: 0, s: 0, p: 0, m: 0, up: 0 };
+    let made = { u: 0, s: 0, p: 0, m: 0, up: 0, r: 0 };
     for (const u of I.units) {
       const parent = u.parentKey < 0 ? top : unitId[u.parentKey];
       // Same name under the same parent; otherwise only a single same-named team inside the chosen area (never a namesake somewhere else).
@@ -2226,7 +2341,7 @@ Here is the roster:
     await keepMe(I.people.filter(p => !p.skip).map(p => typed(p) ? p.email : p.status === 'pick' ? (p.cands[num(p.pick)] || {}).email : p.gal ? p.gal.email : p.email), unitId[(I.units.find(u => u.parentKey < 0) || {}).key] || top);
     for (const p of I.people) {
       if (p.status === 'roster') { memId[p.i] = p.memberId;
-        const mv = p.move !== false && impMoves(p), d = p.upd === false ? {} : impDiff(p, IC), up = Object.fromEntries(Object.keys(d).map(c => [c, d[c][1]]));
+        const mv = p.move !== false && impMoves(p), d = p.upd === false ? {} : impInfoDiff(I, p, IC), up = Object.fromEntries(Object.keys(d).map(c => [c, d[c][1]]));
         if (mv || Object.keys(up).length) { btn.textContent = mv ? `Moving ${made.m + 1}...` : `Updating ${made.up + 1}...`; await saveMember(p.memberId, Object.assign(up, mv ? { UnitId: unitId[p.unitKey] } : {})); if (mv) made.m++; if (Object.keys(up).length) made.up++; }
         continue; }
       if (p.skip) continue;
@@ -2237,12 +2352,15 @@ Here is the roster:
       btn.textContent = `Adding ${made.p + 1}...`;
       const role = p.seats.map(s => roleFromTitle(s.title)).sort((a, b) => ROLES.indexOf(b) - ROLES.indexOf(a))[0] || 'Member';
       const arrive = p.later ? (p.arrives && p.arrives > todayStr() ? p.arrives : (() => { const d = new Date(Date.now() + 30 * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })()) : '';
-      const info = Object.fromEntries(Object.entries(p.info || {}).filter(([c]) => IC.has(c)));
-      const nm = await spCreate(L.members, Object.assign({ Title: g ? g.name : p.name, Email: email, UnitId: unitId[p.unitKey], TeamName: unitName(p.unitKey), RoleLevel: role }, info, arrive ? { ArrivalDate: arrive } : {}));
+      const info = impInfoNew(I, p, IC);
+      const uid = p.unitKey < 0 ? incUnit(p) : unitId[p.unitKey], tname = p.unitKey < 0 ? unitTitle(uid) : unitName(p.unitKey); // from a list with no teams: Incoming
+      const nm = await spCreate(L.members, Object.assign({ Title: g ? g.name : p.name, Email: email, UnitId: uid, TeamName: tname, RoleLevel: role }, info, arrive ? { ArrivalDate: arrive } : {}));
       memId[p.i] = num(nm.Id); made.p++;
       await accessAdd(email, g && g.key); S.acc = null;
       const rec = Object.assign({}, nm, { Title: g ? g.name : p.name, Email: email }); S.allMembers.push(rec); S.members.push(rec);
     }
+    // Records (duties, accounts, feedback, training, other info) for everyone on this import who is now on Echelon.
+    for (const p of I.people) { if (p.skip || !memId[p.i]) continue; made.r += await recApply(I, p, memId[p.i], IC, btn); }
     for (const u of I.units) for (const st of u.seats) {
       const uid = unitId[u.key];
       let seat = S.positions.find(x => num(x.UnitId) === uid && x.Title.toLowerCase() === st.title.toLowerCase());
@@ -2252,7 +2370,7 @@ Here is the roster:
       if (mid && num(pr && pr.MemberId) !== mid) await setPrimary(num(seat.Id), mid, st.title, uid);
     }
     S.imp = null; S.orgTab = 'people'; await loadAll();
-    toast(`Imported ${made.u} teams, ${made.s} seats, ${made.p} people${made.m ? `, moved ${made.m}` : ''}${made.up ? `, updated ${made.up}` : ''}`);
+    toast(`Imported ${made.u} teams, ${made.s} seats, ${made.p} people${made.m ? `, moved ${made.m}` : ''}${made.up ? `, updated ${made.up}` : ''}${made.r ? `, saved ${made.r} record change${made.r > 1 ? 's' : ''}` : ''}`);
   };
 
   /* ===== Admin tab (site owners) ===== */
@@ -2712,6 +2830,7 @@ Here is the roster:
         <div class="f"><label for="pm-type">Type</label><select id="pm-type" class="sel" ${hasCol(S.allMembers, 'MemberType') ? '' : 'disabled title="Add the MemberType column with Echelon-Lists"'}><option value="">From the name (${esc(typeOf(Object.assign({}, m, { MemberType: '' })))})</option>${TYPES.map(t => `<option ${m.MemberType === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="f"><label for="pm-seat">Make them lead of</label><select id="pm-seat" class="sel"><option value="0">(No change)</option>${S.units.slice().sort(byTitle).map(u => `<option value="u${u.Id}">${esc(u.Title)}</option>`).join('')}${S.positions.filter(s => !yes(s.IsLead) && !hats.some(a => num(a.PositionId) === num(s.Id) && a.AssignType === 'Primary')).map(s => `<option value="${s.Id}">Duty position: ${esc(s.Title)}</option>`).join('')}</select></div>
       </div>
+      ${hasCol(S.allMembers, 'OtherInfo') ? `<div class="f"><label for="pm-other">Other info (one per line, Label: value)</label><textarea id="pm-other" style="height:${Object.keys(otherOf(m)).length ? 90 : 50}px" placeholder="Security clearance: Secret">${esc(Object.entries(otherOf(m)).map(([k, v]) => `${k}: ${v}`).join('\n'))}</textarea><div class="muted" style="font-size:12px">Roster imports add to this. Work information only: no phone numbers, addresses, medical or family details.</div></div>` : ''}
       <div id="pm-galnote" class="muted" style="font-size:12px"></div>
       <div class="row">${hats.map(a => `<span class="chip ${a.AssignType === 'Primary' ? 't-blue' : 't-amb'}">${esc(a.PositionName)} (${esc(a.AssignType)})</span>`).join('') || '<span class="muted">Not leading a team.</span>'}</div>
       ${p ? `<div class="lr"><span>Workload</span>${bar(p.util, p.band.color)}<span>${p.pts}/${p.cap} pts <span class="chip ${p.band.cls}">${p.band.label}</span></span></div>` : ''}
@@ -4619,6 +4738,10 @@ Here is the roster:
   const recOn = (k) => !S.missingLists.has(L[k]);
   const canRec = (m) => canProfile(m);
   const daysTo = (d) => d ? Math.round((new Date(String(d).slice(0, 10) + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 864e5) : null;
+  /* Accounts per person: their team's list (Team settings, inherited from the teams above), plus any account added just for them
+     (any record of theirs for an account their team does not list). "Not needed" stops one for them. */
+  const accFor = (m) => { const t = accTypes(m.UnitId), own = [...new Set((S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && x.Account).map(x => x.Account))];
+    return t.concat(own.filter(a => !t.includes(a))); };
   const accOf = (mid, a) => (S.accts || []).filter(x => num(x.MemberId) === num(mid) && x.Account === a).sort((p, q) => num(q.Id) - num(p.Id))[0];
   const accChip = (r) => {
     if (!r || !r.Status) return '<span class="muted">Not set</span>';
@@ -4660,10 +4783,12 @@ Here is the roster:
     if (!ppl.length) return head + '<div class="card muted">Nobody here.</div>';
     const nm = (m) => `<td><b>${esc(m.Title)}</b><div class="muted" style="font-size:12px">${esc(unitTitle(m.UnitId))}</div></td>`;
     if (tab === 'accounts') {
-      const types = accTypes(sc), bad = ppl.reduce((n, m) => n + types.filter(a => accBad(accOf(m.Id, a))).length, 0);
-      return head + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. Which accounts a team tracks is in Team settings.</span></div>
-        <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(a => `<th>${esc(a)}</th>`).join('')}</tr></thead><tbody>
-        ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td>${canRec(m) ? `<button type="button" class="lnk" data-recacc="${m.Id}" data-acc="${esc(a)}">${accChip(accOf(m.Id, a))}</button>` : accChip(accOf(m.Id, a))}</td>`).join('')}</tr>`).join('')}
+      const types = [...new Set(accTypes(sc).concat(ppl.flatMap(accFor)))], bad = ppl.reduce((n, m) => n + accFor(m).filter(a => accBad(accOf(m.Id, a))).length, 0);
+      const cell = (m, a) => !accFor(m).includes(a) ? (canRec(m) ? `<button type="button" class="lnk muted" data-recacc="${m.Id}" data-acc="${esc(a)}" title="Not tracked for ${esc(m.Title)}. Click to track it for them.">-</button>` : '<span class="muted">-</span>')
+        : canRec(m) ? `<button type="button" class="lnk" data-recacc="${m.Id}" data-acc="${esc(a)}">${accChip(accOf(m.Id, a))}</button>` : accChip(accOf(m.Id, a));
+      return head + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. Each team's accounts are in Team settings (teams under it use the same list unless they set their own). + on a row tracks another account just for that person.</span></div>
+        <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(a => `<th>${esc(a)}</th>`).join('')}<th></th></tr></thead><tbody>
+        ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td>${cell(m, a)}</td>`).join('')}<td>${canRec(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div></div>`;
     }
     if (tab === 'perf') {
@@ -4697,11 +4822,13 @@ Here is the roster:
   const renderRecModal = () => {
     const md = S.modal, m = S.members.find(x => num(x.Id) === num(md.mid)); if (!m) return '';
     const shell = (title, body) => `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(title)}"><div class="ch"><h3>${esc(title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>${body}</div></div>`;
-    if (md.type === 'recAcc') { const r = accOf(m.Id, md.acc) || {};
-      return shell(`${m.Title}: ${md.acc}`, `<div class="fg"><div class="f"><label for="ra-st">Status</label><select id="ra-st" class="sel">${['', ...ACC_ST].map(s => `<option value="${s}" ${s === (r.Status || '') ? 'selected' : ''}>${s || 'Not set'}</option>`).join('')}</select></div>
+    if (md.type === 'recAcc') { const r = md.acc ? accOf(m.Id, md.acc) || {} : {}, team = accTypes(m.UnitId).includes(md.acc), known = [...new Set((S.accts || []).map(x => x.Account).concat(ACC_DEF))].filter(a => a && !accFor(m).includes(a));
+      return shell(md.acc ? `${m.Title}: ${md.acc}` : `${m.Title}: track another account`, `${md.acc ? '' : `<div class="f"><label for="ra-name">Account</label><input id="ra-name" class="inp" maxlength="40" list="ra-known" placeholder="e.g. JWICS, CAC PIN reset, SharePoint admin" /><datalist id="ra-known">${known.map(a => `<option value="${esc(a)}">`).join('')}</datalist><div class="muted" style="font-size:12px">Just for ${esc(m.Title)}. To track it for a whole team, add it in Team settings.</div></div>`}
+        ${md.acc && !team ? `<div class="muted" style="font-size:12px">Tracked just for ${esc(m.Title)} (their team does not list it).</div>` : md.acc && !accFor(m).includes(md.acc) ? '' : ''}<div class="fg"><div class="f"><label for="ra-st">Status</label><select id="ra-st" class="sel">${['', ...ACC_ST].map(s => `<option value="${s}" ${s === (r.Status || '') ? 'selected' : ''}>${s || 'Not set'}</option>`).join('')}</select></div>
         <div class="f"><label for="ra-exp">Ends or renews on</label><input id="ra-exp" type="date" class="inp" value="${esc(String(r.Expires || '').slice(0, 10))}" /></div></div>
         <div class="f"><label for="ra-note">Note (no passwords or PII)</label><input id="ra-note" class="inp" maxlength="200" value="${esc(r.Note || '')}" placeholder="e.g. waiting on 2875, ticket number" /></div>
-        <div class="row"><button type="button" class="btn pri" id="ra-save">Save</button>${r.UpdatedBy ? `<span class="muted">Last changed by ${esc(r.UpdatedBy)}</span>` : ''}</div>`); }
+        <div class="row"><button type="button" class="btn pri" id="ra-save">Save</button>${md.acc && !team && r.Id ? `<button type="button" class="btn" id="ra-del">Stop tracking for them</button>` : ''}${r.UpdatedBy ? `<span class="muted">Last changed by ${esc(r.UpdatedBy)}</span>` : ''}</div>
+        ${md.acc && team ? `<div class="muted" style="font-size:12px">Their team tracks ${esc(md.acc)}. If ${esc(m.Title)} does not need it, set Status to Not needed.</div>` : ''}`); }
     if (md.type === 'recPerf') { const h = perfOf(m.Id);
       return shell(`${m.Title}: feedback`, `<div class="fg"><div class="f"><label for="rp-kind">Type</label><select id="rp-kind" class="sel">${PERF_K.map(k => `<option>${k}</option>`).join('')}</select></div>
         <div class="f"><label for="rp-date">Done on</label><input id="rp-date" type="date" class="inp" value="${todayStr()}" max="${todayStr()}" /></div></div>
@@ -4728,7 +4855,7 @@ Here is the roster:
   // Your own records, read only, on My log.
   const myRecordsCard = () => {
     const me = S.me; if (!me || !num(me.Id)) return '';
-    const acc = recOn('accts') ? accTypes(me.UnitId).map(a => [a, accOf(me.Id, a)]).filter(([, r]) => r) : [], pf = recOn('perf') ? perfOf(me.Id) : [], du = recOn('duties') ? dutiesOf(me.Id) : [];
+    const acc = recOn('accts') ? accFor(me).map(a => [a, accOf(me.Id, a)]).filter(([, r]) => r) : [], pf = recOn('perf') ? perfOf(me.Id) : [], du = recOn('duties') ? dutiesOf(me.Id) : [];
     const tr = recOn('training') ? trOf(me.Id) : null, trm = trMonths(tr);
     if (!acc.length && !pf.length && !du.length && !tr) return '';
     return `<div class="card" id="my-rec"><h3>Your records</h3><div class="muted">Kept by your supervisor. Ask them if something is wrong.</div>
@@ -5434,6 +5561,7 @@ Here is the roster:
     if (hasCol(S.allMembers, 'Capacity')) body.Capacity = v.Capacity === '' || v.Capacity == null ? null : num(v.Capacity);
     if (hasCol(S.allMembers, 'MemberType') && 'MemberType' in v) body.MemberType = v.MemberType || '';
     PFIELDS.forEach(([c]) => { if (hasCol(S.allMembers, c) && c in v) body[c] = v[c] || ''; });
+    if (hasCol(S.allMembers, 'OtherInfo') && 'OtherInfo' in v) body.OtherInfo = v.OtherInfo || '';
     await spUpdate(L.members, id, body);
     const moved = body.TeamName !== m.TeamName, renamed = title !== m.Title;
     if (moved || renamed) {
@@ -5586,11 +5714,16 @@ Here is the roster:
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
-      const m = recWho(), a = S.modal.acc, r = accOf(m.Id, a); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      const m = recWho(), a = S.modal.acc || ($('ra-name') ? $('ra-name').value.trim().slice(0, 40) : ''); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
       const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, Expires: $('ra-exp').value || '', Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, body);
       S.modal = null; await loadAll(); toast(`${a} saved for ${m.Title}`);
     });
+    on('ra-del', async () => { const m = recWho(), a = S.modal.acc; if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      if (!confirm(`Stop tracking ${a} for ${m.Title}? Its record goes to the site recycle bin.`)) return;
+      for (const x of (S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && x.Account === a)) await spRecycle(L.accts, x.Id, 'Remove account');
+      S.modal = null; await loadAll(); toast(`${a} is no longer tracked for ${m.Title}`); });
     on('rp-save', async () => {
       const m = recWho(); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
       const d = $('rp-date').value; if (!d) return toast('Pick the date');
@@ -6021,7 +6154,7 @@ Here is the roster:
     });
     on('pm-save', async (btn) => {
       const id = num(btn.dataset.id), sv = $('pm-seat').value;
-      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, MemberType: $('pm-type') ? $('pm-type').value : '', ...Object.fromEntries(PFIELDS.filter(([c]) => $('pm-' + c)).map(([c]) => [c, $('pm-' + c).value.trim()])) });
+      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, MemberType: $('pm-type') ? $('pm-type').value : '', ...($('pm-other') ? { OtherInfo: otherSave($('pm-other').value) } : {}), ...Object.fromEntries(PFIELDS.filter(([c]) => $('pm-' + c)).map(([c]) => [c, $('pm-' + c).value.trim()])) });
       if (!r) return;
       if (r.newEmail) { await accessAdd(r.newEmail); S.acc = null; } // incoming person got their email: give them access
       if (sv[0] === 'u') { await loadAll(); await setLead(num(sv.slice(1)), id, 'lead'); }
@@ -6105,6 +6238,8 @@ Here is the roster:
     root.querySelectorAll('[data-iarr]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iarr)].arrives = el.value; });
     if ($('imp-only')) $('imp-only').onchange = (e) => { S.imp.only = e.target.checked; render(); };
     if ($('imp-inc')) $('imp-inc').onchange = (e) => { S.imp.inc = e.target.checked; render(); };
+    root.querySelectorAll('[data-iwhat]').forEach(el => el.onchange = () => { S.imp.what = Object.assign({}, S.imp.what, { [el.dataset.iwhat]: el.checked }); render(); });
+    root.querySelectorAll('[data-iteam]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iteam)].toUnit = num(el.value); });
     root.querySelectorAll('[data-iupd]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iupd)].upd = el.checked; render(); });
     root.querySelectorAll('[data-imove]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.imove)].move = el.checked; render(); });
     root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });

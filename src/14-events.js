@@ -9,11 +9,16 @@
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
-      const m = recWho(), a = S.modal.acc, r = accOf(m.Id, a); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      const m = recWho(), a = S.modal.acc || ($('ra-name') ? $('ra-name').value.trim().slice(0, 40) : ''); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
       const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, Expires: $('ra-exp').value || '', Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, body);
       S.modal = null; await loadAll(); toast(`${a} saved for ${m.Title}`);
     });
+    on('ra-del', async () => { const m = recWho(), a = S.modal.acc; if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      if (!confirm(`Stop tracking ${a} for ${m.Title}? Its record goes to the site recycle bin.`)) return;
+      for (const x of (S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && x.Account === a)) await spRecycle(L.accts, x.Id, 'Remove account');
+      S.modal = null; await loadAll(); toast(`${a} is no longer tracked for ${m.Title}`); });
     on('rp-save', async () => {
       const m = recWho(); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
       const d = $('rp-date').value; if (!d) return toast('Pick the date');
@@ -444,7 +449,7 @@
     });
     on('pm-save', async (btn) => {
       const id = num(btn.dataset.id), sv = $('pm-seat').value;
-      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, MemberType: $('pm-type') ? $('pm-type').value : '', ...Object.fromEntries(PFIELDS.filter(([c]) => $('pm-' + c)).map(([c]) => [c, $('pm-' + c).value.trim()])) });
+      const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, MemberType: $('pm-type') ? $('pm-type').value : '', ...($('pm-other') ? { OtherInfo: otherSave($('pm-other').value) } : {}), ...Object.fromEntries(PFIELDS.filter(([c]) => $('pm-' + c)).map(([c]) => [c, $('pm-' + c).value.trim()])) });
       if (!r) return;
       if (r.newEmail) { await accessAdd(r.newEmail); S.acc = null; } // incoming person got their email: give them access
       if (sv[0] === 'u') { await loadAll(); await setLead(num(sv.slice(1)), id, 'lead'); }
@@ -528,6 +533,8 @@
     root.querySelectorAll('[data-iarr]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iarr)].arrives = el.value; });
     if ($('imp-only')) $('imp-only').onchange = (e) => { S.imp.only = e.target.checked; render(); };
     if ($('imp-inc')) $('imp-inc').onchange = (e) => { S.imp.inc = e.target.checked; render(); };
+    root.querySelectorAll('[data-iwhat]').forEach(el => el.onchange = () => { S.imp.what = Object.assign({}, S.imp.what, { [el.dataset.iwhat]: el.checked }); render(); });
+    root.querySelectorAll('[data-iteam]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iteam)].toUnit = num(el.value); });
     root.querySelectorAll('[data-iupd]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iupd)].upd = el.checked; render(); });
     root.querySelectorAll('[data-imove]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.imove)].move = el.checked; render(); });
     root.querySelectorAll('[data-iskip]').forEach(el => el.onchange = () => { S.imp.people[num(el.dataset.iskip)].skip = el.checked; render(); });

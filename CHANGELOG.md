@@ -3,6 +3,17 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.47 (2026-12-20)
+Import everything:
+- One import for every kind of personnel data. Besides teams, seats, people and personnel dates, each person can now bring additional duties (start, end, appointment letter), account status (status, end date, note), feedback session dates, upgrade training (level, status, start, CDC volumes, core tasks, last check) and other work info (label and value, for example Security clearance). The GenAI prompt asks for all of it, only when the product shows it.
+- Paste several GenAI answers at once (a roster, a training tracker, an accounts list, a gains list...). The same person across answers is merged. Lists with no teams pasted with a roster update people already on Echelon and add new ones as Incoming.
+- Preview: What to import boxes (Personnel info, Additional duties, Accounts, Feedback sessions, Upgrade training, Other info) to leave any kind out. Each person shows what would be added or changed (hover for the list), with Update to untick someone and Skip for new people.
+- Incoming people pick their section in the preview (the list's section when it names one), or wait in Incoming, not placed yet.
+- Importing again updates what is there and never makes duplicates. An import never deletes anything.
+- Accounts down to one person: Team > Records > Accounts has + on each row to track another account just for that person, and Stop tracking for them. A team's own list is still in Team settings, and teams under it use it unless they set their own. Set Not needed to stop a team account for one person.
+- Edit person shows Other info (one per line, Label: value). New column Ech_Members.OtherInfo (list checker).
+- Roll call people lists keep one name per line, A to Z, even where SharePoint's styles changed the layout.
+
 ## v0.0.46 (2026-12-20)
 Easier for everyone:
 - My queue is now My dashboard. Anyone can type a to-do for themselves at the top of Up next and press Enter.

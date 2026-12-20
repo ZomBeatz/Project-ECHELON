@@ -11,6 +11,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/01-core.js` | Constants (LANES, list names `L`), state `S`, date helpers, site settings (`orgCfg`), roles (`isLead`, `isNCOIC`, `areaOf`), rollups, workload, `spGet` and loading (`syncLists`, `loadAll`, `bgRefresh` every 2 minutes) |
 | `src/02-queue.js` | Scoring, focus (`focusList`, `focusHtml`), `actionBtns`, `renderSearch`, `renderQueue`, `renderNew` |
 | `src/03-status.js` | Status board, Overview (`drillHtml`), timelines (`taskTrail`), Workload, Coverage |
+| `src/04-records-import.js` | Roster import of records: duties, accounts, feedback, training, other info (`impRec`, `recPlan`, `recApply`), several answers at once (`jsonBlocks`) |
 | `src/04-workcenter.js` | GAL lookup, Work center setup, roster import |
 | `src/05-admin.js` | Admin tab, rank check, archive (`archPlan`), who can open Echelon (`accCheck`, `accFix`, `accAuto`) |
 | `src/06-log-modals.js` | My log, `renderModal` dispatch, task modal |
