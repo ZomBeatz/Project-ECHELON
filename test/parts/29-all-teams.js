@@ -14,8 +14,9 @@ module.exports = async (h) => {
   ok(teams.length > 1 && want > 0 && got.length === want, `all teams: ticking some teams sends one copy to each person on them (${got.length})`);
   const big = addTask(Object.assign({ Title: 'Complete CBTs (all)', DelegatedById: 9999, DelegatedByName: 'Capt Above' }, own(people.morgan)));
   await as(people.morgan.Email); await tab('delegate'); await pg.click(`[data-act=delegate][data-id="${big.Id}"] >> nth=0`);
-  ok(!!(await pg.$('[data-act=dlgChoice][data-c=all]')), 'all teams: Hand it down shows Everyone on all my teams');
-  await pg.click('[data-act=dlgChoice][data-c=all]'); await pg.click('#dlg-go'); await pg.waitForTimeout(2500);
+  await pg.click('[data-act=dlgChoice][data-c=each]');
+  ok(!!(await pg.$('#dlg-deep')), 'all teams: Hand it down shows Everyone on all my teams');
+  await pg.check('#dlg-deep'); await pg.click('#dlg-go'); await pg.waitForTimeout(2500);
   const kids = T().filter(t => Number(t.ParentTaskId) === big.Id);
   ok(kids.length > 2 && new Set(kids.map(k => k.TeamName)).size > 1, `all teams: everyone under you gets a copy, across teams (${kids.length})`);
 };

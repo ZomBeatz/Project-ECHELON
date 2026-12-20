@@ -461,6 +461,16 @@
 #ech .acc-sw{gap:6px}#ech .acc-swi{position:relative;cursor:pointer}#ech .acc-swi input{position:absolute;opacity:0}
 #ech .acc-swi span[aria-hidden]{display:block;width:26px;height:26px;border-radius:50%;border:2px solid var(--line)}#ech .acc-swi input:checked+span{outline:3px solid var(--acc);outline-offset:2px}#ech .acc-swi input:focus-visible+span{outline:3px solid var(--acc)}
 #ech .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Accounts: needs-action bars by team */
+#ech .acc-ch{display:grid;gap:7px;margin:6px 0}#ech .acc-chr{display:grid;grid-template-columns:minmax(110px,30%) 1fr 34px;gap:8px;align-items:center;font-size:13px}
+#ech .acc-chr .lnk{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ech .acc-bar{display:flex;height:16px;border-radius:5px;background:var(--line);overflow:hidden}#ech .acc-bar i{display:block;height:100%}
+#ech .acc-chr b{text-align:right}#ech .acc-leg{gap:12px;font-size:11.5px;color:var(--muted);margin-top:2px}#ech .acc-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#ech .acc-act{display:grid;gap:4px;font-size:13px;margin-top:4px}
+/* Hand out: numbered steps, team rows, task lines */
+#ech .dlg-step{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}#ech .dlg-sh{font-weight:600;display:flex;align-items:center;gap:8px}
+#ech .dlg-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px}
+#ech .dlg-tlist{display:grid;gap:6px}#ech .dlg-trow{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;flex-wrap:wrap;cursor:pointer}
+#ech .dlg-lrow{flex-wrap:nowrap}#ech .dlg-lrow .inp{flex:1}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -626,7 +636,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.52'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.53'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1224,7 +1234,7 @@
       ${ownerCard()}${hero}${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
-      ${dueBackCard()}${accLoginCard()}${trainingCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
+      ${dueBackCard()}${accLoginCard()}${accTeamCard()}${trainingCard()}${acctAlertCard()}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
       ${num(S.me.Id) && own ? `<div class="card"><div class="row" style="flex-wrap:nowrap"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div></div>` : ''}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${snoozedCard(snoozed || [])}
@@ -2788,6 +2798,7 @@ Here is the roster:
         <div class="card" id="recall-link"><h3>Official recall roster</h3><div class="muted">Keep personal phone numbers and home addresses in your unit's approved recall roster, not in Echelon: anyone on the roster can open the Ech_ lists in SharePoint, and Echelon's backups and exports copy them. Put its address here and Recall shows an Open official recall roster button.</div>
           <div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div></div>
         ${snowCard()}
+        ${accRegCard()}
         ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         ${S.admin ? `        <div class="card"><h3>Test mode</h3>
           <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>
@@ -3112,26 +3123,26 @@ Here is the roster:
     const mode = S.modal.mode || 'simple', tier = nextTier(), teams = teamsUnder(), below = everyoneBelow();
     const wl = workload(), lightest = tier.filter(x => !awayFull(x.m.Id)).sort((a, b) => ((wl.people.find(x => num(x.m.Id) === num(a.m.Id)) || {}).util || 0) - ((wl.people.find(x => num(x.m.Id) === num(b.m.Id)) || {}).util || 0))[0];
     const due = String(t.DueDate || '').slice(0, 10), ch = S.modal.choice || (teams.length ? 'teams' : 'each');
-    const card = (k, icon, title, sub, body) => `<div class="choice ${ch === k ? 'on' : ''}"><label class="row" style="cursor:pointer"><input type="radio" name="dlg-c" value="${k}" ${ch === k ? 'checked' : ''} data-act="dlgChoice" data-c="${k}" /><span class="grow"><b>${title}</b><span class="muted" style="display:block;font-size:12px">${sub}</span></span></label>${ch === k ? `<div class="choice-b">${body}</div>` : ''}</div>`;
     const load = (m) => esc(loadLabel(wl, m.Id));
+    const lines = S.modal.lines || [t.Title], who = ch === 'all' ? 'each' : ch === 'steps' ? 'teams' : ch;
+    const segB = (k, l) => `<button type="button" data-act="dlgChoice" data-c="${k}" aria-selected="${who === k}">${l}</button>`;
+    const teamRows = teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))).sort(byRank); return `<label class="dlg-t dlg-trow"><input type="checkbox" class="dlg-tk" ${ppl.length ? 'checked' : 'disabled'} aria-label="Include ${esc(k.Title)}" /><b>${esc(k.Title)}</b><span class="muted">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span>
+      <span class="row" style="gap:4px;margin-left:auto"><span class="muted" style="font-size:12px">goes to</span><select class="sel dlg-tw" style="width:auto" aria-label="Who gets it for ${esc(k.Title)}">${ppl.map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (supervisor)' : ''}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></span></label>`; }).join('');
     const simple = `
-      ${card('pass', '', 'Pass it to one person', 'The whole task becomes theirs. You still see how it is going.',
-        `<div class="f"><label for="dlg-who">Give it to</label><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select></div>${lightest ? `<div class="muted" style="font-size:12px">Suggested: ${esc(lightest.m.Title)} has the most room.</div>` : ''}`)}
-      ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy. Your task shows how many are done.',
-        `<div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
-`)}
-      ${below.length > tier.length ? card('all', '', `Everyone on all my teams does it (${below.length} people)`, 'Every person under you, on every team and level, gets their own copy. Good for things like Complete CBTs. Your task shows how many are done.',
-        `<div class="muted" style="font-size:12.5px">${esc([...new Set(below.map(m => m.TeamName || 'Unassigned'))].sort().join(', '))}</div>`) : ''}
-      ${teams.length ? card('teams', '', 'One task per team I oversee', 'Each team lead gets a task for their team, and can pass it on again.',
-        `<table><tbody>${teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))); return `<tr class="dlg-t"><td><input type="checkbox" class="dlg-tk" checked aria-label="Include ${esc(k.Title)}" /></td><td><b>${esc(k.Title)}</b></td>
-          <td><input class="inp dlg-tt" value="${esc(t.Title)} (${esc(k.Title)})" aria-label="Task for ${esc(k.Title)}" /></td>
-          <td><select class="sel dlg-tw" aria-label="Who for ${esc(k.Title)}">${ppl.sort(byRank).map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (lead)' : ''}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></td></tr>`; }).join('')}</tbody></table>`) : ''}
-      ${card('steps', '', 'Break it into steps', 'Different pieces for different people.', '<div class="muted">Next you list the steps and pick who does each.</div>')}
-      ${ch !== 'steps' ? `<div class="fg">
+      <div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">1</span> Who gets it</div>
+        <div class="seg">${teams.length ? segB('teams', 'Teams') : ''}${segB('each', 'People')}${segB('pass', 'One person')}</div>
+        ${who === 'teams' ? `<div class="muted" style="font-size:12.5px">Each team's supervisor gets it for their team and can pass it on to their people.</div><div class="dlg-tlist">${teamRows}</div>` : ''}
+        ${who === 'each' ? `<div class="muted" style="font-size:12.5px">Each person gets their own copy.</div><div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
+          ${below.length > tier.length ? `<label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="dlg-deep" ${ch === 'all' ? 'checked' : ''} /> Everyone on all my teams instead (${below.length} people, every level)</label>` : ''}` : ''}
+        ${who === 'pass' ? `<div class="muted" style="font-size:12.5px">The whole task becomes theirs. You still see how it is going.</div><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select>` : ''}</div>
+      ${who !== 'pass' ? `<div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">2</span> What needs to get done</div>
+        <div class="muted" style="font-size:12.5px">Each line is its own task for every ${who === 'teams' ? 'team' : 'person'} you picked.</div>
+        <div id="dlg-lines">${lines.map((x, i) => `<div class="row dlg-lrow"><input class="inp dlg-line" maxlength="250" value="${esc(x)}" aria-label="Task ${i + 1}" placeholder="e.g. Finish Cyber Awareness CBT" />${lines.length > 1 ? `<button type="button" class="btn sm" data-act="dlgLineX" data-i="${i}" aria-label="Remove task ${i + 1}">Remove</button>` : ''}</div>`).join('')}</div>
+        <button type="button" class="btn sm" data-act="dlgLine">+ Add another task</button></div>` : ''}
+      <div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">${who === 'pass' ? 2 : 3}</span> When</div><div class="fg">
         <div class="f"><label for="dlg-due">Due back to you</label><input id="dlg-due" type="date" class="inp" value="${esc(due)}" ${due ? `max="${esc(due)}"` : ''} /></div>
-        <div class="f"><label for="dlg-note">Note to them (optional)</label><input id="dlg-note" class="inp" maxlength="500" placeholder="Intent, what good looks like, who to call" /></div>
-      </div>` : ''}
-      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">${ch === 'steps' ? 'Next: list the steps' : 'Hand it out'}</button><span class="muted">Your task stays on your dashboard and shows their progress.</span></div>`;
+        <div class="f"><label for="dlg-note">Note to them (optional)</label><input id="dlg-note" class="inp" maxlength="500" placeholder="Intent, what good looks like, who to call" /></div></div></div>
+      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">Hand it out</button><span class="muted">Your task stays on your dashboard and shows their progress. Different pieces for different people? Use Advanced.</span></div>`;
     const advanced = `
       <div class="muted">Build exactly what goes to whom. Add rows with the buttons, then change any title, person, points, priority, due date or note.</div>
       <div class="row"><button type="button" class="btn sm" data-dla="tier">+ Each person next in chain (${tier.length})</button>${teams.length ? `<button type="button" class="btn sm" data-dla="teams">+ Each team lead (${teams.length})</button>` : ''}${below.length > tier.length ? `<button type="button" class="btn sm" data-dla="all">+ Everyone under me (${below.length})</button>` : ''}<button type="button" class="btn sm" data-dla="blank">+ Blank row</button><button type="button" class="btn sm" data-dla="clear">Clear</button></div>
@@ -4906,6 +4917,13 @@ Here is the roster:
      Supervisors (anyone over the person) and admins add and change them. People see their own on My log, read only. */
   const ACC_ST = ['Active', 'Pending', 'Expired', 'Not needed'], PERF_K = ['Initial', 'Midterm', 'Final', 'Objectives set', 'Other'];
   const ACC_DEF = ['NIPR', 'SIPR', 'Admin (elevated)', 'BUEM'];
+  /* One list of account types for the site (Ech_Settings.Config "accReg"), kept by admins, so a unit has one SIPR, not five spellings of it.
+     Teams pick their columns from it. Before an admin sets it, any name goes, but a name that matches one in use (ignoring case and spaces) uses that spelling. */
+  const accNorm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const accReg = () => { const r = orgCfg().accReg; return Array.isArray(r) && r.length ? r : null; };
+  const accInUse = () => { const n = {}; (S.accts || []).forEach(x => { if (x.Account) n[x.Account] = (n[x.Account] || 0) + 1; }); return n; };
+  const accAllNames = () => [...new Set([...(accReg() || []), ...ACC_DEF, ...Object.keys(accInUse()), ...S.units.flatMap(u => unitCfg(u.Id).accounts || [])])].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  const accCanon = (n) => { const k = accNorm(n); if (!k) return ''; return (accReg() || []).find(x => accNorm(x) === k) || accAllNames().find(x => accNorm(x) === k) || String(n).trim().slice(0, 40); };
   const accTypes = (uid) => { const v = cfgUp(uid, 'accounts'); return Array.isArray(v) && v.length ? v : ACC_DEF; };
   /* Per account column, set by a supervisor (Team settings JSON "accSet", the nearest team up that sets it wins):
      every = days between logins to keep access (0 = not needed), self = the person updates their own status and login. */
@@ -4920,6 +4938,34 @@ Here is the roster:
   // Login to keep access: when the next one is due (null = not tracked).
   const accLoginDue = (uid, a, r) => { const ev = num(accSetOf(uid, a).every); if (!ev || !r || r.Status === 'Not needed') return null; const l = String(r.LastLogin || '').slice(0, 10); return l ? addDaysTo(l, ev) : todayStr(); };
   const addDaysTo = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+  // What needs doing on one account, if anything: login overdue or due within a week, waiting on the person, waiting on an office, expired or ending.
+  const ACC_ISS = [['over', 'Login overdue', '#ef4444'], ['soon', 'Login due this week', '#f59e0b'], ['me', 'Waiting on them', '#8b5cf6'], ['office', 'Waiting on an office', '#3b82f6'], ['exp', 'Expired or ending', '#6b7280']];
+  const accIssue = (m, a, r) => { if (!r || r.Status === 'Not needed') return null; const due = accLoginDue(m.UnitId, a, r), dd = due ? daysTo(due) : null;
+    if (r.Status === 'Expired') return 'exp'; if (/^Waiting on me$/i.test(r.Status || '')) return 'me'; if (/^Waiting on |^Pending$/i.test(r.Status || '')) return 'office';
+    if (dd !== null && dd < 0) return 'over'; if (dd !== null && dd <= 7) return 'soon'; if (r.Status === 'Active' && daysTo(r.Expires) !== null && daysTo(r.Expires) <= 30) return 'exp'; return null; };
+  const accIssuesOf = (m) => accFor(m).map(a => { const r = accOf(m.Id, a), k = accIssue(m, a, r); return k ? { m, a, r, k } : null; }).filter(Boolean);
+  // Stacked bars: one row per team, one color per kind of action. Click a team to open its Records.
+  const accChart = (rows) => { const max = Math.max(1, ...rows.map(x => x.n)); return `<div class="acc-ch">${rows.map(x => `<div class="acc-chr"><button type="button" class="lnk" data-recsc="${x.u.Id}" title="Open ${esc(x.u.Title)} in Records">${esc(x.u.Title)}</button>
+      <div class="acc-bar" role="img" aria-label="${esc(x.u.Title)}: ${ACC_ISS.filter(([k]) => x.c[k]).map(([k, l]) => `${x.c[k]} ${l}`).join(', ') || 'nothing needed'}">${ACC_ISS.map(([k, l, col]) => x.c[k] ? `<i style="width:${x.c[k] / max * 100}%;background:${col}" title="${x.c[k]} ${esc(l)}"></i>` : '').join('')}</div><b>${x.n || '<span class="muted">0</span>'}</b></div>`).join('')}
+      <div class="row acc-leg">${ACC_ISS.map(([, l, col]) => `<span><i style="background:${col}"></i>${esc(l)}</span>`).join('')}</div></div>`; };
+  const accTeamRows = (roots, ppl) => { const rows = []; roots.forEach(r => { const kids = kidUnits(r).sort(byTitle); (kids.length ? kids : [{ Id: r, Title: unitTitle(r) }]).forEach(u => rows.push(u)); if (kids.length && ppl.some(m => num(m.UnitId) === num(r))) rows.unshift({ Id: r, Title: `${unitTitle(r)} (staff)`, staff: true }); });
+    return rows.map(u => { const ids = u.staff ? [num(u.Id)] : subtreeIds(u.Id), c = {}; let n = 0; ppl.filter(m => ids.includes(num(m.UnitId))).forEach(m => accIssuesOf(m).forEach(x => { c[x.k] = (c[x.k] || 0) + 1; n++; })); return { u, c, n }; }); };
+  // My dashboard, for leads: what accounts need action under you, by team when you have teams under you, and the people you lead directly.
+  const accTeamCard = () => { if (!S.me || !num(S.me.Id) || !recOn('accts') || !isLead()) return ''; const below = everyoneBelow(); if (!below.length) return '';
+    const all = below.flatMap(accIssuesOf); if (!all.length) return '';
+    const tops = leadUnitsOf(S.me, 'all').filter(id => !leadUnitsOf(S.me, 'all').some(o => o !== id && subtreeIds(o).includes(id))), rows = accTeamRows(tops, below), direct = new Set(nextTier().map(x => num(x.m.Id))), mine = all.filter(x => direct.has(num(x.m.Id)));
+    const lbl = Object.fromEntries(ACC_ISS.map(([k, l]) => [k, l]));
+    return `<div class="card" id="acc-team"><div class="ch"><h3>Accounts that need action (${all.length})</h3><button type="button" class="btn sm" data-nav="records">Open Records</button></div>
+      ${rows.length > 1 ? accChart(rows) : ''}
+      ${mine.length ? `<div class="muted" style="font-size:12.5px">People you lead directly:</div><div class="acc-act">${mine.slice(0, 12).map(x => `<div class="row" style="gap:6px"><b>${esc(x.m.Title)}</b> <span>${esc(x.a)}</span> <span class="chip" style="border-color:${ACC_ISS.find(([k]) => k === x.k)[2]}">${esc(lbl[x.k])}</span>${x.k === 'office' ? ` <span class="muted">${esc(x.r.Status)}</span>` : ''}</div>`).join('')}${mine.length > 12 ? `<div class="muted">and ${mine.length - 12} more in Records</div>` : ''}</div>` : ''}</div>`; };
+  // Admin: every account name in use, which ones are on the site's list, and merging duplicates into one.
+  const accRegCard = () => { if (!recOn('accts')) return ''; const use = accInUse(), reg = accReg(), names = accAllNames();
+    const twins = (n) => names.filter(x => x !== n && (accNorm(x) === accNorm(n) || accNorm(x).startsWith(accNorm(n)) || accNorm(n).startsWith(accNorm(x))));
+    return `<div class="card" id="accreg-card"><h3>Account types</h3><div class="muted">One list for the whole site, so the same account always has the same name and a commander can see everyone with, say, SIPR. Teams pick their columns from the ticked ones.${reg ? '' : ' Nothing is ticked yet, so teams can still type any name.'} Merge moves every record and team column from one name to another.</div>
+      <div class="tscroll"><table class="tt"><thead><tr><th>On the list</th><th>Name</th><th>Records</th><th>Merge into</th></tr></thead><tbody>${names.map(n => `<tr><td><input type="checkbox" class="accreg-on" value="${esc(n)}" ${!reg || reg.includes(n) ? 'checked' : ''} aria-label="${esc(n)} is on the list" /></td><td>${esc(n)}${twins(n).length ? ` <span class="chip t-amb" title="Looks like ${esc(twins(n).join(', '))}">Possible duplicate</span>` : ''}</td><td>${use[n] || 0}</td>
+        <td><select class="sel accreg-into" data-from="${esc(n)}" style="width:auto" aria-label="Merge ${esc(n)} into"><option value="">Keep</option>${names.filter(x => x !== n).map(x => `<option ${twins(n).includes(x) ? 'style="font-weight:600"' : ''}>${esc(x)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
+      <div class="f"><label for="accreg-new">Add types (comma separated)</label><input id="accreg-new" class="inp" placeholder="e.g. JWICS, SharePoint admin" /></div>
+      <div class="row"><button type="button" class="btn pri" id="accreg-save">Save the list and merges</button></div></div>`; };
   const accLoginChip = (uid, a, r) => { const due = accLoginDue(uid, a, r); if (!due) return ''; const d = daysTo(due), l = String((r && r.LastLogin) || '').slice(0, 10);
     return !l ? '<span class="chip t-red">Never logged in</span>' : d < 0 ? `<span class="chip t-red">Log in overdue</span>` : d <= 7 ? `<span class="chip t-amb">Log in by ${esc(fmtDay(due))}</span>` : `<span class="muted" style="font-size:12px">Logged in ${esc(fmtDay(l))}</span>`; };
   /* A person updates their own account when the column lets them, or any time it is not Active (so they say where it is at).
@@ -4988,7 +5034,15 @@ Here is the roster:
       const own = accTypes(sc), tint = (a, pc) => { const c = accColor(sc, a); return c ? ` style="background:color-mix(in srgb, ${c} ${pc}%, var(--panel))${pc > 15 ? `;border-top:4px solid ${c}` : ''}"` : ''; };
       const mv = (a) => { const i = own.indexOf(a); return cols && i >= 0 ? `<span class="acc-mv">${i > 0 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="-1" aria-label="Move ${esc(a)} left" title="Move left">&lsaquo;</button>` : ''}${i < own.length - 1 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="1" aria-label="Move ${esc(a)} right" title="Move right">&rsaquo;</button>` : ''}</span>` : ''; };
       const th = (a) => { const st = accSetOf(sc, a); return `<th${tint(a, 24)}>${mv(a)}${esc(a)}${st.every ? `<div class="muted" style="font-size:11px;font-weight:400">Log in every ${num(st.every)} days</div>` : ''}${st.self ? '<div class="muted" style="font-size:11px;font-weight:400">They update it</div>' : ''}${cols ? ` <button type="button" class="lnk" data-acccol="${esc(a)}" aria-label="Change the ${esc(a)} column" title="Change this column">Edit</button>` : ''}</th>`; };
-      return head + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
+      const kids = kidUnits(sc), chart = kids.length ? accTeamRows([sc], ppl) : [], tot = chart.reduce((n, x) => n + x.n, 0);
+      const aPool = [...new Set(ppl.flatMap(accFor))].sort((x, y) => x.localeCompare(y)), who = aPool.includes(S.recWho) ? S.recWho : '';
+      const holders = who ? ppl.map(m => ({ m, r: accOf(m.Id, who) })).filter(x => x.r && x.r.Status && x.r.Status !== 'Not needed') : [];
+      const whoCard = `<div class="card" id="acc-who-card"><div class="ch"><h3>Everyone with an account</h3><select id="acc-who" class="sel" style="width:auto" aria-label="Account to list"><option value="">Pick an account</option>${aPool.map(x => `<option ${x === who ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+        ${who ? `<div class="muted" style="font-size:13px">${holders.length} ${holders.length === 1 ? 'person' : 'people'} in ${esc(unitTitle(sc))} with ${esc(who)}${holders.filter(x => x.r.Status === 'Active').length !== holders.length ? `, ${holders.filter(x => x.r.Status === 'Active').length} active` : ''}.</div>
+          <div class="tscroll"><table class="tt"><thead><tr><th>Person</th><th>Team</th><th>Status</th><th>Last login</th></tr></thead><tbody>${holders.map(({ m, r }) => `<tr><td>${esc(m.Title)}</td><td>${esc(unitTitle(m.UnitId))}</td><td>${accChip(r)}</td><td>${r.LastLogin ? fmtDay(String(r.LastLogin).slice(0, 10)) : '<span class="muted">-</span>'}${accLoginChip(m.UnitId, who, r) ? ' ' + accLoginChip(m.UnitId, who, r) : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`
+          : '<div class="muted" style="font-size:13px">See everyone here who holds one account (for example SIPR), across every team under you.</div>'}</div>`;
+      const chartCard = chart.length > 1 ? `<div class="card" id="acc-chart-card"><div class="ch"><h3>What needs action, by team</h3><span class="muted">${tot ? `${tot} in all` : 'Nothing needs action'}</span></div>${accChart(chart)}</div>` : '';
+      return head + chartCard + whoCard + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
         ${cols ? `<div class="row"><button type="button" class="btn sm pri" data-acccol="">+ Column</button><button type="button" class="btn sm" id="acc-waitbtn" title="The offices an account can be waiting on">Waiting on list</button></div>` : ''}</div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(th).join('')}<th></th></tr></thead><tbody>
         ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td${tint(a, 7)}>${cell(m, a)}</td>`).join('')}<td>${canRec(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
@@ -5025,8 +5079,8 @@ Here is the roster:
   const renderRecModal = () => {
     const md = S.modal, m = S.members.find(x => num(x.Id) === num(md.mid)); if (!m) return '';
     const shell = (title, body) => `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(title)}"><div class="ch"><h3>${esc(title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>${body}</div></div>`;
-    if (md.type === 'recAcc') { const r = md.acc ? accOf(m.Id, md.acc) || {} : {}, team = accTypes(m.UnitId).includes(md.acc), known = [...new Set((S.accts || []).map(x => x.Account).concat(ACC_DEF))].filter(a => a && !accFor(m).includes(a));
-      return shell(md.acc ? `${m.Title}: ${md.acc}` : `${m.Title}: track another account`, `${md.acc ? '' : `<div class="f"><label for="ra-name">Account</label><input id="ra-name" class="inp" maxlength="40" list="ra-known" placeholder="e.g. JWICS, CAC PIN reset, SharePoint admin" /><datalist id="ra-known">${known.map(a => `<option value="${esc(a)}">`).join('')}</datalist><div class="muted" style="font-size:12px">Just for ${esc(m.Title)}. To track it for a whole team, add it in Team settings.</div></div>`}
+    if (md.type === 'recAcc') { const r = md.acc ? accOf(m.Id, md.acc) || {} : {}, team = accTypes(m.UnitId).includes(md.acc), known = (accReg() || accAllNames()).filter(a => a && !accFor(m).includes(a));
+      return shell(md.acc ? `${m.Title}: ${md.acc}` : `${m.Title}: track another account`, `${md.acc ? '' : `<div class="f"><label for="ra-name">Account</label>${accReg() ? `<select id="ra-name" class="sel">${known.map(a => `<option>${esc(a)}</option>`).join('')}</select>` : `<input id="ra-name" class="inp" maxlength="40" list="ra-known" placeholder="e.g. JWICS, CAC PIN reset, SharePoint admin" /><datalist id="ra-known">${known.map(a => `<option value="${esc(a)}">`).join('')}</datalist>`}<div class="muted" style="font-size:12px">Just for ${esc(m.Title)}. To track it for a whole team, add it in Team settings.</div></div>`}
         ${md.acc && !team ? `<div class="muted" style="font-size:12px">Tracked just for ${esc(m.Title)} (their team does not list it).</div>` : md.acc && !accFor(m).includes(md.acc) ? '' : ''}<div class="fg"><div class="f"><label for="ra-st">Status</label><select id="ra-st" class="sel">${['', ...new Set(accStatuses(m.UnitId).filter(x => canRec(m) || x !== 'Not needed').concat(r.Status ? [r.Status] : []))].map(s => `<option value="${esc(s)}" ${s === (r.Status || '') ? 'selected' : ''}>${s ? esc(s) : 'Not set'}</option>`).join('')}</select></div>
         ${md.acc && (accSetOf(m.UnitId, md.acc).ends || r.Expires) || !md.acc ? `<div class="f"><label for="ra-exp">Ends or renews on</label><input id="ra-exp" type="date" class="inp" value="${esc(String(r.Expires || '').slice(0, 10))}" /></div>` : ''}</div>
         ${md.acc && accSetOf(m.UnitId, md.acc).every && (canRec(m) || accLogSelf(m, md.acc)) ? `<div class="f"><label for="ra-login">Last logged in</label><div class="row"><input id="ra-login" type="date" class="inp" style="width:170px" max="${todayStr()}" value="${esc(String(r.LastLogin || '').slice(0, 10))}" /><button type="button" class="btn sm" id="ra-today">Today</button></div><div class="muted" style="font-size:12px">Needs a login every ${num(accSetOf(m.UnitId, md.acc).every)} days to keep access. ${accLoginChip(m.UnitId, md.acc, r)}</div></div>` : ''}
@@ -5087,7 +5141,9 @@ Here is the roster:
       <div class="row"><button type="button" class="btn pri" id="aw-go">Save</button></div>`);
     const a = md.acc, st = a ? accSetOf(uid, a) : { every: 0, self: true }, inList = a && accTypes(uid).includes(a);
     return shell(a ? `Column: ${a}` : 'Add an account column', `<div class="muted" style="font-size:13px">For everyone in ${esc(unitTitle(uid))} and the teams under it.</div>
-      ${a ? '' : `<div class="f"><label for="ac-name">Account</label><input id="ac-name" class="inp" maxlength="40" placeholder="e.g. JWICS, SharePoint admin, Remedy" /></div>`}
+      ${a ? '' : (() => { const free = (accReg() || accAllNames()).filter(x => !accTypes(uid).includes(x));
+        return accReg() ? `<div class="f"><label for="ac-name">Account</label><select id="ac-name" class="sel">${free.map(x => `<option>${esc(x)}</option>`).join('')}</select><div class="muted" style="font-size:12px">From the site's list of account types. Missing one? Ask an Echelon admin to add it under Admin, Account types.</div></div>`
+          : `<div class="f"><label for="ac-name">Account</label><input id="ac-name" class="inp" maxlength="40" list="ac-known" placeholder="e.g. JWICS, SharePoint admin, Remedy" /><datalist id="ac-known">${free.map(x => `<option value="${esc(x)}">`).join('')}</datalist><div class="muted" style="font-size:12px">Pick a name already in use when you can, so the whole unit counts it together.</div></div>`; })()}
       <div class="f"><label for="ac-every">Log in every how many days to keep access</label><input id="ac-every" type="number" min="0" max="999" class="inp" style="width:120px" value="${num(st.every) || ''}" placeholder="Not needed" /><div class="muted" style="font-size:12px">Leave blank if logging in is not needed. People get a reminder a week before.</div></div>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-self" ${st.self ? 'checked' : ''} /> Each person updates their own status and login date (on My log)</label>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-ends" ${st.ends ? 'checked' : ''} /> Track an end or renewal date (for accounts that run out on a set day)</label>
@@ -5503,7 +5559,7 @@ Here is the roster:
   const HELP_WORDS = [
     ['Task', 'One piece of work for one person, or for a seat.'],
     ['Big goal (Intent)', 'A goal from a lead, with the end state they want. It gets split into steps for the people below.'],
-    ['Hand out', 'Pass a task down: to one person, to everyone next in your chain, or one per team. Your task stays on your dashboard and shows their progress.'],
+    ['Hand out', 'Pass a task down: pick Teams (each team supervisor gets it), People, or One person, then write one or more tasks. Your task stays on your dashboard and shows their progress.'],
     ['Split into steps', 'Turn one task into pieces for different people. The task shows how many pieces are done.'],
     ['Task for a whole team', 'Sent to everyone on a team. Each person gets their own copy to finish.'],
     ['Question (RFI)', 'Request for information: a question sent to a team. Each person picks an answer.'],
@@ -5966,6 +6022,19 @@ Here is the roster:
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
+    if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
+    root.querySelectorAll('[data-recsc]').forEach(b => b.onclick = () => { S.recScope = num(b.dataset.recsc); S.recTab = 'accounts'; S.view = 'records'; S.modal = null; render(); });
+    on('accreg-save', async () => { if (!isAdmin()) return toast('Only Echelon admins keep this list');
+      const into = [...root.querySelectorAll('.accreg-into')].map(x => [x.dataset.from, x.value]).filter(([f, t]) => t && t !== f);
+      const add = $('accreg-new').value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean);
+      let reg = [...root.querySelectorAll('.accreg-on:checked')].map(x => x.value).concat(add).concat(into.map(([, t]) => t));
+      reg = [...new Set(reg.filter(x => !into.some(([f]) => f === x)))].sort((a, b) => a.localeCompare(b));
+      for (const [f, t] of into) {
+        await pool((S.accts || []).filter(x => x.Account === f), x => spUpdate(L.accts, x.Id, { Account: t }));
+        for (const u of S.units) { const c = unitCfg(u.Id), l = c.accounts || [], st = c.accSet || {}; if (!l.includes(f) && !st[f]) continue;
+          const nl = [...new Set(l.map(x => x === f ? t : x))], ns = Object.assign({}, st); if (ns[f]) { if (!ns[t]) ns[t] = ns[f]; delete ns[f]; }
+          await accCfgSave(u.Id, { accounts: nl, accSet: ns }); } }
+      await saveOrgCfg({ accReg: reg }); await loadAll(); toast(into.length ? `Saved, merged ${into.length}` : 'Saved'); });
     root.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { S.recTab = b.dataset.rtab; render(); });
     root.querySelectorAll('[data-recacc]').forEach(b => b.onclick = () => { S.modal = { type: 'recAcc', mid: num(b.dataset.recacc), acc: b.dataset.acc }; render(); });
     root.querySelectorAll('[data-recperf]').forEach(b => b.onclick = () => { S.modal = { type: 'recPerf', mid: num(b.dataset.recperf) }; render(); });
@@ -5973,7 +6042,7 @@ Here is the roster:
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
-      const m = recWho(), a = S.modal.acc || ($('ra-name') ? $('ra-name').value.trim().slice(0, 40) : ''); if (!canRec(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
+      const m = recWho(), a = S.modal.acc || ($('ra-name') ? accCanon($('ra-name').value) : ''); if (!canRec(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
       if (!canRec(m) && $('ra-st').value === 'Not needed') return toast('Only a supervisor can set Not needed');
       if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
       const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, ...($('ra-exp') ? { Expires: $('ra-exp').value || '' } : r ? {} : { Expires: '' }), Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
@@ -6002,7 +6071,7 @@ Here is the roster:
       const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15); const c = unitCfg(uid);
       if (l.length) c.accWait = l; else delete c.accWait; await spUpdate(L.units, uid, { Settings: JSON.stringify(c) }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
     on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
-      const a = S.modal.acc || ($('ac-name') ? $('ac-name').value.trim().slice(0, 40) : ''); if (!a) return toast('Name the account');
+      const a = S.modal.acc || ($('ac-name') ? accCanon($('ac-name').value) : ''); if (!a) return toast('Name the account');
       const ends = !!($('ac-ends') && $('ac-ends').checked);
       const c = unitCfg(uid), list = accTypes(uid).filter(x => x !== a), pos = $('ac-pos') ? Math.max(0, Math.min(list.length, num($('ac-pos').value))) : list.length; list.splice(pos, 0, a);
       const color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
@@ -6159,7 +6228,9 @@ Here is the roster:
       if (act === 'person') { S.modal = { type: 'person', id }; render(); return; }
       if (act === 'delegate') { S.modal = { type: 'dlg', id, mode: b.dataset.mode || 'simple' }; render(); return; }
       if (act === 'dlgMode') { S.modal.mode = b.dataset.mode; S.modal.seeded = false; render(); return; }
-      if (act === 'dlgChoice') { S.modal.choice = b.dataset.c; render(); return; }
+      if (act === 'dlgChoice' || act === 'dlgLine' || act === 'dlgLineX') { const ls = [...root.querySelectorAll('.dlg-line')].map(x => x.value); if (ls.length) S.modal.lines = ls;
+        if (act === 'dlgChoice') S.modal.choice = b.dataset.c; if (act === 'dlgLine') S.modal.lines = (S.modal.lines || []).concat(['']); if (act === 'dlgLineX') S.modal.lines.splice(num(b.dataset.i), 1);
+        render(); if (act === 'dlgLine') { const l = root.querySelectorAll('.dlg-line'); if (l.length) l[l.length - 1].focus(); } return; }
       if (act === 'prof') { S.modal = { type: 'prof', id }; render(); return; }
       if (act === 'prioFor') { S.view = 'delegate'; S.dlgView = 'prio'; S.prioScope = 'p:' + id; S.prioOrder = null; S.modal = null; render(); return; }
       if (act === 'blkNew') { S.modal = { type: 'blk', kind: b.dataset.kind }; render(); return; }
@@ -7138,27 +7209,24 @@ Here is the roster:
     const dueOk = (p, due) => !(p.DueDate && due && due > String(p.DueDate).slice(0, 10));
     on('dlg-go', async (btn) => {
       const p = taskById(btn.dataset.id); if (!p) return;
-      const ch = S.modal.choice || (teamsUnder().length ? 'teams' : 'each');
-      if (ch === 'steps') { S.modal = { type: 'bd', id: p.Id }; render(); return; }
+      let ch = S.modal.choice || (teamsUnder().length ? 'teams' : 'each'); if (ch === 'steps') ch = 'teams'; if (ch === 'all') ch = 'each';
       const due = $('dlg-due').value || String(p.DueDate || '').slice(0, 10), note = $('dlg-note').value.trim();
       if (!dueOk(p, due)) return toast(`Due date can't be after yours (${fmtDay(p.DueDate)})`);
       let msg = '';
       if (ch === 'pass') {
         const m = memById($('dlg-who').value); if (!m) return toast('Pick someone');
-        await passDown(p, m, note, due); msg = `Passed to ${m.Title}`;
-      } else if (ch === 'each' || ch === 'all') {
-        const deep = ch === 'all';
-        const list = deep ? everyoneBelow() : [...root.querySelectorAll('.dlg-p:checked')].map(i => memById(i.value)).filter(Boolean);
-        if (!list.length) return toast('Pick at least one person');
-        let n = 0; for (const m of list) { btn.textContent = `Sending ${++n}/${list.length}...`; await makeChild(p, { m, due, details: withNote(p, note) }); }
-        await logUpdate(p.Id, 'Delegated', `${asWho()} sent a copy to ${list.length}: ${list.map(m => m.Title).join(', ')}`); msg = `Sent to ${list.length} people`;
-      } else {
-        const rows = [...root.querySelectorAll('.dlg-t')].filter(r => r.querySelector('.dlg-tk').checked).map(r => ({ title: r.querySelector('.dlg-tt').value.trim(), m: memById(r.querySelector('.dlg-tw').value) }));
-        if (!rows.length) return toast('Pick at least one team');
-        if (rows.some(r => !r.m || !r.title)) return toast('Each team needs a task and a person');
-        for (const r of rows) await makeChild(p, { m: r.m, title: r.title, due, details: withNote(p, note) });
-        await logUpdate(p.Id, 'Delegated', `${asWho()} gave each team a task: ${rows.map(r => r.m.Title).join(', ')}`); msg = `Sent to ${rows.length} teams`;
+        await passDown(p, m, note, due); S.modal = null; await loadAll(); return toast(`Passed to ${m.Title}`);
       }
+      const lines = [...root.querySelectorAll('.dlg-line')].map(x => x.value.trim().slice(0, 250)).filter(Boolean);
+      if (!lines.length) return toast('Write at least one task');
+      let to = [];
+      if (ch === 'each') { to = $('dlg-deep') && $('dlg-deep').checked ? everyoneBelow() : [...root.querySelectorAll('.dlg-p:checked')].map(i => memById(i.value)).filter(Boolean); if (!to.length) return toast('Pick at least one person'); }
+      else { const rows = [...root.querySelectorAll('.dlg-t')].filter(r => r.querySelector('.dlg-tk').checked); if (!rows.length) return toast('Pick at least one team');
+        to = rows.map(r => memById(r.querySelector('.dlg-tw').value)); if (to.some(m => !m)) return toast('A team you picked has nobody to send it to'); }
+      const jobs = to.flatMap(m => lines.map(title => ({ m, title }))); let n = 0;
+      for (const j of jobs) { btn.textContent = `Sending ${++n}/${jobs.length}...`; await makeChild(p, { m: j.m, title: j.title, due, details: withNote(p, note) }); }
+      await logUpdate(p.Id, 'Delegated', `${asWho()} handed out ${lines.length === 1 ? `"${lines[0]}"` : `${lines.length} tasks`} to ${ch === 'teams' ? 'the supervisors of ' + to.length + ' teams' : to.length + ' people'}: ${[...new Set(to.map(m => m.Title))].join(', ')}`);
+      msg = `Sent ${jobs.length} task${jobs.length === 1 ? '' : 's'} to ${to.length} ${ch === 'teams' ? (to.length === 1 ? 'team' : 'teams') : (to.length === 1 ? 'person' : 'people')}`;
       S.modal = null; await loadAll(); toast(msg);
     });
     const dlaCount = () => { const c = $('dla-count'); if (c) { const n = root.querySelectorAll('.dla-row').length; c.textContent = `${n} task${n === 1 ? '' : 's'} will be created`; } };

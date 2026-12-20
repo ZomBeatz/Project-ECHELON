@@ -2,6 +2,19 @@
     root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
+    if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
+    root.querySelectorAll('[data-recsc]').forEach(b => b.onclick = () => { S.recScope = num(b.dataset.recsc); S.recTab = 'accounts'; S.view = 'records'; S.modal = null; render(); });
+    on('accreg-save', async () => { if (!isAdmin()) return toast('Only Echelon admins keep this list');
+      const into = [...root.querySelectorAll('.accreg-into')].map(x => [x.dataset.from, x.value]).filter(([f, t]) => t && t !== f);
+      const add = $('accreg-new').value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean);
+      let reg = [...root.querySelectorAll('.accreg-on:checked')].map(x => x.value).concat(add).concat(into.map(([, t]) => t));
+      reg = [...new Set(reg.filter(x => !into.some(([f]) => f === x)))].sort((a, b) => a.localeCompare(b));
+      for (const [f, t] of into) {
+        await pool((S.accts || []).filter(x => x.Account === f), x => spUpdate(L.accts, x.Id, { Account: t }));
+        for (const u of S.units) { const c = unitCfg(u.Id), l = c.accounts || [], st = c.accSet || {}; if (!l.includes(f) && !st[f]) continue;
+          const nl = [...new Set(l.map(x => x === f ? t : x))], ns = Object.assign({}, st); if (ns[f]) { if (!ns[t]) ns[t] = ns[f]; delete ns[f]; }
+          await accCfgSave(u.Id, { accounts: nl, accSet: ns }); } }
+      await saveOrgCfg({ accReg: reg }); await loadAll(); toast(into.length ? `Saved, merged ${into.length}` : 'Saved'); });
     root.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { S.recTab = b.dataset.rtab; render(); });
     root.querySelectorAll('[data-recacc]').forEach(b => b.onclick = () => { S.modal = { type: 'recAcc', mid: num(b.dataset.recacc), acc: b.dataset.acc }; render(); });
     root.querySelectorAll('[data-recperf]').forEach(b => b.onclick = () => { S.modal = { type: 'recPerf', mid: num(b.dataset.recperf) }; render(); });
@@ -9,7 +22,7 @@
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
-      const m = recWho(), a = S.modal.acc || ($('ra-name') ? $('ra-name').value.trim().slice(0, 40) : ''); if (!canRec(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
+      const m = recWho(), a = S.modal.acc || ($('ra-name') ? accCanon($('ra-name').value) : ''); if (!canRec(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
       if (!canRec(m) && $('ra-st').value === 'Not needed') return toast('Only a supervisor can set Not needed');
       if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
       const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, ...($('ra-exp') ? { Expires: $('ra-exp').value || '' } : r ? {} : { Expires: '' }), Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
@@ -38,7 +51,7 @@
       const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15); const c = unitCfg(uid);
       if (l.length) c.accWait = l; else delete c.accWait; await spUpdate(L.units, uid, { Settings: JSON.stringify(c) }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
     on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
-      const a = S.modal.acc || ($('ac-name') ? $('ac-name').value.trim().slice(0, 40) : ''); if (!a) return toast('Name the account');
+      const a = S.modal.acc || ($('ac-name') ? accCanon($('ac-name').value) : ''); if (!a) return toast('Name the account');
       const ends = !!($('ac-ends') && $('ac-ends').checked);
       const c = unitCfg(uid), list = accTypes(uid).filter(x => x !== a), pos = $('ac-pos') ? Math.max(0, Math.min(list.length, num($('ac-pos').value))) : list.length; list.splice(pos, 0, a);
       const color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
@@ -195,7 +208,9 @@
       if (act === 'person') { S.modal = { type: 'person', id }; render(); return; }
       if (act === 'delegate') { S.modal = { type: 'dlg', id, mode: b.dataset.mode || 'simple' }; render(); return; }
       if (act === 'dlgMode') { S.modal.mode = b.dataset.mode; S.modal.seeded = false; render(); return; }
-      if (act === 'dlgChoice') { S.modal.choice = b.dataset.c; render(); return; }
+      if (act === 'dlgChoice' || act === 'dlgLine' || act === 'dlgLineX') { const ls = [...root.querySelectorAll('.dlg-line')].map(x => x.value); if (ls.length) S.modal.lines = ls;
+        if (act === 'dlgChoice') S.modal.choice = b.dataset.c; if (act === 'dlgLine') S.modal.lines = (S.modal.lines || []).concat(['']); if (act === 'dlgLineX') S.modal.lines.splice(num(b.dataset.i), 1);
+        render(); if (act === 'dlgLine') { const l = root.querySelectorAll('.dlg-line'); if (l.length) l[l.length - 1].focus(); } return; }
       if (act === 'prof') { S.modal = { type: 'prof', id }; render(); return; }
       if (act === 'prioFor') { S.view = 'delegate'; S.dlgView = 'prio'; S.prioScope = 'p:' + id; S.prioOrder = null; S.modal = null; render(); return; }
       if (act === 'blkNew') { S.modal = { type: 'blk', kind: b.dataset.kind }; render(); return; }
@@ -1174,27 +1189,24 @@
     const dueOk = (p, due) => !(p.DueDate && due && due > String(p.DueDate).slice(0, 10));
     on('dlg-go', async (btn) => {
       const p = taskById(btn.dataset.id); if (!p) return;
-      const ch = S.modal.choice || (teamsUnder().length ? 'teams' : 'each');
-      if (ch === 'steps') { S.modal = { type: 'bd', id: p.Id }; render(); return; }
+      let ch = S.modal.choice || (teamsUnder().length ? 'teams' : 'each'); if (ch === 'steps') ch = 'teams'; if (ch === 'all') ch = 'each';
       const due = $('dlg-due').value || String(p.DueDate || '').slice(0, 10), note = $('dlg-note').value.trim();
       if (!dueOk(p, due)) return toast(`Due date can't be after yours (${fmtDay(p.DueDate)})`);
       let msg = '';
       if (ch === 'pass') {
         const m = memById($('dlg-who').value); if (!m) return toast('Pick someone');
-        await passDown(p, m, note, due); msg = `Passed to ${m.Title}`;
-      } else if (ch === 'each' || ch === 'all') {
-        const deep = ch === 'all';
-        const list = deep ? everyoneBelow() : [...root.querySelectorAll('.dlg-p:checked')].map(i => memById(i.value)).filter(Boolean);
-        if (!list.length) return toast('Pick at least one person');
-        let n = 0; for (const m of list) { btn.textContent = `Sending ${++n}/${list.length}...`; await makeChild(p, { m, due, details: withNote(p, note) }); }
-        await logUpdate(p.Id, 'Delegated', `${asWho()} sent a copy to ${list.length}: ${list.map(m => m.Title).join(', ')}`); msg = `Sent to ${list.length} people`;
-      } else {
-        const rows = [...root.querySelectorAll('.dlg-t')].filter(r => r.querySelector('.dlg-tk').checked).map(r => ({ title: r.querySelector('.dlg-tt').value.trim(), m: memById(r.querySelector('.dlg-tw').value) }));
-        if (!rows.length) return toast('Pick at least one team');
-        if (rows.some(r => !r.m || !r.title)) return toast('Each team needs a task and a person');
-        for (const r of rows) await makeChild(p, { m: r.m, title: r.title, due, details: withNote(p, note) });
-        await logUpdate(p.Id, 'Delegated', `${asWho()} gave each team a task: ${rows.map(r => r.m.Title).join(', ')}`); msg = `Sent to ${rows.length} teams`;
+        await passDown(p, m, note, due); S.modal = null; await loadAll(); return toast(`Passed to ${m.Title}`);
       }
+      const lines = [...root.querySelectorAll('.dlg-line')].map(x => x.value.trim().slice(0, 250)).filter(Boolean);
+      if (!lines.length) return toast('Write at least one task');
+      let to = [];
+      if (ch === 'each') { to = $('dlg-deep') && $('dlg-deep').checked ? everyoneBelow() : [...root.querySelectorAll('.dlg-p:checked')].map(i => memById(i.value)).filter(Boolean); if (!to.length) return toast('Pick at least one person'); }
+      else { const rows = [...root.querySelectorAll('.dlg-t')].filter(r => r.querySelector('.dlg-tk').checked); if (!rows.length) return toast('Pick at least one team');
+        to = rows.map(r => memById(r.querySelector('.dlg-tw').value)); if (to.some(m => !m)) return toast('A team you picked has nobody to send it to'); }
+      const jobs = to.flatMap(m => lines.map(title => ({ m, title }))); let n = 0;
+      for (const j of jobs) { btn.textContent = `Sending ${++n}/${jobs.length}...`; await makeChild(p, { m: j.m, title: j.title, due, details: withNote(p, note) }); }
+      await logUpdate(p.Id, 'Delegated', `${asWho()} handed out ${lines.length === 1 ? `"${lines[0]}"` : `${lines.length} tasks`} to ${ch === 'teams' ? 'the supervisors of ' + to.length + ' teams' : to.length + ' people'}: ${[...new Set(to.map(m => m.Title))].join(', ')}`);
+      msg = `Sent ${jobs.length} task${jobs.length === 1 ? '' : 's'} to ${to.length} ${ch === 'teams' ? (to.length === 1 ? 'team' : 'teams') : (to.length === 1 ? 'person' : 'people')}`;
       S.modal = null; await loadAll(); toast(msg);
     });
     const dlaCount = () => { const c = $('dla-count'); if (c) { const n = root.querySelectorAll('.dla-row').length; c.textContent = `${n} task${n === 1 ? '' : 's'} will be created`; } };

@@ -371,6 +371,7 @@
         <div class="card" id="recall-link"><h3>Official recall roster</h3><div class="muted">Keep personal phone numbers and home addresses in your unit's approved recall roster, not in Echelon: anyone on the roster can open the Ech_ lists in SharePoint, and Echelon's backups and exports copy them. Put its address here and Recall shows an Open official recall roster button.</div>
           <div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div></div>
         ${snowCard()}
+        ${accRegCard()}
         ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         ${S.admin ? `        <div class="card"><h3>Test mode</h3>
           <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>

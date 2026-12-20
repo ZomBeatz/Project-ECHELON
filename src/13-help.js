@@ -11,7 +11,7 @@
   const HELP_WORDS = [
     ['Task', 'One piece of work for one person, or for a seat.'],
     ['Big goal (Intent)', 'A goal from a lead, with the end state they want. It gets split into steps for the people below.'],
-    ['Hand out', 'Pass a task down: to one person, to everyone next in your chain, or one per team. Your task stays on your dashboard and shows their progress.'],
+    ['Hand out', 'Pass a task down: pick Teams (each team supervisor gets it), People, or One person, then write one or more tasks. Your task stays on your dashboard and shows their progress.'],
     ['Split into steps', 'Turn one task into pieces for different people. The task shows how many pieces are done.'],
     ['Task for a whole team', 'Sent to everyone on a team. Each person gets their own copy to finish.'],
     ['Question (RFI)', 'Request for information: a question sent to a team. Each person picks an answer.'],

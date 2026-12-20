@@ -55,26 +55,26 @@
     const mode = S.modal.mode || 'simple', tier = nextTier(), teams = teamsUnder(), below = everyoneBelow();
     const wl = workload(), lightest = tier.filter(x => !awayFull(x.m.Id)).sort((a, b) => ((wl.people.find(x => num(x.m.Id) === num(a.m.Id)) || {}).util || 0) - ((wl.people.find(x => num(x.m.Id) === num(b.m.Id)) || {}).util || 0))[0];
     const due = String(t.DueDate || '').slice(0, 10), ch = S.modal.choice || (teams.length ? 'teams' : 'each');
-    const card = (k, icon, title, sub, body) => `<div class="choice ${ch === k ? 'on' : ''}"><label class="row" style="cursor:pointer"><input type="radio" name="dlg-c" value="${k}" ${ch === k ? 'checked' : ''} data-act="dlgChoice" data-c="${k}" /><span class="grow"><b>${title}</b><span class="muted" style="display:block;font-size:12px">${sub}</span></span></label>${ch === k ? `<div class="choice-b">${body}</div>` : ''}</div>`;
     const load = (m) => esc(loadLabel(wl, m.Id));
+    const lines = S.modal.lines || [t.Title], who = ch === 'all' ? 'each' : ch === 'steps' ? 'teams' : ch;
+    const segB = (k, l) => `<button type="button" data-act="dlgChoice" data-c="${k}" aria-selected="${who === k}">${l}</button>`;
+    const teamRows = teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))).sort(byRank); return `<label class="dlg-t dlg-trow"><input type="checkbox" class="dlg-tk" ${ppl.length ? 'checked' : 'disabled'} aria-label="Include ${esc(k.Title)}" /><b>${esc(k.Title)}</b><span class="muted">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span>
+      <span class="row" style="gap:4px;margin-left:auto"><span class="muted" style="font-size:12px">goes to</span><select class="sel dlg-tw" style="width:auto" aria-label="Who gets it for ${esc(k.Title)}">${ppl.map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (supervisor)' : ''}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></span></label>`; }).join('');
     const simple = `
-      ${card('pass', '', 'Pass it to one person', 'The whole task becomes theirs. You still see how it is going.',
-        `<div class="f"><label for="dlg-who">Give it to</label><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select></div>${lightest ? `<div class="muted" style="font-size:12px">Suggested: ${esc(lightest.m.Title)} has the most room.</div>` : ''}`)}
-      ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy. Your task shows how many are done.',
-        `<div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
-`)}
-      ${below.length > tier.length ? card('all', '', `Everyone on all my teams does it (${below.length} people)`, 'Every person under you, on every team and level, gets their own copy. Good for things like Complete CBTs. Your task shows how many are done.',
-        `<div class="muted" style="font-size:12.5px">${esc([...new Set(below.map(m => m.TeamName || 'Unassigned'))].sort().join(', '))}</div>`) : ''}
-      ${teams.length ? card('teams', '', 'One task per team I oversee', 'Each team lead gets a task for their team, and can pass it on again.',
-        `<table><tbody>${teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))); return `<tr class="dlg-t"><td><input type="checkbox" class="dlg-tk" checked aria-label="Include ${esc(k.Title)}" /></td><td><b>${esc(k.Title)}</b></td>
-          <td><input class="inp dlg-tt" value="${esc(t.Title)} (${esc(k.Title)})" aria-label="Task for ${esc(k.Title)}" /></td>
-          <td><select class="sel dlg-tw" aria-label="Who for ${esc(k.Title)}">${ppl.sort(byRank).map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (lead)' : ''}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></td></tr>`; }).join('')}</tbody></table>`) : ''}
-      ${card('steps', '', 'Break it into steps', 'Different pieces for different people.', '<div class="muted">Next you list the steps and pick who does each.</div>')}
-      ${ch !== 'steps' ? `<div class="fg">
+      <div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">1</span> Who gets it</div>
+        <div class="seg">${teams.length ? segB('teams', 'Teams') : ''}${segB('each', 'People')}${segB('pass', 'One person')}</div>
+        ${who === 'teams' ? `<div class="muted" style="font-size:12.5px">Each team's supervisor gets it for their team and can pass it on to their people.</div><div class="dlg-tlist">${teamRows}</div>` : ''}
+        ${who === 'each' ? `<div class="muted" style="font-size:12.5px">Each person gets their own copy.</div><div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
+          ${below.length > tier.length ? `<label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="dlg-deep" ${ch === 'all' ? 'checked' : ''} /> Everyone on all my teams instead (${below.length} people, every level)</label>` : ''}` : ''}
+        ${who === 'pass' ? `<div class="muted" style="font-size:12.5px">The whole task becomes theirs. You still see how it is going.</div><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select>` : ''}</div>
+      ${who !== 'pass' ? `<div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">2</span> What needs to get done</div>
+        <div class="muted" style="font-size:12.5px">Each line is its own task for every ${who === 'teams' ? 'team' : 'person'} you picked.</div>
+        <div id="dlg-lines">${lines.map((x, i) => `<div class="row dlg-lrow"><input class="inp dlg-line" maxlength="250" value="${esc(x)}" aria-label="Task ${i + 1}" placeholder="e.g. Finish Cyber Awareness CBT" />${lines.length > 1 ? `<button type="button" class="btn sm" data-act="dlgLineX" data-i="${i}" aria-label="Remove task ${i + 1}">Remove</button>` : ''}</div>`).join('')}</div>
+        <button type="button" class="btn sm" data-act="dlgLine">+ Add another task</button></div>` : ''}
+      <div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">${who === 'pass' ? 2 : 3}</span> When</div><div class="fg">
         <div class="f"><label for="dlg-due">Due back to you</label><input id="dlg-due" type="date" class="inp" value="${esc(due)}" ${due ? `max="${esc(due)}"` : ''} /></div>
-        <div class="f"><label for="dlg-note">Note to them (optional)</label><input id="dlg-note" class="inp" maxlength="500" placeholder="Intent, what good looks like, who to call" /></div>
-      </div>` : ''}
-      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">${ch === 'steps' ? 'Next: list the steps' : 'Hand it out'}</button><span class="muted">Your task stays on your dashboard and shows their progress.</span></div>`;
+        <div class="f"><label for="dlg-note">Note to them (optional)</label><input id="dlg-note" class="inp" maxlength="500" placeholder="Intent, what good looks like, who to call" /></div></div></div>
+      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">Hand it out</button><span class="muted">Your task stays on your dashboard and shows their progress. Different pieces for different people? Use Advanced.</span></div>`;
     const advanced = `
       <div class="muted">Build exactly what goes to whom. Add rows with the buttons, then change any title, person, points, priority, due date or note.</div>
       <div class="row"><button type="button" class="btn sm" data-dla="tier">+ Each person next in chain (${tier.length})</button>${teams.length ? `<button type="button" class="btn sm" data-dla="teams">+ Each team lead (${teams.length})</button>` : ''}${below.length > tier.length ? `<button type="button" class="btn sm" data-dla="all">+ Everyone under me (${below.length})</button>` : ''}<button type="button" class="btn sm" data-dla="blank">+ Blank row</button><button type="button" class="btn sm" data-dla="clear">Clear</button></div>

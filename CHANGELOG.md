@@ -3,6 +3,12 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.53 (2026-12-20)
+- Account types for the whole site: Admin has an Account types list. Admins tick the official names, add new ones, and merge duplicates (for example "Sipr acct" into SIPR), which moves every record and team column to the one name. Once the list is set, teams pick their columns from it, so a unit has one SIPR instead of several spellings. Names close to each other are flagged as possible duplicates.
+- Everyone with an account: Records > Accounts can list everyone under you who holds one account (for example SIPR), across every team, with status and last login.
+- Accounts that need action: leads get a card on My dashboard with what needs doing on their people's accounts (login overdue or due this week, waiting on them, waiting on an office, expired or ending). Anyone with teams under them sees a bar for each team, and Records > Accounts shows the same bars. Click a team to open it.
+- Hand out is simpler: pick who gets it (Teams, People or One person), write what needs to get done (one line or several), then pick when. With Teams, each team's supervisor gets every task you wrote and can pass it on. Teams with nobody on them are skipped. Different pieces for different people is under Advanced.
+
 ## v0.0.52 (2026-12-20)
 - Records > Accounts: put the columns in the order you want with the arrows on each header, or pick a spot in Edit (Place it). Edit also gives a column a header color (blue, green, amber, red, purple, teal, pink or gray); the column's cells get a light tint to match. Teams under yours use the same order and colors unless they set their own.
 - Goals and rewards can count a checklist: every box people check off, out of all of them. The demo's Team down day now counts the Annual CBTs checklist (Cyber Awareness, SABC, CBRN) as people check them off.
