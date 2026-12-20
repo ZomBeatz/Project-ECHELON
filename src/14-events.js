@@ -29,6 +29,9 @@
       await loadAll(); toast(`${a}: logged in today`); });
     // Account columns (supervisors): add or change one, and the Waiting on list.
     root.querySelectorAll('[data-acccol]').forEach(b => b.onclick = () => { S.modal = { type: 'accCol', uid: S.recSc, acc: b.dataset.acccol }; render(); });
+    root.querySelectorAll('[data-accmove]').forEach(b => b.onclick = () => run(async () => { const uid = num(S.recSc), a = b.dataset.accmove; if (!canAccCols(uid)) return;
+      const l = accTypes(uid).slice(), i = l.indexOf(a), j = i + num(b.dataset.dir); if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]];
+      await accCfgSave(uid, { accounts: l }); await loadAll(); }));
     on('acc-waitbtn', () => { S.modal = { type: 'accWait', uid: S.recSc }; render(); });
     const accCfgSave = async (uid, patch) => { await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, unitCfg(uid), patch)) }); };
     on('aw-go', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
@@ -37,8 +40,9 @@
     on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       const a = S.modal.acc || ($('ac-name') ? $('ac-name').value.trim().slice(0, 40) : ''); if (!a) return toast('Name the account');
       const ends = !!($('ac-ends') && $('ac-ends').checked);
-      const c = unitCfg(uid), list = accTypes(uid).slice(); if (!list.includes(a)) list.push(a);
-      const set = Object.assign({}, c.accSet || {}, { [a]: { every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked, ends } });
+      const c = unitCfg(uid), list = accTypes(uid).filter(x => x !== a), pos = $('ac-pos') ? Math.max(0, Math.min(list.length, num($('ac-pos').value))) : list.length; list.splice(pos, 0, a);
+      const color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
+      const set = Object.assign({}, c.accSet || {}, { [a]: Object.assign({ every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked, ends }, color ? { color } : {}) });
       await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set }); S.modal = null; await loadAll(); toast(`${a} saved`); });
     on('ac-coldel', async () => { const uid = num(S.modal.uid), a = S.modal.acc; if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       if (!confirm(`Remove the ${a} column from ${unitTitle(uid)} and the teams under it? Records already saved stay.`)) return;
@@ -705,7 +709,10 @@
       toast('CSV exported');
     });
 
-    if ($('ech-veil')) $('ech-veil').onclick = (e) => { if (e.target === $('ech-veil')) { S.modal = null; render(); } };
+    // Close on a click on the dim area only when the press also started there: selecting text and letting go outside the window keeps it open.
+    if ($('ech-veil')) { const v = $('ech-veil'); let downOut = false;
+      v.onmousedown = (e) => { downOut = e.target === v; };
+      v.onclick = (e) => { if (e.target === v && downOut) { S.modal = null; render(); } downOut = false; }; }
     if ($('md-close')) $('md-close').onclick = () => { S.modal = null; render(); };
     if ($('md-edit')) $('md-edit').onclick = () => { S.mdEdit = !S.mdEdit; S.mdBlock = false; render(); };
     if ($('md-block')) $('md-block').onclick = () => { S.mdEdit = true; S.mdBlock = true; render(); const n = $('md-note'); if (n) { n.placeholder = 'What is it waiting on? (required)'; n.focus(); } };
@@ -1286,6 +1293,7 @@
       const picked = (id) => [...root.querySelectorAll('#' + id + ' input:checked')].map(x => num(x.value));
       if (kind === 'objective') { d.taskIds = picked('bk-task'); d.taskId = d.taskIds[0] || 0; d.pct = Math.max(0, Math.min(100, num(v('bk-pct')))); }
       else if ($('bk-link')) { d.taskIds = picked('bk-link'); d.taskId = d.taskIds[0] || 0; }
+      if ($('bk-cl')) d.checklistId = num($('bk-cl').value);
       if ($('bk-must')) d.must = !!$('bk-must').checked;
       if (kind === 'reward') { d.criteria = v('bk-crit'); d.goal = Math.max(1, num(v('bk-goal'))); d.progress = Math.max(0, num(v('bk-prog'))); d.auto = !$('bk-auto') || $('bk-auto').checked; }
       if (kind === 'html') { d.html = v('bk-html'); d.height = num(v('bk-h')) || 240; }

@@ -8,6 +8,9 @@
   const accSetOf = (uid, a) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const c = unitCfg(id).accSet; if (c && c[a]) return Object.assign({ every: 0, self: false, ends: false }, c[a]); id = parentOf(id); } return { every: 0, self: false, ends: false }; };
   // Offices an account can be waiting on (Team settings "accWait"); the person picks one as the status.
   const ACC_WAIT = ['Supervisor', 'CL', 'SM', 'WCO'];
+  // Column header colors (accSet[name].color). Tints mix with the card color, so they read in light and dark looks.
+  const ACC_COLORS = [['', 'None'], ['#3b82f6', 'Blue'], ['#22c55e', 'Green'], ['#f59e0b', 'Amber'], ['#ef4444', 'Red'], ['#8b5cf6', 'Purple'], ['#14b8a6', 'Teal'], ['#ec4899', 'Pink'], ['#6b7280', 'Gray']];
+  const accColor = (uid, a) => { const c = accSetOf(uid, a).color; return ACC_COLORS.some(([v]) => v && v === c) ? c : ''; };
   const accWait = (uid) => { const v = cfgUp(uid, 'accWait'); return Array.isArray(v) && v.length ? v : ACC_WAIT; };
   const accStatuses = (uid) => ['Active', 'Waiting on me'].concat(accWait(uid).map(o => `Waiting on ${o}`), ['Expired', 'Not needed']);
   // Login to keep access: when the next one is due (null = not tracked).
@@ -78,11 +81,13 @@
       const show = (m, a) => { const r = accOf(m.Id, a); return accChip(r) + (accLoginChip(m.UnitId, a, r) ? `<div>${accLoginChip(m.UnitId, a, r)}</div>` : ''); };
       const cell = (m, a) => !accFor(m).includes(a) ? (canRec(m) ? `<button type="button" class="lnk muted" data-recacc="${m.Id}" data-acc="${esc(a)}" title="Not tracked for ${esc(m.Title)}. Click to track it for them.">-</button>` : '<span class="muted">-</span>')
         : canRec(m) || accSelf(m, a) ? `<button type="button" class="lnk" data-recacc="${m.Id}" data-acc="${esc(a)}">${show(m, a)}</button>` : show(m, a);
-      const th = (a) => { const st = accSetOf(sc, a); return `<th>${esc(a)}${st.every ? `<div class="muted" style="font-size:11px;font-weight:400">Log in every ${num(st.every)} days</div>` : ''}${st.self ? '<div class="muted" style="font-size:11px;font-weight:400">They update it</div>' : ''}${cols ? ` <button type="button" class="lnk" data-acccol="${esc(a)}" aria-label="Change the ${esc(a)} column" title="Change this column">Edit</button>` : ''}</th>`; };
-      return head + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.</span>
+      const own = accTypes(sc), tint = (a, pc) => { const c = accColor(sc, a); return c ? ` style="background:color-mix(in srgb, ${c} ${pc}%, var(--panel))${pc > 15 ? `;border-top:4px solid ${c}` : ''}"` : ''; };
+      const mv = (a) => { const i = own.indexOf(a); return cols && i >= 0 ? `<span class="acc-mv">${i > 0 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="-1" aria-label="Move ${esc(a)} left" title="Move left">&lsaquo;</button>` : ''}${i < own.length - 1 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="1" aria-label="Move ${esc(a)} right" title="Move right">&rsaquo;</button>` : ''}</span>` : ''; };
+      const th = (a) => { const st = accSetOf(sc, a); return `<th${tint(a, 24)}>${mv(a)}${esc(a)}${st.every ? `<div class="muted" style="font-size:11px;font-weight:400">Log in every ${num(st.every)} days</div>` : ''}${st.self ? '<div class="muted" style="font-size:11px;font-weight:400">They update it</div>' : ''}${cols ? ` <button type="button" class="lnk" data-acccol="${esc(a)}" aria-label="Change the ${esc(a)} column" title="Change this column">Edit</button>` : ''}</th>`; };
+      return head + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
         ${cols ? `<div class="row"><button type="button" class="btn sm pri" data-acccol="">+ Column</button><button type="button" class="btn sm" id="acc-waitbtn" title="The offices an account can be waiting on">Waiting on list</button></div>` : ''}</div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(th).join('')}<th></th></tr></thead><tbody>
-        ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td>${cell(m, a)}</td>`).join('')}<td>${canRec(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
+        ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td${tint(a, 7)}>${cell(m, a)}</td>`).join('')}<td>${canRec(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div></div>`;
     }
     if (tab === 'perf') {
@@ -183,4 +188,6 @@
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-self" ${st.self ? 'checked' : ''} /> Each person updates their own status and login date (on My log)</label>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-ends" ${st.ends ? 'checked' : ''} /> Track an end or renewal date (for accounts that run out on a set day)</label>
       <div class="muted" style="font-size:12px">People can always say where an account is at when it is not active. Only supervisors set Not needed.</div>
+      <div class="f"><label>Header color</label><div class="row acc-sw" role="radiogroup" aria-label="Header color">${ACC_COLORS.map(([v, n]) => `<label class="acc-swi" title="${n}"><input type="radio" name="ac-color" value="${v}" ${(st.color || '') === v ? 'checked' : ''} /><span style="${v ? `background:${v}` : 'background:var(--panel);border-style:dashed'}" aria-hidden="true"></span><span class="sr-only">${n}</span></label>`).join('')}</div></div>
+      ${(() => { const l = accTypes(uid).filter(x => x !== a), cur = a && accTypes(uid).includes(a) ? accTypes(uid).indexOf(a) : l.length; return `<div class="f"><label for="ac-pos">Place it</label><select id="ac-pos" class="sel" style="width:auto">${l.map((x, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>Before ${esc(x)}</option>`).join('')}<option value="${l.length}" ${cur >= l.length ? 'selected' : ''}>At the end</option></select></div>`; })()}
       <div class="row"><button type="button" class="btn pri" id="ac-colgo">Save</button>${inList ? `<button type="button" class="btn" id="ac-coldel">Remove column</button>` : ''}</div>`); };

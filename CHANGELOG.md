@@ -3,6 +3,11 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.52 (2026-12-20)
+- Records > Accounts: put the columns in the order you want with the arrows on each header, or pick a spot in Edit (Place it). Edit also gives a column a header color (blue, green, amber, red, purple, teal, pink or gray); the column's cells get a light tint to match. Teams under yours use the same order and colors unless they set their own.
+- Goals and rewards can count a checklist: every box people check off, out of all of them. The demo's Team down day now counts the Annual CBTs checklist (Cyber Awareness, SABC, CBRN) as people check them off.
+- Pop-ups no longer close when you select text and let go of the mouse outside the window. A plain click outside still closes them.
+
 ## v0.0.51 (2026-12-20)
 - Goals and rewards count by themselves:
   - Link any task of a push (every copy of one send) and the whole push counts, including copies made later and copies handed further down: done out of everyone who got it. Rewards have "Count it automatically" on by default, so Goal and So far no longer need typing.

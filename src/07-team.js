@@ -351,8 +351,11 @@
       if (k[0] === 'p') { const n = Math.max(num(p && p.Slots), ts.length); need += n; have += ts.length; post++; reps.push({ t: ts[0], txt: `${ts.length} of ${n} signed up` }); return; }
       const ls = [...new Set(ts.flatMap(leavesOf))], dn = ls.filter(x => x.Status === 'Done').length; need += ls.length; have += dn; if (k[0] === 't' && ls.length === 1 && ls[0] === ts[0]) plain++;
       reps.push({ t: ts[0], txt: ls.length > 1 ? `${dn} of ${ls.length} done` : '' }); });
-    return { need, have, post, plain, push, n: fams.size, reps, pct: need ? Math.min(100, Math.round(have / need * 100)) : 0 }; };
-  const famList = (c) => `<div class="wfol">${c.reps.map(r => `<button type="button" class="lnk wft" data-act="openModal" data-id="${r.t.Id}"><span class="chip ${r.t.Status === 'Done' && !r.txt ? 't-grn' : ''}">${esc(r.txt || r.t.Status)}</span> <span>${esc(r.t.Title)}</span></button>`).join('')}</div>`;
+    // A checklist (for example Annual CBTs): every box people tick, out of every box on it.
+    const cl = num(d.checklistId) && (S.checklists || []).find(x => num(x.Id) === num(d.checklistId));
+    if (cl) { const mk = (S.marks || []).filter(x => num(x.ChecklistId) === num(cl.Id)), dn = mk.filter(x => x.Status === 'Done').length; need += mk.length; have += dn; push++; reps.push({ cl, txt: `${dn} of ${mk.length} checked off` }); }
+    return { need, have, post, plain, push, n: fams.size + (cl ? 1 : 0), reps, pct: need ? Math.min(100, Math.round(have / need * 100)) : 0 }; };
+  const famList = (c) => `<div class="wfol">${c.reps.map(r => r.cl ? `<span class="wft"><span class="chip">${esc(r.txt)}</span> <span>Checklist: ${esc(r.cl.Title)}</span></span>` : `<button type="button" class="lnk wft" data-act="openModal" data-id="${r.t.Id}"><span class="chip ${r.t.Status === 'Done' && !r.txt ? 't-grn' : ''}">${esc(r.txt || r.t.Status)}</span> <span>${esc(r.t.Title)}</span></button>`).join('')}</div>`;
   const wRoots = (b) => b.Kind === 'html' ? [] : [...new Set(wTasks(bodyOf(b)).flatMap(t => famOf(t).flatMap(x => [x, ...leavesOf(x)])).map(rootId))];
   const goalIdx = (uid) => { S._gi = S._gi || {}; const k = num(uid); if (S._gi[k]) return S._gi[k]; const m = new Map();
     sideList(k).forEach(b => wRoots(b).forEach(r => { if (!m.has(r)) m.set(r, []); m.get(r).push(b); })); return (S._gi[k] = m); };
@@ -385,8 +388,8 @@
         <button type="button" class="wt" data-bsize="${b.Id}" title="Change size">${{ third: 'S', half: 'M', full: 'L' }[b.Width] || 'M'}</button>
         <button type="button" class="wt ${yes(b.Pinned) ? 'on' : ''}" data-bpin="${b.Id}" aria-pressed="${yes(b.Pinned)}" title="${yes(b.Pinned) ? 'Showing on everyone\'s queue' : 'Show on everyone\'s queue'}">Queue</button>
         <button type="button" class="wt" data-act="blkEdit" data-id="${b.Id}">Edit</button><button type="button" class="wt" data-bdel="${b.Id}" aria-label="Remove widget" title="Remove">✕</button></div>` : '';
-    const lts = b.Kind === 'html' ? [] : wTasks(d), lwc = lts.length ? wCount(d) : null, lt = lts.length === 1 && !lwc.push ? lts[0] : null;
-    if (lts.length && !lt && b.Kind !== 'objective') inner += lwc.push ? `<div class="wlinkf"><div class="muted">${b.Kind === 'reward' && d.auto !== false ? 'Counted automatically from' : 'Follows'} ${lwc.n === 1 ? 'one push' : lwc.n + ' tasks and pushes'}</div>${famList(lwc)}</div>` : `<div class="wlinkf"><div class="muted">Follows ${lts.length} tasks</div>${folList(lts)}</div>`;
+    const lts = b.Kind === 'html' ? [] : wTasks(d), lwc = lts.length || num(d.checklistId) ? wCount(d) : null, lt = lts.length === 1 && !lwc.push ? lts[0] : null;
+    if (lwc && !lt && b.Kind !== 'objective') inner += lwc.push ? `<div class="wlinkf"><div class="muted">${b.Kind === 'reward' && d.auto !== false ? 'Counted automatically' : 'Follows'}</div>${famList(lwc)}</div>` : `<div class="wlinkf"><div class="muted">Follows ${lts.length} tasks</div>${folList(lts)}</div>`;
     if (lt && b.Kind !== 'objective') { const r = rollupOf(lt.Id), last = taskTrail(lt, true)[0];
       inner += `<div class="wlinkf"><span class="chip">${esc(lt.Status)}</span>${r ? ` <span class="chip t-grn">${r.pct}%</span>` : ''} <span>${esc(lt.Title)}</span>${last ? `<div class="muted">Latest: ${esc(last.AuthorName || '')}, ${esc(String(last.Title === COMMENT ? last.Note : last.Title).slice(0, 80))}</div>` : ''}</div>`; }
     const roots = o.edit ? [] : wRoots(b);
@@ -514,6 +517,7 @@
       <div class="bk-cols"><div class="bk-form">
       <div class="f"><label for="bk-title">Title</label><input id="bk-title" class="inp" maxlength="120" value="${esc(d.title || '')}" /></div>
       ${f}
+      ${kind === 'objective' || kind === 'reward' ? `<div class="f"><label for="bk-cl">Count a checklist (optional)</label><select id="bk-cl" class="sel"><option value="0">No checklist</option>${(S.checklists || []).filter(x => yes(x.Active) || num(x.Id) === num(d.checklistId)).map(x => `<option value="${x.Id}" ${num(x.Id) === num(d.checklistId) ? 'selected' : ''}>${esc(x.Title)}</option>`).join('')}</select><span class="muted" style="font-size:12px">Counts every box people check off, out of all of them (for example Annual CBTs: Cyber Awareness, SABC, CBRN for everyone).</span></div>` : ''}
       ${kind !== 'objective' && kind !== 'html' ? `<div class="f"><label>Link to tasks (optional)</label>${taskPick('bk-link', wTaskIds(d))}<span class="muted" style="font-size:12px">With one task, clicking the widget opens it. With several, the widget lists them.</span></div>` : ''}
       ${dated ? `<div class="f"><label for="bk-due">${kind === 'deadline' ? 'Date' : 'Deadline (optional)'}</label><input id="bk-due" type="date" class="inp" value="${esc(due0)}" /></div>` : ''}
       <div class="f"><label>Size</label><div class="seg" role="group" aria-label="Size">${WSIZES.map(([k, l]) => `<button type="button" data-bksz="${k}" aria-selected="${w0 === k}">${l}</button>`).join('')}</div><input type="hidden" id="bk-w" value="${esc(w0)}" /></div>

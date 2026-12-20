@@ -171,7 +171,7 @@ function seedDemo(mock) {
   // Passed whole
   T(p.dunmore, Object.assign({ Title: 'Coordinate the base comm outage window', Lane: 'Mission', Priority: 'High', DueDate: day(2), Status: 'In Progress', Effort: 3 }, by(p.morgan)));
   // Day-to-day work for everyone
-  const POOL = [['Close out trouble tickets', 'Mission'], ['Re-image returned laptops', 'Equipment'], ['Update the network diagram', 'Mission'], ['Finish Cyber Awareness CBT', 'Training'], ['Swap UPS batteries in Bldg 402', 'Equipment'],
+  const POOL = [['Close out trouble tickets', 'Mission'], ['Re-image returned laptops', 'Equipment'], ['Update the network diagram', 'Mission'], ['Swap UPS batteries in Bldg 402', 'Equipment'],
     ['Patch the conference room VTC', 'Mission'], ['Review the account audit list', 'Admin'], ['Pull fiber to the new office', 'Mission'], ['Inventory the radio shop', 'Equipment'], ['Write the outage after-action', 'Admin'],
     ['Test LMR radios', 'Mission'], ['Upgrade switch firmware', 'Mission'], ['Turn in old hard drives', 'Admin'], ['Shadow the help desk lead', 'Training'], ['Label new network drops', 'Equipment']];
   const ST = ['Open', 'Open', 'Open', 'In Progress', 'In Progress', 'Done', 'Done', 'Done', 'Open', 'In Progress', 'Done', 'Blocked', 'Open', 'In Progress'];
@@ -225,7 +225,7 @@ function seedDemo(mock) {
   P('Ech_Feedback', { Title: 'Calendar date was off by a day', Kind: 'Bug', Details: 'Leave I added for Friday showed on Thursday once.', FromName: p.brandt.Title, FromEmail: p.brandt.Email, Status: 'Done', Reply: 'Fixed in the last update. Thanks for the steps.', RepliedBy: p.morgan.Title });
   P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15, Config: JSON.stringify({ feedback: 'https://github.com/ZomBeatz/Project-ECHELON/issues' }) });
   units.wc.Settings = JSON.stringify({ recapDay: 5, acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' },
-    accounts: ['NIPR', 'SIPR', 'Admin (elevated)', 'BUEM'], accSet: { SIPR: { every: 30, self: true }, 'Admin (elevated)': { every: 45, self: true, ends: true }, NIPR: { every: 0, self: true } } });
+    accounts: ['NIPR', 'SIPR', 'Admin (elevated)', 'BUEM'], accSet: { SIPR: { every: 30, self: true, color: '#3b82f6' }, 'Admin (elevated)': { every: 45, self: true, ends: true, color: '#8b5cf6' }, NIPR: { every: 0, self: true, color: '#22c55e' } } });
   const A = (m, o) => P('Ech_Absences', Object.assign({ Title: o.Kind + ': ' + m.Title, MemberId: m.Id, MemberName: m.Title, EndDate: o.StartDate, StartTime: '', EndTime: '', Note: '', AddedBy: m.Title }, o));
   A(p.fairbanks, { Kind: 'Leave', StartDate: day(3), EndDate: day(9), Note: 'Holiday leave' });
   A(p.brandt, { Kind: 'Appointment', StartDate: day(0), StartTime: '07:00', EndTime: '09:00' });
@@ -250,7 +250,7 @@ function seedDemo(mock) {
   B({ Title: 'Welcome', Kind: 'note', SortOrder: 1, Color: 'navy', Pinned: true, Body: { title: 'Welcome to the Work Center', text: '# This week\n**UEI prep** is the main effort.\n- Binders current by Friday\n- Spares counted\nQuestions? Find SSgt Morgan.' } });
   B({ Title: 'UEI', Kind: 'deadline', SortOrder: 2, Color: 'red', Pinned: true, DueDate: day(10), Width: 'third', Body: { title: 'UEI team arrives', text: 'Everything inspection-ready.' } });
   B({ Title: 'Objective', Kind: 'objective', SortOrder: 3, Color: 'blue', Pinned: true, DueDate: day(10), Width: 'third', Body: { title: 'Pass UEI', text: 'Zero repeat findings.', taskId: uei.Id } });
-  B({ Title: 'Reward', Kind: 'reward', SortOrder: 4, Color: 'amber', Width: 'third', Pinned: true, Body: { title: 'Team down day', text: 'A down day for the whole work center.', criteria: '100% CBTs done', goal: 18, progress: 7 } });
+  B({ Title: 'Reward', Kind: 'reward', SortOrder: 4, Color: 'amber', Width: 'third', Pinned: true, Body: { title: 'Team down day', text: 'A down day for the whole work center.', criteria: 'Everyone checks off all three annual CBTs', auto: true, taskIds: [], goal: 1, progress: 0, checklistId: cl.Id } });
   B({ Title: 'Links', Kind: 'links', SortOrder: 5, Body: { title: 'Useful links', links: [{ label: 'Leave request', url: 'https://example.mil/leave' }, { label: 'Training tracker', url: 'https://example.mil/training' }] } });
   B({ Title: 'Bring', Kind: 'list', SortOrder: 6, Body: { title: 'Before the holiday block', items: [{ t: 'Turn in leave forms', done: true }, { t: 'Clear your queue', done: false }, { t: 'Sign the SOP', done: false }] } });
   B({ Title: 'Team A news', Kind: 'note', UnitId: units.ta.Id, SortOrder: 1, Color: 'green', Pinned: true, UpdatedBy: p.calloway.Title, Body: { title: 'Help desk this week', text: '**Ticket goal:** under 15 open by Friday.\n- New laptops arrive Wednesday\n- SrA Lindqvist has the on-call phone' } });

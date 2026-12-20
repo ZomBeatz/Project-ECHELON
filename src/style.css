@@ -455,3 +455,8 @@
 #ech .tp-i:hover{background:var(--soft,#eef2f7)}#ech .tp-i:has(input:checked){background:var(--accT);color:var(--accInk)}
 #ech .tp-i input{margin-top:3px;width:16px;height:16px}#ech .tp-i>span:not(.muted){font-weight:600;overflow-wrap:anywhere}
 #ech .tp-i .muted{grid-column:2;margin-left:0;white-space:normal;font-size:12px}
+/* Records > Accounts: move arrows and color swatches for columns */
+#ech .acc-mv{display:inline-flex;gap:2px;margin-right:4px}#ech .acc-mv .lnk{font-size:15px;line-height:1;padding:0 3px}
+#ech .acc-sw{gap:6px}#ech .acc-swi{position:relative;cursor:pointer}#ech .acc-swi input{position:absolute;opacity:0}
+#ech .acc-swi span[aria-hidden]{display:block;width:26px;height:26px;border-radius:50%;border:2px solid var(--line)}#ech .acc-swi input:checked+span{outline:3px solid var(--acc);outline-offset:2px}#ech .acc-swi input:focus-visible+span{outline:3px solid var(--acc)}
+#ech .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

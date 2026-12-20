@@ -456,6 +456,11 @@
 #ech .tp-i:hover{background:var(--soft,#eef2f7)}#ech .tp-i:has(input:checked){background:var(--accT);color:var(--accInk)}
 #ech .tp-i input{margin-top:3px;width:16px;height:16px}#ech .tp-i>span:not(.muted){font-weight:600;overflow-wrap:anywhere}
 #ech .tp-i .muted{grid-column:2;margin-left:0;white-space:normal;font-size:12px}
+/* Records > Accounts: move arrows and color swatches for columns */
+#ech .acc-mv{display:inline-flex;gap:2px;margin-right:4px}#ech .acc-mv .lnk{font-size:15px;line-height:1;padding:0 3px}
+#ech .acc-sw{gap:6px}#ech .acc-swi{position:relative;cursor:pointer}#ech .acc-swi input{position:absolute;opacity:0}
+#ech .acc-swi span[aria-hidden]{display:block;width:26px;height:26px;border-radius:50%;border:2px solid var(--line)}#ech .acc-swi input:checked+span{outline:3px solid var(--acc);outline-offset:2px}#ech .acc-swi input:focus-visible+span{outline:3px solid var(--acc)}
+#ech .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -621,7 +626,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.51'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.52'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -3403,8 +3408,11 @@ Here is the roster:
       if (k[0] === 'p') { const n = Math.max(num(p && p.Slots), ts.length); need += n; have += ts.length; post++; reps.push({ t: ts[0], txt: `${ts.length} of ${n} signed up` }); return; }
       const ls = [...new Set(ts.flatMap(leavesOf))], dn = ls.filter(x => x.Status === 'Done').length; need += ls.length; have += dn; if (k[0] === 't' && ls.length === 1 && ls[0] === ts[0]) plain++;
       reps.push({ t: ts[0], txt: ls.length > 1 ? `${dn} of ${ls.length} done` : '' }); });
-    return { need, have, post, plain, push, n: fams.size, reps, pct: need ? Math.min(100, Math.round(have / need * 100)) : 0 }; };
-  const famList = (c) => `<div class="wfol">${c.reps.map(r => `<button type="button" class="lnk wft" data-act="openModal" data-id="${r.t.Id}"><span class="chip ${r.t.Status === 'Done' && !r.txt ? 't-grn' : ''}">${esc(r.txt || r.t.Status)}</span> <span>${esc(r.t.Title)}</span></button>`).join('')}</div>`;
+    // A checklist (for example Annual CBTs): every box people tick, out of every box on it.
+    const cl = num(d.checklistId) && (S.checklists || []).find(x => num(x.Id) === num(d.checklistId));
+    if (cl) { const mk = (S.marks || []).filter(x => num(x.ChecklistId) === num(cl.Id)), dn = mk.filter(x => x.Status === 'Done').length; need += mk.length; have += dn; push++; reps.push({ cl, txt: `${dn} of ${mk.length} checked off` }); }
+    return { need, have, post, plain, push, n: fams.size + (cl ? 1 : 0), reps, pct: need ? Math.min(100, Math.round(have / need * 100)) : 0 }; };
+  const famList = (c) => `<div class="wfol">${c.reps.map(r => r.cl ? `<span class="wft"><span class="chip">${esc(r.txt)}</span> <span>Checklist: ${esc(r.cl.Title)}</span></span>` : `<button type="button" class="lnk wft" data-act="openModal" data-id="${r.t.Id}"><span class="chip ${r.t.Status === 'Done' && !r.txt ? 't-grn' : ''}">${esc(r.txt || r.t.Status)}</span> <span>${esc(r.t.Title)}</span></button>`).join('')}</div>`;
   const wRoots = (b) => b.Kind === 'html' ? [] : [...new Set(wTasks(bodyOf(b)).flatMap(t => famOf(t).flatMap(x => [x, ...leavesOf(x)])).map(rootId))];
   const goalIdx = (uid) => { S._gi = S._gi || {}; const k = num(uid); if (S._gi[k]) return S._gi[k]; const m = new Map();
     sideList(k).forEach(b => wRoots(b).forEach(r => { if (!m.has(r)) m.set(r, []); m.get(r).push(b); })); return (S._gi[k] = m); };
@@ -3437,8 +3445,8 @@ Here is the roster:
         <button type="button" class="wt" data-bsize="${b.Id}" title="Change size">${{ third: 'S', half: 'M', full: 'L' }[b.Width] || 'M'}</button>
         <button type="button" class="wt ${yes(b.Pinned) ? 'on' : ''}" data-bpin="${b.Id}" aria-pressed="${yes(b.Pinned)}" title="${yes(b.Pinned) ? 'Showing on everyone\'s queue' : 'Show on everyone\'s queue'}">Queue</button>
         <button type="button" class="wt" data-act="blkEdit" data-id="${b.Id}">Edit</button><button type="button" class="wt" data-bdel="${b.Id}" aria-label="Remove widget" title="Remove">✕</button></div>` : '';
-    const lts = b.Kind === 'html' ? [] : wTasks(d), lwc = lts.length ? wCount(d) : null, lt = lts.length === 1 && !lwc.push ? lts[0] : null;
-    if (lts.length && !lt && b.Kind !== 'objective') inner += lwc.push ? `<div class="wlinkf"><div class="muted">${b.Kind === 'reward' && d.auto !== false ? 'Counted automatically from' : 'Follows'} ${lwc.n === 1 ? 'one push' : lwc.n + ' tasks and pushes'}</div>${famList(lwc)}</div>` : `<div class="wlinkf"><div class="muted">Follows ${lts.length} tasks</div>${folList(lts)}</div>`;
+    const lts = b.Kind === 'html' ? [] : wTasks(d), lwc = lts.length || num(d.checklistId) ? wCount(d) : null, lt = lts.length === 1 && !lwc.push ? lts[0] : null;
+    if (lwc && !lt && b.Kind !== 'objective') inner += lwc.push ? `<div class="wlinkf"><div class="muted">${b.Kind === 'reward' && d.auto !== false ? 'Counted automatically' : 'Follows'}</div>${famList(lwc)}</div>` : `<div class="wlinkf"><div class="muted">Follows ${lts.length} tasks</div>${folList(lts)}</div>`;
     if (lt && b.Kind !== 'objective') { const r = rollupOf(lt.Id), last = taskTrail(lt, true)[0];
       inner += `<div class="wlinkf"><span class="chip">${esc(lt.Status)}</span>${r ? ` <span class="chip t-grn">${r.pct}%</span>` : ''} <span>${esc(lt.Title)}</span>${last ? `<div class="muted">Latest: ${esc(last.AuthorName || '')}, ${esc(String(last.Title === COMMENT ? last.Note : last.Title).slice(0, 80))}</div>` : ''}</div>`; }
     const roots = o.edit ? [] : wRoots(b);
@@ -3566,6 +3574,7 @@ Here is the roster:
       <div class="bk-cols"><div class="bk-form">
       <div class="f"><label for="bk-title">Title</label><input id="bk-title" class="inp" maxlength="120" value="${esc(d.title || '')}" /></div>
       ${f}
+      ${kind === 'objective' || kind === 'reward' ? `<div class="f"><label for="bk-cl">Count a checklist (optional)</label><select id="bk-cl" class="sel"><option value="0">No checklist</option>${(S.checklists || []).filter(x => yes(x.Active) || num(x.Id) === num(d.checklistId)).map(x => `<option value="${x.Id}" ${num(x.Id) === num(d.checklistId) ? 'selected' : ''}>${esc(x.Title)}</option>`).join('')}</select><span class="muted" style="font-size:12px">Counts every box people check off, out of all of them (for example Annual CBTs: Cyber Awareness, SABC, CBRN for everyone).</span></div>` : ''}
       ${kind !== 'objective' && kind !== 'html' ? `<div class="f"><label>Link to tasks (optional)</label>${taskPick('bk-link', wTaskIds(d))}<span class="muted" style="font-size:12px">With one task, clicking the widget opens it. With several, the widget lists them.</span></div>` : ''}
       ${dated ? `<div class="f"><label for="bk-due">${kind === 'deadline' ? 'Date' : 'Deadline (optional)'}</label><input id="bk-due" type="date" class="inp" value="${esc(due0)}" /></div>` : ''}
       <div class="f"><label>Size</label><div class="seg" role="group" aria-label="Size">${WSIZES.map(([k, l]) => `<button type="button" data-bksz="${k}" aria-selected="${w0 === k}">${l}</button>`).join('')}</div><input type="hidden" id="bk-w" value="${esc(w0)}" /></div>
@@ -4903,6 +4912,9 @@ Here is the roster:
   const accSetOf = (uid, a) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const c = unitCfg(id).accSet; if (c && c[a]) return Object.assign({ every: 0, self: false, ends: false }, c[a]); id = parentOf(id); } return { every: 0, self: false, ends: false }; };
   // Offices an account can be waiting on (Team settings "accWait"); the person picks one as the status.
   const ACC_WAIT = ['Supervisor', 'CL', 'SM', 'WCO'];
+  // Column header colors (accSet[name].color). Tints mix with the card color, so they read in light and dark looks.
+  const ACC_COLORS = [['', 'None'], ['#3b82f6', 'Blue'], ['#22c55e', 'Green'], ['#f59e0b', 'Amber'], ['#ef4444', 'Red'], ['#8b5cf6', 'Purple'], ['#14b8a6', 'Teal'], ['#ec4899', 'Pink'], ['#6b7280', 'Gray']];
+  const accColor = (uid, a) => { const c = accSetOf(uid, a).color; return ACC_COLORS.some(([v]) => v && v === c) ? c : ''; };
   const accWait = (uid) => { const v = cfgUp(uid, 'accWait'); return Array.isArray(v) && v.length ? v : ACC_WAIT; };
   const accStatuses = (uid) => ['Active', 'Waiting on me'].concat(accWait(uid).map(o => `Waiting on ${o}`), ['Expired', 'Not needed']);
   // Login to keep access: when the next one is due (null = not tracked).
@@ -4973,11 +4985,13 @@ Here is the roster:
       const show = (m, a) => { const r = accOf(m.Id, a); return accChip(r) + (accLoginChip(m.UnitId, a, r) ? `<div>${accLoginChip(m.UnitId, a, r)}</div>` : ''); };
       const cell = (m, a) => !accFor(m).includes(a) ? (canRec(m) ? `<button type="button" class="lnk muted" data-recacc="${m.Id}" data-acc="${esc(a)}" title="Not tracked for ${esc(m.Title)}. Click to track it for them.">-</button>` : '<span class="muted">-</span>')
         : canRec(m) || accSelf(m, a) ? `<button type="button" class="lnk" data-recacc="${m.Id}" data-acc="${esc(a)}">${show(m, a)}</button>` : show(m, a);
-      const th = (a) => { const st = accSetOf(sc, a); return `<th>${esc(a)}${st.every ? `<div class="muted" style="font-size:11px;font-weight:400">Log in every ${num(st.every)} days</div>` : ''}${st.self ? '<div class="muted" style="font-size:11px;font-weight:400">They update it</div>' : ''}${cols ? ` <button type="button" class="lnk" data-acccol="${esc(a)}" aria-label="Change the ${esc(a)} column" title="Change this column">Edit</button>` : ''}</th>`; };
-      return head + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.</span>
+      const own = accTypes(sc), tint = (a, pc) => { const c = accColor(sc, a); return c ? ` style="background:color-mix(in srgb, ${c} ${pc}%, var(--panel))${pc > 15 ? `;border-top:4px solid ${c}` : ''}"` : ''; };
+      const mv = (a) => { const i = own.indexOf(a); return cols && i >= 0 ? `<span class="acc-mv">${i > 0 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="-1" aria-label="Move ${esc(a)} left" title="Move left">&lsaquo;</button>` : ''}${i < own.length - 1 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="1" aria-label="Move ${esc(a)} right" title="Move right">&rsaquo;</button>` : ''}</span>` : ''; };
+      const th = (a) => { const st = accSetOf(sc, a); return `<th${tint(a, 24)}>${mv(a)}${esc(a)}${st.every ? `<div class="muted" style="font-size:11px;font-weight:400">Log in every ${num(st.every)} days</div>` : ''}${st.self ? '<div class="muted" style="font-size:11px;font-weight:400">They update it</div>' : ''}${cols ? ` <button type="button" class="lnk" data-acccol="${esc(a)}" aria-label="Change the ${esc(a)} column" title="Change this column">Edit</button>` : ''}</th>`; };
+      return head + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
         ${cols ? `<div class="row"><button type="button" class="btn sm pri" data-acccol="">+ Column</button><button type="button" class="btn sm" id="acc-waitbtn" title="The offices an account can be waiting on">Waiting on list</button></div>` : ''}</div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(th).join('')}<th></th></tr></thead><tbody>
-        ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td>${cell(m, a)}</td>`).join('')}<td>${canRec(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
+        ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td${tint(a, 7)}>${cell(m, a)}</td>`).join('')}<td>${canRec(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div></div>`;
     }
     if (tab === 'perf') {
@@ -5078,6 +5092,8 @@ Here is the roster:
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-self" ${st.self ? 'checked' : ''} /> Each person updates their own status and login date (on My log)</label>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-ends" ${st.ends ? 'checked' : ''} /> Track an end or renewal date (for accounts that run out on a set day)</label>
       <div class="muted" style="font-size:12px">People can always say where an account is at when it is not active. Only supervisors set Not needed.</div>
+      <div class="f"><label>Header color</label><div class="row acc-sw" role="radiogroup" aria-label="Header color">${ACC_COLORS.map(([v, n]) => `<label class="acc-swi" title="${n}"><input type="radio" name="ac-color" value="${v}" ${(st.color || '') === v ? 'checked' : ''} /><span style="${v ? `background:${v}` : 'background:var(--panel);border-style:dashed'}" aria-hidden="true"></span><span class="sr-only">${n}</span></label>`).join('')}</div></div>
+      ${(() => { const l = accTypes(uid).filter(x => x !== a), cur = a && accTypes(uid).includes(a) ? accTypes(uid).indexOf(a) : l.length; return `<div class="f"><label for="ac-pos">Place it</label><select id="ac-pos" class="sel" style="width:auto">${l.map((x, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>Before ${esc(x)}</option>`).join('')}<option value="${l.length}" ${cur >= l.length ? 'selected' : ''}>At the end</option></select></div>`; })()}
       <div class="row"><button type="button" class="btn pri" id="ac-colgo">Save</button>${inList ? `<button type="button" class="btn" id="ac-coldel">Remove column</button>` : ''}</div>`); };
   /* ===================== Ask AI (browser-level link to your GenAI) =====================
      Each person connects their own GenAI: the address, model and key stay in THIS browser's
@@ -5977,6 +5993,9 @@ Here is the roster:
       await loadAll(); toast(`${a}: logged in today`); });
     // Account columns (supervisors): add or change one, and the Waiting on list.
     root.querySelectorAll('[data-acccol]').forEach(b => b.onclick = () => { S.modal = { type: 'accCol', uid: S.recSc, acc: b.dataset.acccol }; render(); });
+    root.querySelectorAll('[data-accmove]').forEach(b => b.onclick = () => run(async () => { const uid = num(S.recSc), a = b.dataset.accmove; if (!canAccCols(uid)) return;
+      const l = accTypes(uid).slice(), i = l.indexOf(a), j = i + num(b.dataset.dir); if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]];
+      await accCfgSave(uid, { accounts: l }); await loadAll(); }));
     on('acc-waitbtn', () => { S.modal = { type: 'accWait', uid: S.recSc }; render(); });
     const accCfgSave = async (uid, patch) => { await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, unitCfg(uid), patch)) }); };
     on('aw-go', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
@@ -5985,8 +6004,9 @@ Here is the roster:
     on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       const a = S.modal.acc || ($('ac-name') ? $('ac-name').value.trim().slice(0, 40) : ''); if (!a) return toast('Name the account');
       const ends = !!($('ac-ends') && $('ac-ends').checked);
-      const c = unitCfg(uid), list = accTypes(uid).slice(); if (!list.includes(a)) list.push(a);
-      const set = Object.assign({}, c.accSet || {}, { [a]: { every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked, ends } });
+      const c = unitCfg(uid), list = accTypes(uid).filter(x => x !== a), pos = $('ac-pos') ? Math.max(0, Math.min(list.length, num($('ac-pos').value))) : list.length; list.splice(pos, 0, a);
+      const color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
+      const set = Object.assign({}, c.accSet || {}, { [a]: Object.assign({ every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked, ends }, color ? { color } : {}) });
       await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set }); S.modal = null; await loadAll(); toast(`${a} saved`); });
     on('ac-coldel', async () => { const uid = num(S.modal.uid), a = S.modal.acc; if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       if (!confirm(`Remove the ${a} column from ${unitTitle(uid)} and the teams under it? Records already saved stay.`)) return;
@@ -6653,7 +6673,10 @@ Here is the roster:
       toast('CSV exported');
     });
 
-    if ($('ech-veil')) $('ech-veil').onclick = (e) => { if (e.target === $('ech-veil')) { S.modal = null; render(); } };
+    // Close on a click on the dim area only when the press also started there: selecting text and letting go outside the window keeps it open.
+    if ($('ech-veil')) { const v = $('ech-veil'); let downOut = false;
+      v.onmousedown = (e) => { downOut = e.target === v; };
+      v.onclick = (e) => { if (e.target === v && downOut) { S.modal = null; render(); } downOut = false; }; }
     if ($('md-close')) $('md-close').onclick = () => { S.modal = null; render(); };
     if ($('md-edit')) $('md-edit').onclick = () => { S.mdEdit = !S.mdEdit; S.mdBlock = false; render(); };
     if ($('md-block')) $('md-block').onclick = () => { S.mdEdit = true; S.mdBlock = true; render(); const n = $('md-note'); if (n) { n.placeholder = 'What is it waiting on? (required)'; n.focus(); } };
@@ -7234,6 +7257,7 @@ Here is the roster:
       const picked = (id) => [...root.querySelectorAll('#' + id + ' input:checked')].map(x => num(x.value));
       if (kind === 'objective') { d.taskIds = picked('bk-task'); d.taskId = d.taskIds[0] || 0; d.pct = Math.max(0, Math.min(100, num(v('bk-pct')))); }
       else if ($('bk-link')) { d.taskIds = picked('bk-link'); d.taskId = d.taskIds[0] || 0; }
+      if ($('bk-cl')) d.checklistId = num($('bk-cl').value);
       if ($('bk-must')) d.must = !!$('bk-must').checked;
       if (kind === 'reward') { d.criteria = v('bk-crit'); d.goal = Math.max(1, num(v('bk-goal'))); d.progress = Math.max(0, num(v('bk-prog'))); d.auto = !$('bk-auto') || $('bk-auto').checked; }
       if (kind === 'html') { d.html = v('bk-html'); d.height = num(v('bk-h')) || 240; }
