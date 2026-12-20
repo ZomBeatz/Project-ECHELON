@@ -127,7 +127,7 @@
       <div class="row">${chipFor(t)}<span class="chip">${esc(t.Status)}</span><span class="muted">${ownerOf(t)}</span></div>
       ${t.Status === 'Blocked' ? `<div class="focus" style="font-size:13px"><b>Blocked:</b> ${blockNote(t) ? esc(blockNote(t)) : 'No reason given. Add a note below saying what it is waiting on.'}</div>` : ''}
       ${roll ? `<div class="lr"><strong>Rollup</strong><div class="bar"><i style="width:${roll.pct}%"></i></div><span>${roll.done}/${roll.total} (${roll.pct}%)</span></div>` : ''}
-      ${t.Details ? `<div class="md-read md-det">${esc(t.Details)}</div>` : ''}${snowRow(t)}${whoSees(t)}
+      ${t.Details ? `<div class="md-read md-det">${esc(t.Details)}</div>` : ''}${snowRow(t)}
       ${!isQ && canEdit && isOpen(t.Status) ? `<div class="row md-read">${t.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="task" data-id="${t.Id}">Start</button>` : ''}<button type="button" class="btn sm pri" data-act="done" data-type="task" data-id="${t.Id}">Done</button>${t.Status !== 'Blocked' ? `<button type="button" class="btn sm" id="md-block">It is blocked</button>` : ''}</div>` : ''}
       ${!isQ && canEdit ? stepsBox(t) : ''}
       ${isQ && mine && isOpen(t.Status) ? `
@@ -158,6 +158,7 @@
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"><div class="ch"><h4>Timeline</h4>${effN > 1 ? `<div class="seg" role="group" aria-label="Timeline scope"><button type="button" data-tl="whole" aria-selected="${whole}">Whole effort (${effN} tasks)</button><button type="button" data-tl="one" aria-selected="${!whole}">This task</button></div>` : ''}</div>
         <div class="row"><input id="md-cmt" class="inp grow" maxlength="1000" placeholder="Add a comment everyone on this ${effN > 1 ? 'effort' : 'task'} can see..." /><button type="button" class="btn sm pri" id="md-cmt-go" data-id="${t.Id}">Comment</button></div>
         ${hist}</div>
+      ${whoSees(t)}
       <details class="spver" id="md-ver" data-id="${t.Id}"${S.verOpen === num(t.Id) ? ' open' : ''}><summary>History: every saved change</summary><div id="md-ver-body">${verHtml(t.Id)}</div></details>
       ${canBreak(t) || (boss && !isQ && t.Kind !== 'Personal') ? `
         <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;">
