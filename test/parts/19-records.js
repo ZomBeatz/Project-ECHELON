@@ -13,6 +13,8 @@ module.exports = async (h) => {
   // ----- Accounts -----
   await as(people.morgan.Email); await tab('records');
   ok(!!(await pg.$('table.rec-t')) && /Token/.test(await pg.textContent('table.rec-t thead')), 'records: accounts table with the team\'s account types');
+  await pg.click(`[data-recacc="${me.Id}"][data-acc="SIPR"]`); ok(!(await pg.$('#ra-exp')), 'records: no end date unless the column tracks one'); await pg.click('#md-close');
+  await pg.click('[data-acccol="SIPR"]'); await pg.check('#ac-ends'); await pg.click('#ac-colgo'); await idle();
   await pg.click(`[data-recacc="${me.Id}"][data-acc="SIPR"]`); await pg.selectOption('#ra-st', 'Active'); await pg.fill('#ra-exp', day(10)); await pg.click('#ra-save'); await idle();
   const ac = A.items.find(x => x.MemberId === me.Id && x.Account === 'SIPR');
   ok(ac && ac.Status === 'Active' && ac.Expires === day(10), 'records: a supervisor sets an account status and end date');
@@ -33,7 +35,7 @@ module.exports = async (h) => {
   await as(me.Email); await pg.click('[data-nav=log]');
   const mine = await pg.textContent('#my-rec').catch(() => '');
   ok(/SIPR/.test(mine) && /Midterm/.test(mine) && /Safety Rep/.test(mine), 'records: people see their own on My log');
-  ok(!(await pg.$('[data-nav=records]')) && !(await pg.$('[data-recacc]')), 'records: people cannot change their own');
+  ok(!(await pg.$('[data-nav=records]')) && (await pg.$$eval('[data-recacc]', b => b.every(x => /Where is it at/.test(x.textContent)))), 'records: people cannot change their own, only say where a not-active account is at');
   // ----- Roll call settings: one list, A to Z, ticked first, with a Find box -----
   const UN = mock.lists.Ech_Units.items, ta = UN.find(u => u.Id === units.ta.Id), keepTa = ta.Settings;
   const tam = h.M().filter(m => !m.DepartedOn && m.UnitId === units.ta.Id && !(m.ArrivalDate && m.ArrivalDate > day(0)));
@@ -49,7 +51,7 @@ module.exports = async (h) => {
   await as(people.calloway.Email); await pg.click('[data-nav=acct]'); await pg.click('[data-actab=take]').catch(() => {}); await pg.selectOption('#ac-unit', String(units.ta.Id)).catch(() => {});
   const nhId = Number(await pg.$eval('[data-acnothere]', b => b.dataset.acnothere)), nh = h.M().find(m => m.Id === nhId);
   pg.once('dialog', d => d.accept(day(15)));
-  await pg.click(`[data-acnothere="${nh.Id}"]`); await idle();
+  await pg.click(`.acr:has([data-acnothere="${nh.Id}"]) .ac-more > summary`); await pg.click(`[data-acnothere="${nh.Id}"]`); await idle();
   ok(h.M().find(m => m.Id === nh.Id).ArrivalDate === day(15) && !(await pg.$(`[data-acnothere="${nh.Id}"]`)), 'roll call: Not here yet sets their arrival and takes them off roll call');
   h.M().find(m => m.Id === nh.Id).ArrivalDate = null; ta.Settings = keepTa;
 
@@ -65,8 +67,8 @@ module.exports = async (h) => {
   const ta2 = mock.lists.Ech_Units.items.find(u => u.Id === units.ta.Id), keep2 = ta2.Settings;
   ta2.Settings = JSON.stringify(Object.assign(JSON.parse(ta2.Settings || '{}'), { acct: { on: true, mode: 'day', lateTo: 'none' } }));
   await as(people.calloway.Email); await pg.click('[data-nav=acct]'); await pg.click('[data-actab=take]').catch(() => {}); await pg.selectOption('#ac-unit', String(units.ta.Id)).catch(() => {});
-  ok(await pg.$$eval('.ac-out option', o => o.some(x => x.textContent === 'Sick call')), 'roll call: Sick call is a reason someone is out');
-  await pg.click(`[data-act=tset][data-id="${units.ta.Id}"]`); await pg.fill('#ts-outs', 'Leave, Sick call, CTO'); await pg.click('#ts-save'); await idle();
+  await pg.click('.acl [data-st=Out] >> nth=0'); ok(await pg.$$eval('.ac-out option', o => o.some(x => x.textContent === 'Sick call')), 'roll call: Out shows the reasons, Sick call is one');
+  await pg.click(`[data-act=tset][data-id="${units.ta.Id}"]`); await pg.fill('#ts-outs', 'Leave, Sick call, CTO'); await pg.click('#ts-save'); await idle(); await pg.click('.acl [data-st=Out] >> nth=0');
   ok(JSON.parse(ta2.Settings).acct.outs.join() === 'Leave,Sick call,CTO' && await pg.$$eval('.ac-out option', o => o.some(x => x.textContent === 'CTO')), 'roll call: leads set their own reasons');
 
   // ----- 24-hour time -----

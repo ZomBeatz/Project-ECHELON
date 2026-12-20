@@ -10,15 +10,19 @@
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
       const m = recWho(), a = S.modal.acc || ($('ra-name') ? $('ra-name').value.trim().slice(0, 40) : ''); if (!canRec(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
+      if (!canRec(m) && $('ra-st').value === 'Not needed') return toast('Only a supervisor can set Not needed');
       if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
-      const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, Expires: $('ra-exp').value || '', Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
+      const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, ...($('ra-exp') ? { Expires: $('ra-exp').value || '' } : r ? {} : { Expires: '' }), Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
       if ($('ra-login')) { if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.'); body.LastLogin = $('ra-login').value || ''; }
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, body);
       S.modal = null; await loadAll(); toast(`${a} saved for ${m.Title}`);
     });
+    root.querySelectorAll('[data-merge]').forEach(b => b.onclick = () => { S.modal = { type: 'merge', id: num(b.dataset.merge), whole: !!b.dataset.whole }; render(); });
+    on('mg-go', async (btn) => { const t = taskById(S.modal.id), pick = root.querySelector('[name=mg-to]:checked'), u = pick && taskById(pick.value); if (!t || !u) return toast('Pick the task from above');
+      const r = await doMerge(t, S.modal.whole, u, btn); S.modal = null; await loadAll(); toast(`Merged into ${u.Title}: ${r.moved} moved${r.folded ? `, ${r.folded} already had it` : ''}`); });
     on('ra-today', () => { $('ra-login').value = todayStr(); });
     // Logged in today, from My log or My dashboard.
-    root.querySelectorAll('[data-acclog]').forEach(b => b.onclick = async () => { const a = b.dataset.acclog, me = S.me; if (!accSelf(me, a)) return;
+    root.querySelectorAll('[data-acclog]').forEach(b => b.onclick = async () => { const a = b.dataset.acclog, me = S.me; if (!accLogSelf(me, a)) return;
       if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.');
       const r = accOf(me.Id, a), body = { LastLogin: todayStr(), UpdatedBy: asWho() };
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, Object.assign({ Title: `${me.Title}: ${a}`, MemberId: num(me.Id), MemberName: me.Title, UnitId: num(me.UnitId), Account: a, Status: 'Active', Expires: '', Note: '' }, body));
@@ -32,8 +36,9 @@
       if (l.length) c.accWait = l; else delete c.accWait; await spUpdate(L.units, uid, { Settings: JSON.stringify(c) }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
     on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       const a = S.modal.acc || ($('ac-name') ? $('ac-name').value.trim().slice(0, 40) : ''); if (!a) return toast('Name the account');
+      const ends = !!($('ac-ends') && $('ac-ends').checked);
       const c = unitCfg(uid), list = accTypes(uid).slice(); if (!list.includes(a)) list.push(a);
-      const set = Object.assign({}, c.accSet || {}, { [a]: { every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked } });
+      const set = Object.assign({}, c.accSet || {}, { [a]: { every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked, ends } });
       await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set }); S.modal = null; await loadAll(); toast(`${a} saved`); });
     on('ac-coldel', async () => { const uid = num(S.modal.uid), a = S.modal.acc; if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       if (!confirm(`Remove the ${a} column from ${unitTitle(uid)} and the teams under it? Records already saved stay.`)) return;
@@ -285,6 +290,9 @@
       root.querySelectorAll('[data-audall]').forEach(b => b.onclick = () => { const pfx = b.dataset.audall, on = b.dataset.on === '1'; root.querySelectorAll(`[data-audp][data-pfx="${pfx}"], [data-audtype][data-pfx="${pfx}"]`).forEach(p => { p.checked = on; }); audCount(pfx); });
     };
     wireAud();
+    // Due dates on a day off: warn under the box (the person's own team decides what a day off is).
+    ['nt-due', 'nc-due', 'md-due', 'sub-due', 'dlg-due', 'q-add-due', 'gt-due', 'gp-due', 'bk-due'].forEach(id => { const el = $(id); if (!el || !S.me) return; const uid = num(S.me.UnitId);
+      el.addEventListener('change', () => dueNote(el, uid)); dueNote(el, uid); });
     ['nt', 'nc'].forEach(pfx => { const sel = $(pfx + '-team'); if (sel && $(pfx + '-aud')) sel.onchange = () => { $(pfx + '-aud').outerHTML = audBox(pfx, sel.value); wireAud(); }; });
     root.querySelectorAll('[data-ownall]').forEach(b => b.onchange = () => { try { localStorage.setItem('ech-ownall', b.checked ? '1' : '0'); } catch (e) {}
       root.querySelectorAll('option[data-far]').forEach(o => { o.hidden = !b.checked; }); });
@@ -877,6 +885,9 @@
       const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value, sort: $('ts-sort') ? $('ts-sort').value : 'rank', skipTypes: vals('ts-skipt'), skip: vals('ts-skip').map(num), takers: vals('ts-taker').map(num) } });
       { const o = [...new Set((($('ts-outs') || {}).value || '').split(',').map(x => x.trim().slice(0, 40)).filter(x => x && !['present', 'late', 'not here'].includes(x.toLowerCase())))].slice(0, 20); if (o.length && o.join() !== ACCT_OUT.join()) next.acct.outs = o; else delete next.acct.outs; }
       if (rv === '') delete next.recapDay; else next.recapDay = Number(rv);
+      if (root.querySelector('.ts-wd')) { const wd = vals('ts-wd').map(Number).sort(), up = parentOf(uid) ? workDaysOf(parentOf(uid)) : WD_DEF;
+        if (!wd.length) return toast('Pick at least one work day'); if (wd.join() === up.slice().sort().join()) delete next.workDays; else next.workDays = wd; }
+      if ($('ts-extra')) { const ex = [...new Set(($('ts-extra').value.match(/\d{4}-\d{2}-\d{2}/g) || []).filter(d => d >= shiftDay(todayStr(), -30)))].sort().slice(0, 60); if (ex.length) next.extraDays = ex; else delete next.extraDays; }
       if ($('ts-accts')) { const at = [...new Set($('ts-accts').value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 20); if (at.length) next.accounts = at; else delete next.accounts; }
       const na = $('ts-notify') ? $('ts-notify').value : '', up = parentOf(uid) ? notifyAt(parentOf(uid)) : '';
       if (na && up && na > up) return toast(`The alert can't be later than ${unitTitle(parentOf(uid))}'s (${time12(up)}). Pick ${time12(up)} or earlier.`);
@@ -909,8 +920,14 @@
     root.querySelectorAll('[data-acpick]').forEach(b => b.onclick = () => { S.acctUnit = num(b.dataset.acpick); render(); });
     if ($('ac-day')) $('ac-day').onchange = () => { S.acctDay = $('ac-day').value || todayStr(); render(); };
     root.querySelectorAll('[data-actab]').forEach(b => b.onclick = () => { S.acctTab = b.dataset.actab; render(); });
-    root.querySelectorAll('[data-acst]').forEach(b => b.onclick = () => { const r = acRow(b.dataset.acst); r.st = r.st === b.dataset.st ? '' : b.dataset.st; r.auto = 0; render(); });
-    root.querySelectorAll('.ac-out').forEach(s => s.onchange = () => { const r = acRow(s.dataset.mid); r.st = s.value; r.auto = 0; render(); });
+    root.querySelectorAll('[data-acst]').forEach(b => b.onclick = () => { const r = acRow(b.dataset.acst), st = b.dataset.st, out = !!r.st && !['Present', 'Late', 'Not here'].includes(r.st);
+      if (st === 'Out') { if (out || r.outOpen) { r.outOpen = false; if (out) r.st = ''; } else { r.outOpen = true; } r.auto = 0; render(); const sel = root.querySelector(`.ac-out[data-mid="${b.dataset.acst}"]`); if (sel) sel.focus(); return; }
+      r.outOpen = false; r.st = r.st === st ? '' : st; r.auto = 0; render(); });
+    root.querySelectorAll('.ac-out').forEach(s => s.onchange = () => { const r = acRow(s.dataset.mid); r.st = s.value; r.outOpen = !s.value; r.auto = 0; render(); });
+    root.querySelectorAll('[data-acskip]').forEach(b => b.onclick = () => run(async () => { const uid = num(b.dataset.uid), m = S.members.find(x => num(x.Id) === num(b.dataset.acskip)); if (!m) return;
+      if (!confirm(`Leave ${m.Title} off this roll call from now on? You can put them back in Team settings, Accountability.`)) return;
+      const c = unitCfg(uid), a = Object.assign({}, c.acct || {}); a.skip = [...new Set((a.skip || []).map(num).concat([num(m.Id)]))];
+      await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { acct: a })) }); S.acctD = null; await loadAll(); toast(`${m.Title} is off this roll call`); }));
     root.querySelectorAll('.ac-time').forEach(s => s.oninput = () => { acRow(s.dataset.mid).time = s.value; });
     root.querySelectorAll('.ac-note').forEach(s => s.oninput = () => { acRow(s.dataset.mid).note = s.value; });
     root.querySelectorAll('.ac-send').forEach(s => s.onchange = () => { acRow(s.dataset.mid).send = s.value; });
@@ -1270,7 +1287,7 @@
       if (kind === 'objective') { d.taskIds = picked('bk-task'); d.taskId = d.taskIds[0] || 0; d.pct = Math.max(0, Math.min(100, num(v('bk-pct')))); }
       else if ($('bk-link')) { d.taskIds = picked('bk-link'); d.taskId = d.taskIds[0] || 0; }
       if ($('bk-must')) d.must = !!$('bk-must').checked;
-      if (kind === 'reward') { d.criteria = v('bk-crit'); d.goal = Math.max(1, num(v('bk-goal'))); d.progress = Math.max(0, num(v('bk-prog'))); }
+      if (kind === 'reward') { d.criteria = v('bk-crit'); d.goal = Math.max(1, num(v('bk-goal'))); d.progress = Math.max(0, num(v('bk-prog'))); d.auto = !$('bk-auto') || $('bk-auto').checked; }
       if (kind === 'html') { d.html = v('bk-html'); d.height = num(v('bk-h')) || 240; }
       const rec = { Title: (d.title || WNAME[kind] || 'Widget').slice(0, 250), Kind: kind, Body: JSON.stringify(d), Width: v('bk-w') || 'half', Color: v('bk-c'), Pinned: !!($('bk-pin') && $('bk-pin').checked), DueDate: v('bk-due'), UpdatedBy: asWho() };
       return { d, rec };

@@ -83,6 +83,21 @@
   // A setting comes from the nearest team up the chain that set it.
   const cfgUp = (uid, key) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const c = unitCfg(id); if (c[key] !== undefined && c[key] !== null && c[key] !== '') return c[key]; id = parentOf(id); } return undefined; };
   const recapDayFor = (m) => { const v = cfgUp(m && m.UnitId, 'recapDay'); return v === undefined ? 5 : Number(v); };
+  /* Work days (Team settings "workDays", weekday numbers, Sunday = 0; the nearest team up that sets it wins; Monday to Friday if none).
+     "extraDays": dates a team works anyway (a weekend exercise), added up the chain. Used to warn about due dates on days off and to skip roll call alerts. */
+  const WD_DEF = [1, 2, 3, 4, 5];
+  const workDaysOf = (uid) => { const v = cfgUp(uid, 'workDays'); return Array.isArray(v) && v.length ? v.map(Number) : WD_DEF; };
+  const extraDaysOf = (uid) => { const out = new Set(); let id = num(uid); for (let i = 0; i < 40 && id; i++) { (unitCfg(id).extraDays || []).forEach(d => out.add(String(d).slice(0, 10))); id = parentOf(id); } return out; };
+  const isWorkDay = (uid, d) => { d = String(d || '').slice(0, 10); if (!d) return true; return extraDaysOf(uid).has(d) || workDaysOf(uid).includes(parseDay(d).getDay()); };
+  const prevWorkDay = (uid, d) => { let x = d; for (let i = 0; i < 14; i++) { x = shiftDay(x, -1); if (isWorkDay(uid, x)) return x; } return d; };
+  // A default due date n days out, moved back to a work day if it lands on a day off.
+  const dueDefault = (n) => { const d = addDays(n), u = num((S.me || {}).UnitId); return !u || isWorkDay(u, d) ? d : prevWorkDay(u, d); };
+  // Under a due date box: a warning when the day is a day off, with a button to move it to the work day before.
+  const dueNote = (el, uid) => { let n = el.parentNode.querySelector('.wd-note'); const d = el.value;
+    if (!d || isWorkDay(uid, d) || d < todayStr()) { if (n) n.remove(); return; }
+    if (!n) { n = document.createElement('div'); n.className = 'wd-note muted'; n.style.fontSize = '12px'; el.insertAdjacentElement('afterend', n); }
+    const p = prevWorkDay(uid, d); n.innerHTML = `${esc(DAYS[parseDay(d).getDay()])} is a day off for ${esc(unitTitle(uid) || 'your team')}. Keep it if you are working that day. <button type="button" class="lnk wd-move">Move to ${esc(fmtDay(p))}</button>`;
+    n.querySelector('.wd-move').onclick = () => { el.value = p; el.dispatchEvent(new Event('change', { bubbles: true })); dueNote(el, uid); }; };
   const renderTset = () => {
     const uid = num(S.modal.id), c = unitCfg(uid), a = c.acct || {}, col = hasCol(S.units, 'Settings');
     const inherit = cfgUp(parentOf(uid), 'recapDay'), inhName = inherit === undefined ? 'Friday' : Number(inherit) < 0 ? 'Off' : DAYS[Number(inherit)];
@@ -93,6 +108,10 @@
       <h4>Weekly wins recap</h4>
       <div class="muted">On this day everyone on this team (and teams under it) sees a short recap of their week on their dashboard, with a nudge to add impacts to what they finished.</div>
       <div class="f"><label for="ts-recap">Recap day</label><select id="ts-recap" class="sel"><option value="" ${rv === '' ? 'selected' : ''}>Same as the team above (${esc(inhName)})</option>${DAYS.map((d, i) => `<option value="${i}" ${rv === String(i) ? 'selected' : ''}>${d}</option>`).join('')}<option value="-1" ${rv === '-1' ? 'selected' : ''}>Off</option></select></div>
+      <h4>Work days</h4>
+      <div class="muted">Due dates on a day off get a warning with a button to move them. Roll call alerts skip days off. Teams under this one use the same days unless they set their own.</div>
+      <div class="row" style="flex-wrap:wrap" role="group" aria-label="Work days">${DAYS.map((d, i) => `<label class="row" style="gap:4px;font-size:13px"><input type="checkbox" class="ts-wd" value="${i}" ${workDaysOf(uid).includes(i) ? 'checked' : ''} /> ${d.slice(0, 3)}</label>`).join('')}</div>
+      <div class="f"><label for="ts-extra">Also working on (a weekend or holiday you are working): one date per line, YYYY-MM-DD</label><textarea id="ts-extra" style="height:${(c.extraDays || []).length ? 70 : 44}px" placeholder="${esc(shiftDay(todayStr(), (6 - new Date().getDay() + 7) % 7 || 7))}">${esc((c.extraDays || []).filter(d => d >= shiftDay(todayStr(), -30)).join('\n'))}</textarea></div>
       <h4>Accounts to track</h4>
       <div class="f"><label for="ts-accts">Account types for this team and the teams under it (Team > Records)</label><input id="ts-accts" class="inp" value="${esc((Array.isArray(c.accounts) ? c.accounts : []).join(', '))}" placeholder="Same as the team above (${esc(accTypes(parentOf(uid) || uid).join(', '))})" /></div>
       <h4>Accountability</h4>

@@ -42,17 +42,26 @@
   const renderAcctTake = (uid, day) => {
     const c = acctCfg(uid), d = acctDraft(uid, day), s = acctSum(d.rows), roster = acctRoster(uid, day);
     const sendSel = (mid, v) => `<select class="sel ac-send" data-mid="${mid}" aria-label="Send a follow-up task to">${[['sup', 'Task to supervisor'], ['person', 'Task to them'], ['both', 'Task to both'], ['none', 'No task']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-    return `<div class="row"><span class="chip">${roster.length} assigned</span><span class="chip t-grn">${s.Present} present</span>${s.Late ? `<span class="chip t-amb">${s.Late} late</span>` : ''}${Object.entries(s.out).map(([k, v]) => `<span class="chip t-blue">${v} ${esc(k)}</span>`).join('')}${s['Not here'] ? `<span class="chip t-red">${s['Not here']} not here</span>` : ''}${s.none ? `<span class="chip">${s.none} not marked</span>` : ''}
-        <span class="grow"></span><button type="button" class="btn sm" id="ac-allp" ${s.none ? '' : 'disabled'}>Everyone not marked is present</button></div>
-      ${roster.length > 8 ? `<div class="row"><input type="search" id="ac-find" class="inp" style="max-width:320px" placeholder="Find a name or team" aria-label="Find a person on the roll call" value="${esc(S.acFind || '')}" /><span class="muted" id="ac-findn" style="font-size:12.5px"></span></div>` : ''}
-      <div class="acl">${roster.map(m => { const r = d.rows[num(m.Id)] || {}, mid = num(m.Id), outs = outsFor(uid), out = !!r.st && !['Present', 'Late', 'Not here'].includes(r.st), fq = String(S.acFind || '').trim().toLowerCase();
+    /* Each row: Present, Late, Out, Not here. Out opens the reasons. Rarely used things (not here yet, skip, TDY entry) sit under More.
+       People already out from their schedule wait in a closed group at the bottom; people not marked yet come first. */
+    const fq = String(S.acFind || '').trim().toLowerCase(), outs = outsFor(uid);
+    const isOut = (r) => !!r.st && !['Present', 'Late', 'Not here'].includes(r.st);
+    const row = (m) => { const r = d.rows[num(m.Id)] || {}, mid = num(m.Id), out = isOut(r), showOut = out || r.outOpen, trip = /^(TDY|Deployed)$/i.test(r.st || '') && !r.hint && !r.auto;
         return `<div class="acr ${r.st === 'Late' ? 'late' : ''} ${!r.st ? 'unm' : ''}" data-acq="${esc(`${m.Title} ${m.TeamName || ''}`.toLowerCase())}" ${fq && roster.length > 8 && !`${m.Title} ${m.TeamName || ''}`.toLowerCase().includes(fq) ? 'hidden' : ''}><div class="grow"><b>${esc(m.Title)}</b> <span class="muted">${esc(m.TeamName || '')}</span>${r.auto ? ' <span class="muted" style="font-size:12px">(from their schedule)</span>' : ''}${r.hint ? ` <span class="chip">${esc(awayLabel(r.hint))}</span>` : ''}${r.saved ? `<div class="muted" style="font-size:12px">Reported by ${esc(r.saved.TakenBy || '')}</div>` : ''}</div>
-          <div class="seg">${['Present', 'Late', 'Not here'].map(st => `<button type="button" data-acst="${mid}" data-st="${st}" aria-selected="${r.st === st}">${st}</button>`).join('')}</div>
-          <select class="sel ac-out ${out ? 'on' : ''}" data-mid="${mid}" aria-label="Out for"><option value="">Out for...</option>${(out && !outs.includes(r.st) ? [r.st] : []).concat(outs).map(k => `<option ${r.st === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
-          ${!r.saved ? `<button type="button" class="lnk" data-act="awayNew" data-id="${mid}">TDY or deployed</button> ` : ''}${!r.saved ? `<button type="button" class="lnk" data-acnothere="${mid}" title="They are not here yet. Set when they arrive; they are left off roll call until then.">Not here yet</button>` : ''}
+          <div class="seg">${['Present', 'Late', 'Out', 'Not here'].map(st => `<button type="button" data-acst="${mid}" data-st="${st}" aria-selected="${st === 'Out' ? !!showOut : r.st === st}">${st}</button>`).join('')}</div>
+          ${showOut ? `<select class="sel ac-out ${out ? 'on' : ''}" data-mid="${mid}" aria-label="Out for">${out ? '' : '<option value="">Why?</option>'}${(out && !outs.includes(r.st) ? [r.st] : []).concat(outs).map(k => `<option ${r.st === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>` : ''}
+          ${trip ? `<button type="button" class="lnk" data-act="awayNew" data-id="${mid}" title="Put the trip on the calendar so they are left off roll call until they are back">Add the trip to the calendar</button>` : ''}
           ${r.st === 'Late' ? `<input type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" class="inp ac-time" data-mid="${mid}" value="${esc(r.time || '')}" aria-label="Arrived at" title="Arrived at" />${r.saved && r.saved.Status === 'Late' ? '' : sendSel(mid, r.send || c.lateTo)}` : ''}
           ${r.st === 'Late' || r.st === 'Not here' || out ? `<input class="inp ac-note" data-mid="${mid}" value="${esc(r.note || '')}" placeholder="Note (optional)" maxlength="200" />` : ''}
-        </div>`; }).join('') || '<div class="muted">Nobody is on this team yet.</div>'}</div>
+          ${!r.saved ? `<details class="ac-more"><summary class="lnk">More</summary><div class="ac-menu"><button type="button" class="lnk" data-acnothere="${mid}" title="They have not arrived on station yet. Set when they arrive; they are left off roll call until then.">Not here yet (arriving later)</button><button type="button" class="lnk" data-act="awayNew" data-id="${mid}">TDY or deployed for a while</button><button type="button" class="lnk" data-acskip="${mid}" data-uid="${uid}" title="Leave them off this roll call from now on. Undo in Team settings, Accountability.">Skip from roll call</button></div></details>` : ''}
+        </div>`; };
+    const early = roster.filter(m => { const r = d.rows[num(m.Id)] || {}; return r.auto && isOut(r); }), main = roster.filter(m => !early.includes(m));
+    const ord = main.filter(m => !(d.rows[num(m.Id)] || {}).st).concat(main.filter(m => (d.rows[num(m.Id)] || {}).st));
+    return `<div class="row ac-sum"><span class="chip">${roster.length} assigned</span><span class="chip t-grn">${s.Present} present</span>${s.Late ? `<span class="chip t-amb">${s.Late} late</span>` : ''}${Object.entries(s.out).map(([k, v]) => `<span class="chip t-blue">${v} ${esc(k)}</span>`).join('')}${s['Not here'] ? `<span class="chip t-red">${s['Not here']} not here</span>` : ''}${s.none ? `<span class="chip">${s.none} not marked</span>` : ''}
+        <span class="grow"></span><button type="button" class="btn sm" id="ac-allp" ${s.none ? '' : 'disabled'}>Everyone not marked is present</button></div>
+      ${roster.length > 8 ? `<div class="row"><input type="search" id="ac-find" class="inp" style="max-width:320px" placeholder="Find a name or team" aria-label="Find a person on the roll call" value="${esc(S.acFind || '')}" /><span class="muted" id="ac-findn" style="font-size:12.5px"></span></div>` : ''}
+      <div class="acl">${ord.map(row).join('') || (early.length ? '' : '<div class="muted">Nobody is on this team yet.</div>')}</div>
+      ${early.length ? `<details class="ac-early" ${fq ? 'open' : ''}><summary><b>Already out from their schedule (${early.length})</b> <span class="muted">Leave, TDY and so on from the calendar. Open to change one.</span></summary><div class="acl">${early.map(row).join('')}</div></details>` : ''}
       <div class="row"><button type="button" class="btn pri" id="ac-save">Save accountability</button><button type="button" class="btn" id="ac-copy">Copy report</button></div>`;
   };
   // On the roster on a day: arrived (ArrivalDate) and not yet gone (DEROS).
@@ -77,8 +86,8 @@
   // Alert time: each lead sets when they want to hear about anyone still unaccounted for. A lower level can only be earlier than the level above.
   const notifyAt = (uid) => cfgUp(uid, 'notifyAt') || '';
   const nowHHMM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const acctAlerts = () => { if (testPerson() && !testOn()) return []; const d = new Date(); if ([0, 6].includes(d.getDay())) return [];
-    return leadUnitsOf(S.me, 'all').map(uid => ({ uid, at: notifyAt(uid) })).filter(x => x.at && nowHHMM() >= x.at).map(x => Object.assign(x, { who: unaccounted(x.uid, todayStr()) })).filter(x => x.who.length); };
+  const acctAlerts = () => { if (testPerson() && !testOn()) return []; 
+    return leadUnitsOf(S.me, 'all').map(uid => ({ uid, at: notifyAt(uid) })).filter(x => x.at && isWorkDay(x.uid, todayStr()) && nowHHMM() >= x.at).map(x => Object.assign(x, { who: unaccounted(x.uid, todayStr()) })).filter(x => x.who.length); };
   const acctAlertCard = () => { const al = acctAlerts(); if (!al.length) return '';
     return al.map(x => `<div class="card alertc"><div class="ch"><h3>Not accounted for yet (${x.who.length})</h3><button type="button" class="btn sm pri" data-nav="acct">Open accountability</button></div>
       <div class="muted" style="font-size:13px">${esc(unitTitle(x.uid))}. Your alert time is ${esc(time12(x.at))}.</div>
@@ -94,7 +103,7 @@
     const lates = {}; Object.values(latest).filter(r => r.Status === 'Late').forEach(r => { lates[r.MemberName] = (lates[r.MemberName] || 0) + 1; });
     const reasons = {}; Object.values(latest).filter(r => r.Status && !['Present', 'Late', 'Not here'].includes(r.Status)).forEach(r => { reasons[r.Status] = (reasons[r.Status] || 0) + 1; });
     const wk = [1, 2, 3, 4, 5].map(w => { const ds = Object.keys(by).filter(d => parseDay(d).getDay() === w); return { w, avg: ds.length ? ds.reduce((a, d) => a + by[d].O + by[d].N, 0) / ds.length : null }; });
-    const fdays = Array.from({ length: 14 }, (_, i) => addDays(i + 1)).filter(d => ![0, 6].includes(parseDay(d).getDay()));
+    const fdays = Array.from({ length: 14 }, (_, i) => addDays(i + 1)).filter(d => isWorkDay(uid, d));
     const avail = (ppl, d) => ppl.filter(m => onBoard(m, d) && !awayFull(m.Id, d)).length;
     const seg = (v, cls, tot) => v ? `<i class="${cls}" style="height:${v / tot * 100}%"></i>` : '';
     const kids = kidUnits(uid).map(u => ({ u, ppl: S.members.filter(m => subtreeIds(u.Id).includes(num(m.UnitId)) && onBoard(m)) })).filter(k => k.ppl.length).sort((a, b) => byTitle(a.u, b.u));

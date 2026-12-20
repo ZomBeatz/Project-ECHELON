@@ -65,6 +65,7 @@
     if (S.modal.type === 'person') return renderPersonModal();
     if (/^rec(Acc|Perf|Duty|Tr)$/.test(S.modal.type)) return renderRecModal();
     if (S.modal.type === 'acctPrint') return renderAcctPrint();
+    if (S.modal.type === 'merge') return renderMergeModal();
     if (S.modal.type === 'accCol' || S.modal.type === 'accWait') return renderAccSetModal();
     if (S.modal.type === 'away') return renderAwayModal();
     if (S.modal.type === 'bd') return renderBreakdown();

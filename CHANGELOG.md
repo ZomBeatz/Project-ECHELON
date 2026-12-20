@@ -3,6 +3,18 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.51 (2026-12-20)
+- Goals and rewards count by themselves:
+  - Link any task of a push (every copy of one send) and the whole push counts, including copies made later and copies handed further down: done out of everyone who got it. Rewards have "Count it automatically" on by default, so Goal and So far no longer need typing.
+  - Link a group post's sign-up (for example Base 5K needs 10 course marshals) and it counts people signed up out of the spots needed: 4 of 10 is 40%.
+  - The task picker shows each push as one row with how many people have it (or signed up of how many needed), with a bigger, easier list.
+- Merge into a task from above: under Team > Tasks, By task, a push you sent has "Merge into a task from above". Your people's copies move under the task that came down to you, so everyone counts once and up the chain. Anyone with both copies keeps the one from above (done if either was done).
+- Work days: Team settings has Work days (Monday to Friday unless a team picks others; teams under it use the same) and "Also working on" for a weekend or holiday you are working. A due date on a day off gets a warning with a button to move it to the work day before. New tasks start on a work day. Roll call alerts skip days off. The demo has nothing due on a weekend.
+- Roll call: each person has Present, Late, Out and Not here. Out opens the reasons. Picking TDY or Deployed offers to put the trip on the calendar. Not here yet, TDY or deployed for a while, and Skip from roll call are under More. People already out from their schedule wait in a closed group at the bottom, people not marked yet come first, and the counts stay in view while you scroll.
+- Long dropdowns are one box: it shows the choice, you type to filter, and the arrow opens the list. No more separate Find box above them.
+- Accounts: when an account is not Active, the person says where it is at (waiting on them or an office) from My log and My dashboard, even if their supervisor keeps the rest. Only supervisors set Not needed. The end or renewal date is now a column setting (Track an end or renewal date), off unless a supervisor turns it on.
+- Demo: the welcome card stays on top when the app is in full screen.
+
 ## v0.0.50 (2026-12-20)
 - Accounts (Team > Records), reworked:
   - Supervisors add a column with + Column, and change or remove one with Edit on its header. Each column can say how often someone must log in to keep access (every N days) and whether each person updates their own status and login date.

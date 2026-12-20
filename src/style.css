@@ -408,7 +408,10 @@
 #ech .pbox{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}#ech .pb summary{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 44px auto;gap:10px;align-items:center;font-size:13px;cursor:pointer;padding:3px 0}#ech .pb summary::marker{color:var(--mut)}#ech .pb-in{margin-left:16px;border-left:2px solid var(--line);padding-left:10px}#ech .pb-ppl{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}#ech .pb-ppl li{display:flex;gap:6px;align-items:center}
 #ech .rcbar{background:#b91c1c;color:#fff;padding:10px 16px;display:flex;flex-direction:column;gap:6px;font-size:14px}#ech .rcbar .rcb-h{font-size:16px}#ech .rcbar .rcb-det{white-space:pre-wrap}#ech .rcbar .rcb-from{font-size:12.5px;opacity:.9}#ech .rcbar .inp{max-width:260px}#ech .rcbar .btn{background:#fff;color:#7f1d1d;border-color:#fff}#ech .rcbar .btn.pri{background:#14532d;color:#fff;border-color:#14532d}#ech .rcbar.rc-ok{background:#fef2f2;color:#7f1d1d;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:6px 16px;border-bottom:1px solid #fecaca}#ech .rcbar.rc-ok .btn{border-color:#fecaca}#ech.dark .rcbar.rc-ok,.dark #ech .rcbar.rc-ok{background:#3b0d0d;color:#fecaca}#ech .rc-team{font-size:13px}
 #ech .aud{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin:4px 0}#ech .aud-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px 12px;max-height:240px;overflow:auto;font-size:13px;margin-top:6px}
-#ech .psrch{height:28px;font-size:12px;margin-bottom:4px;max-width:260px}
+#ech .combo{position:relative;display:block}#ech .combo .combo-in{padding-right:30px;width:100%}#ech .combo-btn{position:absolute;right:2px;top:2px;bottom:2px;width:26px;border:0;background:none;color:var(--sub);cursor:pointer;font-size:13px}
+#ech .combo-list{position:absolute;left:0;right:0;top:100%;z-index:50;max-height:280px;overflow:auto;margin:2px 0 0;padding:4px 0;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(15,23,42,.18)}
+#ech .combo-list [role=option]{padding:6px 10px;cursor:pointer;font-size:13.5px}#ech .combo-list [role=option].hi{background:var(--soft,#eef2f7)}#ech .combo-list [role=option][aria-selected=true]{font-weight:600}#ech .combo-g{padding:6px 10px 2px;font-size:11.5px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.03em}
+#ech .combo-src{position:absolute !important;left:0;bottom:0;width:1px !important;height:1px !important;opacity:0;pointer-events:none}
 #ech .fb-reply{background:var(--soft);border-radius:8px;padding:6px 10px;font-size:13px}
 #ech .hp-tips{margin:0 0 8px 18px;padding:0;font-size:13px}#ech .hp-tips li{margin:3px 0}
 #ech .rec-t{width:100%;border-collapse:collapse;font-size:13px}#ech .rec-t th,#ech .rec-t td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}#ech .rec-duty{margin:2px 0}
@@ -440,3 +443,15 @@
 #ech .pick-list .pick-row input{margin:0;width:auto;height:auto}
 #ech .pick-list .pick-n,#ech .pick-list .pick-t{display:block !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #ech .pick-list .pick-t{text-align:right;font-size:12px}
+/* Roll call: a summary that stays in view, a small More menu on each row, and a closed group for people already out */
+#ech .ac-sum{position:sticky;top:0;z-index:2;background:var(--panel);padding:6px 0;border-bottom:1px solid var(--line)}
+#ech .ac-more{position:relative}#ech .ac-more>summary{list-style:none;cursor:pointer;font-size:13px}#ech .ac-more>summary::-webkit-details-marker{display:none}
+#ech .ac-menu{position:absolute;right:0;top:100%;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(15,23,42,.16);padding:6px 10px;display:flex;flex-direction:column;gap:6px;white-space:nowrap}
+#ech .ac-early{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}#ech .ac-early>summary{cursor:pointer}
+/* Task picker (goals, rewards and other widgets): a roomy list, each task a row with its people under the title, picked rows highlighted */
+#ech .tpick .tp-q{height:38px;font-size:14px}
+#ech .tp-list{max-height:340px;min-height:120px;overflow-x:hidden;overflow-y:auto;padding:4px;display:flex;flex-direction:column;gap:2px}
+#ech .tp-i{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:1px;align-items:start;padding:8px 10px;border-radius:7px;font-size:13.5px;line-height:1.35}
+#ech .tp-i:hover{background:var(--soft,#eef2f7)}#ech .tp-i:has(input:checked){background:var(--accT);color:var(--accInk)}
+#ech .tp-i input{margin-top:3px;width:16px;height:16px}#ech .tp-i>span:not(.muted){font-weight:600;overflow-wrap:anywhere}
+#ech .tp-i .muted{grid-column:2;margin-left:0;white-space:normal;font-size:12px}

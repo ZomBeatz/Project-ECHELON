@@ -53,8 +53,10 @@ module.exports = async (h) => {
   // ----- Find box on long people lists -----
   await pg.click('.e-new'); await pg.check('#nt-ownall').catch(() => {});
   const who = M().find(m => !m.DepartedOn && m.Id !== people.morgan.Id && m.UnitId === units.ta.Id), last = who.Title.split(' ').pop();
-  await pg.fill('#nt-owner-wrap .psrch', last);
-  ok(await pg.$$eval('#nt-owner option', (o, l) => o.filter(x => !x.hidden).every(x => x.textContent.includes(l)) && o.some(x => !x.hidden), last), 'find box: typing narrows a long people list');
+  await pg.fill('#nt-owner-wrap .combo-in', last);
+  ok(await pg.$$eval('#nt-owner-wrap .combo-list [role=option]', (o, l) => o.length > 0 && o.every(x => x.textContent.includes(l)), last), 'find box: typing in a long dropdown narrows it');
+  await pg.press('#nt-owner-wrap .combo-in', 'Enter');
+  ok(await pg.inputValue('#nt-owner') === String(who.Id) || (await pg.$eval('#nt-owner', s => s.selectedOptions[0].textContent)).includes(last), 'find box: Enter picks the match');
   await pg.uncheck('#nt-ownall').catch(() => {});
 
   // ----- Org chart: a team far bigger than its sister teams gets its own row -----

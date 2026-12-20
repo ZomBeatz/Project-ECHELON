@@ -213,9 +213,9 @@ function seedDemo(mock) {
 
   Object.values(p).forEach((m, i) => {
     const AC = (a, st, ex, ll) => P('Ech_Accounts', { Title: `${m.Title}: ${a}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Account: a, Status: st, Expires: ex || '', Note: '', UpdatedBy: p.morgan.Title, LastLogin: ll || '' });
-    AC('NIPR', 'Active', day(200 + i * 20));
+    AC('NIPR', i === 4 ? 'Waiting on me' : 'Active', '');
     // SIPR needs a login every 30 days: some recent, one due soon, one overdue. Some are still waiting on an office or on the person.
-    AC('SIPR', i % 3 === 0 ? 'Waiting on SM' : i % 5 === 2 ? 'Waiting on me' : 'Active', i % 3 === 1 ? day(12) : day(300), i % 3 === 0 ? '' : day([-3, -26, -9, -34, -14][i % 5]));
+    AC('SIPR', i % 3 === 0 ? 'Waiting on SM' : i % 5 === 2 ? 'Waiting on me' : 'Active', '', i % 3 === 0 ? '' : day([-3, -26, -9, -34, -14][i % 5]));
     if (i % 2 === 0) AC('Admin (elevated)', i % 4 === 0 ? 'Active' : 'Waiting on WCO', i % 4 === 0 ? day(90) : '', i % 4 === 0 ? day(-20) : '');
     P('Ech_PerfFeedback', { Title: `${m.Title}: Initial`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Kind: 'Initial', DoneOn: day(-150 - i * 7), RecordedBy: p.morgan.Title });
     if (i % 2) P('Ech_PerfFeedback', { Title: `${m.Title}: Midterm`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Kind: 'Midterm', DoneOn: day(-20 - i), RecordedBy: p.morgan.Title });
@@ -225,7 +225,7 @@ function seedDemo(mock) {
   P('Ech_Feedback', { Title: 'Calendar date was off by a day', Kind: 'Bug', Details: 'Leave I added for Friday showed on Thursday once.', FromName: p.brandt.Title, FromEmail: p.brandt.Email, Status: 'Done', Reply: 'Fixed in the last update. Thanks for the steps.', RepliedBy: p.morgan.Title });
   P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15, Config: JSON.stringify({ feedback: 'https://github.com/ZomBeatz/Project-ECHELON/issues' }) });
   units.wc.Settings = JSON.stringify({ recapDay: 5, acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' },
-    accounts: ['NIPR', 'SIPR', 'Admin (elevated)', 'BUEM'], accSet: { SIPR: { every: 30, self: true }, 'Admin (elevated)': { every: 45, self: true }, NIPR: { every: 0, self: true } } });
+    accounts: ['NIPR', 'SIPR', 'Admin (elevated)', 'BUEM'], accSet: { SIPR: { every: 30, self: true }, 'Admin (elevated)': { every: 45, self: true, ends: true }, NIPR: { every: 0, self: true } } });
   const A = (m, o) => P('Ech_Absences', Object.assign({ Title: o.Kind + ': ' + m.Title, MemberId: m.Id, MemberName: m.Title, EndDate: o.StartDate, StartTime: '', EndTime: '', Note: '', AddedBy: m.Title }, o));
   A(p.fairbanks, { Kind: 'Leave', StartDate: day(3), EndDate: day(9), Note: 'Holiday leave' });
   A(p.brandt, { Kind: 'Appointment', StartDate: day(0), StartTime: '07:00', EndTime: '09:00' });
@@ -487,6 +487,10 @@ function seedDemo(mock) {
     });
   }
   mock.lists.Ech_Members.items.forEach((m, i) => { m.LastSeen = i % 7 === 6 ? day(-20) : day(-(i % 4)); });
+  // The demo team works Monday to Friday: nothing is due on a weekend (it moves to the Friday before).
+  const wkday = (v) => { const t = String(v || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return v; const d = new Date(t + 'T00:00:00'), w = d.getDay(); if (w !== 0 && w !== 6) return v;
+    d.setDate(d.getDate() - (w === 6 ? 1 : 2)); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` + String(v).slice(10); };
+  Object.values(mock.lists).forEach(l => (l.items || []).forEach(it => { if (it.DueDate) it.DueDate = wkday(it.DueDate); }));
   return r;
 }
 

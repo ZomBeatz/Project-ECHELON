@@ -165,14 +165,42 @@
 
   // Person save: name, email, team, role, capacity. Moving teams moves their open tasks too.
   // Long dropdowns in a form (people, teams) get a Find box above them that narrows the list as you type.
+  /* Long dropdowns (10 or more choices) become one box: it shows the choice, you can type to filter, and the arrow or a click opens the whole list.
+     The real select stays in the page, out of sight, so every save and change handler works as before. */
+  let comboN = 0;
   const pickSearch = () => root.querySelectorAll('.f select, .fg select').forEach(sel => {
     if (sel.options.length < 10 || sel.dataset.ps || sel.multiple) return; sel.dataset.ps = '1';
-    const box = document.createElement('input'); box.type = 'search'; box.className = 'inp psrch'; box.placeholder = 'Find...'; box.setAttribute('aria-label', 'Find in ' + (sel.getAttribute('aria-label') || (sel.id && root.querySelector(`label[for="${sel.id}"]`) || {}).textContent || 'the list'));
-    box.oninput = () => { const q = box.value.trim().toLowerCase(), all = !!root.querySelector('[data-ownall]:checked'); let first = null;
-      [...sel.options].forEach(o => { const far = o.dataset.far === '1' && !all; o.hidden = q ? !o.textContent.toLowerCase().includes(q) : far; if (!o.hidden && !first) first = o; });
-      if (q && first && sel.selectedOptions[0] && sel.selectedOptions[0].hidden) { sel.value = first.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } };
-    box.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sel.focus(); } };
-    sel.parentNode.insertBefore(box, sel);
+    const id = `cb${++comboN}`, lbl = sel.getAttribute('aria-label') || (sel.id && (root.querySelector(`label[for="${sel.id}"]`) || {}).textContent) || 'Choose';
+    const wrap = document.createElement('div'); wrap.className = 'combo';
+    const box = document.createElement('input'); box.type = 'text'; box.className = 'inp combo-in'; box.autocomplete = 'off'; box.spellcheck = false;
+    box.setAttribute('role', 'combobox'); box.setAttribute('aria-expanded', 'false'); box.setAttribute('aria-controls', id); box.setAttribute('aria-autocomplete', 'list'); box.setAttribute('aria-label', lbl.trim());
+    const arrow = document.createElement('button'); arrow.type = 'button'; arrow.className = 'combo-btn'; arrow.tabIndex = -1; arrow.setAttribute('aria-label', 'Show all choices'); arrow.textContent = '▾';
+    const list = document.createElement('ul'); list.className = 'combo-list'; list.id = id; list.setAttribute('role', 'listbox'); list.hidden = true;
+    const cur = () => sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : '';
+    let hi = -1, shown = [];
+    const draw = (q) => { const all = !!root.querySelector('[data-ownall]:checked'); q = (q || '').trim().toLowerCase(); shown = []; let html = '', grp = null;
+      [...sel.options].forEach(o => { if (o.disabled && !o.value) return; const far = o.dataset.far === '1' && !all && !q; if (far || (q && !o.textContent.toLowerCase().includes(q))) return;
+        const g = o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : null; if (g !== grp) { grp = g; if (g) html += `<li class="combo-g" role="presentation">${esc(g)}</li>`; }
+        html += `<li role="option" id="${id}-${shown.length}" data-i="${o.index}" aria-selected="${o.selected}">${esc(o.textContent.trim())}</li>`; shown.push(o.index); });
+      list.innerHTML = html || '<li class="combo-g" role="presentation">No match</li>'; hi = Math.max(0, shown.indexOf(sel.selectedIndex)); mark(); };
+    const mark = () => { list.querySelectorAll('[role=option]').forEach((li, k) => li.classList.toggle('hi', k === hi)); const on = list.querySelector('.hi');
+      if (on) { box.setAttribute('aria-activedescendant', on.id); on.scrollIntoView({ block: 'nearest' }); } else box.removeAttribute('aria-activedescendant'); };
+    const open = (q) => { draw(q); list.hidden = false; box.setAttribute('aria-expanded', 'true'); };
+    const close = () => { list.hidden = true; box.setAttribute('aria-expanded', 'false'); box.value = cur(); };
+    const pick = (idx) => { if (idx == null || idx < 0) return close(); if (sel.selectedIndex !== idx) { sel.selectedIndex = idx; sel.dispatchEvent(new Event('change', { bubbles: true })); } if (box.isConnected) close(); };
+    box.value = cur(); box.placeholder = 'Type to find, or open the list';
+    box.onfocus = () => { box.select(); }; box.onclick = () => { if (list.hidden) open(''); };
+    box.oninput = () => open(box.value);
+    box.onkeydown = (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) return open(''); hi = Math.max(0, Math.min(shown.length - 1, hi + (e.key === 'ArrowDown' ? 1 : -1))); mark(); }
+      else if (e.key === 'Enter') { if (!list.hidden) { e.preventDefault(); pick(shown[hi]); } } else if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); e.stopPropagation(); close(); } } else if (e.key === 'Tab' && !list.hidden && box.value.trim() && box.value !== cur()) pick(shown[hi]); };
+    box.onblur = () => setTimeout(() => { if (!wrap.contains(document.activeElement)) close(); }, 150);
+    arrow.onmousedown = (e) => e.preventDefault(); arrow.onclick = () => { if (list.hidden) { box.focus(); open(''); } else close(); };
+    list.onmousedown = (e) => e.preventDefault(); list.onclick = (e) => { const li = e.target.closest('[role=option]'); if (li) pick(num(li.dataset.i)); };
+    sel.addEventListener('change', () => { if (list.hidden) box.value = cur(); });
+    // Keep the select for the code and tests, but out of sight and out of the tab order.
+    sel.classList.add('combo-src'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+    if (sel.id) { const l = root.querySelector(`label[for="${sel.id}"]`); if (l) { box.id = sel.id + '-cb'; l.htmlFor = box.id; } }
+    wrap.style.width = sel.style.width || ''; sel.parentNode.insertBefore(wrap, sel); wrap.append(box, arrow, list, sel);
   });
   const saveOrgCfg = async (patch) => {
     if (!orgCfgOk()) throw new Error("Add the Config column on Ech_Settings first: open the list checker and press Add what's missing");

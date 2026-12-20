@@ -5,7 +5,7 @@
   const accTypes = (uid) => { const v = cfgUp(uid, 'accounts'); return Array.isArray(v) && v.length ? v : ACC_DEF; };
   /* Per account column, set by a supervisor (Team settings JSON "accSet", the nearest team up that sets it wins):
      every = days between logins to keep access (0 = not needed), self = the person updates their own status and login. */
-  const accSetOf = (uid, a) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const c = unitCfg(id).accSet; if (c && c[a]) return Object.assign({ every: 0, self: false }, c[a]); id = parentOf(id); } return { every: 0, self: false }; };
+  const accSetOf = (uid, a) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const c = unitCfg(id).accSet; if (c && c[a]) return Object.assign({ every: 0, self: false, ends: false }, c[a]); id = parentOf(id); } return { every: 0, self: false, ends: false }; };
   // Offices an account can be waiting on (Team settings "accWait"); the person picks one as the status.
   const ACC_WAIT = ['Supervisor', 'CL', 'SM', 'WCO'];
   const accWait = (uid) => { const v = cfgUp(uid, 'accWait'); return Array.isArray(v) && v.length ? v : ACC_WAIT; };
@@ -15,7 +15,12 @@
   const addDaysTo = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
   const accLoginChip = (uid, a, r) => { const due = accLoginDue(uid, a, r); if (!due) return ''; const d = daysTo(due), l = String((r && r.LastLogin) || '').slice(0, 10);
     return !l ? '<span class="chip t-red">Never logged in</span>' : d < 0 ? `<span class="chip t-red">Log in overdue</span>` : d <= 7 ? `<span class="chip t-amb">Log in by ${esc(fmtDay(due))}</span>` : `<span class="muted" style="font-size:12px">Logged in ${esc(fmtDay(l))}</span>`; };
-  const accSelf = (m, a) => !!m && !!S.me && num(m.Id) === num(S.me.Id) && accSetOf(m.UnitId, a).self;
+  /* A person updates their own account when the column lets them, or any time it is not Active (so they say where it is at).
+     Only a supervisor sets Not needed. accLogSelf: they also record their own logins. */
+  const accSelf = (m, a) => { if (!m || !S.me || num(m.Id) !== num(S.me.Id)) return false; const r = accOf(m.Id, a), st = (r && r.Status) || '';
+    return st !== 'Not needed' && (accSetOf(m.UnitId, a).self || (!!st && st !== 'Active')); };
+  const accLogSelf = (m, a) => accSelf(m, a) && accSetOf(m.UnitId, a).self;
+  const accOpen = (r) => !!r && !!r.Status && !['Active', 'Not needed'].includes(r.Status); // set, and not Active: something to follow up
   // Who can add and change account columns for a team: admins, and leads of that team or one above it.
   const canAccCols = (uid) => isAdmin() || testOn() || leadUnitsOf(S.me, 'all').some(id => subtreeIds(id).includes(num(uid)));
   const recOn = (k) => !S.missingLists.has(L[k]);
@@ -113,9 +118,9 @@
     const shell = (title, body) => `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(title)}"><div class="ch"><h3>${esc(title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>${body}</div></div>`;
     if (md.type === 'recAcc') { const r = md.acc ? accOf(m.Id, md.acc) || {} : {}, team = accTypes(m.UnitId).includes(md.acc), known = [...new Set((S.accts || []).map(x => x.Account).concat(ACC_DEF))].filter(a => a && !accFor(m).includes(a));
       return shell(md.acc ? `${m.Title}: ${md.acc}` : `${m.Title}: track another account`, `${md.acc ? '' : `<div class="f"><label for="ra-name">Account</label><input id="ra-name" class="inp" maxlength="40" list="ra-known" placeholder="e.g. JWICS, CAC PIN reset, SharePoint admin" /><datalist id="ra-known">${known.map(a => `<option value="${esc(a)}">`).join('')}</datalist><div class="muted" style="font-size:12px">Just for ${esc(m.Title)}. To track it for a whole team, add it in Team settings.</div></div>`}
-        ${md.acc && !team ? `<div class="muted" style="font-size:12px">Tracked just for ${esc(m.Title)} (their team does not list it).</div>` : md.acc && !accFor(m).includes(md.acc) ? '' : ''}<div class="fg"><div class="f"><label for="ra-st">Status</label><select id="ra-st" class="sel">${['', ...new Set(accStatuses(m.UnitId).concat(r.Status ? [r.Status] : []))].map(s => `<option value="${esc(s)}" ${s === (r.Status || '') ? 'selected' : ''}>${s ? esc(s) : 'Not set'}</option>`).join('')}</select></div>
-        <div class="f"><label for="ra-exp">Ends or renews on</label><input id="ra-exp" type="date" class="inp" value="${esc(String(r.Expires || '').slice(0, 10))}" /></div></div>
-        ${md.acc && accSetOf(m.UnitId, md.acc).every ? `<div class="f"><label for="ra-login">Last logged in</label><div class="row"><input id="ra-login" type="date" class="inp" style="width:170px" max="${todayStr()}" value="${esc(String(r.LastLogin || '').slice(0, 10))}" /><button type="button" class="btn sm" id="ra-today">Today</button></div><div class="muted" style="font-size:12px">Needs a login every ${num(accSetOf(m.UnitId, md.acc).every)} days to keep access. ${accLoginChip(m.UnitId, md.acc, r)}</div></div>` : ''}
+        ${md.acc && !team ? `<div class="muted" style="font-size:12px">Tracked just for ${esc(m.Title)} (their team does not list it).</div>` : md.acc && !accFor(m).includes(md.acc) ? '' : ''}<div class="fg"><div class="f"><label for="ra-st">Status</label><select id="ra-st" class="sel">${['', ...new Set(accStatuses(m.UnitId).filter(x => canRec(m) || x !== 'Not needed').concat(r.Status ? [r.Status] : []))].map(s => `<option value="${esc(s)}" ${s === (r.Status || '') ? 'selected' : ''}>${s ? esc(s) : 'Not set'}</option>`).join('')}</select></div>
+        ${md.acc && (accSetOf(m.UnitId, md.acc).ends || r.Expires) || !md.acc ? `<div class="f"><label for="ra-exp">Ends or renews on</label><input id="ra-exp" type="date" class="inp" value="${esc(String(r.Expires || '').slice(0, 10))}" /></div>` : ''}</div>
+        ${md.acc && accSetOf(m.UnitId, md.acc).every && (canRec(m) || accLogSelf(m, md.acc)) ? `<div class="f"><label for="ra-login">Last logged in</label><div class="row"><input id="ra-login" type="date" class="inp" style="width:170px" max="${todayStr()}" value="${esc(String(r.LastLogin || '').slice(0, 10))}" /><button type="button" class="btn sm" id="ra-today">Today</button></div><div class="muted" style="font-size:12px">Needs a login every ${num(accSetOf(m.UnitId, md.acc).every)} days to keep access. ${accLoginChip(m.UnitId, md.acc, r)}</div></div>` : ''}
         <div class="f"><label for="ra-note">Note (no passwords or PII)</label><input id="ra-note" class="inp" maxlength="200" value="${esc(r.Note || '')}" placeholder="e.g. waiting on 2875, ticket number" /></div>
         <div class="row"><button type="button" class="btn pri" id="ra-save">Save</button>${md.acc && !team && r.Id && canRec(m) ? `<button type="button" class="btn" id="ra-del">Stop tracking for them</button>` : ''}${r.UpdatedBy ? `<span class="muted">Last changed by ${esc(r.UpdatedBy)}</span>` : ''}</div>
         ${md.acc && team ? `<div class="muted" style="font-size:12px">Their team tracks ${esc(md.acc)}. If ${esc(m.Title)} does not need it, set Status to Not needed.</div>` : ''}`); }
@@ -144,13 +149,15 @@
 
   // Your own records, read only, on My log.
   // One of your accounts: its status, login reminder, and (when your supervisor lets you) Update and Logged in today.
-  const accMineRow = (me, a, r) => { const self = accSelf(me, a), ev = num(accSetOf(me.UnitId, a).every);
+  const accMineRow = (me, a, r) => { const self = accSelf(me, a), ev = num(accSetOf(me.UnitId, a).every) && accLogSelf(me, a);
     return `<div class="row" style="gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><b style="min-width:110px">${esc(a)}</b>${accChip(r)} ${accLoginChip(me.UnitId, a, r)}<span class="grow"></span>
-      ${self && ev ? `<button type="button" class="btn sm pri" data-acclog="${esc(a)}">Logged in today</button>` : ''}${self ? `<button type="button" class="btn sm" data-recacc="${me.Id}" data-acc="${esc(a)}">Update</button>` : ''}</div>`; };
+      ${ev ? `<button type="button" class="btn sm pri" data-acclog="${esc(a)}">Logged in today</button>` : ''}${self ? `<button type="button" class="btn sm${accOpen(r) && !ev ? ' pri' : ''}" data-recacc="${me.Id}" data-acc="${esc(a)}">${accOpen(r) ? 'Where is it at?' : 'Update'}</button>` : ''}</div>`; };
   // My dashboard: your account logins due within a week.
   const accLoginCard = () => { const me = S.me; if (!me || !num(me.Id) || !recOn('accts')) return '';
-    const due = accFor(me).map(a => [a, accOf(me.Id, a)]).filter(([a, r]) => { const d = accLoginDue(me.UnitId, a, r); return d && daysTo(d) <= 7; }); if (!due.length) return '';
-    return `<div class="card alertc" id="acc-due"><h3>Log in to keep your access</h3><div class="muted">These accounts lock if you do not log in. Log in, then press the button. Forgot to press it? Use Update to set the date.</div>
+    const login = (a, r) => { const d = accLoginDue(me.UnitId, a, r); return d && daysTo(d) <= 7; };
+    const due = accFor(me).map(a => [a, accOf(me.Id, a)]).filter(([a, r]) => login(a, r) || (accOpen(r) && r.Status !== 'Expired') || (r && r.Status === 'Expired' && accSelf(me, a))); if (!due.length) return '';
+    const anyLogin = due.some(([a, r]) => login(a, r)), anyOpen = due.some(([a, r]) => !login(a, r));
+    return `<div class="card alertc" id="acc-due"><h3>${anyLogin && !anyOpen ? 'Log in to keep your access' : anyOpen && !anyLogin ? 'Your accounts: where are they at?' : 'Your accounts need you'}</h3><div class="muted">${anyLogin ? 'Some accounts lock if you do not log in: log in, then press Logged in today (or set the date with Update). ' : ''}${anyOpen ? 'For an account that is not active yet, say where it is at: waiting on you, or on which office.' : ''}</div>
       <div class="acc-mine">${due.map(([a, r]) => accMineRow(me, a, r)).join('')}</div></div>`; };
   const myRecordsCard = () => {
     const me = S.me; if (!me || !num(me.Id)) return '';
@@ -174,4 +181,6 @@
       ${a ? '' : `<div class="f"><label for="ac-name">Account</label><input id="ac-name" class="inp" maxlength="40" placeholder="e.g. JWICS, SharePoint admin, Remedy" /></div>`}
       <div class="f"><label for="ac-every">Log in every how many days to keep access</label><input id="ac-every" type="number" min="0" max="999" class="inp" style="width:120px" value="${num(st.every) || ''}" placeholder="Not needed" /><div class="muted" style="font-size:12px">Leave blank if logging in is not needed. People get a reminder a week before.</div></div>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-self" ${st.self ? 'checked' : ''} /> Each person updates their own status and login date (on My log)</label>
+      <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-ends" ${st.ends ? 'checked' : ''} /> Track an end or renewal date (for accounts that run out on a set day)</label>
+      <div class="muted" style="font-size:12px">People can always say where an account is at when it is not active. Only supervisors set Not needed.</div>
       <div class="row"><button type="button" class="btn pri" id="ac-colgo">Save</button>${inList ? `<button type="button" class="btn" id="ac-coldel">Remove column</button>` : ''}</div>`); };

@@ -53,7 +53,7 @@ module.exports = async (h) => {
   ok(/not turned on/.test(await pg.textContent('main')), 'accountability: off until a lead turns it on');
   await pg.click(`[data-act=tset][data-id="${tcU.Id}"]`); await pg.check('#ts-acct'); await pg.selectOption('#ts-late', 'both'); await pg.click('#ts-save'); await idle();
   ok(JSON.parse(tcU.Settings).acct.on === true && JSON.parse(tcU.Settings).recapDay === new Date().getDay(), 'accountability: turned on at the team level (recap day kept)');
-  ok(/Mateo Okafor[\s\S]*from their schedule/.test(await pg.textContent('.acl')), 'accountability: people on their schedule are filled in');
+  ok(/Already out from their schedule[\s\S]*Mateo Okafor[\s\S]*from their schedule/.test(await pg.textContent('.ac-early')), 'accountability: people already out from their schedule are filled in, in their own group');
   await pg.click(`[data-acst="${tessaM.Id}"][data-st=Late]`); await pg.fill(`.ac-time[data-mid="${tessaM.Id}"]`, '07:45'); await pg.click('#ac-allp');
   const tasksBefore = T().length;
   await pg.click('#ac-save'); await pg.waitForTimeout(1200);
