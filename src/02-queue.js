@@ -216,11 +216,15 @@
   };
 
   const teamOptions = () => {
-    const teams = [...new Set(scopedMembers().map(m => m.TeamName || 'Unassigned'))].sort();
-    return (isNCOIC() ? `<option value="__all">Everyone</option>` : '') + teams.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    const teams = audTeams(), n = scopedMembers().length;
+    // More than one team: send to all of them at once, or tick the ones you want.
+    return (isNCOIC() || teams.length > 1 ? `<option value="__all">${isNCOIC() ? 'Everyone' : 'All my teams'} (${n} people)</option>` : '') + (teams.length > 1 ? `<option value="__some">Some of my teams...</option>` : '')
+      + teams.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
   };
   const laneOpts = (sel) => LANES.map(l => `<option ${l === sel ? 'selected' : ''}>${l}</option>`).join('');
-  const audience = (team) => scopedMembers().filter(m => team === '__all' || m.TeamName === team);
+  const audTeams = () => [...new Set(scopedMembers().map(m => m.TeamName || 'Unassigned'))].sort();
+  const audSome = () => S.audTeams || audTeams(); // the teams ticked under Some of my teams (all at first)
+  const audience = (team) => scopedMembers().filter(m => team === '__all' || (team === '__some' ? audSome().includes(m.TeamName || 'Unassigned') : m.TeamName === team));
   /* Person type: set on the person (MemberType), or read from the name. GAL names mark civilians (CIV) and contractors (CTR); anyone with a rank is military. */
   const TYPES = ['Active duty', 'Guard/Reserve', 'Civilian', 'Contractor', 'Other'];
   const typeOf = (m) => { const t = String((m && m.MemberType) || ''); if (TYPES.includes(t)) return t; const n = String((m && m.Title) || '');
@@ -228,7 +232,7 @@
     return RANKS.some(r => r !== 'CIV' && r !== 'CTR' && (n === r || n.startsWith(r + ' '))) ? 'Active duty' : 'Civilian'; };
   // Who gets a team task, question or checklist: the team, narrowed by type, then person by person.
   const audBox = (pfx, team) => { const ppl = audience(team).slice().sort(byRank), types = TYPES.filter(t => ppl.some(m => typeOf(m) === t));
-    return `<div class="aud" id="${pfx}-aud"><div class="row" role="group" aria-label="Which people">${types.length > 1 ? types.map(t => `<label class="row" style="font-size:13px"><input type="checkbox" data-audtype="${esc(t)}" data-pfx="${pfx}" checked /> ${esc(t)} (${ppl.filter(m => typeOf(m) === t).length})</label>`).join('') : ''}</div>
+    return `<div class="aud" id="${pfx}-aud">${team === '__some' ? `<div class="row" role="group" aria-label="Which teams" style="flex-wrap:wrap"><b style="font-size:13px">Teams:</b>${audTeams().map(t => `<label class="row" style="font-size:13px;gap:4px"><input type="checkbox" data-audteam="${esc(t)}" data-pfx="${pfx}" ${audSome().includes(t) ? 'checked' : ''} /> ${esc(t)} (${scopedMembers().filter(m => (m.TeamName || 'Unassigned') === t).length})</label>`).join('')}</div>` : ''}<div class="row" role="group" aria-label="Which people">${types.length > 1 ? types.map(t => `<label class="row" style="font-size:13px"><input type="checkbox" data-audtype="${esc(t)}" data-pfx="${pfx}" checked /> ${esc(t)} (${ppl.filter(m => typeOf(m) === t).length})</label>`).join('') : ''}</div>
       <details class="aud-ppl"><summary><b id="${pfx}-audn">${ppl.length} of ${ppl.length} people</b> <span class="muted">Choose people</span></summary>
         <div class="row"><button type="button" class="btn sm" data-audall="${pfx}" data-on="1">All</button><button type="button" class="btn sm" data-audall="${pfx}" data-on="0">None</button></div>
         <div class="aud-list">${ppl.map(m => `<label class="row"><input type="checkbox" data-audp="${m.Id}" data-pfx="${pfx}" data-type="${esc(typeOf(m))}" checked /> ${esc(m.Title)} <span class="muted">${esc(m.TeamName || '')}, ${esc(typeOf(m))}</span></label>`).join('') || '<span class="muted">Nobody on this team.</span>'}</div></details></div>`; };
@@ -250,7 +254,7 @@
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
     const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
     // Pick what you need first: each choice shows only the boxes it uses. Less-used settings sit under More options.
-    const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on a team', 'Each person gets their own copy'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
+    const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on my teams', 'All of them, or the teams you pick. Each person gets their own copy (like Complete CBTs)'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
     const k0 = S.newKind && kinds.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List';
     const show = (on) => on ? '' : ' style="display:none"';
     return `<div class="solo nt-page"><div class="ch"><div><h2 style="font-size:21px">New</h2><div class="muted">What do you need?</div></div></div>
@@ -260,7 +264,7 @@
         <div class="f"><label for="nt-title" id="nt-title-lbl">${k0 === 'RFI' ? 'Question' : k0 === 'Intent' ? 'Goal' : 'What needs doing'}</label><input id="nt-title" class="inp" maxlength="250" placeholder="${k0 === 'RFI' ? 'e.g. Can you work the Saturday detail?' : 'Short and actionable'}" /></div>
         <div class="fg">
           <div class="f" id="nt-owner-wrap"${show(!multi)}><label for="nt-owner">Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
-          <div class="f" id="nt-team-wrap"${show(multi)}><label for="nt-team">Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
+          <div class="f" id="nt-team-wrap"${show(multi)}><label for="nt-team">Send to</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
           <div class="f"><label for="nt-due">Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
           <div class="f"><label for="nt-prio">Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
         </div>

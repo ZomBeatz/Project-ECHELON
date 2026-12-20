@@ -252,6 +252,8 @@
     const wireAud = () => {
       root.querySelectorAll('[data-audtype]').forEach(b => b.onchange = () => { root.querySelectorAll(`[data-audp][data-pfx="${b.dataset.pfx}"]`).forEach(p => { if (p.dataset.type === b.dataset.audtype) p.checked = b.checked; }); audCount(b.dataset.pfx); });
       root.querySelectorAll('[data-audp]').forEach(b => b.onchange = () => audCount(b.dataset.pfx));
+      root.querySelectorAll('[data-audteam]').forEach(b => b.onchange = () => { const pfx = b.dataset.pfx; S.audTeams = [...root.querySelectorAll(`[data-audteam][data-pfx="${pfx}"]:checked`)].map(x => x.dataset.audteam);
+        $(pfx + '-aud').outerHTML = audBox(pfx, '__some'); wireAud(); });
       root.querySelectorAll('[data-audall]').forEach(b => b.onclick = () => { const pfx = b.dataset.audall, on = b.dataset.on === '1'; root.querySelectorAll(`[data-audp][data-pfx="${pfx}"], [data-audtype][data-pfx="${pfx}"]`).forEach(p => { p.checked = on; }); audCount(pfx); });
     };
     wireAud();
@@ -1128,8 +1130,8 @@
       if (ch === 'pass') {
         const m = memById($('dlg-who').value); if (!m) return toast('Pick someone');
         await passDown(p, m, note, due); msg = `Passed to ${m.Title}`;
-      } else if (ch === 'each') {
-        const deep = $('dlg-deep') && $('dlg-deep').checked;
+      } else if (ch === 'each' || ch === 'all') {
+        const deep = ch === 'all';
         const list = deep ? everyoneBelow() : [...root.querySelectorAll('.dlg-p:checked')].map(i => memById(i.value)).filter(Boolean);
         if (!list.length) return toast('Pick at least one person');
         let n = 0; for (const m of list) { btn.textContent = `Sending ${++n}/${list.length}...`; await makeChild(p, { m, due, details: withNote(p, note) }); }

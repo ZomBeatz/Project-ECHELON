@@ -3,6 +3,11 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.49 (2026-12-20)
+- One task to all your teams at once (like Complete CBTs), easier to find:
+  - New task: the choice is now "For everyone on my teams". Send to starts on All my teams, and Some of my teams shows a box for each team to tick. Each person gets their own copy.
+  - Hand it down: a new choice, "Everyone on all my teams does it", gives everyone under you, on every team and level, their own copy, and lists the teams it reaches. It replaces the small "Everyone under me instead" box.
+
 ## v0.0.48 (2026-12-20)
 - Accountability: Print sheet, for taking roll call without a computer. A paper sheet of everyone on the roll call, A to Z and grouped by team, with boxes for Present, Late and Out, and columns for time in, initials, signature and a note. Each column can be turned off. It can fill in who is already out from the calendar, or what is already saved, and adds blank rows for people not on the list, plus Taken by and signature lines at the bottom. Pick any day, including tomorrow. The classification line prints at the top and bottom of every page. Save as PDF works too.
 

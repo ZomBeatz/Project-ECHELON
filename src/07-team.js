@@ -62,7 +62,9 @@
         `<div class="f"><label for="dlg-who">Give it to</label><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select></div>${lightest ? `<div class="muted" style="font-size:12px">Suggested: ${esc(lightest.m.Title)} has the most room.</div>` : ''}`)}
       ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy. Your task shows how many are done.',
         `<div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
-         ${below.length > tier.length ? `<label class="row" style="font-size:13px"><input type="checkbox" id="dlg-deep" /> Everyone under me instead (${below.length} people, all levels)</label>` : ''}`)}
+`)}
+      ${below.length > tier.length ? card('all', '', `Everyone on all my teams does it (${below.length} people)`, 'Every person under you, on every team and level, gets their own copy. Good for things like Complete CBTs. Your task shows how many are done.',
+        `<div class="muted" style="font-size:12.5px">${esc([...new Set(below.map(m => m.TeamName || 'Unassigned'))].sort().join(', '))}</div>`) : ''}
       ${teams.length ? card('teams', '', 'One task per team I oversee', 'Each team lead gets a task for their team, and can pass it on again.',
         `<table><tbody>${teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))); return `<tr class="dlg-t"><td><input type="checkbox" class="dlg-tk" checked aria-label="Include ${esc(k.Title)}" /></td><td><b>${esc(k.Title)}</b></td>
           <td><input class="inp dlg-tt" value="${esc(t.Title)} (${esc(k.Title)})" aria-label="Task for ${esc(k.Title)}" /></td>

@@ -605,7 +605,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.48'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.49'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1212,11 +1212,15 @@
   };
 
   const teamOptions = () => {
-    const teams = [...new Set(scopedMembers().map(m => m.TeamName || 'Unassigned'))].sort();
-    return (isNCOIC() ? `<option value="__all">Everyone</option>` : '') + teams.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    const teams = audTeams(), n = scopedMembers().length;
+    // More than one team: send to all of them at once, or tick the ones you want.
+    return (isNCOIC() || teams.length > 1 ? `<option value="__all">${isNCOIC() ? 'Everyone' : 'All my teams'} (${n} people)</option>` : '') + (teams.length > 1 ? `<option value="__some">Some of my teams...</option>` : '')
+      + teams.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
   };
   const laneOpts = (sel) => LANES.map(l => `<option ${l === sel ? 'selected' : ''}>${l}</option>`).join('');
-  const audience = (team) => scopedMembers().filter(m => team === '__all' || m.TeamName === team);
+  const audTeams = () => [...new Set(scopedMembers().map(m => m.TeamName || 'Unassigned'))].sort();
+  const audSome = () => S.audTeams || audTeams(); // the teams ticked under Some of my teams (all at first)
+  const audience = (team) => scopedMembers().filter(m => team === '__all' || (team === '__some' ? audSome().includes(m.TeamName || 'Unassigned') : m.TeamName === team));
   /* Person type: set on the person (MemberType), or read from the name. GAL names mark civilians (CIV) and contractors (CTR); anyone with a rank is military. */
   const TYPES = ['Active duty', 'Guard/Reserve', 'Civilian', 'Contractor', 'Other'];
   const typeOf = (m) => { const t = String((m && m.MemberType) || ''); if (TYPES.includes(t)) return t; const n = String((m && m.Title) || '');
@@ -1224,7 +1228,7 @@
     return RANKS.some(r => r !== 'CIV' && r !== 'CTR' && (n === r || n.startsWith(r + ' '))) ? 'Active duty' : 'Civilian'; };
   // Who gets a team task, question or checklist: the team, narrowed by type, then person by person.
   const audBox = (pfx, team) => { const ppl = audience(team).slice().sort(byRank), types = TYPES.filter(t => ppl.some(m => typeOf(m) === t));
-    return `<div class="aud" id="${pfx}-aud"><div class="row" role="group" aria-label="Which people">${types.length > 1 ? types.map(t => `<label class="row" style="font-size:13px"><input type="checkbox" data-audtype="${esc(t)}" data-pfx="${pfx}" checked /> ${esc(t)} (${ppl.filter(m => typeOf(m) === t).length})</label>`).join('') : ''}</div>
+    return `<div class="aud" id="${pfx}-aud">${team === '__some' ? `<div class="row" role="group" aria-label="Which teams" style="flex-wrap:wrap"><b style="font-size:13px">Teams:</b>${audTeams().map(t => `<label class="row" style="font-size:13px;gap:4px"><input type="checkbox" data-audteam="${esc(t)}" data-pfx="${pfx}" ${audSome().includes(t) ? 'checked' : ''} /> ${esc(t)} (${scopedMembers().filter(m => (m.TeamName || 'Unassigned') === t).length})</label>`).join('')}</div>` : ''}<div class="row" role="group" aria-label="Which people">${types.length > 1 ? types.map(t => `<label class="row" style="font-size:13px"><input type="checkbox" data-audtype="${esc(t)}" data-pfx="${pfx}" checked /> ${esc(t)} (${ppl.filter(m => typeOf(m) === t).length})</label>`).join('') : ''}</div>
       <details class="aud-ppl"><summary><b id="${pfx}-audn">${ppl.length} of ${ppl.length} people</b> <span class="muted">Choose people</span></summary>
         <div class="row"><button type="button" class="btn sm" data-audall="${pfx}" data-on="1">All</button><button type="button" class="btn sm" data-audall="${pfx}" data-on="0">None</button></div>
         <div class="aud-list">${ppl.map(m => `<label class="row"><input type="checkbox" data-audp="${m.Id}" data-pfx="${pfx}" data-type="${esc(typeOf(m))}" checked /> ${esc(m.Title)} <span class="muted">${esc(m.TeamName || '')}, ${esc(typeOf(m))}</span></label>`).join('') || '<span class="muted">Nobody on this team.</span>'}</div></details></div>`; };
@@ -1246,7 +1250,7 @@
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
     const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
     // Pick what you need first: each choice shows only the boxes it uses. Less-used settings sit under More options.
-    const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on a team', 'Each person gets their own copy'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
+    const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on my teams', 'All of them, or the teams you pick. Each person gets their own copy (like Complete CBTs)'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
     const k0 = S.newKind && kinds.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List';
     const show = (on) => on ? '' : ' style="display:none"';
     return `<div class="solo nt-page"><div class="ch"><div><h2 style="font-size:21px">New</h2><div class="muted">What do you need?</div></div></div>
@@ -1256,7 +1260,7 @@
         <div class="f"><label for="nt-title" id="nt-title-lbl">${k0 === 'RFI' ? 'Question' : k0 === 'Intent' ? 'Goal' : 'What needs doing'}</label><input id="nt-title" class="inp" maxlength="250" placeholder="${k0 === 'RFI' ? 'e.g. Can you work the Saturday detail?' : 'Short and actionable'}" /></div>
         <div class="fg">
           <div class="f" id="nt-owner-wrap"${show(!multi)}><label for="nt-owner">Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
-          <div class="f" id="nt-team-wrap"${show(multi)}><label for="nt-team">Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
+          <div class="f" id="nt-team-wrap"${show(multi)}><label for="nt-team">Send to</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
           <div class="f"><label for="nt-due">Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
           <div class="f"><label for="nt-prio">Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
         </div>
@@ -3086,7 +3090,9 @@ Here is the roster:
         `<div class="f"><label for="dlg-who">Give it to</label><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select></div>${lightest ? `<div class="muted" style="font-size:12px">Suggested: ${esc(lightest.m.Title)} has the most room.</div>` : ''}`)}
       ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy. Your task shows how many are done.',
         `<div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
-         ${below.length > tier.length ? `<label class="row" style="font-size:13px"><input type="checkbox" id="dlg-deep" /> Everyone under me instead (${below.length} people, all levels)</label>` : ''}`)}
+`)}
+      ${below.length > tier.length ? card('all', '', `Everyone on all my teams does it (${below.length} people)`, 'Every person under you, on every team and level, gets their own copy. Good for things like Complete CBTs. Your task shows how many are done.',
+        `<div class="muted" style="font-size:12.5px">${esc([...new Set(below.map(m => m.TeamName || 'Unassigned'))].sort().join(', '))}</div>`) : ''}
       ${teams.length ? card('teams', '', 'One task per team I oversee', 'Each team lead gets a task for their team, and can pass it on again.',
         `<table><tbody>${teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))); return `<tr class="dlg-t"><td><input type="checkbox" class="dlg-tk" checked aria-label="Include ${esc(k.Title)}" /></td><td><b>${esc(k.Title)}</b></td>
           <td><input class="inp dlg-tt" value="${esc(t.Title)} (${esc(k.Title)})" aria-label="Task for ${esc(k.Title)}" /></td>
@@ -6005,6 +6011,8 @@ Here is the roster:
     const wireAud = () => {
       root.querySelectorAll('[data-audtype]').forEach(b => b.onchange = () => { root.querySelectorAll(`[data-audp][data-pfx="${b.dataset.pfx}"]`).forEach(p => { if (p.dataset.type === b.dataset.audtype) p.checked = b.checked; }); audCount(b.dataset.pfx); });
       root.querySelectorAll('[data-audp]').forEach(b => b.onchange = () => audCount(b.dataset.pfx));
+      root.querySelectorAll('[data-audteam]').forEach(b => b.onchange = () => { const pfx = b.dataset.pfx; S.audTeams = [...root.querySelectorAll(`[data-audteam][data-pfx="${pfx}"]:checked`)].map(x => x.dataset.audteam);
+        $(pfx + '-aud').outerHTML = audBox(pfx, '__some'); wireAud(); });
       root.querySelectorAll('[data-audall]').forEach(b => b.onclick = () => { const pfx = b.dataset.audall, on = b.dataset.on === '1'; root.querySelectorAll(`[data-audp][data-pfx="${pfx}"], [data-audtype][data-pfx="${pfx}"]`).forEach(p => { p.checked = on; }); audCount(pfx); });
     };
     wireAud();
@@ -6881,8 +6889,8 @@ Here is the roster:
       if (ch === 'pass') {
         const m = memById($('dlg-who').value); if (!m) return toast('Pick someone');
         await passDown(p, m, note, due); msg = `Passed to ${m.Title}`;
-      } else if (ch === 'each') {
-        const deep = $('dlg-deep') && $('dlg-deep').checked;
+      } else if (ch === 'each' || ch === 'all') {
+        const deep = ch === 'all';
         const list = deep ? everyoneBelow() : [...root.querySelectorAll('.dlg-p:checked')].map(i => memById(i.value)).filter(Boolean);
         if (!list.length) return toast('Pick at least one person');
         let n = 0; for (const m of list) { btn.textContent = `Sending ${++n}/${list.length}...`; await makeChild(p, { m, due, details: withNote(p, note) }); }
