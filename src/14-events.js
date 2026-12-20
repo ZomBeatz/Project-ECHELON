@@ -1,5 +1,5 @@
   const wireEvents = () => {
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
     root.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { S.recTab = b.dataset.rtab; render(); });
@@ -252,14 +252,8 @@
     ['nt', 'nc'].forEach(pfx => { const sel = $(pfx + '-team'); if (sel && $(pfx + '-aud')) sel.onchange = () => { $(pfx + '-aud').outerHTML = audBox(pfx, sel.value); wireAud(); }; });
     root.querySelectorAll('[data-ownall]').forEach(b => b.onchange = () => { try { localStorage.setItem('ech-ownall', b.checked ? '1' : '0'); } catch (e) {}
       root.querySelectorAll('option[data-far]').forEach(o => { o.hidden = !b.checked; }); });
-    const kindSel = $('nt-kind');
-    if (kindSel) kindSel.onchange = () => {
-      const multi = kindSel.value === 'Mass' || kindSel.value === 'RFI';
-      $('nt-owner-wrap').style.display = multi ? 'none' : '';
-      $('nt-seat-wrap').style.display = multi ? 'none' : '';
-      $('nt-team-wrap').style.display = multi ? '' : 'none'; $('nt-aud-wrap').style.display = multi ? '' : 'none';
-      $('nt-opts-wrap').style.display = kindSel.value === 'RFI' ? '' : 'none';
-    };
+    // New: pick what you need. Redraws the page for that choice and keeps the title typed so far.
+    root.querySelectorAll('[data-ntkind]').forEach(b => b.onclick = () => { const t = ($('nt-title') || {}).value || ''; S.newKind = b.dataset.ntkind; render(); const f = $(S.newKind === 'List' ? 'nc-title' : 'nt-title'); if (f) { if (t && S.newKind !== 'List') f.value = t; f.focus(); } });
 
     on('nt-save', async () => {
       const title = $('nt-title').value.trim(); if (!title) return toast('Enter a title');

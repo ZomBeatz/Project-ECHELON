@@ -8,7 +8,7 @@ module.exports = async (h) => {
   civ.MemberType = 'Civilian';
 
   // ----- Team task: leave out a type, then one person -----
-  await as(people.morgan.Email); await pg.click('[data-nav=new]'); await pg.selectOption('#nt-kind', 'Mass');
+  await as(people.morgan.Email); await pg.click('[data-nav=new]'); await pg.click('[data-ntkind=Mass]');
   await pg.selectOption('#nt-team', 'Team A'); await idle();
   const n = teamA().length;
   ok(new RegExp(`${n} of ${n} people`).test(await pg.textContent('#nt-aud')) && !!(await pg.$('#nt-aud [data-audtype="Civilian"]')), 'who gets it: the team is picked with a box for each type');
@@ -21,7 +21,7 @@ module.exports = async (h) => {
   const got = T().filter(t => t.Title === 'Audience check').map(t => Number(t.OwnerMemberId));
   ok(got.length === n - 2 && !got.includes(Number(civ.Id)) && !got.includes(Number(other.Id)), 'who gets it: only the people still ticked get the task');
   mock.lists.Ech_Tasks.items = T().filter(t => t.Title !== 'Audience check');
-  await pg.click('[data-nav=new]'); await pg.selectOption('#nc-team', 'Team A'); await idle(); await pg.click('#nc-aud summary'); await pg.click('[data-audall="nc"][data-on="0"]');
+  await pg.click('[data-nav=new]'); await pg.click('[data-ntkind=List]'); await pg.selectOption('#nc-team', 'Team A'); await idle(); await pg.click('#nc-aud summary'); await pg.click('[data-audall="nc"][data-on="0"]');
   await pg.fill('#nc-title', 'Nobody list'); await pg.fill('#nc-items', 'One'); await pg.click('#nc-save'); await idle();
   ok(/Pick at least one person/.test(await pg.textContent('body')) && !mock.lists.Ech_Checklists.items.some(c => c.Title === 'Nobody list'), 'who gets it: None stops a checklist going to nobody');
 

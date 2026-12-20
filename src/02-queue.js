@@ -236,50 +236,46 @@
     const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m)} ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
     const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
-    const kinds = isNCOIC() ? ['Task', 'Intent', 'Mass', 'RFI'] : ['Task', 'Mass', 'RFI'];
-    const kindLabel = { Task: 'Task (person or seat)', Intent: 'Intent (goal to break down)', Mass: 'Task for a whole team', RFI: 'Question (RFI) for a team' };
-
-    return `<div class="cols">
-      <div class="card">
-        <h3>New task</h3>
+    // Pick what you need first: each choice shows only the boxes it uses. Less-used settings sit under More options.
+    const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on a team', 'Each person gets their own copy'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
+    const k0 = S.newKind && kinds.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List';
+    const show = (on) => on ? '' : ' style="display:none"';
+    return `<div class="solo nt-page"><div class="ch"><div><h2 style="font-size:21px">New</h2><div class="muted">What do you need?</div></div></div>
+      <div class="ntk" role="radiogroup" aria-label="What do you need">${kinds.map(([k, l, d]) => `<button type="button" class="ntk-b" role="radio" data-ntkind="${k}" aria-checked="${k === k0}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
+      <div class="card" id="nt-card"${show(!list)}>
+        <input type="hidden" id="nt-kind" value="${list ? 'Task' : k0}" />
+        <div class="f"><label for="nt-title" id="nt-title-lbl">${k0 === 'RFI' ? 'Question' : k0 === 'Intent' ? 'Goal' : 'What needs doing'}</label><input id="nt-title" class="inp" maxlength="250" placeholder="${k0 === 'RFI' ? 'e.g. Can you work the Saturday detail?' : 'Short and actionable'}" /></div>
         <div class="fg">
-          <div class="f"><label>Type</label><select id="nt-kind" class="sel">${kinds.map(k => `<option value="${k}">${kindLabel[k]}</option>`).join('')}</select></div>
-          <div class="f"><label>Part of a bigger task (optional)</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
+          <div class="f" id="nt-owner-wrap"${show(!multi)}><label for="nt-owner">Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
+          <div class="f" id="nt-team-wrap"${show(multi)}><label for="nt-team">Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
+          <div class="f"><label for="nt-due">Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
+          <div class="f"><label for="nt-prio">Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
         </div>
-        <div class="f"><label>Title</label><input id="nt-title" class="inp" maxlength="250" placeholder="Short and actionable" /></div>
-        <div class="fg">
-          <div class="f" id="nt-owner-wrap"><label>Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
-          <div class="f" id="nt-team-wrap" style="display:none"><label>Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
-          <div class="f"><label>Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
-          <div class="f"><label>Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-          <div class="f"><label title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
-          <div class="f"><label>Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
-        </div>
-        <div id="nt-aud-wrap" style="display:none">${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
-        <div class="f" id="nt-opts-wrap" style="display:none"><label>Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
-        <div class="f"><label id="nt-det-lbl">Details</label><textarea id="nt-det" placeholder="Context, links, or definition of done"></textarea></div>
-        <div class="row">
-          <label class="row" style="font-size:13px;"><input type="checkbox" id="nt-cui" /> Contains CUI</label>
-        </div>
-        <div class="muted" style="font-size:12px">Size: 1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big for one person: break it down.</div>
+        <div id="nt-aud-wrap"${show(multi)}>${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
+        <div class="f" id="nt-opts-wrap"${show(k0 === 'RFI')}><label for="nt-opts">Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
+        <div class="f"><label for="nt-det" id="nt-det-lbl">Details (optional)</label><textarea id="nt-det" placeholder="Context, links, or what done looks like"></textarea></div>
+        <label class="row" style="font-size:13px;"><input type="checkbox" id="nt-cui" /> Contains CUI</label>
         <details class="nt-more" id="nt-more"><summary>More options</summary><div class="fg" style="margin-top:8px">
-          <div class="f" id="nt-seat-wrap"><label>Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
+          <div class="f"><label for="nt-lane">Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
+          <div class="f"><label for="nt-eff" title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select><span class="muted" style="font-size:12px">1 is about an hour, 3 a day, 8 a week.</span></div>
+          <div class="f"><label for="nt-parent">Part of a bigger task</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
+          <div class="f" id="nt-seat-wrap"${show(!multi)}><label for="nt-seat">Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
           <div class="row" style="margin-top:6px">${isNCOIC() ? `<label class="row" style="font-size:13px;" title="Marks it as a commander or NCOIC priority, so it sorts higher everywhere"><input type="checkbox" id="nt-cc" /> CC / NCOIC priority</label>` : ''}
           <label class="row" style="font-size:13px;" title="Shows it on the leaders' Status board"><input type="checkbox" id="nt-pin" /> Pin to Status Board</label></div></details>
-        <div class="row"><button type="button" id="nt-save" class="btn pri">Create</button><span class="muted" id="nt-prog"></span></div>
+        <div class="row"><button type="button" id="nt-save" class="btn pri">${k0 === 'RFI' ? 'Send question' : multi ? 'Send to the team' : 'Create'}</button><span class="muted" id="nt-prog"></span></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="nc-card"${show(list)}>
         <h3>New checklist for a group</h3>
-        <div class="muted">Everyone selected gets each item in their queue. Track rollups on the Status board.</div>
-        <div class="f"><label>Checklist title</label><input id="nc-title" class="inp" maxlength="250" placeholder="e.g. Annual CBTs" /></div>
+        <div class="muted">Everyone selected gets each item on their dashboard. Track progress on the Status board.</div>
+        <div class="f"><label for="nc-title">Checklist title</label><input id="nc-title" class="inp" maxlength="250" placeholder="e.g. Annual CBTs" /></div>
         <div class="fg">
-          <div class="f"><label>Send to</label><select id="nc-team" class="sel">${teamOptions()}</select></div>
-          <div class="f"><label>Lane</label><select id="nc-lane" class="sel">${laneOpts('Training')}</select></div>
-          <div class="f"><label>Due</label><input id="nc-due" type="date" class="inp" value="${addDays(14)}" /></div>
+          <div class="f"><label for="nc-team">Send to</label><select id="nc-team" class="sel">${teamOptions()}</select></div>
+          <div class="f"><label for="nc-due">Due</label><input id="nc-due" type="date" class="inp" value="${addDays(14)}" /></div>
+          <div class="f"><label for="nc-lane">Lane</label><select id="nc-lane" class="sel">${laneOpts('Training')}</select></div>
         </div>
         ${audBox('nc', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}
-        <div class="f"><label>Items (one per line)</label><textarea id="nc-items" style="min-height:110px" placeholder="Cyber Awareness&#10;SABC&#10;CBRN"></textarea></div>
+        <div class="f"><label for="nc-items">Items (one per line)</label><textarea id="nc-items" style="min-height:110px" placeholder="Cyber Awareness&#10;SABC&#10;CBRN"></textarea></div>
         <div class="row"><button type="button" id="nc-save" class="btn pri">Create and send</button><span class="muted" id="nc-prog"></span></div>
       </div>
     </div>`;

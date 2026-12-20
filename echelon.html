@@ -428,6 +428,14 @@
 #ech .oinc-h .lnk{text-transform:none;letter-spacing:0;font-weight:500}
 #ech .oinc .prow,#ech .oinc-pool .prow{border-style:dashed}
 #ech .oinc-pool{margin-bottom:10px}
+
+/* New: pick what you need */
+#ech .ntk { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 4px 0 14px; }
+#ech .ntk-b { text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: inherit; font: inherit; }
+#ech .ntk-b b { font-size: 14.5px; }
+#ech .ntk-b span { font-size: 12.5px; color: var(--sub); }
+#ech .ntk-b[aria-checked="true"] { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc) inset; background: var(--accT); }
+#ech .ntk-b:hover { border-color: var(--acc); }
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -1220,50 +1228,46 @@
     const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m)} ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
     const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
-    const kinds = isNCOIC() ? ['Task', 'Intent', 'Mass', 'RFI'] : ['Task', 'Mass', 'RFI'];
-    const kindLabel = { Task: 'Task (person or seat)', Intent: 'Intent (goal to break down)', Mass: 'Task for a whole team', RFI: 'Question (RFI) for a team' };
-
-    return `<div class="cols">
-      <div class="card">
-        <h3>New task</h3>
+    // Pick what you need first: each choice shows only the boxes it uses. Less-used settings sit under More options.
+    const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on a team', 'Each person gets their own copy'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
+    const k0 = S.newKind && kinds.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List';
+    const show = (on) => on ? '' : ' style="display:none"';
+    return `<div class="solo nt-page"><div class="ch"><div><h2 style="font-size:21px">New</h2><div class="muted">What do you need?</div></div></div>
+      <div class="ntk" role="radiogroup" aria-label="What do you need">${kinds.map(([k, l, d]) => `<button type="button" class="ntk-b" role="radio" data-ntkind="${k}" aria-checked="${k === k0}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
+      <div class="card" id="nt-card"${show(!list)}>
+        <input type="hidden" id="nt-kind" value="${list ? 'Task' : k0}" />
+        <div class="f"><label for="nt-title" id="nt-title-lbl">${k0 === 'RFI' ? 'Question' : k0 === 'Intent' ? 'Goal' : 'What needs doing'}</label><input id="nt-title" class="inp" maxlength="250" placeholder="${k0 === 'RFI' ? 'e.g. Can you work the Saturday detail?' : 'Short and actionable'}" /></div>
         <div class="fg">
-          <div class="f"><label>Type</label><select id="nt-kind" class="sel">${kinds.map(k => `<option value="${k}">${kindLabel[k]}</option>`).join('')}</select></div>
-          <div class="f"><label>Part of a bigger task (optional)</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
+          <div class="f" id="nt-owner-wrap"${show(!multi)}><label for="nt-owner">Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
+          <div class="f" id="nt-team-wrap"${show(multi)}><label for="nt-team">Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
+          <div class="f"><label for="nt-due">Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
+          <div class="f"><label for="nt-prio">Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
         </div>
-        <div class="f"><label>Title</label><input id="nt-title" class="inp" maxlength="250" placeholder="Short and actionable" /></div>
-        <div class="fg">
-          <div class="f" id="nt-owner-wrap"><label>Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
-          <div class="f" id="nt-team-wrap" style="display:none"><label>Send to team</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
-          <div class="f"><label>Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
-          <div class="f"><label>Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-          <div class="f"><label title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
-          <div class="f"><label>Due</label><input id="nt-due" type="date" class="inp" value="${addDays(3)}" /></div>
-        </div>
-        <div id="nt-aud-wrap" style="display:none">${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
-        <div class="f" id="nt-opts-wrap" style="display:none"><label>Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
-        <div class="f"><label id="nt-det-lbl">Details</label><textarea id="nt-det" placeholder="Context, links, or definition of done"></textarea></div>
-        <div class="row">
-          <label class="row" style="font-size:13px;"><input type="checkbox" id="nt-cui" /> Contains CUI</label>
-        </div>
-        <div class="muted" style="font-size:12px">Size: 1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big for one person: break it down.</div>
+        <div id="nt-aud-wrap"${show(multi)}>${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
+        <div class="f" id="nt-opts-wrap"${show(k0 === 'RFI')}><label for="nt-opts">Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
+        <div class="f"><label for="nt-det" id="nt-det-lbl">Details (optional)</label><textarea id="nt-det" placeholder="Context, links, or what done looks like"></textarea></div>
+        <label class="row" style="font-size:13px;"><input type="checkbox" id="nt-cui" /> Contains CUI</label>
         <details class="nt-more" id="nt-more"><summary>More options</summary><div class="fg" style="margin-top:8px">
-          <div class="f" id="nt-seat-wrap"><label>Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
+          <div class="f"><label for="nt-lane">Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
+          <div class="f"><label for="nt-eff" title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select><span class="muted" style="font-size:12px">1 is about an hour, 3 a day, 8 a week.</span></div>
+          <div class="f"><label for="nt-parent">Part of a bigger task</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
+          <div class="f" id="nt-seat-wrap"${show(!multi)}><label for="nt-seat">Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
           <div class="row" style="margin-top:6px">${isNCOIC() ? `<label class="row" style="font-size:13px;" title="Marks it as a commander or NCOIC priority, so it sorts higher everywhere"><input type="checkbox" id="nt-cc" /> CC / NCOIC priority</label>` : ''}
           <label class="row" style="font-size:13px;" title="Shows it on the leaders' Status board"><input type="checkbox" id="nt-pin" /> Pin to Status Board</label></div></details>
-        <div class="row"><button type="button" id="nt-save" class="btn pri">Create</button><span class="muted" id="nt-prog"></span></div>
+        <div class="row"><button type="button" id="nt-save" class="btn pri">${k0 === 'RFI' ? 'Send question' : multi ? 'Send to the team' : 'Create'}</button><span class="muted" id="nt-prog"></span></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="nc-card"${show(list)}>
         <h3>New checklist for a group</h3>
-        <div class="muted">Everyone selected gets each item in their queue. Track rollups on the Status board.</div>
-        <div class="f"><label>Checklist title</label><input id="nc-title" class="inp" maxlength="250" placeholder="e.g. Annual CBTs" /></div>
+        <div class="muted">Everyone selected gets each item on their dashboard. Track progress on the Status board.</div>
+        <div class="f"><label for="nc-title">Checklist title</label><input id="nc-title" class="inp" maxlength="250" placeholder="e.g. Annual CBTs" /></div>
         <div class="fg">
-          <div class="f"><label>Send to</label><select id="nc-team" class="sel">${teamOptions()}</select></div>
-          <div class="f"><label>Lane</label><select id="nc-lane" class="sel">${laneOpts('Training')}</select></div>
-          <div class="f"><label>Due</label><input id="nc-due" type="date" class="inp" value="${addDays(14)}" /></div>
+          <div class="f"><label for="nc-team">Send to</label><select id="nc-team" class="sel">${teamOptions()}</select></div>
+          <div class="f"><label for="nc-due">Due</label><input id="nc-due" type="date" class="inp" value="${addDays(14)}" /></div>
+          <div class="f"><label for="nc-lane">Lane</label><select id="nc-lane" class="sel">${laneOpts('Training')}</select></div>
         </div>
         ${audBox('nc', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}
-        <div class="f"><label>Items (one per line)</label><textarea id="nc-items" style="min-height:110px" placeholder="Cyber Awareness&#10;SABC&#10;CBRN"></textarea></div>
+        <div class="f"><label for="nc-items">Items (one per line)</label><textarea id="nc-items" style="min-height:110px" placeholder="Cyber Awareness&#10;SABC&#10;CBRN"></textarea></div>
         <div class="row"><button type="button" id="nc-save" class="btn pri">Create and send</button><span class="muted" id="nc-prog"></span></div>
       </div>
     </div>`;
@@ -5225,11 +5229,17 @@ Here is the roster:
   const groupOf = (v) => { const g = tabGroups(); return Object.keys(g).find(k => g[k].some(([x]) => x === v)) || ''; };
   const lastSub = () => (S.lastSub = S.lastSub || {});
   const initials = (name) => String(name || '').replace(/^(Brig Gen|Maj Gen|Lt Gen|Lt Col|2d Lt|1st Lt|CMSgt|SMSgt|MSgt|TSgt|SSgt|SrA|A1C|Amn|AB|Capt|Maj|Col|Gen|CIV|CTR)\s+/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+  const workerView = () => !!S.me && !S.me._boot && !isLead() && !acctTaker() && !adminView() && !canOrg() && !testOn();
+  // Pages a worker opens from their menu instead of the top bar.
+  const menuViews = () => workerView() ? [['team', 'My team'], ...(navFor().some(([k]) => k === 'groups') ? [] : [['groups', 'Groups']])] : [];
   const navFor = () => {
     const nn = S.view === 'queue' ? 0 : newsItems().length, n = [['queue', nn ? `My dashboard <span class="nbadge nb-calm" title="New for you">${nn}</span>` : 'My dashboard']];
-    if (isLead()) n.push(['status', 'Team']); else n.push(['team', 'Team']);
+    // Workers (nobody under them, no roll call to take, no admin or setup work) get only what they need to get working.
+    // Their team page and Groups move to their menu; Groups stays on top while they are in a group or have an invite.
+    const worker = workerView();
+    if (isLead()) n.push(['status', 'Team']); else if (!worker) n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
-    { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
+    { const r = grpRequests().length; if (!worker || r || myGroups().length) n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
     if (isLead() || acctTaker()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
     if (fbOn() || isAdmin()) { const k = fbNew(); n.push(['feedback', k ? `Feedback <span class="nbadge">${k}</span>` : 'Feedback']); }
@@ -5242,7 +5252,7 @@ Here is the roster:
     S._gi = null;
     const nav = navFor();
     const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
-    if (!subOk && !nav.some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
+    if (!subOk && !nav.some(([k]) => k === S.view) && !menuViews().some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
     const body = S.q.trim() ? renderSearch() : { records: renderRecords, feedback: renderFeedback, groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
     const hats = myAssignments();
     const hatSel = hats.length > 1 ? `<select id="ech-hat" class="e-hat" aria-label="Switch hat"><option value="all" ${S.hat==='all'?'selected':''}>All hats (${hats.length})</option>${hats.map(a => `<option value="${a.PositionId}" ${String(S.hat)===String(a.PositionId)?'selected':''}>${esc(a.PositionName)}</option>`).join('')}</select>` : '';
@@ -5268,6 +5278,7 @@ Here is the roster:
         <details class="mnu umenu"><summary class="e-me" aria-label="Your menu: ${esc(S.me.Title)}" title="${esc(S.me.Title)}">${esc(initials(S.me.Title))}</summary><div class="mnu-p" role="menu">
           <div class="e-who"><b>${esc(S.me.Title)}</b><span>${testing && S.testRole && !testPerson() ? esc(S.testRole) + ' (test)' : esc(roleName(S.me, S.hat))}${adminView() ? ' · App admin' : ''}</span></div>
           ${isAdmin() ? `<button type="button" class="btn sm" id="ech-admin" aria-pressed="${ui.admin === true}" title="Admin tools show the Admin tab and every team in the work center">${ui.admin === true ? 'Hide admin tools' : 'Show admin tools'}</button>` : ''}
+          ${menuViews().map(([k, l]) => `<button type="button" class="btn sm" data-nav="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}
           <button type="button" class="btn sm" id="ech-theme" aria-pressed="${!!ui.dark}">${ui.dark ? 'Light mode' : 'Dark mode'}</button>
           <button type="button" class="btn sm only-wide" id="ech-full" aria-pressed="${!!ui.full}">${ui.full ? 'Exit full screen (Esc)' : 'Full screen'}</button>
           <button type="button" class="btn sm" id="ech-ref">Refresh</button>
@@ -5545,7 +5556,7 @@ Here is the roster:
   };
 
   const wireEvents = () => {
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
     root.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { S.recTab = b.dataset.rtab; render(); });
@@ -5798,14 +5809,8 @@ Here is the roster:
     ['nt', 'nc'].forEach(pfx => { const sel = $(pfx + '-team'); if (sel && $(pfx + '-aud')) sel.onchange = () => { $(pfx + '-aud').outerHTML = audBox(pfx, sel.value); wireAud(); }; });
     root.querySelectorAll('[data-ownall]').forEach(b => b.onchange = () => { try { localStorage.setItem('ech-ownall', b.checked ? '1' : '0'); } catch (e) {}
       root.querySelectorAll('option[data-far]').forEach(o => { o.hidden = !b.checked; }); });
-    const kindSel = $('nt-kind');
-    if (kindSel) kindSel.onchange = () => {
-      const multi = kindSel.value === 'Mass' || kindSel.value === 'RFI';
-      $('nt-owner-wrap').style.display = multi ? 'none' : '';
-      $('nt-seat-wrap').style.display = multi ? 'none' : '';
-      $('nt-team-wrap').style.display = multi ? '' : 'none'; $('nt-aud-wrap').style.display = multi ? '' : 'none';
-      $('nt-opts-wrap').style.display = kindSel.value === 'RFI' ? '' : 'none';
-    };
+    // New: pick what you need. Redraws the page for that choice and keeps the title typed so far.
+    root.querySelectorAll('[data-ntkind]').forEach(b => b.onclick = () => { const t = ($('nt-title') || {}).value || ''; S.newKind = b.dataset.ntkind; render(); const f = $(S.newKind === 'List' ? 'nc-title' : 'nt-title'); if (f) { if (t && S.newKind !== 'List') f.value = t; f.focus(); } });
 
     on('nt-save', async () => {
       const title = $('nt-title').value.trim(); if (!title) return toast('Enter a title');

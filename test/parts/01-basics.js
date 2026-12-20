@@ -40,7 +40,7 @@ module.exports = async (h) => {
   // ----- Echelon v2 as NCOIC -----
   await as(people.morgan.Email);
   ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 8, 'NCOIC (site owner) sees 8 tabs (Team and Setup hold the rest, New is a button)');
-  await pg.click('[data-nav=new]'); await pg.fill('#nc-title', 'Annual CBTs'); await pg.fill('#nc-items', 'Cyber\nSABC'); await pg.click('#nc-save'); await pg.waitForSelector('.cell', { timeout: 10000 });
+  await pg.click('[data-nav=new]'); await pg.click('[data-ntkind=List]'); await pg.fill('#nc-title', 'Annual CBTs'); await pg.fill('#nc-items', 'Cyber\nSABC'); await pg.click('#nc-save'); await pg.waitForSelector('.cell', { timeout: 10000 });
   ok(MK().length === 12, 'checklist to everyone: 6 people x 2 items = ' + MK().length);
   await pg.click('.cell >> nth=0'); await pg.check('input[value=Done]'); await pg.fill('#mk-note', 'early'); await pg.click('#mk-save'); await idle();
   ok(MK().filter(m => m.Status === 'Done' && m.Note === 'early').length === 1, 'checklist cell saves status and note');
@@ -50,7 +50,7 @@ module.exports = async (h) => {
   ok(task('VIP ticket') && task('VIP ticket').OwnerMemberId === people.calloway.Id, 'task assigned to Calloway');
   await pg.click('[data-nav=new]'); await pg.fill('#nt-title', 'Clear tickets'); await pg.click('#nt-more summary'); await pg.selectOption('#nt-seat', String(seats.pH.Id)); await pg.click('#nt-save'); await idle();
   ok(task('Clear tickets') && task('Clear tickets').AssignedSeatId === seats.pH.Id && task('Clear tickets').OwnerMemberId === 0, 'task assigned to a seat');
-  await pg.click('[data-nav=new]'); await pg.selectOption('#nt-kind', 'RFI');
+  await pg.click('[data-nav=new]'); await pg.click('[data-ntkind=RFI]');
   ok(await pg.isVisible('#nt-team') && await pg.isVisible('#nt-opts'), 'RFI shows team picker and answer buttons field');
   await pg.fill('#nt-title', 'Holiday party?'); await pg.selectOption('#nt-team', 'Team A'); await pg.click('#nt-save'); await pg.waitForTimeout(900);
   ok(T().filter(t => t.Kind === 'RFI' && t.AnswerOptions === 'Yes, No').length === 3, 'RFI sent to Team A (3) with answer buttons');
@@ -87,7 +87,8 @@ module.exports = async (h) => {
 
   // ----- Airman -----
   await as(people.ashby.Email);
-  ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 6, 'Airman sees 6 tabs (queue, team, calendar, groups, log, feedback)');
+  { const nv = await pg.$$eval('.e-nav [data-nav]', x => x.map(n => n.dataset.nav)); ok(nv.join() === 'queue,schedule,log,feedback' || nv.join() === 'queue,schedule,groups,log,feedback', 'Airman sees only what they need: dashboard, calendar, (groups when in one), log, feedback ' + nv.join()); }
+  ok(!!(await pg.$('.umenu [data-nav=team]')), 'Airman opens My team from their menu');
   await pg.screenshot({ path: path.join(OUT, 'airman.png') });
   await pg.click('[data-act=quickAns][data-ans="Yes"]'); await idle();
   const doeQ = T().find(t => t.Kind === 'RFI' && t.OwnerMemberId === people.ashby.Id);
