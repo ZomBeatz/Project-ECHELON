@@ -20,7 +20,7 @@ Use this to move Echelon from "pasted in" to "a team uses it every day". Tick ea
 
 ## 2. Pilot with one team (two weeks)
 
-- [ ] Pick one team lead who wants it. Give them 10 minutes: My queue, New task, the Team tab, Calendar.
+- [ ] Pick one team lead who wants it. Give them 10 minutes: My dashboard, New task, the Team tab, Calendar.
 - [ ] Send the team the page link and one line: "Your tasks are here now. Press ? on the page for help."
 - [ ] Day 1: the lead hands out real work through Echelon, not email.
 - [ ] Day 3: ask the lead who has not opened it yet, and why.
@@ -33,7 +33,7 @@ Check these on the DAF365 site during the pilot. They cannot be tested in the de
 
 - [ ] The top bar stays at the top while scrolling inside the SharePoint page.
 - [ ] Edge at 125% zoom: the top bar, the task window and the tables fit.
-- [ ] A phone (Edge or the SharePoint app): My queue, a task's details, Calendar.
+- [ ] A phone (Edge or the SharePoint app): My dashboard, a task's details, Calendar.
 - [ ] Lists over 5,000 items: after a few months, Ech_TaskUpdates grows fastest. Admin > Old records moves old items to Ech_Archive.
 - [ ] Load time: note how long the first load takes for a lead, so you can tell later if it gets slower.
 

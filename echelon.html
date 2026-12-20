@@ -1615,7 +1615,7 @@
         </div>`).join('') || '<span class="muted">No open work in this window.</span>'}</td></tr>` : '';
       return `<tr><td><button type="button" class="lnk" data-act="wlOpen" data-id="${id}" aria-expanded="${openRow}">${esc(p.m.Title)}</button><div class="muted">${esc(p.m.TeamName || '')}</div></td>
         <td style="min-width:160px">${bar(p.util, p.band.color)}</td><td>${p.pts}/${p.cap} pts</td>
-        <td><span class="chip ${p.band.cls}">${p.band.label} ${p.util}%</span></td><td>${p.tasks.length} tasks</td>
+        <td><span class="chip ${p.band.cls}">${p.band.label} ${p.util}%</span></td><td>${p.tasks.length} ${p.tasks.length === 1 ? "task" : "tasks"}</td>
         <td><button type="button" class="btn sm" data-act="wlOpen" data-id="${id}">${openRow ? 'Hide' : 'Show'} tasks</button></td></tr>${drill}`;
     }).join('') || '<tr><td colspan="6" class="muted">No people in scope.</td></tr>';
 

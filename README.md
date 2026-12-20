@@ -8,7 +8,7 @@ The demo is a public website with made-up data. It cannot hold CUI: never type C
 
 ## What it does
 
-- **My queue**: the one task to do next, then the rest in order. **New for you** lists what others did to your work since your last visit, and a dot marks tasks you have not opened since. Beside it, your calendar for the day and what your leads pinned for your team.
+- **My dashboard**: the one task to do next, then the rest in order. **New for you** lists what others did to your work since your last visit, and a dot marks tasks you have not opened since. Beside it, your calendar for the day and what your leads pinned for your team.
 - **Team tab** (leads): Overview, Tasks, Board, Workload, Weekly report, Status board, Coverage and Manpower. **Tasks**: work that came down to you and still needs handing out, plus who has what, by person or by task. Hand a task to one person, to every team lead, or split it into steps; progress rolls back up.
 - **Team board**: widgets a lead keeps current: news, goals, checklists, countdowns, links, rewards.
 - **Calendar**: leave, appointments, TDY, quarters. Day, work week and list views, for you or your whole team. Outlook import and export with .ics files.
