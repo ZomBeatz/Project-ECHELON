@@ -249,12 +249,12 @@
   const renderBreakdown = () => {
     const t = taskById(S.modal.id); if (!t) return '';
     const kids = childrenOf(t.Id);
-    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Break down">
-      <div class="ch"><h3>Break down: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      <div class="muted">One row per subtask. Paste a list into a box to fill several rows at once. Subtasks keep this task's lane, priority and CUI marking, and can't be due after ${t.DueDate ? esc(fmtDay(t.DueDate)) : 'it'}.</div>
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Split into steps">
+      <div class="ch"><h3>Split into steps: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted">One row per step: what it is and who does it. Paste a list into a box to fill several rows at once. Subtasks keep this task's lane, priority and CUI marking, and can't be due after ${t.DueDate ? esc(fmtDay(t.DueDate)) : 'it'}.</div>
       ${kids.length ? `<div class="muted">Already has ${kids.length}: ${kids.map(k => esc(k.Title)).join(', ')}</div>` : ''}
-      <div class="scroll"><table><thead><tr><th>Subtask</th><th>Who</th><th>Pts</th><th>Due</th></tr></thead><tbody id="bd-rows">${[0, 1, 2].map(() => bdRow(t)).join('')}</tbody></table></div>
-      <div class="row"><button type="button" class="btn sm" id="bd-more">+ Row</button><span class="grow"></span><button type="button" class="btn pri" id="bd-go" data-id="${t.Id}">Create subtasks</button></div>
+      <div class="scroll"><table><thead><tr><th>Step</th><th>Who</th><th>Pts</th><th>Due</th></tr></thead><tbody id="bd-rows">${[0, 1, 2].map(() => bdRow(t)).join('')}</tbody></table></div>
+      <div class="row"><button type="button" class="btn sm" id="bd-more">+ Row</button><span class="grow"></span><button type="button" class="btn pri" id="bd-go" data-id="${t.Id}">Send the steps</button></div>
     </div></div>`;
   };
 

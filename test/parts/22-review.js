@@ -14,7 +14,7 @@ module.exports = async (h) => {
   ok(pa.Status === 'Done' && gp.Status === 'Done', 'closing: the last subtask closes its parent and the task above that');
 
   // ----- Two team sends with the same title stay two trackers -----
-  const send = async () => { await pg.click('.e-new'); await pg.selectOption('#nt-kind', 'Mass'); await pg.fill('#nt-title', 'Same name send'); await pg.fill('#nt-due', day(5)).catch(() => {});
+  const send = async () => { await pg.click('.e-new'); await pg.click('[data-ntkind=Mass]'); await pg.fill('#nt-title', 'Same name send'); await pg.fill('#nt-due', day(5)).catch(() => {});
     await pg.click('#nt-save'); await idle(); };
   await send(); await send();
   const ids = [...new Set(T().filter(t => t.Title === 'Same name send').map(t => t.BroadcastId))];

@@ -7,11 +7,17 @@
   const groupOf = (v) => { const g = tabGroups(); return Object.keys(g).find(k => g[k].some(([x]) => x === v)) || ''; };
   const lastSub = () => (S.lastSub = S.lastSub || {});
   const initials = (name) => String(name || '').replace(/^(Brig Gen|Maj Gen|Lt Gen|Lt Col|2d Lt|1st Lt|CMSgt|SMSgt|MSgt|TSgt|SSgt|SrA|A1C|Amn|AB|Capt|Maj|Col|Gen|CIV|CTR)\s+/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+  const workerView = () => !!S.me && !S.me._boot && !isLead() && !acctTaker() && !adminView() && !canOrg() && !testOn();
+  // Pages a worker opens from their menu instead of the top bar.
+  const menuViews = () => workerView() ? [['team', 'My team'], ...(navFor().some(([k]) => k === 'groups') ? [] : [['groups', 'Groups']])] : [];
   const navFor = () => {
-    const nn = S.view === 'queue' ? 0 : newsItems().length, n = [['queue', nn ? `My queue <span class="nbadge nb-calm" title="New for you">${nn}</span>` : 'My queue']];
-    if (isLead()) n.push(['status', 'Team']); else n.push(['team', 'Team']);
+    const nn = S.view === 'queue' ? 0 : newsItems().length, n = [['queue', nn ? `My dashboard <span class="nbadge nb-calm" title="New for you">${nn}</span>` : 'My dashboard']];
+    // Workers (nobody under them, no roll call to take, no admin or setup work) get only what they need to get working.
+    // Their team page and Groups move to their menu; Groups stays on top while they are in a group or have an invite.
+    const worker = workerView();
+    if (isLead()) n.push(['status', 'Team']); else if (!worker) n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
-    { const r = grpRequests().length; n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
+    { const r = grpRequests().length; if (!worker || r || myGroups().length) n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
     if (isLead() || acctTaker()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
     if (fbOn() || isAdmin()) { const k = fbNew(); n.push(['feedback', k ? `Feedback <span class="nbadge">${k}</span>` : 'Feedback']); }
@@ -24,7 +30,7 @@
     S._gi = null;
     const nav = navFor();
     const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
-    if (!subOk && !nav.some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
+    if (!subOk && !nav.some(([k]) => k === S.view) && !menuViews().some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
     const body = S.q.trim() ? renderSearch() : { records: renderRecords, feedback: renderFeedback, groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
     const hats = myAssignments();
     const hatSel = hats.length > 1 ? `<select id="ech-hat" class="e-hat" aria-label="Switch hat"><option value="all" ${S.hat==='all'?'selected':''}>All hats (${hats.length})</option>${hats.map(a => `<option value="${a.PositionId}" ${String(S.hat)===String(a.PositionId)?'selected':''}>${esc(a.PositionName)}</option>`).join('')}</select>` : '';
@@ -50,6 +56,7 @@
         <details class="mnu umenu"><summary class="e-me" aria-label="Your menu: ${esc(S.me.Title)}" title="${esc(S.me.Title)}">${esc(initials(S.me.Title))}</summary><div class="mnu-p" role="menu">
           <div class="e-who"><b>${esc(S.me.Title)}</b><span>${testing && S.testRole && !testPerson() ? esc(S.testRole) + ' (test)' : esc(roleName(S.me, S.hat))}${adminView() ? ' · App admin' : ''}</span></div>
           ${isAdmin() ? `<button type="button" class="btn sm" id="ech-admin" aria-pressed="${ui.admin === true}" title="Admin tools show the Admin tab and every team in the work center">${ui.admin === true ? 'Hide admin tools' : 'Show admin tools'}</button>` : ''}
+          ${menuViews().map(([k, l]) => `<button type="button" class="btn sm" data-nav="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}
           <button type="button" class="btn sm" id="ech-theme" aria-pressed="${!!ui.dark}">${ui.dark ? 'Light mode' : 'Dark mode'}</button>
           <button type="button" class="btn sm only-wide" id="ech-full" aria-pressed="${!!ui.full}">${ui.full ? 'Exit full screen (Esc)' : 'Full screen'}</button>
           <button type="button" class="btn sm" id="ech-ref">Refresh</button>

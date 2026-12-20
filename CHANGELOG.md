@@ -3,6 +3,17 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.46 (2026-12-20)
+Easier for everyone:
+- My queue is now My dashboard. Anyone can type a to-do for themselves at the top of Up next and press Enter.
+- Workers (nobody under them, no roll call to take) see only what they need on top: My dashboard, Calendar, My log and Feedback, plus Groups while they are in a group. My team and Groups are in their round menu.
+- Leads get a Your people card on their dashboard: to hand out, overdue, blocked and open, each one press away from Team > Tasks.
+- New starts with what you need: for one person, for everyone on a team, a question for a team, a checklist, or (NCOICs) a big goal. Each shows only the boxes it uses. Lane, size and Part of a bigger task moved under More options.
+- Hand out and Split into steps use plain words (they were Delegate and Break down). Help explains both, and calls an Intent a big goal and an RFI a question.
+- Words across the app, the full guide, the README and the setup page say dashboard instead of queue. The full guide explains the New choices, Hand out, Split into steps and who can see a task.
+- Work center: every team shows + Add or change, so you no longer have to hover to find it (it did not show on phones or tablets).
+- Privacy: a worker no longer sees or opens a teammate's tasks in Echelon. People see their own tasks, what they handed out, their group's tasks and, for leads, everything in the teams they lead and under them. Admins with admin tools on see everything. Each task says who can open it. This is what Echelon shows: anyone on the site can still open the Ech_Tasks list in SharePoint itself.
+
 ## v0.0.45 (2026-12-20)
 Team feedback:
 - Inbounds: a gains or inbound list with no teams can add the people not on Echelon yet as Incoming. Each goes under the section the list names (GenAI adds "team" when the list shows it), or waits in Incoming, not placed yet, to drag to a section. People already on Echelon are only updated.

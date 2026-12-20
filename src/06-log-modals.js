@@ -51,6 +51,12 @@
   };
 
   /* ===== Modals (Full Edit, Reassign, Breakdown, RFI, Mark) ===== */
+  // Who can open a task in Echelon (canSeeTask): the person it is for, whoever handed it out, and the leads of its team and every team above.
+  const whoSees = (t) => { const names = [], add = (n) => { n = String(n || '').trim(); if (n && !names.includes(n)) names.push(n); };
+    const o = ownerMember(t); add(o ? o.Title : t.OwnerName); add(t.DelegatedByName);
+    let uid = num(t.UnitId) || num(o && o.UnitId); for (let i = 0; uid && i < 40; i++, uid = parentOf(uid)) leadSeats(uid).forEach(st => { const hd = holderOf(st.Id); if (hd) add(hd.Title); });
+    if (num(t.GroupId)) add('members of its group');
+    return `<div class="md-read muted" style="font-size:12px" id="md-who">Who can open this in Echelon: ${esc(names.join(', '))}${names.length ? ', and' : ''} Echelon admins.</div>`; };
   const renderModal = () => {
     if (!S.modal) return '';
     if (S.modal.type === 'help') return helpModal();
@@ -91,6 +97,7 @@
     }
     const t = taskById(S.modal.id);
     if (!t) return '';
+    if (!canSeeTask(t)) return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Task"><div class="ch"><h3>Not your task</h3><button type="button" class="btn sm" id="md-close">Close</button></div><div class="muted">Only the person it is for, whoever handed it out and their leads can open this task.</div></div></div>`;
     const mine = num(t.OwnerMemberId) === num(S.me.Id) || mySeatIds().has(num(t.AssignedSeatId));
     const boss = (isLead() && inScope(t.TeamName)) || testOn();
     const gave = num(t.DelegatedById) === num(S.me.Id) && !mine;
@@ -151,13 +158,14 @@
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"><div class="ch"><h4>Timeline</h4>${effN > 1 ? `<div class="seg" role="group" aria-label="Timeline scope"><button type="button" data-tl="whole" aria-selected="${whole}">Whole effort (${effN} tasks)</button><button type="button" data-tl="one" aria-selected="${!whole}">This task</button></div>` : ''}</div>
         <div class="row"><input id="md-cmt" class="inp grow" maxlength="1000" placeholder="Add a comment everyone on this ${effN > 1 ? 'effort' : 'task'} can see..." /><button type="button" class="btn sm pri" id="md-cmt-go" data-id="${t.Id}">Comment</button></div>
         ${hist}</div>
+      ${whoSees(t)}
       <details class="spver" id="md-ver" data-id="${t.Id}"${S.verOpen === num(t.Id) ? ' open' : ''}><summary>History: every saved change</summary><div id="md-ver-body">${verHtml(t.Id)}</div></details>
       ${canBreak(t) || (boss && !isQ && t.Kind !== 'Personal') ? `
         <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;">
         <h4>Subtasks (${kids.length})</h4>
         ${kids.map(k => `<div class="ch" style="font-size:13px;"><span>${k.Status === 'Done' ? '✓' : '○'} <button type="button" class="lnk" data-act="openModal" data-id="${k.Id}">${esc(k.Title)}</button> <span class="muted">${ownerOf(k)}</span></span><span class="row">${dueChip(k)}<span class="chip">${esc(k.Status)}</span></span></div>`).join('')}
         <div class="row">
-          <input id="sub-title" class="inp grow" maxlength="250" placeholder="Break down: add subtask title..." />
+          <input id="sub-title" class="inp grow" maxlength="250" placeholder="Add a step for someone..." />
           <select id="sub-owner" class="sel" style="width:auto;max-width:240px" aria-label="Subtask owner">${memOpts(0)}</select>
           <select id="sub-eff" class="sel" style="width:auto" aria-label="Subtask effort">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e} pts</option>`).join('')}</select>
           <input id="sub-due" type="date" class="inp" style="width:auto" aria-label="Subtask due" value="${esc(String(t.DueDate || '').slice(0, 10))}" ${t.DueDate ? `max="${esc(String(t.DueDate).slice(0, 10))}"` : ''} />

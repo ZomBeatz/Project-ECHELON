@@ -58,30 +58,30 @@
     const card = (k, icon, title, sub, body) => `<div class="choice ${ch === k ? 'on' : ''}"><label class="row" style="cursor:pointer"><input type="radio" name="dlg-c" value="${k}" ${ch === k ? 'checked' : ''} data-act="dlgChoice" data-c="${k}" /><span class="grow"><b>${title}</b><span class="muted" style="display:block;font-size:12px">${sub}</span></span></label>${ch === k ? `<div class="choice-b">${body}</div>` : ''}</div>`;
     const load = (m) => esc(loadLabel(wl, m.Id));
     const simple = `
-      ${card('pass', '', 'Pass it to one person', 'The whole task becomes theirs. You track it under Delegated.',
+      ${card('pass', '', 'Pass it to one person', 'The whole task becomes theirs. You still see how it is going.',
         `<div class="f"><label for="dlg-who">Give it to</label><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select></div>${lightest ? `<div class="muted" style="font-size:12px">Suggested: ${esc(lightest.m.Title)} has the most room.</div>` : ''}`)}
-      ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy, like a checklist. Your task shows how many are done.',
+      ${card('each', '', 'Everyone next in chain does it', 'Each person gets their own copy. Your task shows how many are done.',
         `<div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
          ${below.length > tier.length ? `<label class="row" style="font-size:13px"><input type="checkbox" id="dlg-deep" /> Everyone under me instead (${below.length} people, all levels)</label>` : ''}`)}
       ${teams.length ? card('teams', '', 'One task per team I oversee', 'Each team lead gets a task for their team, and can pass it on again.',
         `<table><tbody>${teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))); return `<tr class="dlg-t"><td><input type="checkbox" class="dlg-tk" checked aria-label="Include ${esc(k.Title)}" /></td><td><b>${esc(k.Title)}</b></td>
           <td><input class="inp dlg-tt" value="${esc(t.Title)} (${esc(k.Title)})" aria-label="Task for ${esc(k.Title)}" /></td>
           <td><select class="sel dlg-tw" aria-label="Who for ${esc(k.Title)}">${ppl.sort(byRank).map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (lead)' : ''}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></td></tr>`; }).join('')}</tbody></table>`) : ''}
-      ${card('steps', '', 'Break it into steps', 'Different subtasks for different people (the Break down window).', '<div class="muted">Opens the Break down window.</div>')}
+      ${card('steps', '', 'Break it into steps', 'Different pieces for different people.', '<div class="muted">Next you list the steps and pick who does each.</div>')}
       ${ch !== 'steps' ? `<div class="fg">
         <div class="f"><label for="dlg-due">Due back to you</label><input id="dlg-due" type="date" class="inp" value="${esc(due)}" ${due ? `max="${esc(due)}"` : ''} /></div>
         <div class="f"><label for="dlg-note">Note to them (optional)</label><input id="dlg-note" class="inp" maxlength="500" placeholder="Intent, what good looks like, who to call" /></div>
       </div>` : ''}
-      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">${ch === 'steps' ? 'Open Break down' : 'Delegate'}</button><span class="muted">Your task stays in your queue and shows their progress.</span></div>`;
+      <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">${ch === 'steps' ? 'Next: list the steps' : 'Hand it out'}</button><span class="muted">Your task stays on your dashboard and shows their progress.</span></div>`;
     const advanced = `
       <div class="muted">Build exactly what goes to whom. Add rows with the buttons, then change any title, person, points, priority, due date or note.</div>
       <div class="row"><button type="button" class="btn sm" data-dla="tier">+ Each person next in chain (${tier.length})</button>${teams.length ? `<button type="button" class="btn sm" data-dla="teams">+ Each team lead (${teams.length})</button>` : ''}${below.length > tier.length ? `<button type="button" class="btn sm" data-dla="all">+ Everyone under me (${below.length})</button>` : ''}<button type="button" class="btn sm" data-dla="blank">+ Blank row</button><button type="button" class="btn sm" data-dla="clear">Clear</button></div>
       <div class="scroll"><table><thead><tr><th>Task</th><th>Who</th><th>Pts</th><th>Priority</th><th>Due</th><th></th></tr></thead><tbody id="dla-rows"></tbody></table></div>
       <div class="f"><label for="dla-note">Note added to every task (optional)</label><input id="dla-note" class="inp" maxlength="500" /></div>
       <label class="row" style="font-size:13px"><input type="checkbox" id="dla-pass" /> Hand my task over too: if there is exactly one row, give that person my task instead of making a copy</label>
-      <div class="row"><button type="button" class="btn pri" id="dla-go" data-id="${t.Id}">Delegate</button><span class="muted" id="dla-count"></span></div>`;
+      <div class="row"><button type="button" class="btn pri" id="dla-go" data-id="${t.Id}">Hand it out</button><span class="muted" id="dla-count"></span></div>`;
     return `<div class="veil" id="ech-veil"><div class="modal wide" role="dialog" aria-label="Delegate">
-      <div class="ch"><h3>Delegate: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="ch"><h3>Hand out: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="row">${chipFor(Object.assign({ _type: 'task', id: t.Id }, t))}${fromOf(t) ? `<span class="muted">From ${esc(fromOf(t))}</span>` : ''}</div>
       ${!tier.length ? '<div class="focus">You have nobody under you yet. Set yourself as a team lead in the Work center.</div>' : ''}
       <div class="seg"><button type="button" data-act="dlgMode" data-mode="simple" aria-selected="${mode === 'simple'}">Simple</button><button type="button" data-act="dlgMode" data-mode="adv" aria-selected="${mode === 'adv'}">Advanced</button></div>
@@ -249,7 +249,7 @@
   const shopPrioCard = () => { const tg = focusTargets(); if (!tg.length) return '';
     const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : (orgCfg().prios || []), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
     const tOpts = (p) => open.filter(t => !(p.tasks || []).includes(num(t.Id))).map(t => `<option value="${t.Id}">${esc(String(t.Title).slice(0, 70))} (${esc(t.OwnerName || '')})</option>`).join('');
-    return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My queue. Link tasks to one and those tasks and their subtasks move up.</span></div>
+    return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My dashboard. Link tasks to one and those tasks and their subtasks move up.</span></div>
         <select id="sp-for" class="sel" style="width:auto" aria-label="Priorities for">${tg.map(x => `<option value="${x.uid}" ${x.uid === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
       ${raw.length ? `<ol class="plist">${raw.map((p, i) => `<li><span class="num">${i + 1}</span><span class="grow"><b>${esc(p.t)}</b>${p.why ? ` <span class="muted">${esc(p.why)}</span>` : ''}${p.until ? ` <span class="chip">${String(p.until).slice(0, 10) < todayStr() ? 'Ended' : 'Until'} ${esc(fmtDay(p.until))}</span>` : ''}
           <span class="row" style="margin-top:3px">${(p.tasks || []).map(id => `<span class="chip">${esc((taskById(id) || {}).Title || 'Task ' + id)} <button type="button" class="lnk" data-spunlink="${i}" data-id="${id}" aria-label="Unlink">x</button></span>`).join('')}
@@ -271,7 +271,7 @@
           <option value="area" ${sc === 'area' ? 'selected' : ''}>Everyone under me</option>
           <optgroup label="A team">${teams.map(u => `<option value="team:${u.Id}" ${sc === 'team:' + u.Id ? 'selected' : ''}>${esc(u.Title)}</option>`).join('')}</optgroup>
           <optgroup label="One person">${everyoneBelow().map(m => `<option value="p:${m.Id}" ${sc === 'p:' + m.Id ? 'selected' : ''}>${esc(m.Title)}</option>`).join('')}</optgroup></select></div>
-        <div class="muted">Put tasks in the order you want them worked. Each person's queue shows their ranked tasks first, marked Priority 1, 2, 3... with your name.</div>
+        <div class="muted">Put tasks in the order you want them worked. Each person's dashboard shows their ranked tasks first, marked Priority 1, 2, 3... with your name.</div>
         ${col ? '' : '<div class="focus">The PriorityRank column is missing from Ech_Tasks. Add it with ?app=Echelon-Lists before saving.</div>'}
         <h4>In priority order (${pick.length})</h4>
         <ol class="plist">${pick.map((t, i) => `<li><span class="num">${i + 1}</span><span class="grow"><b>${esc(t.Title)}</b> <span class="muted">${esc(t.OwnerName)}</span> ${dueChip(t)}</span>
@@ -304,7 +304,7 @@
   };
   const canEditDash = (uid) => isAdmin() || areaOf(S.me, 'all').has(num(uid));
   /* ===================== Team widgets =====================
-     Each Ech_DashBlocks item is a widget. "Pinned" means it shows on the team's My queue. */
+     Each Ech_DashBlocks item is a widget. "Pinned" means it shows on the team's My dashboard. */
   const WDESC = { note: 'Text with headings, bold, bullets and links. Good for news.', list: 'A checklist everyone can see.', links: 'Quick links to forms and sites.', image: 'A picture or flyer.',
     objective: 'A goal with a progress bar. Can follow a task.', deadline: 'A countdown to a date.', reward: 'Something to earn, with progress toward it.', html: 'Your own HTML and CSS, for a custom look.' };
   const WNAME = { note: 'News or note', list: 'Checklist', links: 'Links', image: 'Picture', objective: 'Goal', deadline: 'Countdown', reward: 'Reward', html: 'Custom' };
@@ -440,7 +440,7 @@
     if (!S.dashUnit || !units.some(u => num(u.Id) === num(S.dashUnit))) S.dashUnit = num((leadUnitsOf(S.me, S.hat).map(id => units.find(u => num(u.Id) === id)).find(Boolean) || units[0]).Id);
     const u = units.find(x => num(x.Id) === num(S.dashUnit)), can = canEditDash(u.Id), edit = S.dashEdit && can;
     const blocks = (S.dash || []).filter(b => num(b.UnitId) === num(u.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || num(a.Id) - num(b.Id));
-    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My queue.' : 'Your team sees this. Widgets marked "on queue" also show next to their queue.') : 'From your leads'}</div></div>
+    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My dashboard.' : 'Your team sees this. Widgets marked "on queue" also show next to their queue.') : 'From your leads'}</div></div>
         <div class="row">${units.length > 1 ? `<select id="tm-unit" class="sel" style="width:auto" aria-label="Which team board">${units.map(x => `<option value="${x.Id}" ${num(x.Id) === num(u.Id) ? 'selected' : ''}>${esc(x.Title)}</option>`).join('')}</select>` : ''}
         ${can ? `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Team settings</button><button type="button" class="btn ${edit ? 'pri' : ''}" id="tm-edit">${edit ? 'Done editing' : 'Edit board'}</button>` : ''}</div></div>
       <div class="wgrid ${edit ? 'editing' : ''}">${blocks.map(b => widgetHtml(b, { edit })).join('')}${edit ? '<button type="button" class="wadd" data-act="wgal"><b>+</b><span>Add a widget</span></button>' : ''}
@@ -459,7 +459,7 @@
       list: rowEd('list', d.items || []),
       links: rowEd('links', d.links || []),
       image: `<div class="f"><label for="bk-file">Upload a picture</label><input id="bk-file" type="file" accept="image/*" class="inp" style="padding-top:6px" /></div><div class="f"><label for="bk-src">Or picture link (https)</label><input id="bk-src" class="inp" value="${esc(/^https/.test(d.src || '') ? d.src : '')}" /></div><input type="hidden" id="bk-data" value="${esc(/^data:/.test(d.src || '') ? d.src : '')}" /><div id="bk-thumb">${safeImg(d.src) ? `<img src="${esc(d.src)}" alt="" style="max-width:220px;border-radius:8px" />` : ''}</div><div class="f"><label for="bk-cap">Caption</label><input id="bk-cap" class="inp" value="${esc(d.caption || '')}" /></div><div class="muted" style="font-size:12px">Uploads are shrunk to fit. For big or high-detail pictures, put them in a site library and paste the link.</div>`,
-      objective: `<div class="f"><label for="bk-text">What and why</label><textarea id="bk-text" style="height:100px">${esc(d.text || '')}</textarea></div><div class="f"><label>Tasks behind this goal (optional)</label>${taskPick('bk-task', wTaskIds(d))}<span class="muted" style="font-size:12px">Pick as many as you like. Progress is the average of them. Anyone with one of these tasks, or a subtask of one, sees it marked on their queue.</span></div><div class="f"><label for="bk-pct">Progress % (only if no tasks are picked)</label><input id="bk-pct" type="number" min="0" max="100" class="inp" style="width:120px" value="${num(d.pct)}" /></div>`,
+      objective: `<div class="f"><label for="bk-text">What and why</label><textarea id="bk-text" style="height:100px">${esc(d.text || '')}</textarea></div><div class="f"><label>Tasks behind this goal (optional)</label>${taskPick('bk-task', wTaskIds(d))}<span class="muted" style="font-size:12px">Pick as many as you like. Progress is the average of them. Anyone with one of these tasks, or a subtask of one, sees it marked on their dashboard.</span></div><div class="f"><label for="bk-pct">Progress % (only if no tasks are picked)</label><input id="bk-pct" type="number" min="0" max="100" class="inp" style="width:120px" value="${num(d.pct)}" /></div>`,
       deadline: `<div class="f"><label for="bk-text">Details (optional)</label><textarea id="bk-text" style="height:90px">${esc(d.text || '')}</textarea></div>`,
       reward: `<div class="f"><label for="bk-text">The reward</label><textarea id="bk-text" style="height:80px" placeholder="e.g. Down day for the team">${esc(d.text || '')}</textarea></div><div class="f"><label for="bk-crit">How to earn it</label><input id="bk-crit" class="inp" value="${esc(d.criteria || '')}" placeholder="e.g. 100% CBTs by the 15th" /></div><div class="fg"><div class="f"><label for="bk-goal">Goal</label><input id="bk-goal" type="number" min="1" class="inp" value="${num(d.goal) || 10}" /></div><div class="f"><label for="bk-prog">So far</label><input id="bk-prog" type="number" min="0" class="inp" value="${num(d.progress)}" /></div></div>`,
       html: `<div class="f"><label for="bk-html">HTML and CSS (scripts are turned off for safety)</label><textarea id="bk-html" style="height:220px;font-family:ui-monospace,monospace;font-size:12px">${esc(d.html || '')}</textarea></div><div class="f"><label for="bk-h">Height (px)</label><input id="bk-h" type="number" class="inp" style="width:120px" value="${num(d.height) || 240}" /></div>`
@@ -477,7 +477,7 @@
       <div class="f"><label>Size</label><div class="seg" role="group" aria-label="Size">${WSIZES.map(([k, l]) => `<button type="button" data-bksz="${k}" aria-selected="${w0 === k}">${l}</button>`).join('')}</div><input type="hidden" id="bk-w" value="${esc(w0)}" /></div>
       <div class="f"><label>Color</label><div class="sws">${COLORS.map(c => `<button type="button" class="sw ${c0 === c ? 'on' : ''}" data-bkc="${c}" style="--c:${COLOR_HEX[c]}" title="${c || 'Plain'}" aria-label="${c || 'Plain'}"></button>`).join('')}</div><input type="hidden" id="bk-c" value="${esc(c0)}" /></div>
       <label class="qsw"><input type="checkbox" id="bk-must" ${d.must ? 'checked' : ''} /><span><b>Teams below can't hide it</b><span class="muted">For must-see items like safety notices. Otherwise each team's leads choose what shows on their people's queue.</span></span></label>
-      <label class="qsw"><input type="checkbox" id="bk-pin" ${pin0 ? 'checked' : ''} /><span><b>Show on My queue</b><span class="muted">Everyone on the team sees it beside their tasks, under "From your team".</span></span></label>
+      <label class="qsw"><input type="checkbox" id="bk-pin" ${pin0 ? 'checked' : ''} /><span><b>Show on My dashboard</b><span class="muted">Everyone on the team sees it beside their tasks, under "From your team".</span></span></label>
       <div class="row"><button type="button" class="btn pri" id="bk-save" data-id="${b ? b.Id : ''}" data-kind="${esc(kind)}">${b ? 'Save' : 'Add to the board'}</button>${b ? '' : '<button type="button" class="btn" data-act="wgal">Back</button>'}</div>
       </div><div class="bk-side"><div class="wg-sub">Preview</div><div id="bk-prev"></div></div></div>
     </div></div>`;

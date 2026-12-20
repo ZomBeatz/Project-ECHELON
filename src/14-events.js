@@ -1,5 +1,5 @@
   const wireEvents = () => {
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
     root.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { S.recTab = b.dataset.rtab; render(); });
@@ -252,14 +252,8 @@
     ['nt', 'nc'].forEach(pfx => { const sel = $(pfx + '-team'); if (sel && $(pfx + '-aud')) sel.onchange = () => { $(pfx + '-aud').outerHTML = audBox(pfx, sel.value); wireAud(); }; });
     root.querySelectorAll('[data-ownall]').forEach(b => b.onchange = () => { try { localStorage.setItem('ech-ownall', b.checked ? '1' : '0'); } catch (e) {}
       root.querySelectorAll('option[data-far]').forEach(o => { o.hidden = !b.checked; }); });
-    const kindSel = $('nt-kind');
-    if (kindSel) kindSel.onchange = () => {
-      const multi = kindSel.value === 'Mass' || kindSel.value === 'RFI';
-      $('nt-owner-wrap').style.display = multi ? 'none' : '';
-      $('nt-seat-wrap').style.display = multi ? 'none' : '';
-      $('nt-team-wrap').style.display = multi ? '' : 'none'; $('nt-aud-wrap').style.display = multi ? '' : 'none';
-      $('nt-opts-wrap').style.display = kindSel.value === 'RFI' ? '' : 'none';
-    };
+    // New: pick what you need. Redraws the page for that choice and keeps the title typed so far.
+    root.querySelectorAll('[data-ntkind]').forEach(b => b.onclick = () => { const t = ($('nt-title') || {}).value || ''; S.newKind = b.dataset.ntkind; render(); const f = $(S.newKind === 'List' ? 'nc-title' : 'nt-title'); if (f) { if (t && S.newKind !== 'List') f.value = t; f.focus(); } });
 
     on('nt-save', async () => {
       const title = $('nt-title').value.trim(); if (!title) return toast('Enter a title');
@@ -281,6 +275,14 @@
       S.view = who.length > 1 ? 'board' : 'queue'; await loadAll();
     });
 
+    // A to-do for yourself, straight from the dashboard.
+    const qAdd = async () => { if (!num(S.me.Id)) { toast('Add yourself to the roster first'); return; } const t = ($('q-add') || {}).value ? $('q-add').value.trim() : ''; if (!t) { toast('Type what you need to do'); return; }
+      const nt = await spCreate(L.tasks, { Title: t.slice(0, 250), Kind: 'Task', Lane: focusOn() || 'Mission', Priority: 'Normal', Status: 'Open', DueDate: $('q-add-due').value || addDays(3), Details: '', Effort: 1, ParentTaskId: 0, IsCUI: false, IsPinned: false, CompletedAt: '',
+        OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, AssignedSeatId: 0, UnitId: num(S.me.UnitId), TeamName: S.me.TeamName || '' });
+      if (nt && nt.Id) await logUpdate(nt.Id, 'Created', `by ${S.me.Title}`);
+      toast('Added to your dashboard'); await loadAll(); const f = $('q-add'); if (f) f.focus(); };
+    on('q-add-btn', qAdd);
+    if ($('q-add')) $('q-add').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); run(qAdd, $('q-add-btn')); } };
     on('nc-save', async () => {
       const title = $('nc-title').value.trim(), rawItems = $('nc-items').value.split(/\r?\n|,/).map(x => x.trim()).filter(Boolean);
       if (!title || !rawItems.length) return toast('Enter title and items');
@@ -671,7 +673,7 @@
       await logUpdate(t.Id, 'Taken back', `${asWho()} took it back from ${from}`);
       S.modal = null; await loadAll(); toast(`Took it back from ${from}`);
     });
-    root.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const k = keptIds(); k.add(num(b.dataset.keep)); try { localStorage.setItem('ech-kept', JSON.stringify([...k].slice(-500))); } catch (e) {} toast('Kept. It stays on your queue and stops asking to be handed out.'); render(); });
+    root.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const k = keptIds(); k.add(num(b.dataset.keep)); try { localStorage.setItem('ech-kept', JSON.stringify([...k].slice(-500))); } catch (e) {} toast('Kept. It stays on your dashboard and stops asking to be handed out.'); render(); });
     on('md-del', async (btn) => {
       const id = num(btn.dataset.id);
       const all = [id]; for (let i = 0; i < all.length; i++) childrenOf(all[i]).forEach(k => all.push(num(k.Id)));
@@ -926,6 +928,8 @@
     /* ----- Team tasks ----- */
     root.querySelectorAll('[data-dview]').forEach(b => b.onclick = () => { S.dlgView = b.dataset.dview; render(); });
     root.querySelectorAll('[data-dtf]').forEach(b => b.onclick = () => { S.dlgTF = b.dataset.dtf; render(); });
+    root.querySelectorAll('[data-lsgo]').forEach(b => b.onclick = () => { const k = b.dataset.lsgo; S.view = 'delegate'; S.dlgView = 'people'; S.dlgF = k === 'stuck' ? 'stuck' : 'all'; render();
+      if (k === 'needs') { const n = root.querySelector('.needs'); if (n) n.scrollIntoView({ block: 'start' }); } });
     root.querySelectorAll('[data-dtile]').forEach(b => b.onclick = () => {
       const k = b.dataset.dtile;
       if (k === 'needs') { const n = root.querySelector('.needs'); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
