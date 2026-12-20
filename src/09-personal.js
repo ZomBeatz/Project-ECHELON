@@ -27,7 +27,7 @@
     const live = liveFocus(cur), seeN = uid ? S.members.filter(m => queueUnits(m.UnitId).includes(uid)).length : S.members.length;
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Focus">
       <div class="ch"><h3>Focus</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      <div class="muted">A focus tells people what to put first for a while, like a CBT push before a holiday block. While it is on, tasks in that lane move up in their queues, new tasks start in that lane, and it shows at the top of their queue and on Overview.</div>
+      <div class="muted">A focus tells people what to put first for a while, like a CBT push before a holiday block. While it is on, tasks in that lane move up on their dashboards, new tasks start in that lane, and it shows at the top of their dashboard and on Overview.</div>
       <div class="f"><label for="fc-for">Set it for</label><select id="fc-for" class="sel">${tg.map(x => `<option value="${x.uid}" ${x.uid === uid ? 'selected' : ''}>${esc(x.name)}${x.uid && liveFocus(unitCfg(x.uid).focus) ? ' (has one)' : ''}${!x.uid && liveFocus({ lane: st.FocusLane, until: st.FocusUntil }) ? ' (has one)' : ''}</option>`).join('')}</select>
         <span class="muted" style="font-size:12px">${seeN} ${seeN === 1 ? 'person sees' : 'people see'} this one${uid ? ': this team and every team under it' : ': everyone'}.${live ? '' : ' None set right now.'}</span></div>
       <div class="fg"><div class="f"><label for="fc-lane">Lane</label><select id="fc-lane" class="sel">${LANES.map(l => `<option ${(live ? cur.lane : 'Training') === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -38,7 +38,7 @@
   };
   const renderSnooze = () => `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Snooze">
       <div class="ch"><h3>Later: ${esc(S.modal.title || '')}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      <div class="muted">It leaves your queue until then. It comes back the day before it is due, no matter what. Your leads still see it as yours.</div>
+      <div class="muted">It leaves your dashboard until then. It comes back the day before it is due, no matter what. Your leads still see it as yours.</div>
       <div class="row"><button type="button" class="btn" data-snz="${addDays(1)}">Tomorrow</button><button type="button" class="btn" data-snz="${nextMonday()}">Monday</button><button type="button" class="btn" data-snz="${addDays(7)}">In a week</button></div>
       <div class="row"><input type="date" id="sz-date" class="inp" min="${addDays(1)}" aria-label="Pick a date" /><button type="button" class="btn pri" id="sz-go">Snooze until this date</button></div>
     </div></div>`;
@@ -63,7 +63,7 @@
     const picks = ['Nice work on this.', 'Above and beyond. Thank you.', 'Thanks for the quick turn.', 'Great attention to detail.'];
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Kudos">
       <div class="ch"><h3>Kudos to ${esc(t.OwnerName)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      <div class="muted">For "${esc(t.Title)}". It shows on their queue and in their log.</div>
+      <div class="muted">For "${esc(t.Title)}". It shows on their dashboard and in their log.</div>
       <div class="row">${picks.map(p => `<button type="button" class="btn sm" data-kq="${esc(p)}">${esc(p)}</button>`).join('')}</div>
       <textarea id="kd-text" maxlength="400" placeholder="Say what they did well"></textarea>
       <div><button type="button" class="btn pri" id="kd-go" data-id="${t.Id}">Send kudos</button></div>
@@ -91,7 +91,7 @@
       <div class="ch"><h3>Team settings: ${esc(unitTitle(uid))}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       ${col ? '' : '<div class="focus" style="font-size:13px">The Settings column is missing from Ech_Units. A site owner can add it from Admin, then the list checker.</div>'}
       <h4>Weekly wins recap</h4>
-      <div class="muted">On this day everyone on this team (and teams under it) sees a short recap of their week on their queue, with a nudge to add impacts to what they finished.</div>
+      <div class="muted">On this day everyone on this team (and teams under it) sees a short recap of their week on their dashboard, with a nudge to add impacts to what they finished.</div>
       <div class="f"><label for="ts-recap">Recap day</label><select id="ts-recap" class="sel"><option value="" ${rv === '' ? 'selected' : ''}>Same as the team above (${esc(inhName)})</option>${DAYS.map((d, i) => `<option value="${i}" ${rv === String(i) ? 'selected' : ''}>${d}</option>`).join('')}<option value="-1" ${rv === '-1' ? 'selected' : ''}>Off</option></select></div>
       <h4>Accounts to track</h4>
       <div class="f"><label for="ts-accts">Account types for this team and the teams under it (Team > Records)</label><input id="ts-accts" class="inp" value="${esc((Array.isArray(c.accounts) ? c.accounts : []).join(', '))}" placeholder="Same as the team above (${esc(accTypes(parentOf(uid) || uid).join(', '))})" /></div>
@@ -119,7 +119,7 @@
         <label class="row" style="font-size:13px"><input type="checkbox" class="ts-calt" ${x.titles ? 'checked' : ''} /> Show titles</label></div>`).join('')}
       <div class="row"><button type="button" class="btn sm" id="ts-caltest" data-id="${uid}">Check the links</button><span class="muted" id="ts-calres" style="font-size:13px"></span></div>
       <h4>Alert me if someone is not accounted for</h4>
-      ${(() => { const up = parentOf(uid) ? notifyAt(parentOf(uid)) : ''; return `<div class="muted">If anyone on this team or the teams under it still has no roll call entry (or is marked Not here) at this time, the lead of this team sees an alert on their queue. Each level can pick its own time, but it can't be later than the level above${up ? ` (${esc(unitTitle(parentOf(uid)))}: ${esc(time12(up))})` : ''}, so the people closest to the Airman hear first.</div>
+      ${(() => { const up = parentOf(uid) ? notifyAt(parentOf(uid)) : ''; return `<div class="muted">If anyone on this team or the teams under it still has no roll call entry (or is marked Not here) at this time, the lead of this team sees an alert on their dashboard. Each level can pick its own time, but it can't be later than the level above${up ? ` (${esc(unitTitle(parentOf(uid)))}: ${esc(time12(up))})` : ''}, so the people closest to the Airman hear first.</div>
       <div class="row"><input type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" id="ts-notify" class="inp" value="${esc(c.notifyAt || '')}" ${up ? `max="${esc(up)}"` : ''} style="width:140px" aria-label="Alert time" /><span class="muted">${c.notifyAt ? '' : `Blank: ${up ? `same as the level above (${esc(time12(up))})` : 'no alert'}`}</span></div>`; })()}
       <div><button type="button" class="btn pri" id="ts-save" data-id="${uid}" ${col ? '' : 'disabled'}>Save settings</button></div>
     </div></div>`;
@@ -162,7 +162,7 @@
   };
 
   /* ===================== First-run tips ===================== */
-  const TIPS_M = [['Your queue', 'The top card is the one thing to do next. Your leads\' priorities come first. Use the arrows to put the rest in your own order, or Later to snooze something.'],
+  const TIPS_M = [['Your dashboard', 'The top card is the one thing to do next. Your leads\' priorities come first. Use the arrows to put the rest in your own order, or Later to snooze something.'],
     ['From your team', 'The cards on the right come from your leads: news, goals, countdowns. Your own calendar for the day is there too.'],
     ['Calendar and log', 'Put leave and appointments on the Calendar so your supervisor can plan around them. Finished work lands in My log, ready for awards and evaluations. Customize makes this page yours.']];
   const TIPS_L = [['The Team tab', 'Everything about your people is under Team. Overview shows what needs you. Tasks shows who is doing what, what you handed out, and Priorities. Board holds the widgets your team sees.'],

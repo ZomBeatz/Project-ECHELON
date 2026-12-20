@@ -1,28 +1,30 @@
   // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
   const HELP_PAGES = [
     ['My dashboard', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
-    ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, Weekly report, Status board, Coverage and Manpower. Members see their team, their lead and who is out.'],
+    ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, Weekly report, Status board, Coverage and Manpower. Workers open My team from their round menu: their team, their lead and who is out.'],
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
-    ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task in your queue.'],
+    ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task on your dashboard.'],
     ['Accountability', 'Roll call. Leads see who has checked in and who is missing, at the times the team set.'],
     ['Recall', 'A lead asks everyone in a team and the teams under it to say where they are (or, for an alert, to confirm they read it). A red bar stays on every page until you answer. Leads see who answered on Accountability, Recall.'],
     ['My log', 'Your record of finished work and wins, ready for your weekly report and your evaluation.']
   ];
   const HELP_WORDS = [
     ['Task', 'One piece of work for one person, or for a seat.'],
-    ['Intent', 'A goal from a lead, with the end state they want. It gets broken down into tasks for the people below.'],
+    ['Big goal (Intent)', 'A goal from a lead, with the end state they want. It gets split into steps for the people below.'],
+    ['Hand out', 'Pass a task down: to one person, to everyone next in your chain, or one per team. Your task stays on your dashboard and shows their progress.'],
+    ['Split into steps', 'Turn one task into pieces for different people. The task shows how many pieces are done.'],
     ['Task for a whole team', 'Sent to everyone on a team. Each person gets their own copy to finish.'],
-    ['RFI', 'Request for information: a question sent to a team. Each person picks an answer.'],
+    ['Question (RFI)', 'Request for information: a question sent to a team. Each person picks an answer.'],
     ['Seat', 'A job, like team lead or deputy. Work given to a seat follows whoever holds it, so it is not lost when people move.'],
     ['Lane', 'The kind of work: Mission, Readiness, Training, Equipment, Admin and so on. Focus and the Workload page use it.'],
-    ['Size (points)', 'How big a task is: 1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. Bigger than that, break it down.'],
+    ['Size (points)', 'How big a task is: 1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. Bigger than that, split it into steps.'],
     ['Focus', 'A lane your lead moves up in everyone\'s queue until a set date, with a note saying why.'],
     ['Goal', 'Something a team is working toward. It follows several tasks and shows their combined progress.'],
-    ['CC/NCOIC priority', 'Work the commander or NCOIC marked as a top priority. It goes to the top of queues and the Status board.'],
+    ['CC/NCOIC priority', 'Work the commander or NCOIC marked as a top priority. It goes to the top of dashboards and the Status board.'],
     ['Watch item (RAG)', 'Something leaders keep an eye on, rated Red, Amber or Green.'],
     ['WAR', 'Weekly activity report: the wins and work each team sends up the chain.'],
     ['Kudos', 'A thank-you for a finished task. It shows in the person\'s queue and log.'],
-    ['Take it on', 'Claim a request posted in a group. It becomes a task in your queue.'],
+    ['Take it on', 'Claim a request posted in a group. It becomes a task on your dashboard.'],
     ['DEROS', 'Date eligible for return from overseas: when someone is due to leave the base.'],
     ['Coverage', 'Who fills a seat while the person who holds it is out.']
   ];

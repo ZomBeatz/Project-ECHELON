@@ -9,7 +9,8 @@ Easier for everyone:
 - Workers (nobody under them, no roll call to take) see only what they need on top: My dashboard, Calendar, My log and Feedback, plus Groups while they are in a group. My team and Groups are in their round menu.
 - Leads get a Your people card on their dashboard: to hand out, overdue, blocked and open, each one press away from Team > Tasks.
 - New starts with what you need: for one person, for everyone on a team, a question for a team, a checklist, or (NCOICs) a big goal. Each shows only the boxes it uses. Lane, size and Part of a bigger task moved under More options.
-- Hand out and Split into steps use plain words (they were Delegate and Break down).
+- Hand out and Split into steps use plain words (they were Delegate and Break down). Help explains both, and calls an Intent a big goal and an RFI a question.
+- Words across the app say dashboard instead of queue.
 - Work center: every team shows + Add or change, so you no longer have to hover to find it (it did not show on phones or tablets).
 - Privacy: a worker no longer sees or opens a teammate's tasks in Echelon. People see their own tasks, what they handed out, their group's tasks and, for leads, everything in the teams they lead and under them. Admins with admin tools on see everything. This is what Echelon shows: anyone on the site can still open the Ech_Tasks list in SharePoint itself.
 

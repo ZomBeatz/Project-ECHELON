@@ -665,7 +665,7 @@
       await logUpdate(t.Id, 'Taken back', `${asWho()} took it back from ${from}`);
       S.modal = null; await loadAll(); toast(`Took it back from ${from}`);
     });
-    root.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const k = keptIds(); k.add(num(b.dataset.keep)); try { localStorage.setItem('ech-kept', JSON.stringify([...k].slice(-500))); } catch (e) {} toast('Kept. It stays on your queue and stops asking to be handed out.'); render(); });
+    root.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const k = keptIds(); k.add(num(b.dataset.keep)); try { localStorage.setItem('ech-kept', JSON.stringify([...k].slice(-500))); } catch (e) {} toast('Kept. It stays on your dashboard and stops asking to be handed out.'); render(); });
     on('md-del', async (btn) => {
       const id = num(btn.dataset.id);
       const all = [id]; for (let i = 0; i < all.length; i++) childrenOf(all[i]).forEach(k => all.push(num(k.Id)));

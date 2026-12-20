@@ -54,7 +54,7 @@
       <div class="muted" style="font-size:12.5px">${cl ? 'Percent is items done. ' : ''}Open a team to see the teams under it and who is and isn't done.</div>
       ${tops.map(t => t.html).join('')}${loose.length ? `<details class="pb"><summary>${line('No team', pct(loose.reduce((s, r) => s + r.done, 0), loose.reduce((s, r) => s + r.total, 0)), loose.filter(fin).length, loose.length)}</summary><div class="pb-in"><ul class="pb-ppl">${loose.map(person).join('')}</ul></div></details>` : ''}</div>`;
   };
-  // Remind: a note on each open copy of a team task, so it shows in New for you on their queue.
+  // Remind: a note on each open copy of a team task, so it shows in New for you on their dashboard.
   const remindAll = async (key) => {
     const tr = trackers().find(t => t.key === key); if (!tr || !tr.ts) return;
     const open = tr.ts.filter(t => isOpen(t.Status));
@@ -101,7 +101,7 @@
         <span class="row"><button type="button" class="btn sm pri" data-bump="yes" data-id="${t.Id}">Agree</button><button type="button" class="btn sm" data-bump="no" data-id="${t.Id}">Not now</button></span></div>`; }).join('')}</div>`; };
   const posLine = (t) => { const m = ownerMember(t); if (!m) return esc(t.OwnerName || ''); const pos = queuePos(m, t.Id), pend = bumpOpen(t);
     const can = num(m.Id) !== num(S.me.Id) && (directOver(m) || everyoneBelow().some(x => num(x.Id) === num(m.Id)));
-    return `<span class="qpos"><b>${esc(m.Title)}</b> <span class="muted">${num(t.PriorityRank) === 1 ? 'top of their queue' : pos ? `#${pos} in their queue` : t.Status === 'Blocked' ? 'blocked' : ''}</span>${!can || num(t.PriorityRank) === 1 ? '' : pend ? ' <span class="chip t-amb">Asked their supervisor</span>' : directOver(m) ? ` <button type="button" class="lnk" data-bumpgo="${t.Id}">Move to top</button>` : ` <button type="button" class="lnk" data-bumpask="${t.Id}" title="Their supervisor ${esc((supOf(m) || {}).Title || '')} decides">Ask to move up</button>`}</span>`; };
+    return `<span class="qpos"><b>${esc(m.Title)}</b> <span class="muted">${num(t.PriorityRank) === 1 ? 'top of their dashboard' : pos ? `#${pos} on their dashboard` : t.Status === 'Blocked' ? 'blocked' : ''}</span>${!can || num(t.PriorityRank) === 1 ? '' : pend ? ' <span class="chip t-amb">Asked their supervisor</span>' : directOver(m) ? ` <button type="button" class="lnk" data-bumpgo="${t.Id}">Move to top</button>` : ` <button type="button" class="lnk" data-bumpask="${t.Id}" title="Their supervisor ${esc((supOf(m) || {}).Title || '')} decides">Ask to move up</button>`}</span>`; };
   const renderGroup = (tr) => {
     const waiting = tr.ts.filter(t => isOpen(t.Status));
     let answers = '';
@@ -286,7 +286,7 @@
 
     return `
       <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}</div></div>
-      ${focusHtml() || (focusTargets().length ? '<div class="row"><button type="button" class="btn sm" data-act="focusEd">Set a focus</button><span class="muted" style="font-size:12.5px">Tell your people what to put first for a while. Tasks in that lane move up in their queues.</span></div>' : '')}
+      ${focusHtml() || (focusTargets().length ? '<div class="row"><button type="button" class="btn sm" data-act="focusEd">Set a focus</button><span class="muted" style="font-size:12.5px">Tell your people what to put first for a while. Tasks in that lane move up on their dashboards.</span></div>' : '')}
       <div class="tiles">
         ${tile(open.length, 'Open tasks', '', 'open')}${tile(overdue.length, 'Overdue', 'bad', 'overdue')}${tile(blocked.length, 'Blocked', 'bad', 'blocked')}
         ${tile(due3.length, 'Due in 3 days', 'warn', 'due3')}${tile(doneWk.length, 'Done last 7 days', '', 'done')}
@@ -298,7 +298,7 @@
         <div class="muted">Load counts effort points on open tasks (${esc(WINDOWS[S.wlWin].toLowerCase())}) against weekly capacity.</div></div>
       <div class="cols">
         <div class="stk">
-          <div class="card"><h3>Intents and big tasks (${intents.length})</h3>${intentHtml}</div>
+          <div class="card"><h3>Big goals and big tasks (${intents.length})</h3>${intentHtml}</div>
           <div class="card"><h3>Needs attention (${attention.length})</h3>${attHtml ? `<div class="scroll"><table><thead><tr><th>Task</th><th>Owner</th><th>Status</th><th>Due</th></tr></thead><tbody>${attHtml}</tbody></table></div>` : '<div class="muted">Nothing overdue or blocked.</div>'}</div>
         </div>
         <div class="stk">

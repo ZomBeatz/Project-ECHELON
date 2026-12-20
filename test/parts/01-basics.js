@@ -57,7 +57,7 @@ module.exports = async (h) => {
   ok(mock.lists.Ech_TaskUpdates.items.filter(u => u.Title === 'Created').length === 5, 'every new task gets a Created history row');
   await pg.click('[data-nav=status]'); await pg.click('[data-nav=overview]'); await pg.click('[data-act=focusEd]'); await pg.selectOption('#fc-for', '0'); await pg.selectOption('#fc-lane', 'Training'); await pg.fill('#fc-note', 'CBT push'); await pg.click('#fc-save'); await idle();
   ok(mock.lists.Ech_Settings.items[0] && mock.lists.Ech_Settings.items[0].FocusLane === 'Training', 'focus lane saved');
-  ok(/Work center focus: Training/.test(await pg.textContent('main')) && /move up in queues/.test(await pg.textContent('main')), 'focus: Overview says whose focus it is and what it does');
+  ok(/Work center focus: Training/.test(await pg.textContent('main')) && /move up on dashboards/.test(await pg.textContent('main')), 'focus: Overview says whose focus it is and what it does');
   { const u = mock.lists.Ech_Units.items.find(x => x.Title === 'Team A');
     if (u) { await pg.click('[data-act=focusEd]'); await pg.selectOption('#fc-for', String(u.Id)); await pg.selectOption('#fc-lane', 'Admin'); await pg.click('#fc-save'); await idle();
       const f = (JSON.parse(mock.lists.Ech_Units.items.find(x => x.Id === u.Id).Settings || '{}').focus || {});

@@ -3,7 +3,7 @@
      The whole work center can have one (Ech_Settings FocusLane/FocusNote/FocusUntil, set by the NCOIC or an admin),
      and so can any team (Ech_Units.Settings.focus, set by that team's leads or anyone above them).
      You see the work center focus and the focus of your team and every team above it.
-     Tasks in a focus lane get a bump in your queue, and new tasks start in the nearest focus lane. */
+     Tasks in a focus lane get a bump on your dashboard, and new tasks start in the nearest focus lane. */
   const liveFocus = (f) => !!(f && f.lane && (!f.until || String(f.until).slice(0, 10) >= todayStr()));
   const focusList = (uid) => {
     const out = [], st = S.settings || {};
@@ -21,9 +21,9 @@
     if (!fs.length) return '';
     const lanes = [...new Set(fs.map(f => f.lane))];
     // On the queue it is one line that opens up; on Overview it shows in full.
-    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}. ${lanes.length > 1 ? 'These lanes move' : 'This lane moves'} up in your queue.</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
+    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}. ${lanes.length > 1 ? 'These lanes move' : 'This lane moves'} up on your dashboard.</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
     return `<div class="focus fcs">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)} focus: ${esc(f.lane)}</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}
-      <div class="fcfoot"><span>${esc(lanes.join(' and '))} tasks move up in queues while this is on.</span>${can ? '<button type="button" class="btn sm" data-act="focusEd">Change focus</button>' : ''}</div></div>`;
+      <div class="fcfoot"><span>${esc(lanes.join(' and '))} tasks move up on dashboards while this is on.</span>${can ? '<button type="button" class="btn sm" data-act="focusEd">Change focus</button>' : ''}</div></div>`;
   };
   const scoreItem = (it) => {
     let s = 0, d = daysLeft(it.DueDate);
@@ -182,7 +182,7 @@
         ${topRoll ? `<div class="lr"><span>Subtasks</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
         ${top.Details ? `<div class="muted" style="white-space:pre-wrap">${esc(top.Details)}</div>` : ''}
         <div class="row" style="margin-top:4px;">${actionBtns(top, true)}</div>
-      </div>` : `<div class="next"><div class="nlab">All caught up</div><h2 class="nt">Nothing in your queue</h2><div class="muted">New work shows up here, most important first.</div></div>`;
+      </div>` : `<div class="next"><div class="nlab">All caught up</div><h2 class="nt">Nothing on your dashboard</h2><div class="muted">New work shows up here, most important first.</div></div>`;
 
     const calm = !!P().calm, shown = calm && !S.showAllQ ? rest.slice(0, 4) : rest;
     const listHtml = rest.length ? `<ol class="ql">${shown.map((it, i) => {

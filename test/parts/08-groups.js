@@ -78,7 +78,7 @@ module.exports = async (h) => {
   addTask(Object.assign({ Title: 'Read the new policy', Kind: 'Mass', DueDate: day(3), DelegatedById: people.morgan.Id, DelegatedByName: people.morgan.Title }, own(lqM)));
   await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.click('[data-act=board]:has-text("Read the new policy")');
   const wtxt = await pg.textContent('.qwait');
-  ok(/in their queue/.test(wtxt) && !/Copy Nudge/.test(await pg.textContent('main')), 'tracker: shows where the task sits in each person\'s queue (no Copy Nudge)');
+  ok(/on their dashboard/.test(wtxt) && !/Copy Nudge/.test(await pg.textContent('main')), 'tracker: shows where the task sits in each person\'s queue (no Copy Nudge)');
   const supA = (() => { const rk = { 'Temp Fill': 0, Acting: 1, Primary: 2 }; return mock.lists.Ech_Assignments.items.filter(a => a.UnitId === people.eberly.UnitId && /Supervisor|Lead/.test(a.PositionName) && (!a.EndDate || a.EndDate >= day(0))).sort((x, y) => (rk[x.AssignType] ?? 3) - (rk[y.AssignType] ?? 3))[0]; })();
   const askBtn = await pg.$(`[data-bumpask="${ashT.Id}"]`), goBtn = await pg.$(`[data-bumpgo="${ashT.Id}"]`);
   if (askBtn) {
