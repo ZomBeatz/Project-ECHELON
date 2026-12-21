@@ -1,5 +1,7 @@
 # Roster import: GenAI.mil prompt
 
+The copy in Echelon (People and teams > Import) also lists your team names, so people on a gains or inbound list land on the right team. Echelon adds your team names when you copy it there.
+
 Copy everything in the box into GenAI.mil, then attach or paste your roster or personnel product (alpha roster, recall roster, org chart, UMD, gains and losses, DEROS report, or part of one) under it. Paste the JSON answer into Echelon > Work center > Import roster. The same prompt has a Copy button on that screen.
 
 ```text
@@ -37,6 +39,7 @@ PERSONNEL INFO (add each one to a person ONLY if the product shows it; never gue
 - "afsc": duty AFSC (for example "1D771"). Civilians: the series, like "2210".
 - "dutyTitle": duty title, also for people who are not in a lead seat.
 - "aefi": AEF indicator (AEFI) code, exactly as shown (for example "A2").
+- "position": the position number from the unit manning document (UMD) or manning list, exactly as shown (for example "0012345" or "CS0123"). Only when the product shows it.
 
 RECORDS (add to a person ONLY what the product shows; leave out the rest):
 - "duties": additional duties, as a list: [ { "duty": "Unit Security Manager", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "letter": true } ]. "letter" means an appointment letter is on file.

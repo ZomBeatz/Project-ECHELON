@@ -49,6 +49,7 @@ module.exports = function makeMock(){
     const u = new URL(url); const p = decodeURIComponent(u.pathname.replace(/^.*\/_api\//,''));
     calls.push(method+' '+p+u.search);
     if(p==='contextinfo') return J(200,{FormDigestValue:'dig'});
+    if(/^web\/currentuser\/groups$/i.test(p)) return J(200,{value:Object.entries(groups).filter(([k,g])=>g.users.includes(String(user.Email).toLowerCase())).map(([k,g])=>({Id:g.Id,Title:k}))});
     if(p.startsWith('web/currentuser')) return J(200,user);
     if(method==='POST' && headers['x-requestdigest']!=='dig') return J(403,{error:{message:{value:'The security validation for this page is invalid.'}}});
     if(p==='web/lists' && method==='POST'){ const b=JSON.parse(body); if(lists[b.Title]) return J(409,{error:{message:{value:'A list with that title already exists.'}}}); lists[b.Title]={fields:['Title','Id'],items:[]}; return J(201,{Id:'x'}); }
@@ -67,7 +68,7 @@ module.exports = function makeMock(){
     const wd = p.match(/^web\/roleassignments\/getbyprincipalid\((\d+)\)\/deleteobject\(\)$/i);
     if(wd && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); dropWeb(wd[1]); return {status:200,contentType:'application/json',body:'{}'}; }
     const sg = p.match(/^web\/sitegroups\((\d+)\)$/i);
-    if(sg && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const g=Object.values(groups).find(x=>x.Id===Number(sg[1])); if(!g) return J(404,{}); const b=JSON.parse(body||'{}'); if(b.AllowMembersEditMembership!=null) g.allowEdit=!!b.AllowMembersEditMembership; return {status:204,body:''}; }
+    if(sg && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const g=Object.values(groups).find(x=>x.Id===Number(sg[1])); if(!g) return J(404,{}); const b=JSON.parse(body||'{}'); if(b.AllowMembersEditMembership!=null) g.allowEdit=!!b.AllowMembersEditMembership; if(b.OnlyAllowMembersViewMembership!=null) g.hidden=!!b.OnlyAllowMembersViewMembership; return {status:204,body:''}; }
     const pf = p.match(/^web\/getfilebyserverrelativeurl\('[^']*'\)\/listitemallfields(.*)$/i);
     if(pf){ const r3=pf[1], admin=admins.has(String(user.Email).toLowerCase());
       if(r3==='') return J(200,{Id:1,HasUniqueRoleAssignments:page.unique});
@@ -83,12 +84,13 @@ module.exports = function makeMock(){
       return J(400,{e:p});
     }
     if(/^web\/associatedmembergroup\/users$/i.test(p)) return J(200,{value:(groups['Demo Site Members'].users).map(e=>({Email:e,Title:e,LoginName:'i:0#.f|membership|'+e}))});
-    if(/^web\/sitegroups$/i.test(p) && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const b=JSON.parse(body); if(groups[b.Title]) return J(409,{}); groups[b.Title]={Id:100+Object.keys(groups).length,users:[]}; return J(201,{Id:groups[b.Title].Id,Title:b.Title}); }
+    if(/^web\/sitegroups$/i.test(p) && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const b=JSON.parse(body); if(groups[b.Title]) return J(409,{}); groups[b.Title]={Id:100+Object.keys(groups).length,users:[],allowEdit:!!b.AllowMembersEditMembership,hidden:b.OnlyAllowMembersViewMembership!==false&&b.OnlyAllowMembersViewMembership!==undefined}; return J(201,{Id:groups[b.Title].Id,Title:b.Title}); }
     const gm = p.match(/^web\/sitegroups\/getbyname\('([^']+)'\)(.*)$/i);
     if(gm){ const g=groups[gm[1]]; if(!g) return J(404,{error:{message:{value:'Group cannot be found.'}}}); const r2=gm[2];
-      if(r2==='') return J(200,{Id:g.Id,Title:gm[1],AllowMembersEditMembership:!!g.allowEdit});
+      if(r2==='') return J(200,{Id:g.Id,Title:gm[1],AllowMembersEditMembership:!!g.allowEdit,OnlyAllowMembersViewMembership:!!g.hidden});
       if(/^\/users$/i.test(r2) && method==='POST'){ const me=String(user.Email).toLowerCase(); if(!admins.has(me) && !(g.allowEdit && g.users.includes(me))) return J(403,{}); const e=String(JSON.parse(body).LoginName).split('|').pop().toLowerCase(); if(!g.users.includes(e)) g.users.push(e); return J(201,{Email:e}); }
-      if(/^\/users\/removebyloginname/i.test(r2) && method==='POST'){ const e=decodeURIComponent(u.searchParams.get('@v')||'').replace(/'/g,'').split('|').pop().toLowerCase(); g.users=g.users.filter(x=>x!==e); return {status:200,contentType:'application/json',body:'{}'}; }
+      if(/^\/users\/removebyloginname/i.test(r2) && method==='POST'){ const me2=String(user.Email).toLowerCase(); if(!admins.has(me2) && !(g.allowEdit && g.users.includes(me2))) return J(403,{}); const e=decodeURIComponent(u.searchParams.get('@v')||'').replace(/'/g,'').split('|').pop().toLowerCase(); g.users=g.users.filter(x=>x!==e); return {status:200,contentType:'application/json',body:'{}'}; }
+      if(/^\/users$/i.test(r2) && g.hidden && !g.users.includes(String(user.Email).toLowerCase())) return J(403,{error:{message:{value:'Access denied.'}}});
       if(/^\/users$/i.test(r2)) return J(200,{value:g.users.map((e,i)=>({Id:200+i,Email:e,Title:e,LoginName:'i:0#.f|membership|'+e}))});
     }
     const rd = p.match(/^web\/roledefinitions\/getbytype\((\d+)\)$/i); if(rd) return J(200,{Id:1073741820+Number(rd[1]),Name:{2:'Read',3:'Contribute'}[rd[1]]||'Role'});

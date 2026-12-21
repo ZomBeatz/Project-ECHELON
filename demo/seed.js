@@ -4,7 +4,7 @@ const SCHEMA = {
   AppRegistry: ['Payload'],
   Ech_Units: ['ParentUnitId', 'SortOrder', 'Settings'],
   Ech_Positions: ['UnitId', 'SeatType', 'IsLead'],
-  Ech_Members: ['Email', 'UnitId', 'TeamName', 'RoleLevel', 'Capacity', 'DepartedOn', 'Prefs', 'LastSeen', 'ArrivalDate', 'DEROS', 'MemberType', 'DutyStart', 'RankDate', 'SepDate', 'AFSC', 'DutyTitle', 'AEFI', 'Building', 'OtherInfo'],
+  Ech_Members: ['Email', 'UnitId', 'TeamName', 'RoleLevel', 'Capacity', 'DepartedOn', 'Prefs', 'LastSeen', 'ArrivalDate', 'DEROS', 'MemberType', 'DutyStart', 'RankDate', 'SepDate', 'AFSC', 'DutyTitle', 'AEFI', 'Building', 'OtherInfo', 'PositionNum'],
   Ech_Assignments: ['PositionId', 'PositionName', 'UnitId', 'MemberId', 'MemberName', 'AssignType', 'EndDate'],
   Ech_Tasks: ['Kind', 'Lane', 'Priority', 'Status', 'DueDate', 'OwnerMemberId', 'OwnerName', 'UnitId', 'TeamName', 'Details', 'IsCCPriority', 'CompletedAt',
     'AssignedSeatId', 'ParentTaskId', 'AnswerOptions', 'IsCUI', 'Effort', 'IsPinned', 'LogCategory',
@@ -26,7 +26,7 @@ const SCHEMA = {
   Ech_Recalls: ['Kind', 'UnitId', 'Details', 'StartedById', 'StartedByName', 'StartedAt', 'EndedAt', 'EndedByName', 'Building'],
   Ech_RecallReplies: ['RecallId', 'MemberId', 'MemberName', 'UnitId', 'Status', 'Note', 'AnsweredAt', 'MarkedBy'],
   Ech_Accounts: ['MemberId', 'MemberName', 'UnitId', 'Account', 'Status', 'Expires', 'Note', 'UpdatedBy', 'LastLogin'],
-  Ech_PerfFeedback: ['MemberId', 'MemberName', 'UnitId', 'Kind', 'DoneOn', 'RecordedBy'],
+  Ech_PerfFeedback: ['MemberId', 'MemberName', 'UnitId', 'Kind', 'DoneOn', 'RecordedBy', 'SupervisorId', 'SupervisorName'],
   Ech_Duties: ['MemberId', 'MemberName', 'UnitId', 'Duty', 'StartDate', 'EndDate', 'Letter', 'UpdatedBy'],
   Ech_Training: ['MemberId', 'MemberName', 'UnitId', 'Level', 'Status', 'StartDate', 'CDCDone', 'CDCTotal', 'TasksDone', 'TasksTotal', 'CheckedOn', 'Note', 'UpdatedBy'],
   Ech_Feedback: ['Kind', 'Details', 'FromName', 'FromEmail', 'Status', 'Reply', 'RepliedBy']
@@ -385,6 +385,8 @@ function seedDemo(mock) {
   // Accountability for all three work centers, with alert times at each level
   const setS = (u, o) => { u.Settings = JSON.stringify(Object.assign(JSON.parse(u.Settings || '{}'), o)); };
   setS(flt, { notifyAt: '08:30' }); setS(units.wc, { notifyAt: '08:00' });
+  // Leave rules: Team B keeps two people at work with a lead, so the Calendar shows the days Fairbanks' leave leaves it short.
+  setS(units.tb, { leave: { min: 2, lead: true } }); setS(units.wc, { leave: { duties: [{ d: 'Safety Rep', keep: 1 }] } });
   setS(inf, { acct: { on: true, mode: 'time', time: '07:00', lateTo: 'sup' }, notifyAt: '07:45' });
   setS(cr, { acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' }, notifyAt: '08:15' });
   const coverU = (m) => { let id = m.UnitId; for (let i = 0; i < 20 && id; i++) { const u = UNITS.find(x => x.Id === id); if (JSON.parse(u.Settings || '{}').acct && JSON.parse(u.Settings).acct.on) return u; id = u.ParentUnitId; } return null; };

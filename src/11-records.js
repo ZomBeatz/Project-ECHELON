@@ -7,17 +7,27 @@
   const accNorm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const accReg = () => { const r = orgCfg().accReg; return Array.isArray(r) && r.length ? r : null; };
   const accInUse = () => { const n = {}; (S.accts || []).forEach(x => { if (x.Account) n[x.Account] = (n[x.Account] || 0) + 1; }); return n; };
-  const accAllNames = () => [...new Set([...(accReg() || []), ...ACC_DEF, ...Object.keys(accInUse()), ...S.units.flatMap(u => unitCfg(u.Id).accounts || [])])].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  // Types an admin deleted for good (Config "accGone") stay out of the defaults and the name lists until someone adds them again.
+  const accGone = () => new Set(orgCfg().accGone || []);
+  const accDef = () => ACC_DEF.filter(x => !accGone().has(x));
+  const accAllNames = () => [...new Set([...(accReg() || []), ...accDef(), ...Object.keys(accInUse()), ...S.units.flatMap(u => unitCfg(u.Id).accounts || [])])].filter(Boolean).sort((a, b) => a.localeCompare(b));
   const accCanon = (n) => { const k = accNorm(n); if (!k) return ''; return (accReg() || []).find(x => accNorm(x) === k) || accAllNames().find(x => accNorm(x) === k) || String(n).trim().slice(0, 40); };
-  const accTypes = (uid) => { const v = cfgUp(uid, 'accounts'); return Array.isArray(v) && v.length ? v : ACC_DEF; };
+  // A team that removed every column has an empty list (no columns), not the defaults.
+  const accTypes = (uid) => { const v = cfgUp(uid, 'accounts'); return Array.isArray(v) ? v : accDef(); };
+  // Columns a team removed (Team settings "accOff", from this team and the ones above). Records stay, but nobody sees them as columns
+  // unless a team lists the account again.
+  const accOffUp = (uid) => { const out = new Set(); let id = num(uid); for (let i = 0; i < 40 && id; i++) { (unitCfg(id).accOff || []).forEach(x => out.add(x)); id = parentOf(id); } return out; };
   /* Per account column, set by a supervisor (Team settings JSON "accSet", the nearest team up that sets it wins):
      every = days between logins to keep access (0 = not needed), self = the person updates their own status and login. */
   const accSetOf = (uid, a) => { let id = num(uid); for (let i = 0; i < 40 && id; i++) { const c = unitCfg(id).accSet; if (c && c[a]) return Object.assign({ every: 0, self: false, ends: false }, c[a]); id = parentOf(id); } return { every: 0, self: false, ends: false }; };
   // Offices an account can be waiting on (Team settings "accWait"); the person picks one as the status.
   const ACC_WAIT = ['Supervisor', 'CL', 'SM', 'WCO'];
   // Column header colors (accSet[name].color). Tints mix with the card color, so they read in light and dark looks.
-  const ACC_COLORS = [['', 'None'], ['#3b82f6', 'Blue'], ['#22c55e', 'Green'], ['#f59e0b', 'Amber'], ['#ef4444', 'Red'], ['#8b5cf6', 'Purple'], ['#14b8a6', 'Teal'], ['#ec4899', 'Pink'], ['#6b7280', 'Gray']];
-  const accColor = (uid, a) => { const c = accSetOf(uid, a).color; return ACC_COLORS.some(([v]) => v && v === c) ? c : ''; };
+  // More main colors, plus any hex code typed in (accSet[name].color is #rrggbb).
+  const ACC_COLORS = [['', 'None'], ['#3b82f6', 'Blue'], ['#1e3a8a', 'Navy'], ['#0ea5e9', 'Sky'], ['#06b6d4', 'Cyan'], ['#14b8a6', 'Teal'], ['#22c55e', 'Green'], ['#15803d', 'Dark green'], ['#84cc16', 'Lime'],
+    ['#eab308', 'Yellow'], ['#f59e0b', 'Amber'], ['#f97316', 'Orange'], ['#ef4444', 'Red'], ['#9f1239', 'Maroon'], ['#ec4899', 'Pink'], ['#8b5cf6', 'Purple'], ['#6366f1', 'Indigo'], ['#92400e', 'Brown'], ['#6b7280', 'Gray'], ['#111827', 'Black']];
+  const hexNorm = (c) => { let v = String(c || '').trim().replace(/^#?/, '#'); if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).split('').map(x => x + x).join(''); return hexOk(v) ? v.toLowerCase() : ''; };
+  const accColor = (uid, a) => { const c = accSetOf(uid, a).color; return hexOk(c) ? c : ''; };
   const accWait = (uid) => { const v = cfgUp(uid, 'accWait'); return Array.isArray(v) && v.length ? v : ACC_WAIT; };
   const accStatuses = (uid) => ['Active', 'Waiting on me'].concat(accWait(uid).map(o => `Waiting on ${o}`), ['Expired', 'Not needed']);
   // Login to keep access: when the next one is due (null = not tracked).
@@ -51,7 +61,19 @@
   const accNudgeOf = (m) => S.tasks.filter(t => num(t.OwnerMemberId) === num(m.Id) && (String(t.Title || '').startsWith(NUDGE) || String(t.Title || '').startsWith(NUDGE_OLD)) && isOpen(t.Status)).sort((p, q) => num(q.Id) - num(p.Id))[0];
   const escDays = (uid) => num(cfgUp(uid, 'escDays')) || 21;
   // Feedback is overdue when the initial is not done 60 days after arriving, or the last session was over 180 days ago.
-  const perfLate = (m) => { if (!recOn('perf')) return null; const h = perfOf(m.Id), arr = String(m.ArrivalDate || '').slice(0, 10), last = h[0];
+  // Kinds of people a team leaves out of feedback (Team settings "perfSkip", nearest team up wins), for example civilians whose appraisals someone above handles.
+  const perfSkipOf = (uid) => { const v = cfgUp(uid, 'perfSkip'); return Array.isArray(v) ? v : []; };
+  const perfSkipped = (m) => !!m && perfSkipOf(m.UnitId).includes(typeOf(m));
+  /* A new supervisor needs a new initial feedback. Each session saved from v0.0.59 remembers the supervisor (SupervisorId).
+     When their last initial was with someone else, the new one is due 60 days after the new supervisor took the seat (or the person moved in). */
+  const perfSupStart = (m, sp) => { if (!sp) return ''; let uid = num(m.UnitId);
+    for (let i = 0; i < 40 && uid; i++) { const l = unitLead(uid); if (l && num(l.Id) !== num(m.Id)) break; uid = parentOf(uid); }
+    const a = activeAssignments().filter(x => num(x.MemberId) === num(sp.Id) && num(x.UnitId) === uid).map(x => String(x.Created || '').slice(0, 10)).filter(Boolean).sort().pop() || '';
+    return [a, String(m.DutyStart || '').slice(0, 10)].filter(Boolean).sort().pop() || ''; };
+  const perfNewSup = (m) => { const sp = supOf(m), ini = perfOf(m.Id).find(x => x.Kind === 'Initial');
+    return sp && ini && num(ini.SupervisorId) && num(ini.SupervisorId) !== num(sp.Id) ? { sp, from: perfSupStart(m, sp), was: ini.SupervisorName || '' } : null; };
+  const perfLate = (m) => { if (!recOn('perf') || perfSkipped(m)) return null; const h = perfOf(m.Id), arr = String(m.ArrivalDate || '').slice(0, 10), last = h[0], ns = perfNewSup(m);
+    if (ns) { const d = ns.from ? daysTo(addDaysTo(ns.from, 60)) : null; return d !== null && d < 0 ? { d: -d, why: 'initial feedback with their new supervisor overdue' } : null; }
     const due = !h.some(x => x.Kind === 'Initial') && arr ? addDaysTo(arr, 60) : last && last.DoneOn ? addDaysTo(String(last.DoneOn).slice(0, 10), 180) : null; const d = due ? daysTo(due) : null;
     return d !== null && d < 0 ? { d: -d, why: !h.some(x => x.Kind === 'Initial') && arr ? 'initial feedback overdue' : 'feedback session overdue' } : null; };
   /* Everything paperwork-like that is late, sorted by who has to act:
@@ -101,8 +123,9 @@
     const ok2 = new Set(orgCfg().accNotDup || []), pair = (a, b) => [a, b].sort().join('|');
     const twins = (n) => names.filter(x => x !== n && !ok2.has(pair(x, n)) && (accNorm(x) === accNorm(n) || accNorm(x).startsWith(accNorm(n)) || accNorm(n).startsWith(accNorm(x))));
     return `<div class="card" id="accreg-card"><h3>Account types</h3><div class="muted">One list for the whole site, so the same account always has the same name and a commander can see everyone with, say, SIPR. Teams pick their columns from the ticked ones.${reg ? '' : ' Nothing is ticked yet, so teams can still type any name.'} Rename or Merge moves every record and team column to the new name. Names that look alike are flagged; press Not a duplicate when they really are different accounts.</div>
-      <div class="tscroll"><table class="tt"><thead><tr><th>On the list</th><th>Name</th><th>Records</th><th>Rename to</th><th>Or merge into</th></tr></thead><tbody>${names.map(n => `<tr><td><input type="checkbox" class="accreg-on" value="${esc(n)}" ${!reg || reg.includes(n) ? 'checked' : ''} aria-label="${esc(n)} is on the list" /></td><td>${esc(n)}${twins(n).length ? ` <span class="chip t-amb" title="Looks like ${esc(twins(n).join(', '))}">Possible duplicate of ${esc(twins(n).join(', '))}</span> <button type="button" class="lnk" data-accnotdup="${esc(n)}" title="These are different accounts. Stop flagging them.">Not a duplicate</button>` : ''}</td><td>${use[n] || 0}</td>
-        <td><input class="inp accreg-ren" data-from="${esc(n)}" maxlength="40" style="width:150px" aria-label="Rename ${esc(n)} to" placeholder="New name" /></td><td><select class="sel accreg-into" data-from="${esc(n)}" style="width:auto" aria-label="Merge ${esc(n)} into"><option value="">Keep</option>${names.filter(x => x !== n).map(x => `<option ${twins(n).includes(x) ? 'style="font-weight:600"' : ''}>${esc(x)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
+      <div class="tscroll"><table class="tt"><thead><tr><th>On the list</th><th>Name</th><th>Records</th><th>Rename to</th><th>Or merge into</th><th></th></tr></thead><tbody>${names.map(n => `<tr><td><input type="checkbox" class="accreg-on" value="${esc(n)}" ${!reg || reg.includes(n) ? 'checked' : ''} aria-label="${esc(n)} is on the list" /></td><td>${esc(n)}${twins(n).length ? ` <span class="chip t-amb" title="Looks like ${esc(twins(n).join(', '))}">Possible duplicate of ${esc(twins(n).join(', '))}</span> <button type="button" class="lnk" data-accnotdup="${esc(n)}" title="These are different accounts. Stop flagging them.">Not a duplicate</button>` : ''}</td><td>${use[n] || 0}</td>
+        <td><input class="inp accreg-ren" data-from="${esc(n)}" maxlength="40" style="width:150px" aria-label="Rename ${esc(n)} to" placeholder="New name" /></td><td><select class="sel accreg-into" data-from="${esc(n)}" style="width:auto" aria-label="Merge ${esc(n)} into"><option value="">Keep</option>${names.filter(x => x !== n).map(x => `<option ${twins(n).includes(x) ? 'style="font-weight:600"' : ''}>${esc(x)}</option>`).join('')}</select></td>
+        <td><button type="button" class="btn sm" data-accregdel="${esc(n)}" title="Take ${esc(n)} off every team and delete its records">Delete for good</button></td></tr>`).join('')}</tbody></table></div>
       <div class="f"><label for="accreg-new">Add types (comma separated)</label><input id="accreg-new" class="inp" placeholder="e.g. JWICS, SharePoint admin" /></div>
       <div class="row"><button type="button" class="btn pri" id="accreg-save">Save the list, renames and merges</button></div></div>`; };
   const accLoginChip = (uid, a, r) => { const due = accLoginDue(uid, a, r); if (!due) return ''; const d = daysTo(due), l = String((r && r.LastLogin) || '').slice(0, 10);
@@ -117,11 +140,15 @@
   const canAccCols = (uid) => isAdmin() || testOn() || leadUnitsOf(S.me, 'all').some(id => subtreeIds(id).includes(num(uid)));
   const recOn = (k) => !S.missingLists.has(L[k]);
   const canRec = (m) => canProfile(m);
+  /* Supervisors keep their own feedback dates and accounts too, and can say an account is not needed for them:
+     SSgt and up, officers, and civilians who hold a lead seat. */
+  const supSelf = () => !!S.me && (rankIdx(S.me.Title) <= RANK_ORDER.indexOf('SSgt') || (rankOf(S.me.Title) === 'CIV' && leadUnitsOf(S.me, 'all').length > 0));
+  const canRecOwn = (m) => canRec(m) || (!!m && !!S.me && num(m.Id) === num(S.me.Id) && supSelf());
   const daysTo = (d) => d ? Math.round((new Date(String(d).slice(0, 10) + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 864e5) : null;
   /* Accounts per person: their team's list (Team settings, inherited from the teams above), plus any account added just for them
      (any record of theirs for an account their team does not list). "Not needed" stops one for them. */
-  const accFor = (m) => { const t = accTypes(m.UnitId), own = [...new Set((S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && x.Account).map(x => x.Account))];
-    return t.concat(own.filter(a => !t.includes(a))); };
+  const accFor = (m) => { const t = accTypes(m.UnitId), off = accOffUp(m.UnitId), own = [...new Set((S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && x.Account).map(x => x.Account))];
+    return t.concat(own.filter(a => !t.includes(a) && !off.has(a))); };
   const accOf = (mid, a) => (S.accts || []).filter(x => num(x.MemberId) === num(mid) && x.Account === a).sort((p, q) => num(q.Id) - num(p.Id))[0];
   // mine: shown to the person themselves, so "Waiting on me" reads as waiting on you.
   const accChip = (r, mine) => {
@@ -161,7 +188,7 @@
     S.recSc = sc; const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training' }[tab];
     const ids = new Set(subtreeIds(sc)), ppl = S.members.filter(m => ids.has(num(m.UnitId)) && (canRec(m) || num(m.Id) === num(S.me.Id))).sort(byRank);
     const head = `<div class="ch"><div><h2 style="font-size:21px">Records</h2><div class="muted">Accounts, feedback sessions, additional duties and upgrade training for the people under you. Only supervisors over a person and admins change them; people see their own on My log.</div></div>
-      <div class="row"><select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
+      <div class="row">${nameSortSel()}<select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
       <div class="seg rec-seg">${[['accounts', 'Accounts'], ['perf', 'Feedback'], ['duties', 'Additional duties'], ['training', 'Training']].map(([k, l]) => `<button type="button" data-rtab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div></div></div>`;
     if (!recOn(need)) return head + `<div class="card"><div class="focus" style="font-size:13px">The ${esc(L[need])} list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div>`;
     if (!ppl.length) return head + '<div class="card muted">Nobody here.</div>';
@@ -169,8 +196,8 @@
     if (tab === 'accounts') {
       const types = [...new Set(accTypes(sc).concat(ppl.flatMap(accFor)))], bad = ppl.reduce((n, m) => n + accFor(m).filter(a => accBad(accOf(m.Id, a), m.UnitId, a)).length, 0), cols = canAccCols(sc);
       const show = (m, a) => { const r = accOf(m.Id, a); return accChip(r) + (accLoginChip(m.UnitId, a, r) ? `<div>${accLoginChip(m.UnitId, a, r)}</div>` : ''); };
-      const cell = (m, a) => !accFor(m).includes(a) ? (canRec(m) ? `<button type="button" class="lnk muted" data-recacc="${m.Id}" data-acc="${esc(a)}" title="Not tracked for ${esc(m.Title)}. Click to track it for them.">-</button>` : '<span class="muted">-</span>')
-        : canRec(m) || accSelf(m, a) ? `<button type="button" class="lnk" data-recacc="${m.Id}" data-acc="${esc(a)}">${show(m, a)}</button>` : show(m, a);
+      const cell = (m, a) => !accFor(m).includes(a) ? (canRecOwn(m) ? `<button type="button" class="lnk muted" data-recacc="${m.Id}" data-acc="${esc(a)}" title="Not tracked for ${esc(m.Title)}. Click to track it for them.">-</button>` : '<span class="muted">-</span>')
+        : canRecOwn(m) || accSelf(m, a) ? `<button type="button" class="lnk" data-recacc="${m.Id}" data-acc="${esc(a)}">${show(m, a)}</button>` : show(m, a);
       const own = accTypes(sc), tint = (a, pc) => { const c = accColor(sc, a); return c ? ` style="background:color-mix(in srgb, ${c} ${pc}%, var(--panel))${pc > 15 ? `;border-top:4px solid ${c}` : ''}"` : ''; };
       const mv = (a) => { const i = own.indexOf(a); return cols && i >= 0 ? `<span class="acc-mv">${i > 0 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="-1" aria-label="Move ${esc(a)} left" title="Move left">&lsaquo;</button>` : ''}${i < own.length - 1 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="1" aria-label="Move ${esc(a)} right" title="Move right">&rsaquo;</button>` : ''}</span>` : ''; };
       const th = (a) => { const st = accSetOf(sc, a); return `<th${tint(a, 24)}>${mv(a)}${esc(a)}${st.every ? `<div class="muted" style="font-size:11px;font-weight:400">Log in every ${num(st.every)} days</div>` : ''}${st.self ? '<div class="muted" style="font-size:11px;font-weight:400">They update it</div>' : ''}${cols ? ` <button type="button" class="lnk" data-acccol="${esc(a)}" aria-label="Change the ${esc(a)} column" title="Change this column">Edit</button>` : ''}</th>`; };
@@ -186,15 +213,20 @@
       return head + chartCard + whoCard + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
         ${cols ? `<div class="row"><button type="button" class="btn sm pri" data-acccol="">+ Column</button><button type="button" class="btn sm" id="acc-waitbtn" title="The offices an account can be waiting on">Waiting on list</button></div>` : ''}</div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(th).join('')}<th></th></tr></thead><tbody>
-        ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td${tint(a, 7)}>${cell(m, a)}</td>`).join('')}<td>${canRec(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
+        ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td${tint(a, 7)}>${cell(m, a)}</td>`).join('')}<td>${canRecOwn(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div></div>`;
     }
     if (tab === 'perf') {
-      return head + `<div class="card"><div class="ch"><h3>Feedback sessions</h3><span class="muted">The type and date of each session. Nothing said in it is kept here.</span></div>
+      const skip = perfSkipOf(sc), shown = ppl.filter(m => !perfSkipped(m)), out = ppl.length - shown.length, sk = ['Civilian', 'Contractor'];
+      // Each date cell opens that person's feedback window with its type picked. A new supervisor shows on the Initial cell.
+      const cellIn = (m, k, inner) => canRecOwn(m) ? `<button type="button" class="lnk rp-cell" data-recperf="${m.Id}" data-kind="${k}" title="Add or change ${esc(m.Title)}'s ${k.toLowerCase()} feedback">${inner}</button>` : inner;
+      return head + `<div class="card"><div class="ch"><h3>Feedback sessions</h3><span class="muted">The type and date of each session. Nothing said in it is kept here. Click a date to add one.</span></div>
+        ${canAccCols(sc) ? `<div class="row" style="font-size:13px;gap:10px"><span>Leave out of feedback:</span>${sk.map(t => `<label class="row" style="gap:4px"><input type="checkbox" class="rp-skip" value="${t}" ${skip.includes(t) ? 'checked' : ''} /> ${t === 'Civilian' ? 'Civilians' : 'Contractors'}</label>`).join('')}<span class="muted" style="font-size:12px">For ${esc(unitTitle(sc))} and the teams under it, for example when someone above you handles civilian appraisals.</span></div>` : ''}
+        ${out ? `<div class="muted" style="font-size:12.5px">${out} ${out === 1 ? 'person is' : 'people are'} left out (${esc(skip.join(', ').toLowerCase())}). They are not counted as late.</div>` : ''}
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${PERF_K.slice(0, 4).map(k => `<th>${k}</th>`).join('')}<th></th></tr></thead><tbody>
-        ${ppl.map(m => { const h = perfOf(m.Id), last = (k) => h.find(x => x.Kind === k), arr = String(m.ArrivalDate || '').slice(0, 10), late = !last('Initial') && arr && daysTo(arr) < -60;
-          return `<tr>${nm(m)}${PERF_K.slice(0, 4).map(k => `<td>${last(k) ? esc(fmtDay(String(last(k).DoneOn).slice(0, 10))) : k === 'Initial' && late ? '<span class="chip t-amb">Not done</span>' : '<span class="muted">None</span>'}</td>`).join('')}
-            <td>${canRec(m) ? `<button type="button" class="btn sm" data-recperf="${m.Id}">Add${h.length ? ` (${h.length})` : ''}</button>` : ''}</td></tr>`; }).join('')}
+        ${shown.map(m => { const h = perfOf(m.Id), last = (k) => h.find(x => x.Kind === k), arr = String(m.ArrivalDate || '').slice(0, 10), late = !last('Initial') && arr && daysTo(arr) < -60, ns = perfNewSup(m);
+          return `<tr>${nm(m)}${PERF_K.slice(0, 4).map(k => `<td>${cellIn(m, k, k === 'Initial' && ns ? `<span class="chip t-amb" title="Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}">New supervisor: initial needed</span>` : last(k) ? esc(fmtDay(String(last(k).DoneOn).slice(0, 10))) : k === 'Initial' && late ? '<span class="chip t-amb">Not done</span>' : '<span class="muted">None</span>')}</td>`).join('')}
+            <td>${canRecOwn(m) ? `<button type="button" class="btn sm" data-recperf="${m.Id}">Add${h.length ? ` (${h.length})` : ''}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Nobody here gets feedback tracked.</td></tr>'}
         </tbody></table></div></div>`;
     }
     if (tab === 'training') {
@@ -222,17 +254,17 @@
     const shell = (title, body) => `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(title)}"><div class="ch"><h3>${esc(title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>${body}</div></div>`;
     if (md.type === 'recAcc') { const r = md.acc ? accOf(m.Id, md.acc) || {} : {}, team = accTypes(m.UnitId).includes(md.acc), known = (accReg() || accAllNames()).filter(a => a && !accFor(m).includes(a));
       return shell(md.acc ? `${m.Title}: ${md.acc}` : `${m.Title}: track another account`, `${md.acc ? '' : `<div class="f"><label for="ra-name">Account</label>${accReg() ? `<select id="ra-name" class="sel">${known.map(a => `<option>${esc(a)}</option>`).join('')}</select>` : `<input id="ra-name" class="inp" maxlength="40" list="ra-known" placeholder="e.g. JWICS, CAC PIN reset, SharePoint admin" /><datalist id="ra-known">${known.map(a => `<option value="${esc(a)}">`).join('')}</datalist>`}<div class="muted" style="font-size:12px">Just for ${esc(m.Title)}. To track it for a whole team, add it in Team settings.</div></div>`}
-        ${md.acc && !team ? `<div class="muted" style="font-size:12px">Tracked just for ${esc(m.Title)} (their team does not list it).</div>` : md.acc && !accFor(m).includes(md.acc) ? '' : ''}<div class="fg"><div class="f"><label for="ra-st">Status</label><select id="ra-st" class="sel">${['', ...new Set(accStatuses(m.UnitId).filter(x => canRec(m) || x !== 'Not needed').concat(r.Status ? [r.Status] : []))].map(s => `<option value="${esc(s)}" ${s === (r.Status || '') ? 'selected' : ''}>${s ? esc(s) : 'Not set'}</option>`).join('')}</select></div>
+        ${md.acc && !team ? `<div class="muted" style="font-size:12px">Tracked just for ${esc(m.Title)} (their team does not list it).</div>` : md.acc && !accFor(m).includes(md.acc) ? '' : ''}<div class="fg"><div class="f"><label for="ra-st">Status</label><select id="ra-st" class="sel">${['', ...new Set(accStatuses(m.UnitId).filter(x => canRecOwn(m) || x !== 'Not needed').concat(r.Status ? [r.Status] : []))].map(s => `<option value="${esc(s)}" ${s === (r.Status || '') ? 'selected' : ''}>${s ? esc(s) : 'Not set'}</option>`).join('')}</select></div>
         ${md.acc && (accSetOf(m.UnitId, md.acc).ends || r.Expires) || !md.acc ? `<div class="f"><label for="ra-exp">Ends or renews on</label><input id="ra-exp" type="date" class="inp" value="${esc(String(r.Expires || '').slice(0, 10))}" /></div>` : ''}</div>
-        ${md.acc && accSetOf(m.UnitId, md.acc).every && (canRec(m) || accLogSelf(m, md.acc)) ? `<div class="f"><label for="ra-login">Last logged in</label><div class="row"><input id="ra-login" type="date" class="inp" style="width:170px" max="${todayStr()}" value="${esc(String(r.LastLogin || '').slice(0, 10))}" /><button type="button" class="btn sm" id="ra-today">Today</button></div><div class="muted" style="font-size:12px">Needs a login every ${num(accSetOf(m.UnitId, md.acc).every)} days to keep access. ${accLoginChip(m.UnitId, md.acc, r)}</div></div>` : ''}
+        ${md.acc && accSetOf(m.UnitId, md.acc).every && (canRecOwn(m) || accLogSelf(m, md.acc)) ? `<div class="f"><label for="ra-login">Last logged in</label><div class="row"><input id="ra-login" type="date" class="inp" style="width:170px" max="${todayStr()}" value="${esc(String(r.LastLogin || '').slice(0, 10))}" /><button type="button" class="btn sm" id="ra-today">Today</button></div><div class="muted" style="font-size:12px">Needs a login every ${num(accSetOf(m.UnitId, md.acc).every)} days to keep access. ${accLoginChip(m.UnitId, md.acc, r)}</div></div>` : ''}
         <div class="f"><label for="ra-note">Note (no passwords or PII)</label><input id="ra-note" class="inp" maxlength="200" value="${esc(r.Note || '')}" placeholder="e.g. waiting on 2875, ticket number" /></div>
-        <div class="row"><button type="button" class="btn pri" id="ra-save">Save</button>${md.acc && !team && r.Id && canRec(m) ? `<button type="button" class="btn" id="ra-del">Stop tracking for them</button>` : ''}${r.UpdatedBy ? `<span class="muted">Last changed by ${esc(r.UpdatedBy)}</span>` : ''}</div>
+        <div class="row"><button type="button" class="btn pri" id="ra-save">Save</button>${md.acc && !team && r.Id && canRecOwn(m) ? `<button type="button" class="btn" id="ra-del">Stop tracking for them</button>` : ''}${r.UpdatedBy ? `<span class="muted">Last changed by ${esc(r.UpdatedBy)}</span>` : ''}</div>
         ${md.acc && team ? `<div class="muted" style="font-size:12px">Their team tracks ${esc(md.acc)}. If ${esc(m.Title)} does not need it, set Status to Not needed.</div>` : ''}`); }
-    if (md.type === 'recPerf') { const h = perfOf(m.Id);
-      return shell(`${m.Title}: feedback`, `<div class="fg"><div class="f"><label for="rp-kind">Type</label><select id="rp-kind" class="sel">${PERF_K.map(k => `<option>${k}</option>`).join('')}</select></div>
+    if (md.type === 'recPerf') { const h = perfOf(m.Id), sp = supOf(m), ns = perfNewSup(m);
+      return shell(`${m.Title}: feedback`, `${sp ? `<div class="muted" style="font-size:13px">Supervisor: ${esc(sp.Title)}.${ns ? ` Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}, so a new initial is due.` : ''}</div>` : ''}<div class="fg"><div class="f"><label for="rp-kind">Type</label><select id="rp-kind" class="sel">${PERF_K.map(k => `<option ${k === (md.kind || (ns ? 'Initial' : '')) ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
         <div class="f"><label for="rp-date">Done on</label><input id="rp-date" type="date" class="inp" value="${todayStr()}" max="${todayStr()}" /></div></div>
         <div class="row"><button type="button" class="btn pri" id="rp-save">Add</button></div>
-        <h4>Done so far</h4>${h.map(x => `<div class="row"><span class="grow">${esc(x.Kind)}, ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))} <span class="muted">${esc(x.RecordedBy || '')}</span></span><button type="button" class="lnk" data-rpdel="${x.Id}">Remove</button></div>`).join('') || '<div class="muted">None yet.</div>'}`); }
+        <h4>Done so far</h4>${h.map(x => `<div class="row"><span class="grow">${esc(x.Kind)}, ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}${x.SupervisorName ? ` <span class="muted">with ${esc(x.SupervisorName)}</span>` : ''} <span class="muted">${esc(x.RecordedBy || '')}</span></span><button type="button" class="lnk" data-rpdel="${x.Id}">Remove</button></div>`).join('') || '<div class="muted">None yet.</div>'}`); }
     if (md.type === 'recTr') { const cur = trOf(m.Id), r = cur && cur.Status !== 'Completed' ? cur : {}, nextLvl = cur && cur.Status === 'Completed' ? TR_LVL[Math.min(TR_LVL.indexOf(cur.Level) + 1, 3)] : '';
       const nf = (id, lbl, v) => `<div class="f"><label for="${id}">${lbl}</label><input id="${id}" type="number" min="0" max="999" class="inp" value="${v === '' || v == null ? '' : num(v)}" /></div>`;
       return shell(`${m.Title}: upgrade training`, `${cur && cur.Status === 'Completed' ? `<div class="muted">${esc(cur.Level || 'Training')} was finished. This starts the next one.</div>` : ''}
@@ -289,9 +321,13 @@
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-self" ${st.self ? 'checked' : ''} /> Each person updates their own status and login date (on My log)</label>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ac-ends" ${st.ends ? 'checked' : ''} /> Track an end or renewal date (for accounts that run out on a set day)</label>
       <div class="muted" style="font-size:12px">People can always say where an account is at when it is not active. Only supervisors set Not needed.</div>
-      <div class="f"><label>Header color</label><div class="row acc-sw" role="radiogroup" aria-label="Header color">${ACC_COLORS.map(([v, n]) => `<label class="acc-swi" title="${n}"><input type="radio" name="ac-color" value="${v}" ${(st.color || '') === v ? 'checked' : ''} /><span style="${v ? `background:${v}` : 'background:var(--panel);border-style:dashed'}" aria-hidden="true"></span><span class="sr-only">${n}</span></label>`).join('')}</div></div>
+      ${(() => { const cur = hexOk(st.color) ? String(st.color).toLowerCase() : '', own = cur && !ACC_COLORS.some(([v]) => v === cur);
+        return `<div class="f"><label>Header color</label><div class="row acc-sw" role="radiogroup" aria-label="Header color">${ACC_COLORS.map(([v, n]) => `<label class="acc-swi" title="${n}"><input type="radio" name="ac-color" value="${v}" ${cur === v ? 'checked' : ''} /><span style="${v ? `background:${v}` : 'background:var(--panel);border-style:dashed'}" aria-hidden="true"></span><span class="sr-only">${n}</span></label>`).join('')}
+          <label class="acc-swi" title="Your own color"><input type="radio" name="ac-color" value="own" ${own ? 'checked' : ''} /><span id="ac-own-sw" style="background:${own ? cur : 'conic-gradient(#ef4444,#f59e0b,#22c55e,#3b82f6,#8b5cf6,#ef4444)'}" aria-hidden="true"></span><span class="sr-only">Your own color</span></label></div>
+          <div class="row" style="gap:6px;margin-top:6px"><label for="ac-hex" style="font-size:13px">Or a hex code</label><input id="ac-hex" class="inp" style="width:110px" maxlength="7" placeholder="#1a2b3c" value="${own ? cur : ''}" /><input id="ac-pick" type="color" value="${cur || '#3b82f6'}" aria-label="Pick a color" style="width:40px;height:32px;padding:0;border:0;background:none" /></div></div>`; })()}
       ${(() => { const l = accTypes(uid).filter(x => x !== a), cur = a && accTypes(uid).includes(a) ? accTypes(uid).indexOf(a) : l.length; return `<div class="f"><label for="ac-pos">Place it</label><select id="ac-pos" class="sel" style="width:auto">${l.map((x, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>Before ${esc(x)}</option>`).join('')}<option value="${l.length}" ${cur >= l.length ? 'selected' : ''}>At the end</option></select></div>`; })()}
-      <div class="row"><button type="button" class="btn pri" id="ac-colgo">Save</button>${inList ? `<button type="button" class="btn" id="ac-coldel">Remove column</button>` : ''}</div>`); };
+      <div class="row"><button type="button" class="btn pri" id="ac-colgo">Save</button>${a ? `<button type="button" class="btn" id="ac-coldel">Remove column</button>` : ''}</div>
+      ${a && !inList ? `<div class="muted" style="font-size:12px">${esc(a)} shows here because some people have a record for it. Remove column hides it for ${esc(unitTitle(uid))} and the teams under it.</div>` : ''}`); };
 
   /* ===== Snapshot (Team > Snapshot): one page per team for a staff meeting. Print it, or show it on screen. ===== */
   const snapRows = (sc) => { const kids = kidUnits(sc).sort(byTitle), units = kids.length ? kids.map(u => ({ u, ids: subtreeIds(u.Id) })) : [{ u: S.units.find(x => num(x.Id) === num(sc)) || { Id: sc, Title: unitTitle(sc) }, ids: subtreeIds(sc) }];
@@ -300,10 +336,10 @@
     return units.map(({ u, ids }) => { const ppl = S.members.filter(m => ids.includes(num(m.UnitId)) && !m.DepartedOn), pid = new Set(ppl.map(m => num(m.Id)));
       let at = 0, ok = 0; if (recOn('accts')) ppl.forEach(m => accFor(m).forEach(a => { const r = accOf(m.Id, a); if (r && r.Status === 'Not needed') return; at++; if (r && r.Status === 'Active' && !accIssue(m, a, r)) ok++; }));
       const mk = (S.marks || []).filter(k => pid.has(num(k.MemberId)) && (S.checklists || []).some(c => num(c.Id) === num(k.ChecklistId) && yes(c.Active)));
-      const fb = recOn('perf') ? ppl.filter(m => !perfLate(m)).length : null, tr = recOn('training') ? ppl.map(m => trOf(m.Id)).filter(trOpen) : [];
+      const fbp = ppl.filter(m => !perfSkipped(m)), fb = recOn('perf') ? fbp.filter(m => !perfLate(m)).length : null, tr = recOn('training') ? ppl.map(m => trOf(m.Id)).filter(trOpen) : [];
       const rc = { Present: 0, Late: 0, Out: 0, 'Not here': 0, none: 0 }; ppl.forEach(m => { const r = typeof latestRec === 'function' ? latestRec(m.Id, today) : null; const st = r ? r.Status : ''; if (st === 'Present' || st === 'Late' || st === 'Not here') rc[st]++; else if (st) rc.Out++; else rc.none++; });
       const late = S.tasks.filter(t => pid.has(num(t.OwnerMemberId)) && isOpen(t.Status) && t.DueDate && daysTo(t.DueDate) < 0).length, paper = ppl.reduce((n, m) => n + paperItems(m).length, 0);
-      return { u, n: ppl.length, acc: pc(ok, at), cl: pc(mk.filter(k => k.Status === 'Done').length, mk.length), fb: fb === null ? null : pc(fb, ppl.length), tr: tr.length ? pc(tr.filter(r => !trDue(r)).length, tr.length) : null, rc, late, paper }; }); };
+      return { u, n: ppl.length, acc: pc(ok, at), cl: pc(mk.filter(k => k.Status === 'Done').length, mk.length), fb: fb === null ? null : pc(fb, fbp.length), tr: tr.length ? pc(tr.filter(r => !trDue(r)).length, tr.length) : null, rc, late, paper }; }); };
   const snapCell = (v) => v === null ? '<span class="muted">-</span>' : `<span class="snap-p ${v >= 90 ? 'g' : v >= 70 ? 'a' : 'r'}">${v}%</span>`;
   const snapRc = (rc) => rc.none === rc.Present + rc.Late + rc.Out + rc['Not here'] + rc.none ? '<span class="muted">Not taken</span>' : `${rc.Present + rc.Late} here${rc.Out ? `, ${rc.Out} out` : ''}${rc['Not here'] ? `, <b>${rc['Not here']} not here</b>` : ''}${rc.none ? `, ${rc.none} not marked` : ''}`;
   const renderSnapshot = () => { const scopes = scopeOpts(), sc = scopes.some(x => num(x.u.Id) === num(S.recScope)) ? num(S.recScope) : num((scopes[0] || { u: {} }).u.Id); S.recSc = sc;

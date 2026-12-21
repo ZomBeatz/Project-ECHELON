@@ -7,6 +7,68 @@
   const fullDay = (a) => !!a && !['Appointment', 'Busy'].includes(a.Kind) && !a.StartTime;
   const awayNow = (mid, day) => { const a = absOn(mid, day || todayStr()); return a.find(fullDay) || a[0] || null; };
   const awayFull = (mid, day) => absOn(mid, day || todayStr()).find(fullDay) || null;
+  /* ===================== Leave rules (Team settings > Leave rules) =====================
+     A team can keep at least so many people at work on each of its work days (the team and the teams under it count together),
+     with at least one of them a supervisor or team lead, and keep at least one person (or more) at work for an additional duty,
+     like a building's facility manager. Out means a full day away of any kind (leave, TDY, quarters, training...). Saving leave that
+     breaks a rule asks first; leads see the short days on the Calendar. Settings live in the team's Settings as leave: { min, lead, duties: [{ d, keep }] }. */
+  const LV_DAYS = 60, LV_MAX = 92;
+  const leaveRule = (uid) => { const r = unitCfg(uid).leave; return r && (num(r.min) > 0 || r.lead || (r.duties || []).length) ? r : null; };
+  const lvTeams = () => S.units.filter(u => leaveRule(u.Id));
+  const lvLead = (m) => leadUnitsOf(m, 'all').length > 0; // holds a supervisor or team lead seat
+  const lvDuty = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const holdsDuty = (m, duty, day) => (S.duties || []).some(x => num(x.MemberId) === num(m.Id) && lvDuty(x.Duty) === lvDuty(duty) && (!x.StartDate || String(x.StartDate).slice(0, 10) <= day) && (!x.EndDate || String(x.EndDate).slice(0, 10) >= day));
+  const lvPeople = (uid, day) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId)) && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > day)); };
+  // What breaks on one day for one team. alt: { out: member id treated as out, skip: entry id left out (the one being changed) }.
+  const lvBreaks = (uid, day, alt) => {
+    const r = leaveRule(uid); if (!r || !isWorkDay(uid, day)) return [];
+    const ppl = lvPeople(uid, day); if (!ppl.length) return [];
+    const isOut = (m) => (alt && num(alt.out) === num(m.Id)) || S.absences.some(a => num(a.MemberId) === num(m.Id) && !(alt && alt.skip && num(a.Id) === num(alt.skip)) && fullDay(a) && isAwayKind(a.Kind) && startOf(a) <= day && endOf(a) >= day);
+    const outs = ppl.filter(isOut), inn = ppl.filter(m => !isOut(m)), res = [], min = Math.min(num(r.min), ppl.length);
+    if (min > 0 && inn.length < min) res.push({ k: 'min', t: `${inn.length} of ${ppl.length} at work, needs ${min}` });
+    if (r.lead && ppl.some(lvLead) && !inn.some(lvLead)) res.push({ k: 'lead', t: 'no supervisor or team lead at work' });
+    for (const d of r.duties || []) {
+      const hold = ppl.filter(m => holdsDuty(m, d.d, day)), keep = Math.min(Math.max(1, num(d.keep) || 1), hold.length);
+      if (hold.length && hold.filter(m => !isOut(m)).length < keep) res.push({ k: 'duty:' + lvDuty(d.d), t: `${keep > 1 ? keep + ' ' : 'one '}${d.d} needed at work` });
+    }
+    return res.length ? res.map(x => Object.assign(x, { out: outs })) : [];
+  };
+  // Days a new or changed full-day entry for who would break a rule they are part of. Each: { day, uid, t }.
+  const lvCheck = (who, from, to, kind, allDay, skip) => {
+    if (!who || !allDay || !isAwayKind(kind) || !from) return [];
+    const teams = lvTeams().filter(u => subtreeIds(u.Id).includes(num(who.UnitId))), out = [];
+    if (!teams.length) return out;
+    let day = from < todayStr() ? todayStr() : from; const end = to && to > from ? to : from;
+    for (let i = 0; i < LV_MAX && day <= end; i++, day = shiftDay(day, 1)) {
+      for (const u of teams) {
+        const mine = lvBreaks(u.Id, day, { out: who.Id, skip }).filter(x => x.k === 'min' || (x.k === 'lead' && lvLead(who)) || (x.k.startsWith('duty:') && holdsDuty(who, x.k.slice(5), day)));
+        if (mine.length) out.push({ day, uid: num(u.Id), t: mine.map(x => x.t).join('; ') });
+      }
+    }
+    return out;
+  };
+  // The warning before saving. True means go ahead.
+  const lvOk = (who, from, to, kind, allDay, skip) => {
+    const b = lvCheck(who, from, to, kind, allDay, skip); if (!b.length) return true;
+    const lines = b.slice(0, 6).map(x => `${fmtDay(x.day)}, ${unitTitle(x.uid)}: ${x.t}`);
+    return confirm(`This ${String(kind).toLowerCase()} breaks a leave rule on ${b.length === 1 ? '1 work day' : b.length + ' work days'}:\n\n${lines.join('\n')}${b.length > 6 ? `\nand ${b.length - 6} more` : ''}\n\nCheck with ${num(who.Id) === num(S.me.Id) ? 'your supervisor' : 'the team'} first. Save it anyway?`);
+  };
+  // Short days in the next LV_DAYS days for the teams this person leads (admins see all). Grouped by day.
+  const lvShort = () => {
+    const area = isAdmin() ? null : areaOf(S.me, 'all'), teams = lvTeams().filter(u => !area || area.has(num(u.Id))), out = [];
+    if (!teams.length) return out;
+    let day = todayStr();
+    for (let i = 0; i < LV_DAYS; i++, day = shiftDay(day, 1)) for (const u of teams) { const b = lvBreaks(u.Id, day); if (b.length) out.push({ day, uid: num(u.Id), t: b.map(x => x.t).join('; '), out: b[0].out }); }
+    return out;
+  };
+  const lvCard = () => {
+    if (!(isLead() || isAdmin()) || !lvTeams().length) return '';
+    const l = lvShort(), shown = l.slice(0, 10);
+    return `<div class="card" id="lv-card"><h3>Leave rules</h3>
+      <div class="muted">${l.length ? `${l.length === 1 ? '1 day' : l.length + ' days'} in the next ${LV_DAYS} days ${l.length === 1 ? 'breaks' : 'break'} a leave rule for your teams.` : `Every team you lead meets its leave rules for the next ${LV_DAYS} days.`} Change the rules in Team settings.</div>
+      ${shown.map(x => `<div class="row lv-row" style="font-size:13px"><b style="min-width:110px">${esc(fmtDay(x.day))}</b><span class="grow"><b>${esc(unitTitle(x.uid))}</b>: ${esc(x.t)}. <span class="muted">Out: ${esc(x.out.map(m => m.Title).join(', ') || 'nobody')}</span></span><button type="button" class="lnk" data-lvday="${x.day}">Show day</button></div>`).join('')}
+      ${l.length > shown.length ? `<div class="muted" style="font-size:12px">and ${l.length - shown.length} more</div>` : ''}</div>`;
+  };
   const rangeTxt = (a) => `${fmtDay(startOf(a))}${endOf(a) !== startOf(a) ? ' to ' + fmtDay(endOf(a)) : ''}${a.StartTime ? `, ${a.StartTime}${a.EndTime ? '-' + a.EndTime : ''}` : ''}`;
   const awayLabel = (a) => !a ? '' : `${a.Kind}${a.StartTime ? ' ' + a.StartTime + (a.EndTime ? '-' + a.EndTime : '') : ''}${endOf(a) > todayStr() ? ' until ' + fmtDay(endOf(a)) : ''}`;
   const awayChip = (mid) => { const a = awayNow(mid); return a ? `<span class="chip t-amb">${esc(awayLabel(a))}</span>` : ''; };
@@ -154,6 +216,7 @@
         <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}
           <div class="seg">${[['day', 'Day'], ...(narrow ? [] : [['week', 'Work week']]), ['list', 'List']].map(([k, l]) => `<button type="button" data-calview="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>
           <button type="button" class="btn" data-act="awayNew">TDY or deployed</button><button type="button" class="btn" data-act="calOutlook">Outlook</button><button type="button" class="btn pri" data-act="evNew">Add</button></div></div>
+      ${lvCard()}
       <div class="card calcard">${view === 'day' ? renderCalDay(day, team) : view === 'week' ? renderCalWeek(day, team) : renderCalList(team)}
         <div class="legend">${CAL_KINDS.map(k => `<span><i class="lg ev-${k}"></i>${esc(CAL_LBL[k] || k)}</span>`).join('')}<span><i class="sd sd-todo"></i>Task due</span></div></div>`;
   };

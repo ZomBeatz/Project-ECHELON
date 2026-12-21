@@ -37,16 +37,27 @@
         for (const u of S.units) { const c = unitCfg(u.Id), l = c.accounts || [], st = c.accSet || {}; if (!l.includes(f) && !st[f]) continue;
           const nl = [...new Set(l.map(x => x === f ? t : x))], ns = Object.assign({}, st); if (ns[f]) { if (!ns[t]) ns[t] = ns[f]; delete ns[f]; }
           await accCfgSave(u.Id, { accounts: nl, accSet: ns }); } }
-      await saveOrgCfg({ accReg: reg }); await loadAll(); toast(into.length ? `Saved, merged ${into.length}` : 'Saved'); });
+      await saveOrgCfg({ accReg: reg, accGone: (orgCfg().accGone || []).filter(x => !reg.includes(x)) }); await loadAll(); toast(into.length ? `Saved, merged ${into.length}` : 'Saved'); });
+    // Admins: delete an account type for good. Every team loses the column and every record of it goes to the site recycle bin.
+    root.querySelectorAll('[data-accregdel]').forEach(b => b.onclick = () => run(async () => { if (!isAdmin()) return toast('Only Echelon admins can do this');
+      const a = b.dataset.accregdel, recs = (S.accts || []).filter(x => x.Account === a), teams = S.units.filter(u => { const c = unitCfg(u.Id); return (c.accounts || []).includes(a) || (c.accSet || {})[a] || (c.accOff || []).includes(a); });
+      if (!confirm(`Delete ${a} for good? It comes off ${teams.length} team${teams.length === 1 ? '' : 's'} and the site's list, and its ${recs.length} record${recs.length === 1 ? '' : 's'} go to the site recycle bin (a site owner can bring them back from there).`)) return;
+      b.textContent = 'Deleting...'; await pool(recs, x => spRecycle(L.accts, x.Id, 'Delete account record'), 3);
+      for (const u of teams) { const c = unitCfg(u.Id), st = Object.assign({}, c.accSet || {}); delete st[a]; const patch = { accSet: st, accOff: (c.accOff || []).filter(x => x !== a) }; if (Array.isArray(c.accounts)) patch.accounts = c.accounts.filter(x => x !== a); await accCfgSave(u.Id, patch); }
+      const reg = accReg(); await saveOrgCfg(Object.assign({ accGone: [...new Set((orgCfg().accGone || []).concat([a]))].slice(0, 100) }, reg && reg.includes(a) ? { accReg: reg.filter(x => x !== a) } : {}));
+      await loadAll(); toast(`${a} deleted: ${recs.length} record${recs.length === 1 ? '' : 's'}, ${teams.length} team${teams.length === 1 ? '' : 's'}`); }, b));
+    root.querySelectorAll('[data-namesort]').forEach(sel => sel.onchange = () => run(async () => { await savePrefsNow({ nameSort: sel.value }); render(); toast(`Names sorted by ${(NAME_SORTS.find(([k]) => k === sel.value) || ['', 'rank'])[1].toLowerCase()}`); }));
     root.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { S.recTab = b.dataset.rtab; render(); });
     root.querySelectorAll('[data-recacc]').forEach(b => b.onclick = () => { S.modal = { type: 'recAcc', mid: num(b.dataset.recacc), acc: b.dataset.acc }; render(); });
-    root.querySelectorAll('[data-recperf]').forEach(b => b.onclick = () => { S.modal = { type: 'recPerf', mid: num(b.dataset.recperf) }; render(); });
+    root.querySelectorAll('[data-recperf]').forEach(b => b.onclick = () => { S.modal = { type: 'recPerf', mid: num(b.dataset.recperf), kind: b.dataset.kind || '' }; render(); });
+    root.querySelectorAll('.rp-skip').forEach(c => c.onchange = () => run(async () => { const uid = num(S.recSc); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
+      const l = [...root.querySelectorAll('.rp-skip:checked')].map(x => x.value); await accCfgSave(uid, { perfSkip: l }); await loadAll(); toast(l.length ? `${l.join(' and ')} left out of feedback` : 'Everyone is counted for feedback'); }));
     root.querySelectorAll('[data-rectr]').forEach(b => b.onclick = () => { S.modal = { type: 'recTr', mid: num(b.dataset.rectr) }; render(); });
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
-      const m = recWho(), a = S.modal.acc || ($('ra-name') ? accCanon($('ra-name').value) : ''); if (!canRec(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
-      if (!canRec(m) && $('ra-st').value === 'Not needed') return toast('Only a supervisor can set Not needed');
+      const m = recWho(), a = S.modal.acc || ($('ra-name') ? accCanon($('ra-name').value) : ''); if (!canRecOwn(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
+      if (!canRecOwn(m) && $('ra-st').value === 'Not needed') return toast('Only a supervisor can set Not needed');
       if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
       const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, ...($('ra-exp') ? { Expires: $('ra-exp').value || '' } : r ? {} : { Expires: '' }), Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
       if ($('ra-login')) { if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.'); body.LastLogin = $('ra-login').value || ''; }
@@ -77,21 +88,29 @@
       const a = S.modal.acc || ($('ac-name') ? accCanon($('ac-name').value) : ''); if (!a) return toast('Name the account');
       const ends = !!($('ac-ends') && $('ac-ends').checked);
       const c = unitCfg(uid), list = accTypes(uid).filter(x => x !== a), pos = $('ac-pos') ? Math.max(0, Math.min(list.length, num($('ac-pos').value))) : list.length; list.splice(pos, 0, a);
-      const color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
+      let color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
+      if (color === 'own') { color = hexNorm($('ac-hex') && $('ac-hex').value); if (!color) return toast('Type a hex code like #1a2b3c, or pick a color'); }
       const set = Object.assign({}, c.accSet || {}, { [a]: Object.assign({ every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked, ends }, color ? { color } : {}) });
-      await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set }); S.modal = null; await loadAll(); toast(`${a} saved`); });
+      await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set, accOff: (c.accOff || []).filter(x => x !== a) }); if (accGone().has(a)) await saveOrgCfg({ accGone: [...accGone()].filter(x => x !== a) }); S.modal = null; await loadAll(); toast(`${a} saved`); });
+    // Typing a hex code or using the picker selects "your own color" and shows it in its swatch.
+    const acOwn = (v) => { const c = hexNorm(v); const r = root.querySelector('[name=ac-color][value=own]'); if (!c || !r) return; r.checked = true; const sw = $('ac-own-sw'); if (sw) sw.style.background = c; if ($('ac-pick')) $('ac-pick').value = c; };
+    if ($('ac-hex')) $('ac-hex').oninput = () => acOwn($('ac-hex').value);
+    if ($('ac-pick')) $('ac-pick').oninput = () => { if ($('ac-hex')) $('ac-hex').value = $('ac-pick').value; acOwn($('ac-pick').value); };
     on('ac-coldel', async () => { const uid = num(S.modal.uid), a = S.modal.acc; if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       if (!confirm(`Remove the ${a} column from ${unitTitle(uid)} and the teams under it? Records already saved stay.`)) return;
       const c = unitCfg(uid), set = Object.assign({}, c.accSet || {}); delete set[a];
-      await accCfgSave(uid, { accounts: accTypes(uid).filter(x => x !== a), accSet: set }); S.modal = null; await loadAll(); toast(`${a} removed`); });
-    on('ra-del', async () => { const m = recWho(), a = S.modal.acc; if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      // accOff keeps it from coming back as a column through people who still have a record for it.
+      await accCfgSave(uid, { accounts: accTypes(uid).filter(x => x !== a), accSet: set, accOff: [...new Set((c.accOff || []).concat([a]))].slice(0, 60) }); S.modal = null; await loadAll(); toast(`${a} removed`); });
+    on('ra-del', async () => { const m = recWho(), a = S.modal.acc; if (!canRecOwn(m)) return toast('Only their supervisors and admins can change this');
       if (!confirm(`Stop tracking ${a} for ${m.Title}? Its record goes to the site recycle bin.`)) return;
       for (const x of (S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && x.Account === a)) await spRecycle(L.accts, x.Id, 'Remove account');
       S.modal = null; await loadAll(); toast(`${a} is no longer tracked for ${m.Title}`); });
     on('rp-save', async () => {
-      const m = recWho(); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      const m = recWho(); if (!canRecOwn(m)) return toast('Only their supervisors and admins can change this');
       const d = $('rp-date').value; if (!d) return toast('Pick the date');
-      await spCreate(L.perf, { Title: `${m.Title}: ${$('rp-kind').value}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Kind: $('rp-kind').value, DoneOn: d, RecordedBy: asWho() });
+      // Remember who the supervisor was, so a later change of supervisor shows a new initial is due (left out on sites without the columns yet).
+      const sp = supOf(m), cols = await listCols(L.perf), sup = sp ? Object.assign({}, cols.has('SupervisorId') ? { SupervisorId: num(sp.Id) } : {}, cols.has('SupervisorName') ? { SupervisorName: sp.Title } : {}) : {};
+      await spCreate(L.perf, Object.assign({ Title: `${m.Title}: ${$('rp-kind').value}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Kind: $('rp-kind').value, DoneOn: d, RecordedBy: asWho() }, sup));
       await loadAll(); toast('Feedback recorded');
     });
     root.querySelectorAll('[data-rpdel]').forEach(b => b.onclick = () => run(async () => { if (!confirm('Remove this feedback session?')) return; await spRecycle(L.perf, num(b.dataset.rpdel), 'Remove feedback'); await loadAll(); toast('Removed'); }, b));
@@ -103,6 +122,32 @@
       S.modal = null; await loadAll(); toast('Duty saved');
     });
     // Echelon admins (Admin tab)
+    // Echelon Admins SharePoint group: set it up, add and remove people. Reads the group again after each change.
+    const agrpAddOne = async (email) => {
+      let login = loginOf(email);
+      try { const u = await write(`${siteUrl}/_api/web/ensureuser`, { logonName: String(email).trim() }, null, 'Find person'); if (u && u.LoginName) login = u.LoginName; } catch (e) {}
+      await write(`${siteUrl}/_api/${ADMIN_GQ}/users`, { LoginName: login }, null, `Add to ${ADMIN_GROUP}`);
+    };
+    on('agrp-make', async () => {
+      if (!S.admin) return toast('Only site owners can set up the group');
+      const me = admMine(), first = [...new Set((adminsLive().length ? adminList() : []).concat(me ? [me] : []))];
+      if (!confirm(`Create the ${ADMIN_GROUP} group with ${first.length === 1 ? 'you' : first.length + ' people (you and the admins picked now)'} in it? From then on only people in it see the Admin tab, even site and Team owners.`)) return;
+      const vb = { Accept: 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose' };
+      await write(`${siteUrl}/_api/web/sitegroups`, { __metadata: { type: 'SP.Group' }, Title: ADMIN_GROUP, Description: 'Echelon admins: who sees the Admin tab in Echelon. Separate from the site and Team owners.', OnlyAllowMembersViewMembership: false, AllowMembersEditMembership: true }, vb, `Create ${ADMIN_GROUP}`);
+      let bad = 0; for (const e of first) { try { await agrpAddOne(e); } catch (x) { bad++; } }
+      await loadAgrp(); render(); toast(bad ? `Group made. ${bad} could not be added; add them again below.` : `${ADMIN_GROUP} is set up. Only the people in it are Echelon admins now.`);
+    });
+    on('agrp-add', async () => { const e = ($('agrp-pick') || {}).value; if (!e) return toast('Pick someone first');
+      await agrpAddOne(e); await loadAgrp(); render(); toast('Admin added'); });
+    on('agrp-show', async () => {
+      await write(`${siteUrl}/_api/web/sitegroups(${num(S.agrp.id)})`, { OnlyAllowMembersViewMembership: false }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, 'Show who is in the group');
+      await loadAgrp(); render(); toast('Everyone can see who the admins are now'); });
+    root.querySelectorAll('[data-agdel]').forEach(b => b.onclick = () => run(async () => {
+      const e = b.dataset.agmail, left = S.agrp.users.filter(u => String(u.Email || '').toLowerCase().trim() !== e);
+      if (!left.length && !confirm('With nobody in the group, every site owner is an Echelon admin again. Remove the last admin?')) return;
+      if (left.length && myIds().includes(e) && !confirm('Remove yourself? You will lose the Admin tab and admin tools.')) return;
+      await write(`${siteUrl}/_api/${ADMIN_GQ}/users/removeByLoginName(@v)?@v='${encodeURIComponent(b.dataset.agdel || loginOf(e))}'`, {}, null, `Remove from ${ADMIN_GROUP}`);
+      await loadAgrp(); render(); toast('Removed'); }, b));
     const admMine = () => { const me = String((S.realMe && S.realMe.Email) || '').toLowerCase().trim(); return /@/.test(me) ? me : myIds()[0]; };
     on('adm-me', async () => { const e = admMine(); if (!e) return toast('Could not read your email');
       await saveOrgCfg({ admins: [e] }); render(); toast(num(S.realMe && S.realMe.Id) ? 'Only you are an Echelon admin now' : 'Saved. Add yourself to the roster too, or site owners stay admins'); });
@@ -150,6 +195,7 @@
     on('upd-install', () => updInstall());
     on('upd-reload', () => location.reload());
     on('upd-go', () => updCheck());
+    on('upd-h-all', () => { UPD_HAND().forEach(([, , u]) => window.open(u, '_blank', 'noopener')); });
     // Recall and alerts
     const rcById = (id) => (S.recalls || []).find(x => num(x.Id) === num(id));
     const rcRead = () => { const d = S.rcDraft || { kind: 'Recall' }; if ($('rc-unit')) { d.unit = num($('rc-unit').value); d.title = $('rc-title').value.trim(); d.det = $('rc-det').value.trim(); d.bldg = $('rc-bldg') ? $('rc-bldg').value : ''; } S.rcDraft = d; return d; };
@@ -604,7 +650,7 @@
     });
     // Import roster
     if ($('imp-copy')) $('imp-copy').onclick = async () => {
-      try { await navigator.clipboard.writeText(IMPORT_PROMPT); toast('Prompt copied. Paste it into GenAI.mil with your roster.'); }
+      try { await navigator.clipboard.writeText(importPrompt()); toast('Prompt copied. Paste it into GenAI.mil with your roster.'); }
       catch (e) { const d = root.querySelector('#imp-prompt'); d.closest('details').open = true; d.select(); toast('Press Ctrl+C to copy the selected prompt'); }
     };
     ['imp-clear', 'imp-clear2'].forEach(k => { if ($(k)) $(k).onclick = () => { S.imp = null; render(); }; });
@@ -787,8 +833,9 @@
     if ($('st-new')) $('st-new').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('st-add').click(); } };
     root.querySelectorAll('[data-step]').forEach(c => c.onchange = () => run(async () => { const l = stepsOf(c.dataset.tid); l[num(c.dataset.step)].done = c.checked; await saveSteps(c.dataset.tid, l); }));
     root.querySelectorAll('[data-stepx]').forEach(b => b.onclick = () => run(async () => { const l = stepsOf(b.dataset.tid); l.splice(num(b.dataset.stepx), 1); await saveSteps(b.dataset.tid, l); }, b));
+    if ($('sub-title')) $('sub-title').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if ($('sub-add')) $('sub-add').click(); } };
     on('sub-add', async (btn) => {
-      const pid = num(btn.dataset.pid), title = $('sub-title').value.trim(); if (!title) return;
+      const pid = num(btn.dataset.pid), title = $('sub-title').value.replace(/\s+/g, ' ').trim(); if (!title) return;
       const p = S.tasks.find(x => num(x.Id) === pid), m = S.members.find(x => num(x.Id) === num($('sub-owner').value));
       if (!m || !assignable().some(x => num(x.Id) === num(m.Id))) return toast('Pick someone on your team');
       const due = ($('sub-due') && $('sub-due').value) || p.DueDate || '';
@@ -912,6 +959,7 @@
       if (!who || !from || !/^\d{4}-\d{2}$/.test(ym)) return toast('Pick who, when they leave and about when they are back');
       const to = monthEnd(ym); if (to < from) return toast('Back around has to be after they leave');
       const note = `Back around ${monthLbl(ym)}.${$('aw-note').value.trim() ? ' ' + $('aw-note').value.trim().slice(0, 150) : ''}`;
+      if (!lvOk(who, from, to, kind, true, 0)) return;
       const ab = await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: '', EndTime: '', Note: note, AddedBy: asWho() });
       const cv = await coverAsk(who, ab);
       S.modal = null; S.acctD = null; await loadAll(); toast(`${who.Title}: ${kind}, back around ${monthLbl(ym)}${coverMsg(cv)}`);
@@ -942,13 +990,16 @@
       const uid = num(btn.dataset.id), c = unitCfg(uid), rv = $('ts-recap').value, mode = (root.querySelector('[name=ts-mode]:checked') || {}).value || 'time';
       const vals = (cls) => [...root.querySelectorAll('.' + cls + ':checked')].map(b => b.value);
       const cal = [...root.querySelectorAll('.ts-cal')].map(r => ({ name: r.querySelector('.ts-caln').value.trim(), url: r.querySelector('.ts-calu').value.trim(), titles: r.querySelector('.ts-calt').checked })).filter(x => x.url);
-      const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value, sort: $('ts-sort') ? $('ts-sort').value : 'rank', skipTypes: vals('ts-skipt'), skip: vals('ts-skip').map(num), takers: vals('ts-taker').map(num) } });
+      const next = Object.assign({}, c, { acct: { on: $('ts-acct').checked, mode, time: $('ts-time').value || '07:30', lateTo: $('ts-late').value, sort: $('ts-sort') ? $('ts-sort').value : 'rank', moveDone: !!($('ts-movedone') && $('ts-movedone').checked), skipTypes: vals('ts-skipt'), skip: vals('ts-skip').map(num), takers: vals('ts-taker').map(num) } });
       { const o = [...new Set((($('ts-outs') || {}).value || '').split(',').map(x => x.trim().slice(0, 40)).filter(x => x && !['present', 'late', 'not here'].includes(x.toLowerCase())))].slice(0, 20); if (o.length && o.join() !== ACCT_OUT.join()) next.acct.outs = o; else delete next.acct.outs; }
       if (rv === '') delete next.recapDay; else next.recapDay = Number(rv);
       if (root.querySelector('.ts-wd')) { const wd = vals('ts-wd').map(Number).sort(), up = parentOf(uid) ? workDaysOf(parentOf(uid)) : WD_DEF;
         if (!wd.length) return toast('Pick at least one work day'); if (wd.join() === up.slice().sort().join()) delete next.workDays; else next.workDays = wd; }
       if ($('ts-extra')) { const ex = [...new Set(($('ts-extra').value.match(/\d{4}-\d{2}-\d{2}/g) || []).filter(d => d >= shiftDay(todayStr(), -30)))].sort().slice(0, 60); if (ex.length) next.extraDays = ex; else delete next.extraDays; }
       if ($('ts-off')) { const od = ($('ts-off').value.split('\n').map(l => { const m = l.match(/(\d{4}-\d{2}-\d{2})\s*(.*)/); return m ? { d: m[1], n: m[2].trim().slice(0, 40) } : null; }).filter(x => x && x.d >= shiftDay(todayStr(), -30))).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 60); if (od.length) next.offDays = od; else delete next.offDays; }
+      if ($('ts-lv-min')) { const min = Math.max(0, Math.min(99, Math.round(Number($('ts-lv-min').value) || 0))), lead = $('ts-lv-lead').checked;
+        const duties = $('ts-lv-duties').value.split('\n').map(l => { const m = l.trim().match(/^(.*?)(?:\s*,\s*(\d+))?$/); const d = m ? m[1].trim().slice(0, 80) : ''; return d ? { d, keep: Math.max(1, Math.min(9, num(m[2]) || 1)) } : null; }).filter(Boolean).slice(0, 20);
+        if (min || lead || duties.length) next.leave = Object.assign({}, min ? { min } : {}, lead ? { lead: true } : {}, duties.length ? { duties } : {}); else delete next.leave; }
       if ($('ts-fedhol')) { const up = parentOf(uid) ? cfgUp(parentOf(uid), 'fedHol') !== false : true; if ($('ts-fedhol').checked === up) delete next.fedHol; else next.fedHol = $('ts-fedhol').checked; }
       if (root.querySelector('.ts-feat')) { const off = FEATS.map(([k]) => k).filter(k => !root.querySelector(`.ts-feat[value="${k}"]`).checked), up = parentOf(uid) ? featOff(parentOf(uid)) : [];
         if (off.slice().sort().join() === up.slice().sort().join()) delete next.featOff; else next.featOff = off; }
@@ -968,6 +1019,7 @@
       const from = $('sc-from').value, to = $('sc-to').value || from, t1 = $('sc-t1').value, t2 = $('sc-t2').value, kind = $('sc-kind').value;
       if (!from) return toast('Pick a start date');
       if (to < from) return toast('The end date is before the start date');
+      if (!lvOk(who, from, to, kind, !t1, 0)) return;
       const ab = await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: t1, EndTime: t2, Note: $('sc-note').value.trim().slice(0, 200), AddedBy: asWho() });
       const cv = await coverAsk(who, ab);
       S.acctD = null; await loadAll(); toast(`${kind} added for ${who.Title}${coverMsg(cv)}`);
@@ -1186,6 +1238,7 @@
       mn.ontouchend = (e) => { if (sx === null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
         if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && !e.target.closest('input,textarea,select,.modal')) { const b = root.querySelector(`[data-cal="${dx < 0 ? 'next' : 'prev'}"]`); if (b && !b.disabled) b.click(); } }; }
     root.querySelectorAll('[data-calteam]').forEach(b => b.onclick = () => { S.calTeam = b.dataset.calteam === '1'; render(); });
+    root.querySelectorAll('[data-lvday]').forEach(b => b.onclick = () => { S.calDay = b.dataset.lvday; S.calView = 'day'; S.calTeam = true; render(); });
     root.querySelectorAll('[data-qday]').forEach(b => b.onclick = () => { const n = num(b.dataset.qday); S.qDay = n ? shiftDay(S.qDay || todayStr(), n) : todayStr(); render(); });
     root.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', id: num(b.dataset.ev), occ: b.dataset.evday || '' }; render(); });
     if ($('ev-all')) { const sync = () => root.querySelectorAll('.ev-time').forEach(x => { x.style.display = $('ev-all').checked ? 'none' : ''; }); $('ev-all').onchange = sync; sync(); }
@@ -1203,6 +1256,7 @@
       const id = num(btn.dataset.id), a = id && S.absences.find(x => num(x.Id) === id && !x._occ);
       const who = a ? (S.allMembers.find(m => num(m.Id) === num(a.MemberId)) || S.me) : (S.members.find(m => num(m.Id) === num($('ev-who') ? $('ev-who').value : S.me.Id)) || S.me);
       const body = absBody(who);
+      if (!lvOk(who, body.StartDate, body.EndDate, body.Kind, !body.StartTime, a ? a.Id : 0)) return;
       const ab = a ? Object.assign({}, a, body) : await spCreate(L.absences, body);
       if (a) await spUpdate(L.absences, a.Id, body);
       const cv = await coverAsk(who, ab);
@@ -1451,7 +1505,9 @@
     });
 
     // Break down window
-    const bdWire = () => root.querySelectorAll('.bd-t').forEach(inp => inp.onpaste = (e) => {
+    // Enter in a subtask box goes to the next row (a title is one line, even in the two-line box).
+    const bdKeys = () => root.querySelectorAll('.bd-t').forEach(inp => { inp.onkeydown = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const nx = inp.closest('.bd-row').nextElementSibling; if (nx) nx.querySelector('.bd-t').focus(); else if ($('bd-more')) { $('bd-more').click(); const l = root.querySelectorAll('.bd-t'); l[l.length - 1].focus(); } }; });
+    const bdWire = () => { bdKeys(); root.querySelectorAll('.bd-t').forEach(inp => inp.onpaste = (e) => {
       const lines = (e.clipboardData || window.clipboardData).getData('text').split(/\r?\n/).map(x => x.replace(/^\s*([-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean);
       if (lines.length < 2) return;
       e.preventDefault();
@@ -1462,12 +1518,12 @@
         row.querySelector('.bd-t').value = l;
       });
       bdWire();
-    });
+    }); };
     bdWire();
     if ($('bd-more')) $('bd-more').onclick = () => { const t = taskById(S.modal.id); $('bd-rows').insertAdjacentHTML('beforeend', bdRow(t)); bdWire(); };
     on('bd-go', async (btn) => {
       const p = taskById(btn.dataset.id); if (!p) return;
-      const rows = [...root.querySelectorAll('.bd-row')].map(r => ({ title: r.querySelector('.bd-t').value.trim(), m: S.members.find(x => num(x.Id) === num(r.querySelector('.bd-o').value)), eff: num(r.querySelector('.bd-e').value) || 2, due: r.querySelector('.bd-d').value || String(p.DueDate || '').slice(0, 10) })).filter(r => r.title);
+      const rows = [...root.querySelectorAll('.bd-row')].map(r => ({ title: r.querySelector('.bd-t').value.replace(/\s+/g, ' ').trim(), m: S.members.find(x => num(x.Id) === num(r.querySelector('.bd-o').value)), eff: num(r.querySelector('.bd-e').value) || 2, due: r.querySelector('.bd-d').value || String(p.DueDate || '').slice(0, 10) })).filter(r => r.title);
       if (!rows.length) return toast('Type at least one subtask');
       if (rows.some(r => !r.m)) return toast('Pick who does each subtask');
       const late = rows.find(r => p.DueDate && r.due > String(p.DueDate).slice(0, 10)); if (late) return toast(`"${late.title}" can't be due after ${fmtDay(p.DueDate)}`);

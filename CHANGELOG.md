@@ -3,6 +3,28 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.59 (2026-12-21)
+- Admin > Updates has Update by hand: links to the AppRegistry list and to plain text copies of the newest echelon.html and echelon-lists.html, ready to copy and paste, with Open all three.
+- Who can open Echelon has a new row, Only Echelon people can read the lists. It names every Echelon list that someone else (for example the site Members or Visitors group) can still read. Hide the lists takes their access to those lists away; site owners, Echelon Users and Echelon Admins keep theirs.
+- The GenAI import prompt now lists your teams, so people on a gains or inbound list are put on the team they are going to, with the same spelling.
+- Position number (UMD): a new field on each person (Edit person and the roster import). Manpower shows every position, anyone sharing one, and who has none.
+- Sort names: pick Rank then last name, Last name, or Team then rank on Records, Manpower and Tasks. Your pick is used for lists of names everywhere. Roll call can also sort by team.
+- Supervisors (SSgt and up, officers, and civilians holding a lead seat) can keep their own feedback dates and accounts on Records, including setting an account to Not needed.
+- Account column header colors: 19 colors to pick from, plus any hex code or a color picker.
+- Remove column on Records > Accounts now works. The column used to come back because people still had records for it, and removing the last column brought back the defaults. Admins can delete an account type for good under Admin > Account types: it comes off every team and its records go to the site recycle bin.
+- Records > Feedback can leave civilians or contractors out (for example when someone above handles civilian appraisals). They are not counted as late anywhere.
+- Click a date on Records > Feedback to add that kind of session. Sessions now remember the supervisor; when someone gets a new supervisor, Initial shows New supervisor: initial needed, and it counts as late 60 days after the change.
+- Roll call no longer moves people to the bottom when they are marked. Team settings has Move people to the bottom once they are marked for teams that want it.
+- Subtask boxes (Hand out a piece and Hand out in pieces) are two lines tall. Enter still adds it.
+- New columns: Ech_Members PositionNum, Ech_PerfFeedback SupervisorId and SupervisorName. Open the list checker after updating; Echelon works without them until then.
+
+## v0.0.58 (2026-12-21)
+- Leave rules (Team settings > Leave rules): keep at least so many people at work on each work day, with at least one supervisor or team lead among them, and keep someone at work for an additional duty, like a building's facility manager. The team and the teams under it count together, and only the team's work days are checked.
+- Saving leave, TDY or any other full day out that breaks a rule shows a warning first that names the days and the rule. Cancel saves nothing; Save anyway saves it. Part-day appointments are not checked.
+- Leads (and admins) see a Leave rules card on the Calendar with every short day in the next 60 days, the rule it breaks and who is out, with Show day.
+- Echelon admins can be their own SharePoint group, Echelon Admins (Admin > Echelon admins > Set up the Echelon Admins group). Once it has someone in it, only the people in it see the Admin tab: owning the site or the Team no longer makes someone an admin, and the picked list in Ech_Settings no longer counts. Site owners and people in the group can add and remove admins. If the group is ever empty, site owners are admins again, so nobody is locked out.
+- A site owner who is not in the group sees a line in their menu saying why they have no admin tools.
+
 ## v0.0.57 (2026-12-21)
 - Fix access (Admin > Who can open Echelon) and Set up Echelon Users access (list checker) now lock Echelon down all the way. Giving a list, the app code or the page its own permissions copies the site's roles, so the site Members group kept Edit on them. Now anyone besides site owners and Echelon Users loses their edit rights there and keeps Read. Running it again cleans up a site set up by an older version.
 - Who can open Echelon has a new row, Only site owners and the group can change Echelon, that names every list, the app code or the page someone else can still change. The list checker shows the same.
