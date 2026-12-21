@@ -29,7 +29,7 @@
           <div class="f"><label>Category</label><select id="lg-cat" class="sel">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
         </div>
         <div class="f"><label>Impact (numbers, mission effect)</label><textarea id="lg-det"></textarea></div>
-        <div class="fg"><div class="f"><label for="lg-cust">Customer (for the WAR)</label><input id="lg-cust" class="inp" maxlength="200" placeholder="Who it was for" /></div>
+        <div class="fg"><div class="f"><label for="lg-cust">Who it was for (shows on the WAR)</label><input id="lg-cust" class="inp" maxlength="200" placeholder="Who it was for" /></div>
           <div class="f"><label for="lg-lvl">Importance</label><select id="lg-lvl" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option>${l}</option>`).join('')}</select></div></div>
         <label class="row" style="font-size:13px"><input type="checkbox" id="lg-war" checked /> Put this on the WAR (weekly action report)</label>
         <div><button type="button" id="lg-add" class="btn pri">Add to log</button></div>
@@ -130,7 +130,7 @@
       ${parent ? `<div class="muted">Part of: <button type="button" class="lnk" data-act="openModal" data-id="${parent.Id}">${esc(parent.Title)}</button></div>` : ''}
       <div class="row">${chipFor(t)}<span class="chip">${esc(t.Status)}</span><span class="muted">${ownerOf(t)}</span></div>
       ${t.Status === 'Blocked' ? `<div class="focus" style="font-size:13px"><b>Blocked:</b> ${blockNote(t) ? esc(blockNote(t)) : 'No reason given. Add a note below saying what it is waiting on.'}</div>` : ''}
-      ${roll ? `<div class="lr"><strong>Subtasks</strong><div class="bar"><i style="width:${roll.pct}%"></i></div><span>${roll.done}/${roll.total} (${roll.pct}%)</span></div>` : ''}
+      ${roll ? `<div class="lr"><strong>Handed out</strong><div class="bar"><i style="width:${roll.pct}%"></i></div><span>${roll.done} of ${roll.total} done${roll.total > kids.length ? ', including teams below' : ''}</span></div>` : ''}
       ${t.Details ? `<div class="md-read md-det">${esc(t.Details)}</div>` : ''}${snowRow(t)}
       ${!isQ && canEdit && isOpen(t.Status) ? `<div class="row md-read">${t.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="task" data-id="${t.Id}">Start</button>` : ''}<button type="button" class="btn sm pri" data-act="done" data-type="task" data-id="${t.Id}">Done</button>${t.Status !== 'Blocked' ? `<button type="button" class="btn sm" id="md-block">It is blocked</button>` : ''}</div>` : ''}
       ${!isQ && canEdit ? stepsBox(t) : ''}
@@ -165,17 +165,17 @@
       <details class="spver" id="md-ver" data-id="${t.Id}"${S.verOpen === num(t.Id) ? ' open' : ''}><summary>History: every saved change</summary><div id="md-ver-body">${verHtml(t.Id)}</div></details>
       ${canBreak(t) || (boss && !isQ && t.Kind !== 'Personal') ? `
         <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;">
-        <h4>Subtasks (${kids.length})</h4>
-        ${kids.map(k => `<div class="ch" style="font-size:13px;"><span>${k.Status === 'Done' ? '✓' : '○'} <button type="button" class="lnk" data-act="openModal" data-id="${k.Id}">${esc(k.Title)}</button> <span class="muted">${ownerOf(k)}</span></span><span class="row">${dueChip(k)}<span class="chip">${esc(k.Status)}</span></span></div>`).join('')}
+        <h4>Handed out (${kids.length})</h4>
+        ${kids.map(k => `<div class="ch" style="font-size:13px;"><span>${k.Status === 'Done' ? '✓' : '○'} <button type="button" class="lnk" data-act="openModal" data-id="${k.Id}">${esc(k.Title)}</button> <span class="muted">${ownerOf(k)}</span></span><span class="row">${k.Status === 'Done' ? '' : dueChip(k)}<span class="chip">${esc(k.Status)}</span></span></div>`).join('')}
+        <input id="sub-title" class="inp" style="width:100%" maxlength="250" placeholder="Hand out a piece: what needs doing?" aria-label="New piece to hand out" />
         <div class="row">
-          <input id="sub-title" class="inp grow" maxlength="250" placeholder="Add a step for someone..." />
-          <select id="sub-owner" class="sel" style="width:auto;max-width:240px" aria-label="Subtask owner">${memOpts(0)}</select>
-          <select id="sub-eff" class="sel" style="width:auto" aria-label="Subtask effort">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e} pts</option>`).join('')}</select>
-          <input id="sub-due" type="date" class="inp" style="width:auto" aria-label="Subtask due" value="${esc(String(t.DueDate || '').slice(0, 10))}" ${t.DueDate ? `max="${esc(String(t.DueDate).slice(0, 10))}"` : ''} />
+          <select id="sub-owner" class="sel" style="width:auto;max-width:240px" aria-label="Who does it">${memOpts(0)}</select>
+          <select id="sub-eff" class="sel" style="width:auto" aria-label="Size in points">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e} ${e === 1 ? 'point' : 'points'}</option>`).join('')}</select>
+          <input id="sub-due" type="date" class="inp" style="width:auto" aria-label="Due" value="${esc(String(t.DueDate || '').slice(0, 10))}" ${t.DueDate ? `max="${esc(String(t.DueDate).slice(0, 10))}"` : ''} />
           <button type="button" class="btn sm pri" id="sub-add" data-pid="${t.Id}">Add</button>
           <button type="button" class="btn sm" data-act="breakdown" data-id="${t.Id}">Add several</button>
         </div>
-        <div class="muted" style="font-size:12px">You can give subtasks to ${assignable().length > 1 ? 'your team and the teams under you' : 'yourself'}.</div>` : ''}
+        <div class="muted" style="font-size:12px">You can hand pieces to ${assignable().length > 1 ? 'your team and the teams under you' : 'yourself'}.</div>` : ''}
       ${canDel || (gave && isOpen(t.Status)) ? `<div class="row" style="border-top:1px solid var(--line);padding-top:8px">${gave && isOpen(t.Status) ? `<button type="button" class="btn sm" id="md-recall" data-id="${t.Id}" title="Take it back from ${esc(t.OwnerName || '')} and put it on your own dashboard">Take it back</button>` : ''}${canDel ? `<button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Delete task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span>` : ''}</div>` : ''}
     </div></div>`;
   };

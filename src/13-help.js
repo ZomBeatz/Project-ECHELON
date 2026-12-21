@@ -1,26 +1,32 @@
   // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
   const HELP_PAGES = [
     ['My dashboard', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
-    ['Team', 'Leads see their teams here: Overview, Tasks, Board, Workload, WAR, Status board, Coverage and Manpower. Workers open My team from their round menu: their team, their lead and who is out.'],
+    ['Team', 'Leads see their teams here: Overview, Tasks, Team board, Workload, WAR, Status board, Coverage, Manpower, Records and Snapshot. Workers open My team from their round menu: their team, their lead and who is out.'],
+    ['Records', 'Under Team. Each person\'s accounts, feedback sessions, additional duties and upgrade training, and who still owes what.'],
+    ['Snapshot', 'Under Team. One page per team for a staff meeting: accounts, checklists, feedback, training, roll call and overdue work.'],
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task on your dashboard.'],
     ['Accountability', 'Roll call. Leads see who has checked in and who is missing, at the times the team set.'],
     ['Recall', 'A lead asks everyone in a team and the teams under it to say where they are (or, for an alert, to confirm they read it). A red bar stays on every page until you answer. Leads see who answered on Accountability, Recall.'],
-    ['My log', 'Your record of finished work and wins, ready for the WAR (weekly action report) and your evaluation.']
+    ['My log', 'Your record of finished work and wins, ready for the WAR (weekly action report) and your evaluation.'],
+    ['Suggestions', 'Report a problem, ask for a feature or ask a question. Only you and the Echelon admins see what you send.'],
+    ['People and teams', 'For leads who set things up: the org chart, teams, seats, the roster import and team settings.']
   ];
   const HELP_WORDS = [
     ['Task', 'One piece of work for one person, or for a seat.'],
-    ['Big goal (Intent)', 'A goal from a lead, with the end state they want. It gets split into steps for the people below.'],
+    ['Big goal (Intent)', 'A goal from a lead, with the end state they want. It gets handed out in pieces to the people below.'],
     ['Hand out', 'Pass a task down: pick Teams (each team supervisor gets it), People, or One person, then write one or more tasks. Your task stays on your dashboard and shows their progress.'],
-    ['Split into steps', 'Turn one task into pieces for different people. The task shows how many pieces are done.'],
+    ['Hand out in pieces', 'Turn one task into pieces for different people. The task shows how many pieces are done.'],
     ['Task for a whole team', 'Sent to everyone on a team. Each person gets their own copy to finish.'],
     ['Question (RFI)', 'Request for information: a question sent to a team. Each person picks an answer.'],
     ['Seat', 'A job, like team lead or deputy. Work given to a seat follows whoever holds it, so it is not lost when people move.'],
     ['Lane', 'The kind of work: Mission, Readiness, Training, Equipment, Admin and so on. Focus and the Workload page use it.'],
-    ['Size (points)', 'How big a task is: 1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. Bigger than that, split it into steps.'],
+    ['Size (points)', 'How big a task is: 1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. Bigger than that, hand it out in pieces.'],
+    ['Steps', 'Your own to-do steps inside a task. They do not go to anyone else. To give part of a task to someone, use Hand out.'],
+    ['Checklist', 'Something everyone on a team has to do, like Annual CBTs. Each person ticks off their own items.'],
     ['Focus', 'A lane your lead moves up on everyone\'s dashboard until a set date, with a note saying why.'],
     ['Goal', 'Something a team is working toward. It follows several tasks and shows their combined progress.'],
-    ['CC/NCOIC priority', 'Work the commander or NCOIC marked as a top priority. It goes to the top of dashboards and the Status board.'],
+    ['Top priority', 'Work the commander or NCOIC marked as a top priority. It goes to the top of dashboards and the Status board.'],
     ['Watch item (RAG)', 'Something leaders keep an eye on, rated Red, Amber or Green.'],
     ['WAR', 'Weekly activity report: the wins and work each team sends up the chain.'],
     ['Kudos', 'A thank-you for a finished task. It shows in the person\'s dashboard and log.'],
@@ -31,15 +37,15 @@
   const HELP_TIPS = [
     'Start each week on Team > Overview. Red and amber counts are clickable and take you straight to the tasks behind them.',
     'Hand work to the people directly under you and let them pass it down. Tick Show everyone under me only when you need to skip a level.',
-    'Use a Team task to send one thing to a whole team, and untick types (for example Civilian) or people who should not get it.',
+    'Use a task for a whole team to send one thing to everyone on it, and untick types (for example Civilian) or people who should not get it.',
     'Set priorities on the Tasks page so everyone sees the same order. People can still reorder their own list.',
     'Check Workload before giving out more. Amber and red mean that person is already near or over their weekly points.',
     'Turn on roll call at the level that takes it. If you take it for your boss\'s teams, use Move roll call up in Team settings, or have a site owner add you as someone who can take it.',
     'Link the org box calendar in Team settings so appointments fill in roll call by themselves.',
     'Put the week\'s news, goals and countdowns on the team board and pin them, so they show on everyone\'s My dashboard.',
-    'Press Done with an impact line. The weekly recap and the WAR pull from those lines, so a good line now saves writing later.',
+    'After Done, press Add to WAR on the message at the bottom and write one line on the impact. The weekly recap and the WAR pull from those lines.',
     'Use Recall when you need everyone to answer fast. Their screens show a red bar until they reply, and you see answers live.',
-    'Send problems and ideas from the Feedback tab. Admins see them in one place and reply there.'
+    'Send problems and ideas from the Suggestions tab. Admins see them in one place and reply there.'
   ];
   const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
       <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${S.guideId ? `<a class="btn sm pri" href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener" id="hp-guide">Open the full guide</a>` : ''}${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>

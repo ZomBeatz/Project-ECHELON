@@ -155,7 +155,7 @@
     const takeable = units.filter(u => canTake(u.Id)), many = units.length > 1;
     const sel = S.acctUnit === 'all' && many ? 'all' : units.some(u => num(u.Id) === num(S.acctUnit)) ? num(S.acctUnit) : num((takeable[0] || (many ? null : units[0]) || {}).Id) || (many ? 'all' : num(units[0].Id));
     const scopes = scopeOpts(), sc = scopes.some(x => num(x.u.Id) === num(S.acctScope)) ? num(S.acctScope) : num((scopes[0] || { u: units[0] }).u.Id);
-    const stLbl = (u) => { const s = rollStatus(u.Id, todayStr()); return s.taken ? `taken, ${s.accounted}/${s.roster.length}` : 'not taken yet'; };
+    const stLbl = (u) => { const s = rollStatus(u.Id, todayStr()); return s.taken ? `${s.roster.length - s.none} of ${s.roster.length} marked` : 'not taken yet'; };
     const header = tab === 'trends'
       ? `<select id="ac-scope" class="sel" aria-label="Whose trends">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>`
       : `<select id="ac-unit" class="sel" aria-label="Roll call">${many ? `<option value="all" ${sel === 'all' ? 'selected' : ''}>Every roll call (${units.length})</option>` : ''}${units.map(u => `<option value="${u.Id}" ${num(u.Id) === sel ? 'selected' : ''}>${esc(u.Title)}: ${stLbl(u)}${canTake(u.Id) ? '' : ' (view)'}</option>`).join('')}</select>`;
@@ -258,8 +258,8 @@
   const renderBreakdown = () => {
     const t = taskById(S.modal.id); if (!t) return '';
     const kids = childrenOf(t.Id);
-    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Split into steps">
-      <div class="ch"><h3>Split into steps: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Hand out in pieces">
+      <div class="ch"><h3>Hand out in pieces: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="muted">One row per step: what it is and who does it. Paste a list into a box to fill several rows at once. Subtasks keep this task's lane, priority and CUI marking, and can't be due after ${t.DueDate ? esc(fmtDay(t.DueDate)) : 'it'}.</div>
       ${kids.length ? `<div class="muted">Already has ${kids.length}: ${kids.map(k => esc(k.Title)).join(', ')}</div>` : ''}
       <div class="scroll"><table><thead><tr><th>Step</th><th>Who</th><th>Pts</th><th>Due</th></tr></thead><tbody id="bd-rows">${[0, 1, 2].map(() => bdRow(t)).join('')}</tbody></table></div>

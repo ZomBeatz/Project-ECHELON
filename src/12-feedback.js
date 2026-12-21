@@ -30,7 +30,7 @@
     return sent;
   };
   const renderFeedback = () => {
-    if (!fbOn()) return `<div class="solo"><div class="card"><h3>Feedback</h3><div class="focus" style="font-size:13px">The Ech_Feedback list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div>${fbUrl() ? `<div class="row"><a class="btn" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback another way</a></div>` : ''}</div></div>`;
+    if (!fbOn()) return `<div class="solo"><div class="card"><h3>Suggestions</h3><div class="focus" style="font-size:13px">The Ech_Feedback list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div>${fbUrl() ? `<div class="row"><a class="btn" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback another way</a></div>` : ''}</div></div>`;
     const all = (S.feedback || []).slice().sort((a, b) => num(b.Id) - num(a.Id)), list = isAdmin() ? all : all.filter(fbMine);
     const f = S.fbFilter || 'open', shown = list.filter(x => f === 'all' || (f === 'open' ? !['Done', 'Won\'t do'].includes(x.Status || 'New') : (x.Status || 'New') === f));
     const item = (x) => `<div class="card fb-item" data-fb="${x.Id}">
@@ -41,9 +41,9 @@
         ${isAdmin() ? `<div class="row"><select class="sel" data-fbst="${x.Id}" style="width:auto" aria-label="Status">${FB_ST.map(s => `<option ${s === (x.Status || 'New') ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
           <input class="inp" data-fbrep="${x.Id}" style="flex:1;min-width:200px" placeholder="Reply (the sender sees it here)" value="${esc(x.Reply || '')}" aria-label="Reply" /><button type="button" class="btn sm" data-fbsave="${x.Id}">Save</button></div>` : ''}
       </div>`;
-    return `<div class="ch"><div><h2 style="font-size:21px">Feedback</h2><div class="muted">Report a problem, ask for a feature or ask a question. ${isAdmin() ? 'You are an admin, so you see everyone\'s and can reply.' : 'Only you and the site admins see what you send.'}</div></div></div>
+    return `<div class="ch"><div><h2 style="font-size:21px">Suggestions</h2><div class="muted">Report a problem, ask for a feature or ask a question. ${isAdmin() ? 'You are an admin, so you see everyone\'s and can reply.' : 'Only you and the site admins see what you send.'}</div></div></div>
       <div class="cols2"><div class="stk">
-        <div class="card"><h3>Send feedback</h3>
+        <div class="card"><h3>Send a suggestion</h3>
           <div class="fg"><div class="f"><label for="fb-kind">Type</label><select id="fb-kind" class="sel">${FB_KINDS.map(k => `<option>${k}</option>`).join('')}</select></div>
           <div class="f"><label for="fb-title">In a few words</label><input id="fb-title" class="inp" maxlength="200" /></div></div>
           <div class="f"><label for="fb-det">Details</label><textarea id="fb-det" style="height:120px" placeholder="What happened or what you would like. Steps to repeat a problem help. No CUI or PII."></textarea></div>

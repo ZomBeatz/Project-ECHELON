@@ -54,9 +54,9 @@ module.exports = async (h) => {
   ok(!/Move Changed by someone else/.test((await pg.textContent('main')).replace(/\s+/g, ' ')), 'suggested moves never include training (this task is Training)');
   editMe.Lane = 'Mission'; await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=workload]'); await pg.waitForTimeout(200);
   const wlTxt = await pg.textContent('main');
-  ok(/A1C Ashby[\s\S]*13\/10 pts[\s\S]*Overloaded 130%/.test(wlTxt), 'Ashby: 13 of 10 pts = Overloaded 130%');
+  ok(/A1C Ashby[\s\S]*13\/10 points[\s\S]*Overloaded 130%/.test(wlTxt), 'Ashby: 13 of 10 points = Overloaded 130%');
   const sug = await pg.$('[data-act=wlSuggest]');
-  ok(!!sug && /Move Changed by someone else \(5 pts\) from A1C Ashby/.test(wlTxt.replace(/\s+/g, ' ')), 'suggests moving work off the overloaded person');
+  ok(!!sug && /Move Changed by someone else \(5 points\) from A1C Ashby/.test(wlTxt.replace(/\s+/g, ' ')), 'suggests moving work off the overloaded person');
   await pg.click('[data-act=wlSuggest] >> nth=0'); await idle(); await pg.waitForTimeout(300);
   ok(editMe.OwnerMemberId !== people.ashby.Id && upd(editMe.Id).some(u => u.Title === 'Reassigned'), 'suggested move reassigns the task and logs it');
   await pg.click(`[data-act=wlOpen][data-id="${people.ashby.Id}"] >> nth=0`); await pg.selectOption(`#wlm-${big.Id}`, String(people.fairbanks.Id)); await pg.click(`[data-act=wlMove][data-id="${big.Id}"]`); await idle();

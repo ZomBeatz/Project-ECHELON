@@ -3,6 +3,27 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.56 (2026-12-21)
+Ease-of-use review 2 fixes, desktop first.
+- Overload is never hidden: Overview's People overloaded counts everyone under you, Workload names anyone overloaded below your level with Show everyone below, team rows show "2 overloaded", and a lead's Your people card lists who is overloaded with See workload.
+- Suggested moves leave out group sign-ups and urgent overdue work.
+- My dashboard: Do this next, then Up next (with the to-do box), then Your people, New for you and the other cards.
+- One word per idea: the Feedback tab is now Suggestions, Work center (the setup tab) is now People and teams, the Admin sub-tab is Settings, a task's own checklist is Steps, and handing work down is Hand out everywhere (Split into steps is now Hand out in pieces; Subtasks is Handed out).
+- Task Details: the piece title gets its own full-width line, the progress reads "4 of 11 done, including teams below", and a done piece no longer shows Overdue.
+- Hand it out says who it goes to ("Hand it out to 5 teams"), and team rows name the teams under them ("8 people, includes Cable crew").
+- Done offers Add to WAR on its message.
+- Help: a ? button in the top bar; Help lists Records, Snapshot, Suggestions and People and teams, and explains Steps and Checklist.
+- Team settings: a button at the end of every Team page bar, jump buttons inside, and date pickers for days off and working days.
+- Admin: a Get set up list at the top (check the lists, add your people, set up access, pick admins), with a tick on each step that is done.
+- People and teams: a big roster opens folded to the flights and remembers what you opened; empty Incoming rows are gone (add incoming people from + Add or change); headers wrap in narrow boxes.
+- Counts that disagreed: Records' Who to follow up with no longer counts your own items, the dashboard says "5 of 16" people, and the Accountability badge explains it counts Not here too.
+- Snapshot: short column headers (full names on hover), so the last column fits at 1366.
+- Accounts: a status that is already set gets Update, not Where is it at?; your own reads Waiting on you; the card is titled Accounts not active yet.
+- Roll call picker: "20 of 35 marked" instead of "taken, 20/35".
+- Upgrade training lists people with a check due, then people in training, first.
+- Plain words: points instead of pts (1 point), Who to follow up with, Top priority, "Tasks in this lane move up", Dashboard instead of "Queue" on the team board.
+- The top bar no longer shakes on a page that is just a little taller than the window (its padding stayed fixed while scrolling).
+
 ## v0.0.55 (2026-12-20)
 - Paperwork that needs action (was Accounts that need action) now covers all paperwork, sorted by who has to act:
   - They need to act: accounts, checklist boxes past due, overdue Admin tasks, and no WAR input by Thursday.

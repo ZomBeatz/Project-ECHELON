@@ -21,7 +21,7 @@
     if (!fs.length) return '';
     const lanes = [...new Set(fs.map(f => f.lane))];
     // On the queue it is one line that opens up; on Overview it shows in full.
-    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}. ${lanes.length > 1 ? 'These lanes move' : 'This lane moves'} up on your dashboard.</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
+    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}. Tasks in ${lanes.length > 1 ? 'these lanes' : 'this lane'} move up on your dashboard.</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
     return `<div class="focus fcs">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)} focus: ${esc(f.lane)}</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}
       <div class="fcfoot"><span>${esc(lanes.join(' and '))} tasks move up on dashboards while this is on.</span>${can ? '<button type="button" class="btn sm" data-act="focusEd">Change focus</button>' : ''}</div></div>`;
   };
@@ -73,9 +73,9 @@
     if (it.Priority === 'Urgent') out.push(`<span class="chip t-red">Urgent</span>`);
     else if (it.Priority === 'High') out.push(`<span class="chip t-amb">High</span>`);
     if (it.Lane) out.push(`<span class="chip t-blue">${esc(it.Lane)}</span>`);
-    if (it.IsCCPriority) out.push(`<span class="chip t-amb">CC/NCOIC</span>`);
+    if (it.IsCCPriority) out.push(`<span class="chip t-amb" title="Marked a top priority by the commander or NCOIC">Top priority</span>`);
     if (num(it.AssignedSeatId)) out.push(`<span class="chip">Seat: ${esc(seatTitle(it.AssignedSeatId))}</span>`);
-    if (num(it.Effort)) out.push(`<span class="chip">${num(it.Effort)} ${num(it.Effort) === 1 ? "pt" : "pts"}</span>`);
+    if (num(it.Effort)) out.push(`<span class="chip">${num(it.Effort)} ${num(it.Effort) === 1 ? "point" : "points"}</span>`);
     if (it.Kind === 'RFI') out.push(`<span class="chip t-blue">Question</span>`);
     if (it.Status === 'Blocked') { const bn = blockNote(taskById(it.Id || it.id)); out.push(`<span class="chip t-red" title="${esc(bn || 'No reason given')}">Blocked${bn ? '' : ' (no reason)'}</span>`); }
     // Calm view keeps only what changes what you do: priority, CUI, due, urgent, blocked.
@@ -94,7 +94,7 @@
   const CHECK = 'Checklist';
   const stepsOf = (tid) => { const u = updsOf(num(tid)).filter(x => x.Title === CHECK).sort((a, b) => num(b.Id) - num(a.Id))[0]; try { return u ? JSON.parse(u.Note || '[]') : []; } catch (e) { return []; } };
   const stepsBox = (t) => { const st = stepsOf(t.Id), d = st.filter(x => x.done).length;
-    return `<div class="f"><label>Checklist${st.length ? ` (${d} of ${st.length})` : ''} <span class="muted" style="font-weight:400">Your own steps. They don't make new tasks.</span></label>
+    return `<div class="f"><label>Steps${st.length ? ` (${d} of ${st.length})` : ''} <span class="muted" style="font-weight:400">Your own to-do steps for this task. They don't go to anyone.</span></label>
       ${st.map((x, i) => `<div class="red"><input type="checkbox" data-step="${i}" data-tid="${t.Id}" ${x.done ? 'checked' : ''} aria-label="Done" /><span class="grow" style="${x.done ? 'text-decoration:line-through;color:var(--sub)' : ''}">${esc(x.t)}</span><button type="button" class="wt" data-stepx="${i}" data-tid="${t.Id}" aria-label="Remove step">✕</button></div>`).join('')}
       <div class="row"><input id="st-new" class="inp grow" maxlength="200" placeholder="Add a step" /><button type="button" class="btn sm" id="st-add" data-tid="${t.Id}">Add step</button></div></div>`; };
   // A small pop-up menu. Closes when you click anywhere else (see the listener in 01-core.js).
@@ -112,8 +112,8 @@
     // Done (and Start and Details on the top card) stay in sight. Everything else sits behind More.
     const t = it._type === 'task' ? taskById(it.id) : null, mine = !testPerson() && !num(it.PriorityRank), keyA = `data-key="${esc(qKey(it))}" data-title="${esc(it.Title)}"`;
     const more = (!big && it.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
-      (t && canDelegate(t) && nextTier().length ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Pass this down your chain">Hand out</button>` : '') +
-      (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Split this into pieces for different people">Split into steps</button>` : '') +
+      (t && canDelegate(t) && nextTier().length ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Give this to someone under you">Hand out</button>` : '') +
+      (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Give different pieces of this to different people">Hand out in pieces</button>` : '') +
       (mine ? `<button type="button" class="btn sm" data-act="snooze" ${keyA} title="Snooze until later">Later</button>` : '');
     return `<button type="button" class="${c} pri" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>` +
       (big && it.Status !== 'In Progress' ? `<button type="button" class="${c}" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
@@ -166,8 +166,10 @@
     const tile = (n, l, go, cls) => `<button type="button" class="tile ${n && cls ? cls : ''}" data-lsgo="${go}"><b>${n}</b><span>${l}</span></button>`;
     return `<div class="card" id="lead-sum"><div class="ch"><h3>Your people</h3><span class="muted">${below.length} ${below.length === 1 ? 'person reports' : 'people report'} to you${out ? `, ${out} out today` : ''}.</span></div>
       <div class="tiles">${tile(inc.length, 'To hand out', 'needs', 'warn')}${tile(late, 'Overdue', 'stuck', 'bad')}${tile(blk, 'Blocked', 'stuck', 'bad')}${tile(open.length, 'Open with your people', 'open', '')}</div>
+      ${(() => { const ov = overBelow(); return ov.length ? `<div class="focus" id="lead-over" style="margin:8px 0"><span>${overLine(ov)}</span><button type="button" class="btn sm" data-act="wlAll">See workload</button></div>` : ''; })()}
       <div class="row"><button type="button" class="btn sm pri" data-nav="new">New task</button><button type="button" class="btn sm" data-lsgo="open">See who has what</button></div></div>`;
   };
+  // Order: the one thing to do next, then your own list, then everything else (your people, news, accounts and the rest).
   const renderQueue = () => {
     const { q, blocked, snoozed } = myItems(), top = q[0], rest = q.slice(1), keys = q.filter(x => !num(x.PriorityRank)).map(qKey), own = !testPerson();
     const doneToday = S.tasks.filter(t => num(t.OwnerMemberId) === num(S.me.Id) && t.Status === 'Done' && t.Kind !== 'Personal' && localDay(t.CompletedAt || '') === todayStr());
@@ -179,7 +181,7 @@
         <div class="nlab">Do this next</div>
         <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>${unreadDot(top.id)}` : esc(top.Title)}</h2>
         <div class="row">${chipFor(top)}${top._type === 'task' ? goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
-        ${topRoll ? `<div class="lr"><span>Subtasks</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
+        ${topRoll ? `<div class="lr"><span>Handed out</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
         ${top.Details ? `<div class="muted" style="white-space:pre-wrap">${esc(top.Details)}</div>` : ''}
         <div class="row" style="margin-top:4px;">${actionBtns(top, true)}</div>
       </div>` : `<div class="next"><div class="nlab">All caught up</div><h2 class="nt">Nothing on your dashboard</h2><div class="muted">New work shows up here, most important first.</div></div>`;
@@ -200,12 +202,12 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${ownerCard()}${hero}${leadSummary()}
+      ${ownerCard()}${hero}${focus}${prioStrip()}${tourCard()}
+      <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
+      ${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
-      ${dueBackCard()}${handDueCard()}${featOn('records') ? accLoginCard() + trainingCard() : ''}${featOn('acct') ? acctAlertCard() : ''}${bumpCard()}${focus}${prioStrip()}${awayAhead()}${tourCard()}${kudosCard()}${recapCard()}
-      ${num(S.me.Id) && own ? `<div class="card"><div class="row q-addrow"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div></div>` : ''}
-      <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
+      ${dueBackCard()}${handDueCard()}${featOn('records') ? accLoginCard() + trainingCard() : ''}${featOn('acct') ? acctAlertCard() : ''}${bumpCard()}${awayAhead()}${kudosCard()}${recapCard()}
       ${accTeamCard()}
       ${snoozedCard(snoozed || [])}
       ${blocked.length ? `<div class="card"><h3>Waiting on someone (${blocked.length})</h3>${blocked.map(b => { const bn = blockNote(taskById(b.id)); return `<div class="ch"><span>${esc(b.Title)}<span class="muted" style="display:block;font-size:12.5px">${bn ? esc(bn) : 'No reason given yet. Open it and say what you are waiting on.'}</span></span><button type="button" class="btn sm" data-act="prog" data-type="${b._type}" data-id="${b.id}">Unblock</button></div>`; }).join('')}</div>` : ''}
