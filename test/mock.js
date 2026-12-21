@@ -75,6 +75,8 @@ module.exports = function makeMock(){
       if(/^\/parentlist$/i.test(r3)) return J(200,{Title:'Site Pages',HasUniqueRoleAssignments:page.libUnique});
       const pa = r3.match(/^(\/parentlist)?\/roleassignments\/addroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
       if(/^\/breakroleinheritance/i.test(r3) && method==='POST'){ if(!admin) return J(403,{}); if(!page.unique) page.ra=JSON.parse(JSON.stringify(page.libUnique?page.libRa:webRoles())); page.unique=true; return {status:200,contentType:'application/json',body:'{}'}; }
+      const pr = r3.match(/^\/roleassignments\/removeroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
+      if(pr && method==='POST'){ if(!admin) return J(403,{}); if(!page.unique) return J(400,{}); const a=page.ra.find(x=>x.PrincipalId===Number(pr[1])); if(a) a.RoleDefinitionBindings=a.RoleDefinitionBindings.filter(r=>r.Id!==Number(pr[2])); page.ra=page.ra.filter(x=>x.RoleDefinitionBindings.length); return {status:200,contentType:'application/json',body:'{}'}; }
       const pd = r3.match(/^\/roleassignments\/getbyprincipalid\((\d+)\)\/deleteobject\(\)$/i);
       if(pd && method==='POST'){ if(!admin) return J(403,{}); if(!page.unique) return J(400,{}); const n=page.ra.length; page.ra=page.ra.filter(x=>x.PrincipalId!==Number(pd[1])); return n===page.ra.length?J(404,{}):{status:200,contentType:'application/json',body:'{}'}; }
       if(pa && method==='POST'){ if(!admin) return J(403,{}); ensureLA(pa[2]); addRA(pa[1]?page.libRa:page.ra, pa[2], pa[3]); roles.push({scope:pa[1]?'pagelib':'page',principal:Number(pa[2]),role:Number(pa[3])}); return {status:200,contentType:'application/json',body:'{}'}; }

@@ -90,6 +90,11 @@
   const realRoles = (ra, id) => rolesOf(ra, id).filter(r => num(r.RoleTypeKind) !== 1 && !r.Hidden);
   // Contribute, Design, Full Control, Edit, or a custom role with Edit Items.
   const canEditRole = (r) => [3, 4, 5, 6].includes(num(r.RoleTypeKind)) || (num((r.BasePermissions || {}).Low) & 4) !== 0;
+  // Who else can change something Echelon runs on (a list, the app code, the page): anyone but the site owners group, people with Full Control,
+  // and, on the lists only, Echelon Users. Breaking inheritance copies the site's roles, so the site Members group (Edit) usually lands here.
+  const looseOn = (ra, oid, keep) => ((ra && ra.value) || []).filter(a => num(a.PrincipalId) !== num(oid) && !(keep && num(a.PrincipalId) === num(keep)))
+    .map(a => ({ id: num(a.PrincipalId), name: (a.Member && a.Member.Title) || `Id ${a.PrincipalId}`, roles: realRoles(ra, a.PrincipalId) }))
+    .filter(a => a.roles.some(canEditRole) && !a.roles.some(y => num(y.RoleTypeKind) === 5));
   const accGq = `web/sitegroups/getbyname('${ACCESS_GROUP}')`;
   const accPage = () => `web/getfilebyserverrelativeurl('${decodeURIComponent(location.pathname).replace(/'/g, "''")}')/listitemallfields`;
   // People who should get in: everyone on the roster who has not left (people arriving later too).
@@ -110,14 +115,15 @@
     const r = Object.assign({ at: Date.now() }, await accWho());
     const gid = r.group && r.group.Id;
     const web = await apiJ('web/roleassignments?$expand=Member,RoleDefinitionBindings');
+    const og = await apiJ('web/associatedownergroup?$select=Id'); r.ownerId = og ? num(og.Id) : 0;
     // A real role on the site lets the group open every page, not just Echelon's.
     r.siteOpen = !!gid && realRoles(web, gid).length > 0;
     // Others besides owners who can open every page. Echelon does not change these; the owner decides.
     r.others = ((web && web.value) || []).filter(a => num(a.PrincipalId) !== num(gid)).filter(a => { const x = realRoles(web, a.PrincipalId); return x.length && !x.some(y => num(y.RoleTypeKind) === 5); }).map(a => (a.Member && a.Member.Title) || 'Someone');
-    const info = async (t) => {
+    const info = async (t, keepGroup = true) => {
       const q = `web/lists/getbytitle('${t}')`, l = await apiJ(`${q}?$select=HasUniqueRoleAssignments,ReadSecurity`); if (!l) return null;
       const ra = l.HasUniqueRoleAssignments ? await apiJ(`${q}/roleassignments?$expand=Member,RoleDefinitionBindings`) : web;
-      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [] };
+      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [], loose: looseOn(ra, r.ownerId, keepGroup ? gid : 0).map(a => a.name) };
     };
     r.lists = [];
     r.unverified = [];
@@ -125,14 +131,17 @@
     // Each list needs its own permissions with the group on it. A list that follows the site would close with the site.
     r.noEdit = r.lists.filter(x => !x.unique || !x.roles.some(canEditRole)).map(x => x.t).sort();
     r.priv = r.lists.filter(x => ACC_PRIVATE.includes(x.t) && x.readSec !== 2).map(x => x.t);
-    r.app = await info('AppRegistry');
+    r.app = await info('AppRegistry', false); // the group only reads the app code
     r.appRead = !!r.app && r.app.unique && r.app.roles.length > 0; if (!r.app) r.appUnverified = true; // could not read it: say so, never count it as passing
     // The page Echelon is on needs its own permissions with the group on it, the same way.
     const pg = await apiJ(`${accPage()}?$select=Id,HasUniqueRoleAssignments`);
     if (pg) {
       const ra = await apiJ(`${accPage()}/roleassignments?$expand=Member,RoleDefinitionBindings`);
-      r.page = { unique: !!pg.HasUniqueRoleAssignments, ok: !!gid && !!pg.HasUniqueRoleAssignments && realRoles(ra, gid).length > 0 };
+      r.page = { unique: !!pg.HasUniqueRoleAssignments, ok: !!gid && !!pg.HasUniqueRoleAssignments && realRoles(ra, gid).length > 0, loose: looseOn(ra, r.ownerId, 0).map(a => a.name) };
     } else r.page = null;
+    // Everything that someone besides site owners and Echelon Users can change. Each one counts as a problem; Fix access takes the edit rights away.
+    r.loose = [].concat(r.page && r.page.loose.length ? [{ k: 'page', what: 'the Echelon page', who: r.page.loose }] : [], r.app && r.app.loose.length ? [{ k: 'AppRegistry', what: 'AppRegistry (the app code)', who: r.app.loose }] : [],
+      r.lists.filter(x => x.loose.length).sort((a, b) => a.t.localeCompare(b.t)).map(x => ({ k: x.t, what: x.t, who: x.loose })));
     return r;
   };
   // Problems an admin chose to ignore (they cannot be fixed here). Ignored ones are left out of the count and of Fix access.
@@ -145,7 +154,7 @@
       page: r.page && ig.has('page') ? Object.assign({}, r.page, { ok: true, unique: true }) : r.page,
       app: r.app && ig.has('app') ? Object.assign({}, r.app, { unique: true }) : r.app, appRead: r.appRead || ig.has('app'),
       lists: r.lists.filter(x => !ig.has('list:' + x.t)), noEdit: r.noEdit.filter(t => !ig.has('list:' + t)),
-      priv: r.priv.filter(t => !ig.has('priv:' + t)), missing: r.missing.filter(m => !ig.has(em(m)))
+      priv: r.priv.filter(t => !ig.has('priv:' + t)), missing: r.missing.filter(m => !ig.has(em(m))), loose: (r.loose || []).filter(x => !ig.has('loose:' + x.k))
     });
   };
   const accIgnored = (r) => { const ig = accIgn(), out = [];
@@ -155,11 +164,12 @@
     if (!r.appRead && ig.has('app')) out.push(['app', 'Loading the app']);
     r.noEdit.filter(t => ig.has('list:' + t)).forEach(t => out.push(['list:' + t, `Saving in ${t}`]));
     r.priv.filter(t => ig.has('priv:' + t)).forEach(t => out.push(['priv:' + t, `${t} private`]));
+    (r.loose || []).filter(x => ig.has('loose:' + x.k)).forEach(x => out.push(['loose:' + x.k, `Others can change ${x.what}`]));
     r.missing.filter(m => ig.has('person:' + String(m.Email || '').toLowerCase())).forEach(m => out.push(['person:' + String(m.Email || '').toLowerCase(), `${m.Title} getting in`]));
     return out; };
   // How many things are wrong, for the Admin badge.
   // No group yet counts as one problem: everything else follows from it.
-  const accIssues = (r0 = S.acc) => { const r = accEff(r0); return !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length; };
+  const accIssues = (r0 = S.acc) => { const r = accEff(r0); return !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length + (r.loose || []).length; };
   // Only the card and the badge are redrawn when the check finishes, so nothing typed elsewhere on Admin is lost.
   const accRun = async () => {
     S.acc = { loading: true }; try { S.acc = await accCheck(); } catch (e) { S.acc = { err: e.message }; }
@@ -216,6 +226,27 @@
       let more = 0;
       for (const x of r.lists) { step(`${x.t}...`); if (await grant(lp(x.t), edit, r.noEdit.includes(x.t), `Let the group edit ${x.t}`)) more++; }
       if (more) log.push(`can save in ${more} more list${more > 1 ? 's' : ''}`);
+      // 4. Nobody else can change Echelon. Separating permissions copied the site's roles (usually the site Members group with Edit),
+      // and older versions never took them off. Read each one fresh, so running it again cleans up whatever is left, then take away
+      // every role that can change items from anyone but the site owners and (on the lists) the group. They keep Read.
+      const oid = num(r.ownerId), skipped = [], whoLost = new Set(), ign = accIgn(); let tight = 0;
+      const lockDown = async (path, what, keep, k) => {
+        if (ign.has('loose:' + k)) return; // an admin chose to leave this one as it is
+        const ra = await apiJ(`${path}/roleassignments?$expand=Member,RoleDefinitionBindings`); if (!ra) { skipped.push(what); return; }
+        const loose = looseOn(ra, oid, keep); if (!loose.length) return;
+        for (const a of loose) {
+          // Read first, so they are never left with nothing on it partway through.
+          if (!a.roles.some(x => !canEditRole(x))) await write(`${siteUrl}/_api/${path}/roleassignments/addroleassignment(principalid=${a.id},roledefid=${read})`, {}, null, `Let ${a.name} read ${what}`);
+          for (const x of a.roles.filter(canEditRole)) await write(`${siteUrl}/_api/${path}/roleassignments/removeroleassignment(principalid=${a.id},roledefid=${num(x.Id)})`, {}, null, `Take ${x.Name || 'edit rights'} on ${what} away from ${a.name}`);
+          whoLost.add(a.name);
+        }
+        tight++;
+      };
+      if (r.page) { step('Page...'); await lockDown(pagePath, 'the page', 0, 'page'); }
+      if (r.app) { step('App code...'); await lockDown(appPath, 'AppRegistry', 0, 'AppRegistry'); }
+      for (const x of r.lists) { step(`${x.t}...`); await lockDown(lp(x.t), x.t, gid, x.t); }
+      if (tight) log.push(`only site owners and ${ACCESS_GROUP} can change ${tight === 1 ? '1 more place' : tight + ' more places'} (${[...whoLost].slice(0, 3).join(', ')}${whoLost.size > 3 ? '...' : ''} can only read)`);
+      if (skipped.length) log.push(`could not read the permissions on ${skipped.join(', ')}`);
       for (const t of r.priv) { await write(`${siteUrl}/_api/web/lists/getbytitle('${t}')`, { ReadSecurity: 2, WriteSecurity: 2 }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, `Make ${t} private`); log.push(`${t} private to whoever wrote each note`); }
       let ok = 0; const bad = [];
       await pool(r.missing, async (m) => { if (await accessAdd(m.Email)) ok++; else bad.push(m.Title); }, 3, (d, n) => step(`People ${d}/${n}...`));
@@ -264,6 +295,7 @@
         ${row('Load the app (AppRegistry)', r.appUnverified ? '<span class="chip t-amb">Could not check</span>' : r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
         ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '', r.siteOpen ? ['site'] : [])}
         ${row(`Save in the Echelon lists (${raw.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '', r.noEdit.map(t => 'list:' + t))}
+        ${row('Only site owners and the group can change Echelon', (r.loose || []).length ? bad(`Others can in ${r.loose.length}`) : ok('Yes'), (r.loose || []).length ? `${names(r.loose, x => `${x.what} (${x.who.join(', ')})`)}. Fix access takes their edit rights away; they can still read.` : '', (r.loose || []).map(x => 'loose:' + x.k))}
         ${(raw.unverified || []).length ? row('Could not check', `<span class="chip t-amb">${raw.unverified.length}</span>`, `${names(raw.unverified, x => x)}. Echelon could not read their permissions, so it cannot say they are right. Try Check again; if it stays, look at them in SharePoint.`) : ''}
         ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.', r.priv.map(t => 'priv:' + t)) : ''}
         ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '', r.missing.map(m => 'person:' + String(m.Email || '').toLowerCase()))}
