@@ -3,6 +3,13 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.58 (2026-12-21)
+- Leave rules (Team settings > Leave rules): keep at least so many people at work on each work day, with at least one supervisor or team lead among them, and keep someone at work for an additional duty, like a building's facility manager. The team and the teams under it count together, and only the team's work days are checked.
+- Saving leave, TDY or any other full day out that breaks a rule shows a warning first that names the days and the rule. Cancel saves nothing; Save anyway saves it. Part-day appointments are not checked.
+- Leads (and admins) see a Leave rules card on the Calendar with every short day in the next 60 days, the rule it breaks and who is out, with Show day.
+- Echelon admins can be their own SharePoint group, Echelon Admins (Admin > Echelon admins > Set up the Echelon Admins group). Once it has someone in it, only the people in it see the Admin tab: owning the site or the Team no longer makes someone an admin, and the picked list in Ech_Settings no longer counts. Site owners and people in the group can add and remove admins. If the group is ever empty, site owners are admins again, so nobody is locked out.
+- A site owner who is not in the group sees a line in their menu saying why they have no admin tools.
+
 ## v0.0.57 (2026-12-21)
 - Fix access (Admin > Who can open Echelon) and Set up Echelon Users access (list checker) now lock Echelon down all the way. Giving a list, the app code or the page its own permissions copies the site's roles, so the site Members group kept Edit on them. Now anyone besides site owners and Echelon Users loses their edit rights there and keeps Read. Running it again cleans up a site set up by an older version.
 - Who can open Echelon has a new row, Only site owners and the group can change Echelon, that names every list, the app code or the page someone else can still change. The list checker shows the same.

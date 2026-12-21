@@ -572,6 +572,29 @@
   /* Site access: everyone on the roster goes into the "Echelon Users" SharePoint group, which can open the Echelon page and the app
      and edit the Ech_ lists, and nothing else on the site. Admin > Who can open Echelon checks all of it and fixes what is missing, including what older versions left. */
   const ACCESS_GROUP = 'Echelon Users';
+  /* Echelon admins can be their own SharePoint group, "Echelon Admins", apart from site owners (in a Teams site every Team owner is a site owner).
+     Once the group has someone in it, only the people in it are Echelon admins. Only site owners and people in the group can change who is in it,
+     unlike the picked list in Ech_Settings, which anyone who can save in the Echelon lists could change. */
+  const ADMIN_GROUP = 'Echelon Admins';
+  const ADMIN_GQ = `web/sitegroups/getbyname('${ADMIN_GROUP}')`;
+  const loadAgrp = async () => {
+    const J = (r) => r.json().then(j => j.d && j.d.results ? { value: j.d.results } : j.d || j);
+    try {
+      const g = await fetch(`${siteUrl}/_api/${ADMIN_GQ}?$select=Id,AllowMembersEditMembership,OnlyAllowMembersViewMembership`, { headers: H, credentials: 'same-origin' });
+      if (g.status === 404) { S.agrp = { exists: false, users: [] }; return; }
+      if (!g.ok) { S.agrp = null; return; }
+      const gj = await J(g), ids = myIds(), low = (x) => String(x || '').toLowerCase().trim();
+      const base = { exists: true, id: num(gj.Id), allowEdit: !!gj.AllowMembersEditMembership, users: [] };
+      const r = await fetch(`${siteUrl}/_api/${ADMIN_GQ}/users?$select=Id,Email,LoginName,Title`, { headers: H, credentials: 'same-origin' });
+      if (r.ok) { const users = (await J(r)).value || []; S.agrp = Object.assign(base, { users, me: users.some(u => ids.includes(low(u.Email)) || ids.some(e => low(u.LoginName).endsWith('|' + e))) }); return; }
+      // The group hides who is in it from people outside it: ask SharePoint which groups I am in instead.
+      const mine = await fetch(`${siteUrl}/_api/web/currentuser/groups?$select=Title`, { headers: H, credentials: 'same-origin' });
+      const mj = mine.ok ? await J(mine) : {};
+      S.agrp = Object.assign(base, { hidden: true, me: (mj.value || []).some(x => x.Title === ADMIN_GROUP) });
+    } catch (e) { S.agrp = null; }
+  };
+  // The group decides once it has people in it (or hides them, so it is clearly in use).
+  const agrpOn = () => !!(S.agrp && S.agrp.exists && (S.agrp.hidden || S.agrp.users.length));
   const loginOf = (email, key) => key && /\|/.test(key) ? key : `i:0#.f|membership|${String(email).toLowerCase().trim()}`;
   const accessAdd = async (email, key) => {
     if (!email || !/@/.test(email)) return false;
@@ -670,7 +693,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.57'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.58'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -780,9 +803,13 @@
      If none of the picked admins is on the roster any more, site owners are admins again, so nobody is locked out. */
   const adminList = () => { const a = orgCfg().admins; return Array.isArray(a) ? [...new Set(a.map(x => String(x || '').toLowerCase().trim()).filter(x => /@/.test(x)))] : []; };
   const adminsLive = () => { const l = adminList(); return l.length && (S.allMembers || []).some(m => !m.DepartedOn && l.includes(String(m.Email || '').toLowerCase().trim())) ? l : []; };
-  const isAdmin = () => { const l = adminsLive(); if (l.length) return myIds().some(e => l.includes(e)); return !!S.admin || !!(S.realMe && S.realMe._boot); };
+  const isAdmin = () => {
+    if (agrpOn()) return !!S.agrp.me;
+    // The group is there but empty: site owners run Echelon until someone is added. The picked list no longer counts.
+    if (S.agrp && S.agrp.exists) return !!S.admin || !!(S.realMe && S.realMe._boot);
+    const l = adminsLive(); if (l.length) return myIds().some(e => l.includes(e)); return !!S.admin || !!(S.realMe && S.realMe._boot); };
   // Test mode is only for real site owners, never for someone let in to set up an empty roster.
-  const testOn = () => !!S.admin && !!ui.test;
+  const testOn = () => !!S.admin && !!ui.test && isAdmin();
   const testPerson = () => testOn() && /^p:\d+$/.test(S.testRole) ? num(S.testRole.slice(2)) : 0;
   const realRole = () => roleOf(S.me, S.hat);
   const role = () => (testOn() && S.testRole && !testPerson()) ? S.testRole : realRole();
@@ -1031,6 +1058,7 @@
       S.user = await uRes.json();
       // Admin = can manage the site (site owners). ManageWeb is permission bit 30 (Low word, 0x20000000).
       try { const pr = await fetch(`${siteUrl}/_api/web/effectiveBasePermissions`, { headers: H, credentials: 'same-origin' }); if (pr.ok) { const pj = await pr.json(); const low = num((pj.Low ?? (pj.d && pj.d.EffectiveBasePermissions && pj.d.EffectiveBasePermissions.Low)) || 0); S.admin = (low & 0x20000000) !== 0; } } catch (e) { S.admin = false; }
+      await loadAgrp();
       }
       const sig = () => Object.keys(L).map(k => { const v = S[k]; return `${Array.isArray(v) ? v.length : v ? 1 : 0}.${(sync[k] || {}).mark || ''}`; }).join(); // settings is one row after load and a list during it
       const was = opts.bg ? sig() : '';
@@ -2768,7 +2796,7 @@ Here is the roster:
       ${r.group ? '' : `<div class="focus" style="font-size:13px">The ${ACCESS_GROUP} group is not set up yet, so nobody but site owners can use Echelon. Set up access creates it and does everything below.</div>`}
       <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the Echelon page, load the app and save in the Echelon lists, and nothing else: typing the address of the home page or any other page is refused. It cannot change pages, the app code or site settings.</div>
       <table class="acc-t"><tbody>
-        ${row(`Echelon admins (site owners, ${(r.admins || []).length})`, '<span class="chip">Admin</span>', (r.admins || []).map(esc).join(', ') + '. They can use Admin and test mode. Change them in Site permissions, Owners group.')}
+        ${row(agrpOn() ? `Site owners (${(r.admins || []).length})` : `Echelon admins (site owners, ${(r.admins || []).length})`, '<span class="chip">Admin</span>', (r.admins || []).map(esc).join(', ') + (agrpOn() ? `. They own the site. Only the people in ${ADMIN_GROUP} see the Admin tab.` : '. They can use Admin and test mode. Change them in Site permissions, Owners group.'))}
         ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
         ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '', r.page && !r.page.ok ? ['page'] : [])}
         ${row('Load the app (AppRegistry)', r.appUnverified ? '<span class="chip t-amb">Could not check</span>' : r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
@@ -2921,13 +2949,29 @@ Here is the roster:
   const snowCard = () => `<div class="card" id="snow-card"><h3>ServiceNow ticket links</h3><div class="muted">Your ServiceNow address, for example https://yourinstance.servicenowservices.com. Ticket numbers (INC, RITM, REQ, SCTASK, TASK, CHG, PRB) in a task's title or details then open the ticket. Echelon does not read or change tickets: that would need your ServiceNow admins to allow this site.</div>
       ${orgCfgOk() ? `<div class="row"><input id="snow-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().snow || '')}" placeholder="https://..." aria-label="ServiceNow address" /><button type="button" class="btn sm" id="snow-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
   // Who sees the Admin tab and admin tools. Leaving it empty keeps the old rule (every site owner).
+  // Site owners can always change the Echelon Admins group; people in it can when the group lets members change it (Echelon sets that up).
+  const agrpCanEdit = () => !!S.admin || !!(S.agrp && S.agrp.me && S.agrp.allowEdit);
+  const agrpCard = () => {
+    const g = S.agrp, low = (e) => String(e || '').toLowerCase().trim(), can = agrpCanEdit();
+    const inG = (m) => g.users.some(u => low(u.Email) === low(m.Email) || low(u.LoginName).endsWith('|' + low(m.Email)));
+    const opts = S.members.filter(m => /@/.test(m.Email || '') && !inG(m)).sort(byLast);
+    const who = (u) => { const m = (S.allMembers || []).find(x => low(x.Email) === low(u.Email)); return m ? m.Title : u.Title || u.Email; };
+    return `<div class="card" id="adm-card"><h3>Echelon admins</h3>
+      <div class="muted">Echelon admins are the people in the <b>${ADMIN_GROUP}</b> SharePoint group. Owning the site or the Team does not make someone an Echelon admin. ${g.hidden ? 'This group hides who is in it.' : g.users.length ? 'Only these people see the Admin tab and the admin tools in their menu.' : 'Nobody is in the group yet, so every site owner is an Echelon admin until you add someone.'} Only site owners${g.allowEdit ? ' and people in the group' : ''} can change who is in it.</div>
+      ${g.users.map(u => `<div class="row"><span class="grow"><b>${esc(who(u))}</b> <span class="muted">${esc(u.Email || '')}</span></span>${can ? `<button type="button" class="lnk" data-agdel="${esc(u.LoginName || '')}" data-agmail="${esc(low(u.Email))}">Remove</button>` : ''}</div>`).join('')}
+      ${g.hidden && S.admin ? '<div class="row"><button type="button" class="btn sm" id="agrp-show">Let everyone see who is in it</button></div>' : ''}
+      ${can ? `<div class="row"><select id="agrp-pick" class="sel" style="flex:1;min-width:200px" aria-label="Add an Echelon admin"><option value="">Add someone on the roster...</option>${opts.map(m => `<option value="${esc(low(m.Email))}">${esc(m.Title)}</option>`).join('')}</select><button type="button" class="btn" id="agrp-add">Add</button></div>` : ''}</div>`;
+  };
   const adminsCard = () => {
+    if (S.agrp && S.agrp.exists) return agrpCard();
+    const mk = S.admin ? `<div class="focus" style="font-size:13px"><span>Make Echelon admins their own SharePoint group, ${ADMIN_GROUP}. Owning the site or the Team then no longer makes someone an admin, and only site owners and admins can change who is one.</span><button type="button" class="btn sm" id="agrp-make">Set up the ${ADMIN_GROUP} group</button></div>` : '';
     const l = adminList(), live = adminsLive(), low = (e) => String(e || '').toLowerCase().trim();
     const who = (e) => { const m = (S.allMembers || []).find(x => low(x.Email) === e); return m ? m.Title : e; };
     const opts = S.members.filter(m => low(m.Email) && !l.includes(low(m.Email))).sort(byLast);
-    if (!orgCfgOk()) return `<div class="card" id="adm-card"><h3>Echelon admins</h3><div class="muted">Every site owner is an Echelon admin. To pick who is, add the Config column on Ech_Settings with the list checker first.</div></div>`;
+    if (!orgCfgOk()) return `<div class="card" id="adm-card"><h3>Echelon admins</h3><div class="muted">Every site owner is an Echelon admin. To pick who is, add the Config column on Ech_Settings with the list checker first.</div>${mk}</div>`;
     return `<div class="card" id="adm-card"><h3>Echelon admins</h3>
       <div class="muted">${live.length ? 'Only these people see the Admin tab and the admin tools in their menu.' : l.length ? 'None of the admins below is on the roster any more, so every site owner is an admin until you add someone who is.' : 'Nobody is picked yet, so every site owner is an Echelon admin. Pick who should be, starting with yourself.'} This only changes Echelon: site owners still manage SharePoint itself.</div>
+      ${mk}
       ${l.map(e => `<div class="row"><span class="grow"><b>${esc(who(e))}</b> <span class="muted">${esc(e)}</span></span><button type="button" class="lnk" data-admdel="${esc(e)}">Remove</button></div>`).join('')}
       ${l.length ? '' : '<div class="row"><button type="button" class="btn pri" id="adm-me">Make it just me</button></div>'}
       <div class="row"><select id="adm-pick" class="sel" style="flex:1;min-width:200px" aria-label="Add an Echelon admin"><option value="">Add someone on the roster...</option>${opts.map(m => `<option value="${esc(low(m.Email))}">${esc(m.Title)}</option>`).join('')}</select><button type="button" class="btn" id="adm-add">Add</button></div></div>`;
@@ -4123,7 +4167,7 @@ Here is the roster:
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Team settings">
       <div class="ch"><h3>Team settings: ${esc(unitTitle(uid))}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       ${col ? '' : '<div class="focus" style="font-size:13px">The Settings column is missing from Ech_Units. A site owner can add it from Admin, then the list checker.</div>'}
-      <nav class="ts-jump" aria-label="Jump to a part of Team settings">${[['ts-h-days', 'Work days'], ['ts-h-areas', 'Areas'], ['ts-h-accts', 'Accounts'], ['ts-h-roll', 'Roll call'], ['ts-h-cal', 'Calendars'], ['ts-h-alert', 'Alerts']].map(([k, l]) => `<button type="button" class="btn sm" data-tsjump="${k}">${l}</button>`).join('')}</nav>
+      <nav class="ts-jump" aria-label="Jump to a part of Team settings">${[['ts-h-days', 'Work days'], ['ts-h-leave', 'Leave rules'], ['ts-h-areas', 'Areas'], ['ts-h-accts', 'Accounts'], ['ts-h-roll', 'Roll call'], ['ts-h-cal', 'Calendars'], ['ts-h-alert', 'Alerts']].map(([k, l]) => `<button type="button" class="btn sm" data-tsjump="${k}">${l}</button>`).join('')}</nav>
       <h4>Weekly wins recap</h4>
       <div class="muted">On this day everyone on this team (and teams under it) sees a short recap of their week on their dashboard, with a nudge to add impacts to what they finished.</div>
       <div class="f"><label for="ts-recap">Recap day</label><select id="ts-recap" class="sel"><option value="" ${rv === '' ? 'selected' : ''}>Same as the team above (${esc(inhName)})</option>${DAYS.map((d, i) => `<option value="${i}" ${rv === String(i) ? 'selected' : ''}>${d}</option>`).join('')}<option value="-1" ${rv === '-1' ? 'selected' : ''}>Off</option></select></div>
@@ -4135,6 +4179,12 @@ Here is the roster:
       <div class="f"><label for="ts-off">Days off for this team (family days, a down day). Pick a date and press Add, or type one per line as YYYY-MM-DD and a name</label><textarea id="ts-off" style="height:${(c.offDays || []).length > 2 ? 90 : 56}px" placeholder="2027-01-15 Family day">${esc((c.offDays || []).map(x => `${x.d} ${x.n || ''}`.trim()).join('\n'))}</textarea></div>
       <div class="row ts-addday"><input type="date" class="inp" id="ts-off-d" style="width:auto" aria-label="Pick a day off" /><input id="ts-off-n" class="inp" maxlength="40" placeholder="Name (optional)" style="width:180px" aria-label="Name of the day off" /><button type="button" class="btn sm" data-tsadd="ts-off">Add day off</button></div>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ts-fedhol" ${cfgUp(uid, 'fedHol') !== false ? 'checked' : ''} /> Federal holidays are days off (New Year's Day, Memorial Day, Thanksgiving and the rest)</label>
+      ${(() => { const lv = c.leave || {}, dn = [...new Set((S.duties || []).map(x => String(x.Duty || '').trim()).filter(Boolean))].sort();
+        return `<h4 id="ts-h-leave">Leave rules</h4>
+      <div class="muted">Checked on this team's work days, counting this team and the teams under it together. Anyone saving leave, TDY or another full day out that breaks a rule gets a warning first, and leads see the short days on the Calendar.</div>
+      <div class="row" style="flex-wrap:wrap"><label for="ts-lv-min" style="font-size:13px">Keep at least</label><input id="ts-lv-min" class="inp" type="number" min="0" max="99" style="width:72px" value="${num(lv.min) || ''}" placeholder="0" /><span style="font-size:13px">people at work each work day (empty or 0 is no limit)</span></div>
+      <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ts-lv-lead" ${lv.lead ? 'checked' : ''} /> One of them must be a supervisor or team lead</label>
+      <div class="f"><label for="ts-lv-duties">Additional duties that need someone at work, one per line. Add a comma and a number to keep more than one, like Facility Manager Bldg 600, 1</label><textarea id="ts-lv-duties" style="height:${(lv.duties || []).length > 1 ? 70 : 48}px" placeholder="Facility Manager Bldg 600, 1">${esc((lv.duties || []).map(x => `${x.d}, ${num(x.keep) || 1}`).join('\n'))}</textarea>${dn.length ? `<div class="muted" style="font-size:12px">Duties on the roster: ${esc(dn.slice(0, 12).join(', '))}${dn.length > 12 ? '...' : ''}. The name has to match.</div>` : ''}</div>`; })()}
       <h4 id="ts-h-areas">Areas</h4>
       <div class="muted">Turn off what this team does not use, so new people see less. Teams under this one follow unless they set their own. Admins still see everything.</div>
       <div class="row" style="flex-wrap:wrap;gap:6px 14px" role="group" aria-label="Areas">${FEATS.map(([k, l]) => `<label class="row" style="gap:4px;font-size:13px"><input type="checkbox" class="ts-feat" value="${k}" ${featOff(uid).includes(k) ? '' : 'checked'} /> ${esc(l)}</label>`).join('')}</div>
@@ -4295,6 +4345,68 @@ Here is the roster:
   const fullDay = (a) => !!a && !['Appointment', 'Busy'].includes(a.Kind) && !a.StartTime;
   const awayNow = (mid, day) => { const a = absOn(mid, day || todayStr()); return a.find(fullDay) || a[0] || null; };
   const awayFull = (mid, day) => absOn(mid, day || todayStr()).find(fullDay) || null;
+  /* ===================== Leave rules (Team settings > Leave rules) =====================
+     A team can keep at least so many people at work on each of its work days (the team and the teams under it count together),
+     with at least one of them a supervisor or team lead, and keep at least one person (or more) at work for an additional duty,
+     like a building's facility manager. Out means a full day away of any kind (leave, TDY, quarters, training...). Saving leave that
+     breaks a rule asks first; leads see the short days on the Calendar. Settings live in the team's Settings as leave: { min, lead, duties: [{ d, keep }] }. */
+  const LV_DAYS = 60, LV_MAX = 92;
+  const leaveRule = (uid) => { const r = unitCfg(uid).leave; return r && (num(r.min) > 0 || r.lead || (r.duties || []).length) ? r : null; };
+  const lvTeams = () => S.units.filter(u => leaveRule(u.Id));
+  const lvLead = (m) => leadUnitsOf(m, 'all').length > 0; // holds a supervisor or team lead seat
+  const lvDuty = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const holdsDuty = (m, duty, day) => (S.duties || []).some(x => num(x.MemberId) === num(m.Id) && lvDuty(x.Duty) === lvDuty(duty) && (!x.StartDate || String(x.StartDate).slice(0, 10) <= day) && (!x.EndDate || String(x.EndDate).slice(0, 10) >= day));
+  const lvPeople = (uid, day) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId)) && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > day)); };
+  // What breaks on one day for one team. alt: { out: member id treated as out, skip: entry id left out (the one being changed) }.
+  const lvBreaks = (uid, day, alt) => {
+    const r = leaveRule(uid); if (!r || !isWorkDay(uid, day)) return [];
+    const ppl = lvPeople(uid, day); if (!ppl.length) return [];
+    const isOut = (m) => (alt && num(alt.out) === num(m.Id)) || S.absences.some(a => num(a.MemberId) === num(m.Id) && !(alt && alt.skip && num(a.Id) === num(alt.skip)) && fullDay(a) && isAwayKind(a.Kind) && startOf(a) <= day && endOf(a) >= day);
+    const outs = ppl.filter(isOut), inn = ppl.filter(m => !isOut(m)), res = [], min = Math.min(num(r.min), ppl.length);
+    if (min > 0 && inn.length < min) res.push({ k: 'min', t: `${inn.length} of ${ppl.length} at work, needs ${min}` });
+    if (r.lead && ppl.some(lvLead) && !inn.some(lvLead)) res.push({ k: 'lead', t: 'no supervisor or team lead at work' });
+    for (const d of r.duties || []) {
+      const hold = ppl.filter(m => holdsDuty(m, d.d, day)), keep = Math.min(Math.max(1, num(d.keep) || 1), hold.length);
+      if (hold.length && hold.filter(m => !isOut(m)).length < keep) res.push({ k: 'duty:' + lvDuty(d.d), t: `${keep > 1 ? keep + ' ' : 'one '}${d.d} needed at work` });
+    }
+    return res.length ? res.map(x => Object.assign(x, { out: outs })) : [];
+  };
+  // Days a new or changed full-day entry for who would break a rule they are part of. Each: { day, uid, t }.
+  const lvCheck = (who, from, to, kind, allDay, skip) => {
+    if (!who || !allDay || !isAwayKind(kind) || !from) return [];
+    const teams = lvTeams().filter(u => subtreeIds(u.Id).includes(num(who.UnitId))), out = [];
+    if (!teams.length) return out;
+    let day = from < todayStr() ? todayStr() : from; const end = to && to > from ? to : from;
+    for (let i = 0; i < LV_MAX && day <= end; i++, day = shiftDay(day, 1)) {
+      for (const u of teams) {
+        const mine = lvBreaks(u.Id, day, { out: who.Id, skip }).filter(x => x.k === 'min' || (x.k === 'lead' && lvLead(who)) || (x.k.startsWith('duty:') && holdsDuty(who, x.k.slice(5), day)));
+        if (mine.length) out.push({ day, uid: num(u.Id), t: mine.map(x => x.t).join('; ') });
+      }
+    }
+    return out;
+  };
+  // The warning before saving. True means go ahead.
+  const lvOk = (who, from, to, kind, allDay, skip) => {
+    const b = lvCheck(who, from, to, kind, allDay, skip); if (!b.length) return true;
+    const lines = b.slice(0, 6).map(x => `${fmtDay(x.day)}, ${unitTitle(x.uid)}: ${x.t}`);
+    return confirm(`This ${String(kind).toLowerCase()} breaks a leave rule on ${b.length === 1 ? '1 work day' : b.length + ' work days'}:\n\n${lines.join('\n')}${b.length > 6 ? `\nand ${b.length - 6} more` : ''}\n\nCheck with ${num(who.Id) === num(S.me.Id) ? 'your supervisor' : 'the team'} first. Save it anyway?`);
+  };
+  // Short days in the next LV_DAYS days for the teams this person leads (admins see all). Grouped by day.
+  const lvShort = () => {
+    const area = isAdmin() ? null : areaOf(S.me, 'all'), teams = lvTeams().filter(u => !area || area.has(num(u.Id))), out = [];
+    if (!teams.length) return out;
+    let day = todayStr();
+    for (let i = 0; i < LV_DAYS; i++, day = shiftDay(day, 1)) for (const u of teams) { const b = lvBreaks(u.Id, day); if (b.length) out.push({ day, uid: num(u.Id), t: b.map(x => x.t).join('; '), out: b[0].out }); }
+    return out;
+  };
+  const lvCard = () => {
+    if (!(isLead() || isAdmin()) || !lvTeams().length) return '';
+    const l = lvShort(), shown = l.slice(0, 10);
+    return `<div class="card" id="lv-card"><h3>Leave rules</h3>
+      <div class="muted">${l.length ? `${l.length === 1 ? '1 day' : l.length + ' days'} in the next ${LV_DAYS} days ${l.length === 1 ? 'breaks' : 'break'} a leave rule for your teams.` : `Every team you lead meets its leave rules for the next ${LV_DAYS} days.`} Change the rules in Team settings.</div>
+      ${shown.map(x => `<div class="row lv-row" style="font-size:13px"><b style="min-width:110px">${esc(fmtDay(x.day))}</b><span class="grow"><b>${esc(unitTitle(x.uid))}</b>: ${esc(x.t)}. <span class="muted">Out: ${esc(x.out.map(m => m.Title).join(', ') || 'nobody')}</span></span><button type="button" class="lnk" data-lvday="${x.day}">Show day</button></div>`).join('')}
+      ${l.length > shown.length ? `<div class="muted" style="font-size:12px">and ${l.length - shown.length} more</div>` : ''}</div>`;
+  };
   const rangeTxt = (a) => `${fmtDay(startOf(a))}${endOf(a) !== startOf(a) ? ' to ' + fmtDay(endOf(a)) : ''}${a.StartTime ? `, ${a.StartTime}${a.EndTime ? '-' + a.EndTime : ''}` : ''}`;
   const awayLabel = (a) => !a ? '' : `${a.Kind}${a.StartTime ? ' ' + a.StartTime + (a.EndTime ? '-' + a.EndTime : '') : ''}${endOf(a) > todayStr() ? ' until ' + fmtDay(endOf(a)) : ''}`;
   const awayChip = (mid) => { const a = awayNow(mid); return a ? `<span class="chip t-amb">${esc(awayLabel(a))}</span>` : ''; };
@@ -4442,6 +4554,7 @@ Here is the roster:
         <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}
           <div class="seg">${[['day', 'Day'], ...(narrow ? [] : [['week', 'Work week']]), ['list', 'List']].map(([k, l]) => `<button type="button" data-calview="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>
           <button type="button" class="btn" data-act="awayNew">TDY or deployed</button><button type="button" class="btn" data-act="calOutlook">Outlook</button><button type="button" class="btn pri" data-act="evNew">Add</button></div></div>
+      ${lvCard()}
       <div class="card calcard">${view === 'day' ? renderCalDay(day, team) : view === 'week' ? renderCalWeek(day, team) : renderCalList(team)}
         <div class="legend">${CAL_KINDS.map(k => `<span><i class="lg ev-${k}"></i>${esc(CAL_LBL[k] || k)}</span>`).join('')}<span><i class="sd sd-todo"></i>Task due</span></div></div>`;
   };
@@ -5942,7 +6055,7 @@ Here is the roster:
         <button type="button" class="e-help" id="ech-help-top" aria-label="Help" title="Help: how Echelon works, its words and shortcuts (press ?)">?</button>
         <details class="mnu umenu"><summary class="e-me" aria-label="Your menu: ${esc(S.me.Title)}" title="${esc(S.me.Title)}">${esc(initials(S.me.Title))}</summary><div class="mnu-p" role="menu">
           <div class="e-who"><b>${esc(S.me.Title)}</b><span>${testing && S.testRole && !testPerson() ? esc(S.testRole) + ' (test)' : esc(roleName(S.me, S.hat))}${adminView() ? ' · App admin' : ''}</span></div>
-          ${isAdmin() ? `<button type="button" class="btn sm" id="ech-admin" aria-pressed="${ui.admin === true}" title="Admin tools show the Admin tab and every team in the work center">${ui.admin === true ? 'Hide admin tools' : 'Show admin tools'}</button>` : ''}
+          ${S.admin && !isAdmin() && agrpOn() ? `<div class="muted" id="ech-notadm" style="font-size:12px">You own this site, but Echelon admin tools are only for people in the ${ADMIN_GROUP} group.</div>` : ''}${isAdmin() ? `<button type="button" class="btn sm" id="ech-admin" aria-pressed="${ui.admin === true}" title="Admin tools show the Admin tab and every team in the work center">${ui.admin === true ? 'Hide admin tools' : 'Show admin tools'}</button>` : ''}
           ${menuViews().map(([k, l]) => `<button type="button" class="btn sm" data-nav="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}
           <button type="button" class="btn sm" id="ech-theme" aria-pressed="${!!ui.dark}">${ui.dark ? 'Light mode' : 'Dark mode'}</button>
           <button type="button" class="btn sm only-wide" id="ech-full" aria-pressed="${!!ui.full}">${ui.full ? 'Exit full screen (Esc)' : 'Full screen'}</button>
@@ -6378,6 +6491,32 @@ Here is the roster:
       S.modal = null; await loadAll(); toast('Duty saved');
     });
     // Echelon admins (Admin tab)
+    // Echelon Admins SharePoint group: set it up, add and remove people. Reads the group again after each change.
+    const agrpAddOne = async (email) => {
+      let login = loginOf(email);
+      try { const u = await write(`${siteUrl}/_api/web/ensureuser`, { logonName: String(email).trim() }, null, 'Find person'); if (u && u.LoginName) login = u.LoginName; } catch (e) {}
+      await write(`${siteUrl}/_api/${ADMIN_GQ}/users`, { LoginName: login }, null, `Add to ${ADMIN_GROUP}`);
+    };
+    on('agrp-make', async () => {
+      if (!S.admin) return toast('Only site owners can set up the group');
+      const me = admMine(), first = [...new Set((adminsLive().length ? adminList() : []).concat(me ? [me] : []))];
+      if (!confirm(`Create the ${ADMIN_GROUP} group with ${first.length === 1 ? 'you' : first.length + ' people (you and the admins picked now)'} in it? From then on only people in it see the Admin tab, even site and Team owners.`)) return;
+      const vb = { Accept: 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose' };
+      await write(`${siteUrl}/_api/web/sitegroups`, { __metadata: { type: 'SP.Group' }, Title: ADMIN_GROUP, Description: 'Echelon admins: who sees the Admin tab in Echelon. Separate from the site and Team owners.', OnlyAllowMembersViewMembership: false, AllowMembersEditMembership: true }, vb, `Create ${ADMIN_GROUP}`);
+      let bad = 0; for (const e of first) { try { await agrpAddOne(e); } catch (x) { bad++; } }
+      await loadAgrp(); render(); toast(bad ? `Group made. ${bad} could not be added; add them again below.` : `${ADMIN_GROUP} is set up. Only the people in it are Echelon admins now.`);
+    });
+    on('agrp-add', async () => { const e = ($('agrp-pick') || {}).value; if (!e) return toast('Pick someone first');
+      await agrpAddOne(e); await loadAgrp(); render(); toast('Admin added'); });
+    on('agrp-show', async () => {
+      await write(`${siteUrl}/_api/web/sitegroups(${num(S.agrp.id)})`, { OnlyAllowMembersViewMembership: false }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, 'Show who is in the group');
+      await loadAgrp(); render(); toast('Everyone can see who the admins are now'); });
+    root.querySelectorAll('[data-agdel]').forEach(b => b.onclick = () => run(async () => {
+      const e = b.dataset.agmail, left = S.agrp.users.filter(u => String(u.Email || '').toLowerCase().trim() !== e);
+      if (!left.length && !confirm('With nobody in the group, every site owner is an Echelon admin again. Remove the last admin?')) return;
+      if (left.length && myIds().includes(e) && !confirm('Remove yourself? You will lose the Admin tab and admin tools.')) return;
+      await write(`${siteUrl}/_api/${ADMIN_GQ}/users/removeByLoginName(@v)?@v='${encodeURIComponent(b.dataset.agdel || loginOf(e))}'`, {}, null, `Remove from ${ADMIN_GROUP}`);
+      await loadAgrp(); render(); toast('Removed'); }, b));
     const admMine = () => { const me = String((S.realMe && S.realMe.Email) || '').toLowerCase().trim(); return /@/.test(me) ? me : myIds()[0]; };
     on('adm-me', async () => { const e = admMine(); if (!e) return toast('Could not read your email');
       await saveOrgCfg({ admins: [e] }); render(); toast(num(S.realMe && S.realMe.Id) ? 'Only you are an Echelon admin now' : 'Saved. Add yourself to the roster too, or site owners stay admins'); });
@@ -7187,6 +7326,7 @@ Here is the roster:
       if (!who || !from || !/^\d{4}-\d{2}$/.test(ym)) return toast('Pick who, when they leave and about when they are back');
       const to = monthEnd(ym); if (to < from) return toast('Back around has to be after they leave');
       const note = `Back around ${monthLbl(ym)}.${$('aw-note').value.trim() ? ' ' + $('aw-note').value.trim().slice(0, 150) : ''}`;
+      if (!lvOk(who, from, to, kind, true, 0)) return;
       const ab = await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: '', EndTime: '', Note: note, AddedBy: asWho() });
       const cv = await coverAsk(who, ab);
       S.modal = null; S.acctD = null; await loadAll(); toast(`${who.Title}: ${kind}, back around ${monthLbl(ym)}${coverMsg(cv)}`);
@@ -7224,6 +7364,9 @@ Here is the roster:
         if (!wd.length) return toast('Pick at least one work day'); if (wd.join() === up.slice().sort().join()) delete next.workDays; else next.workDays = wd; }
       if ($('ts-extra')) { const ex = [...new Set(($('ts-extra').value.match(/\d{4}-\d{2}-\d{2}/g) || []).filter(d => d >= shiftDay(todayStr(), -30)))].sort().slice(0, 60); if (ex.length) next.extraDays = ex; else delete next.extraDays; }
       if ($('ts-off')) { const od = ($('ts-off').value.split('\n').map(l => { const m = l.match(/(\d{4}-\d{2}-\d{2})\s*(.*)/); return m ? { d: m[1], n: m[2].trim().slice(0, 40) } : null; }).filter(x => x && x.d >= shiftDay(todayStr(), -30))).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 60); if (od.length) next.offDays = od; else delete next.offDays; }
+      if ($('ts-lv-min')) { const min = Math.max(0, Math.min(99, Math.round(Number($('ts-lv-min').value) || 0))), lead = $('ts-lv-lead').checked;
+        const duties = $('ts-lv-duties').value.split('\n').map(l => { const m = l.trim().match(/^(.*?)(?:\s*,\s*(\d+))?$/); const d = m ? m[1].trim().slice(0, 80) : ''; return d ? { d, keep: Math.max(1, Math.min(9, num(m[2]) || 1)) } : null; }).filter(Boolean).slice(0, 20);
+        if (min || lead || duties.length) next.leave = Object.assign({}, min ? { min } : {}, lead ? { lead: true } : {}, duties.length ? { duties } : {}); else delete next.leave; }
       if ($('ts-fedhol')) { const up = parentOf(uid) ? cfgUp(parentOf(uid), 'fedHol') !== false : true; if ($('ts-fedhol').checked === up) delete next.fedHol; else next.fedHol = $('ts-fedhol').checked; }
       if (root.querySelector('.ts-feat')) { const off = FEATS.map(([k]) => k).filter(k => !root.querySelector(`.ts-feat[value="${k}"]`).checked), up = parentOf(uid) ? featOff(parentOf(uid)) : [];
         if (off.slice().sort().join() === up.slice().sort().join()) delete next.featOff; else next.featOff = off; }
@@ -7243,6 +7386,7 @@ Here is the roster:
       const from = $('sc-from').value, to = $('sc-to').value || from, t1 = $('sc-t1').value, t2 = $('sc-t2').value, kind = $('sc-kind').value;
       if (!from) return toast('Pick a start date');
       if (to < from) return toast('The end date is before the start date');
+      if (!lvOk(who, from, to, kind, !t1, 0)) return;
       const ab = await spCreate(L.absences, { Title: `${kind}: ${who.Title}`.slice(0, 250), MemberId: num(who.Id), MemberName: who.Title, Kind: kind, StartDate: from, EndDate: to, StartTime: t1, EndTime: t2, Note: $('sc-note').value.trim().slice(0, 200), AddedBy: asWho() });
       const cv = await coverAsk(who, ab);
       S.acctD = null; await loadAll(); toast(`${kind} added for ${who.Title}${coverMsg(cv)}`);
@@ -7461,6 +7605,7 @@ Here is the roster:
       mn.ontouchend = (e) => { if (sx === null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
         if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && !e.target.closest('input,textarea,select,.modal')) { const b = root.querySelector(`[data-cal="${dx < 0 ? 'next' : 'prev'}"]`); if (b && !b.disabled) b.click(); } }; }
     root.querySelectorAll('[data-calteam]').forEach(b => b.onclick = () => { S.calTeam = b.dataset.calteam === '1'; render(); });
+    root.querySelectorAll('[data-lvday]').forEach(b => b.onclick = () => { S.calDay = b.dataset.lvday; S.calView = 'day'; S.calTeam = true; render(); });
     root.querySelectorAll('[data-qday]').forEach(b => b.onclick = () => { const n = num(b.dataset.qday); S.qDay = n ? shiftDay(S.qDay || todayStr(), n) : todayStr(); render(); });
     root.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', id: num(b.dataset.ev), occ: b.dataset.evday || '' }; render(); });
     if ($('ev-all')) { const sync = () => root.querySelectorAll('.ev-time').forEach(x => { x.style.display = $('ev-all').checked ? 'none' : ''; }); $('ev-all').onchange = sync; sync(); }
@@ -7478,6 +7623,7 @@ Here is the roster:
       const id = num(btn.dataset.id), a = id && S.absences.find(x => num(x.Id) === id && !x._occ);
       const who = a ? (S.allMembers.find(m => num(m.Id) === num(a.MemberId)) || S.me) : (S.members.find(m => num(m.Id) === num($('ev-who') ? $('ev-who').value : S.me.Id)) || S.me);
       const body = absBody(who);
+      if (!lvOk(who, body.StartDate, body.EndDate, body.Kind, !body.StartTime, a ? a.Id : 0)) return;
       const ab = a ? Object.assign({}, a, body) : await spCreate(L.absences, body);
       if (a) await spUpdate(L.absences, a.Id, body);
       const cv = await coverAsk(who, ab);

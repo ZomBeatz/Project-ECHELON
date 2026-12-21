@@ -289,7 +289,7 @@
       ${r.group ? '' : `<div class="focus" style="font-size:13px">The ${ACCESS_GROUP} group is not set up yet, so nobody but site owners can use Echelon. Set up access creates it and does everything below.</div>`}
       <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the Echelon page, load the app and save in the Echelon lists, and nothing else: typing the address of the home page or any other page is refused. It cannot change pages, the app code or site settings.</div>
       <table class="acc-t"><tbody>
-        ${row(`Echelon admins (site owners, ${(r.admins || []).length})`, '<span class="chip">Admin</span>', (r.admins || []).map(esc).join(', ') + '. They can use Admin and test mode. Change them in Site permissions, Owners group.')}
+        ${row(agrpOn() ? `Site owners (${(r.admins || []).length})` : `Echelon admins (site owners, ${(r.admins || []).length})`, '<span class="chip">Admin</span>', (r.admins || []).map(esc).join(', ') + (agrpOn() ? `. They own the site. Only the people in ${ADMIN_GROUP} see the Admin tab.` : '. They can use Admin and test mode. Change them in Site permissions, Owners group.'))}
         ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
         ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '', r.page && !r.page.ok ? ['page'] : [])}
         ${row('Load the app (AppRegistry)', r.appUnverified ? '<span class="chip t-amb">Could not check</span>' : r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
@@ -442,13 +442,29 @@
   const snowCard = () => `<div class="card" id="snow-card"><h3>ServiceNow ticket links</h3><div class="muted">Your ServiceNow address, for example https://yourinstance.servicenowservices.com. Ticket numbers (INC, RITM, REQ, SCTASK, TASK, CHG, PRB) in a task's title or details then open the ticket. Echelon does not read or change tickets: that would need your ServiceNow admins to allow this site.</div>
       ${orgCfgOk() ? `<div class="row"><input id="snow-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().snow || '')}" placeholder="https://..." aria-label="ServiceNow address" /><button type="button" class="btn sm" id="snow-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
   // Who sees the Admin tab and admin tools. Leaving it empty keeps the old rule (every site owner).
+  // Site owners can always change the Echelon Admins group; people in it can when the group lets members change it (Echelon sets that up).
+  const agrpCanEdit = () => !!S.admin || !!(S.agrp && S.agrp.me && S.agrp.allowEdit);
+  const agrpCard = () => {
+    const g = S.agrp, low = (e) => String(e || '').toLowerCase().trim(), can = agrpCanEdit();
+    const inG = (m) => g.users.some(u => low(u.Email) === low(m.Email) || low(u.LoginName).endsWith('|' + low(m.Email)));
+    const opts = S.members.filter(m => /@/.test(m.Email || '') && !inG(m)).sort(byLast);
+    const who = (u) => { const m = (S.allMembers || []).find(x => low(x.Email) === low(u.Email)); return m ? m.Title : u.Title || u.Email; };
+    return `<div class="card" id="adm-card"><h3>Echelon admins</h3>
+      <div class="muted">Echelon admins are the people in the <b>${ADMIN_GROUP}</b> SharePoint group. Owning the site or the Team does not make someone an Echelon admin. ${g.hidden ? 'This group hides who is in it.' : g.users.length ? 'Only these people see the Admin tab and the admin tools in their menu.' : 'Nobody is in the group yet, so every site owner is an Echelon admin until you add someone.'} Only site owners${g.allowEdit ? ' and people in the group' : ''} can change who is in it.</div>
+      ${g.users.map(u => `<div class="row"><span class="grow"><b>${esc(who(u))}</b> <span class="muted">${esc(u.Email || '')}</span></span>${can ? `<button type="button" class="lnk" data-agdel="${esc(u.LoginName || '')}" data-agmail="${esc(low(u.Email))}">Remove</button>` : ''}</div>`).join('')}
+      ${g.hidden && S.admin ? '<div class="row"><button type="button" class="btn sm" id="agrp-show">Let everyone see who is in it</button></div>' : ''}
+      ${can ? `<div class="row"><select id="agrp-pick" class="sel" style="flex:1;min-width:200px" aria-label="Add an Echelon admin"><option value="">Add someone on the roster...</option>${opts.map(m => `<option value="${esc(low(m.Email))}">${esc(m.Title)}</option>`).join('')}</select><button type="button" class="btn" id="agrp-add">Add</button></div>` : ''}</div>`;
+  };
   const adminsCard = () => {
+    if (S.agrp && S.agrp.exists) return agrpCard();
+    const mk = S.admin ? `<div class="focus" style="font-size:13px"><span>Make Echelon admins their own SharePoint group, ${ADMIN_GROUP}. Owning the site or the Team then no longer makes someone an admin, and only site owners and admins can change who is one.</span><button type="button" class="btn sm" id="agrp-make">Set up the ${ADMIN_GROUP} group</button></div>` : '';
     const l = adminList(), live = adminsLive(), low = (e) => String(e || '').toLowerCase().trim();
     const who = (e) => { const m = (S.allMembers || []).find(x => low(x.Email) === e); return m ? m.Title : e; };
     const opts = S.members.filter(m => low(m.Email) && !l.includes(low(m.Email))).sort(byLast);
-    if (!orgCfgOk()) return `<div class="card" id="adm-card"><h3>Echelon admins</h3><div class="muted">Every site owner is an Echelon admin. To pick who is, add the Config column on Ech_Settings with the list checker first.</div></div>`;
+    if (!orgCfgOk()) return `<div class="card" id="adm-card"><h3>Echelon admins</h3><div class="muted">Every site owner is an Echelon admin. To pick who is, add the Config column on Ech_Settings with the list checker first.</div>${mk}</div>`;
     return `<div class="card" id="adm-card"><h3>Echelon admins</h3>
       <div class="muted">${live.length ? 'Only these people see the Admin tab and the admin tools in their menu.' : l.length ? 'None of the admins below is on the roster any more, so every site owner is an admin until you add someone who is.' : 'Nobody is picked yet, so every site owner is an Echelon admin. Pick who should be, starting with yourself.'} This only changes Echelon: site owners still manage SharePoint itself.</div>
+      ${mk}
       ${l.map(e => `<div class="row"><span class="grow"><b>${esc(who(e))}</b> <span class="muted">${esc(e)}</span></span><button type="button" class="lnk" data-admdel="${esc(e)}">Remove</button></div>`).join('')}
       ${l.length ? '' : '<div class="row"><button type="button" class="btn pri" id="adm-me">Make it just me</button></div>'}
       <div class="row"><select id="adm-pick" class="sel" style="flex:1;min-width:200px" aria-label="Add an Echelon admin"><option value="">Add someone on the roster...</option>${opts.map(m => `<option value="${esc(low(m.Email))}">${esc(m.Title)}</option>`).join('')}</select><button type="button" class="btn" id="adm-add">Add</button></div></div>`;

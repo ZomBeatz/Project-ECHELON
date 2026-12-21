@@ -14,6 +14,7 @@ Use this to move Echelon from "pasted in" to "a team uses it every day". Tick ea
 - [ ] Decide on CUI: the banner says "CUI where marked". If your site is not approved for CUI, say so in the first message to the team and do not use the CUI box.
 - [ ] Build the teams in **Work center** (or import a recall roster).
 - [ ] In **Admin**, look at **Who can open Echelon**. Every row should be green. If not, press **Fix access**. It also fixes what older versions left behind (lists added later, people added before Echelon gave access).
+- [ ] Set up who runs Echelon: **Admin > Echelon admins > Set up the Echelon Admins group**. After that only the people in that group see the Admin tab, even if they own the site or the Team. Add the other admins there.
 - [ ] Decide whether leads may give access themselves (**Let leads give access**). If it stays off, people a lead adds can get in the next time a site owner opens Echelon.
 - [ ] Open **Admin > Test mode** and look at Echelon as a team lead and as an Airman. Fix anything that looks wrong before the pilot.
 - [ ] Try a recall with one team before you need it: **Accountability > Recall**, start one for a small team, answer it from another account, then end it. It only reaches people who open Echelon, so decide who calls the people who do not answer.
@@ -41,7 +42,8 @@ Check these on the DAF365 site during the pilot. They cannot be tested in the de
 
 | Who | Can | Cannot |
 | --- | --- | --- |
-| Site owners | Everything: Setup, Admin, test mode, change the app code. They can always open Echelon, on the roster or not | |
+| Site owners | Change the app code, Fix access, and change who is in Echelon Admins. They can always open Echelon, on the roster or not | The Admin tab, once the Echelon Admins group has someone in it (unless they are in it too) |
+| Echelon Admins | The Admin tab and admin tools, test mode if they also own the site, and adding or removing Echelon admins | |
 | Echelon Users | Open the Echelon page and load the app; add, edit and delete items in the Ech_ lists | Open the home page or any other page of the site, change pages, AppRegistry (the app code), or site settings |
 | Site Members, Visitors and anyone else | Read the Ech_ lists, the app code and the Echelon page (Fix access leaves them Read there); whatever the site gives them elsewhere | Change anything Echelon runs on. Fix access and Set up access take those edit rights away |
 | Leads (in Echelon) | Hand out work, see their teams, set focus and goals, roll call | Anything outside the teams they lead |

@@ -385,6 +385,8 @@ function seedDemo(mock) {
   // Accountability for all three work centers, with alert times at each level
   const setS = (u, o) => { u.Settings = JSON.stringify(Object.assign(JSON.parse(u.Settings || '{}'), o)); };
   setS(flt, { notifyAt: '08:30' }); setS(units.wc, { notifyAt: '08:00' });
+  // Leave rules: Team B keeps two people at work with a lead, so the Calendar shows the days Fairbanks' leave leaves it short.
+  setS(units.tb, { leave: { min: 2, lead: true } }); setS(units.wc, { leave: { duties: [{ d: 'Safety Rep', keep: 1 }] } });
   setS(inf, { acct: { on: true, mode: 'time', time: '07:00', lateTo: 'sup' }, notifyAt: '07:45' });
   setS(cr, { acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' }, notifyAt: '08:15' });
   const coverU = (m) => { let id = m.UnitId; for (let i = 0; i < 20 && id; i++) { const u = UNITS.find(x => x.Id === id); if (JSON.parse(u.Settings || '{}').acct && JSON.parse(u.Settings).acct.on) return u; id = u.ParentUnitId; } return null; };
