@@ -24,6 +24,10 @@
   const depthSeg = () => everyoneBelow().length > nextTier().length ? `<div class="seg" role="group" aria-label="How far down to look"><button type="button" data-depth="mine" aria-selected="${!deep()}" title="Your team and the leads right under you">My level</button><button type="button" data-depth="all" aria-selected="${deep()}" title="Every team under you">Everyone below</button></div>` : '';
   const teamsUnder = (m) => { m = m || S.me; const out = []; leadUnitsOf(m, num(m.Id) === num(S.me.Id) ? S.hat : 'all').forEach(uid => kidUnits(uid).forEach(k => { if (!out.some(x => num(x.Id) === num(k.Id))) out.push(k); })); return out; };
   const everyoneBelow = (m) => { m = m || S.me; const a = areaOf(m, num(m.Id) === num(S.me.Id) ? S.hat : 'all'); return S.members.filter(x => num(x.Id) !== num(m.Id) && a.has(num(x.UnitId))).sort(byRank); };
+  // People over 110% anywhere under me, whatever "My level" shows, so overload is never hidden by the view.
+  const overBelow = (wl) => { if (!isLead()) return []; const ids = new Set(everyoneBelow().map(m => num(m.Id))); return (wl || workload()).people.filter(p => ids.has(num(p.m.Id)) && p.util > 110).sort((a, b) => b.util - a.util); };
+  const overChip = (T) => T.over ? ` <span class="chip t-red" title="People over 110%">${T.over} overloaded</span>` : '';
+  const overLine = (list) => `${list.length} ${list.length === 1 ? 'person is' : 'people are'} overloaded: ${list.slice(0, 4).map(p => `${esc(p.m.Title)} (${p.util}%)`).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more` : ''}.`;
   const openOwned = (m) => S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && num(t.OwnerMemberId) === num(m.Id) && !num(t.AssignedSeatId));
   const byPriority = (a, b) => (num(a.PriorityRank) || 9999) - (num(b.PriorityRank) || 9999) || scoreItem(b) - scoreItem(a);
   const rankChip = (t) => num(t.PriorityRank) ? `<span class="chip t-pri" title="${t.RankedBy ? 'Set by ' + esc(t.RankedBy) : ''}">Priority ${num(t.PriorityRank)}</span>` : '';
@@ -65,11 +69,11 @@
     const load = (m) => esc(loadLabel(wl, m.Id));
     const lines = S.modal.lines || [''], who = ch === 'all' ? 'each' : ch === 'steps' ? 'teams' : ch;
     const segB = (k, l) => `<button type="button" data-act="dlgChoice" data-c="${k}" aria-selected="${who === k}">${l}</button>`;
-    const teamRows = teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))).sort(byRank); return `<label class="dlg-t dlg-trow" data-uid="${k.Id}"><input type="checkbox" class="dlg-tk" ${ppl.length && (!S.modal.tplTeams || S.modal.tplTeams.includes(num(k.Id))) ? 'checked' : ppl.length ? '' : 'disabled'} aria-label="Include ${esc(k.Title)}" /><b>${esc(k.Title)}</b><span class="muted">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span>
+    const teamRows = teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))).sort(byRank); return `<label class="dlg-t dlg-trow" data-uid="${k.Id}"><input type="checkbox" class="dlg-tk" ${ppl.length && (!S.modal.tplTeams || S.modal.tplTeams.includes(num(k.Id))) ? 'checked' : ppl.length ? '' : 'disabled'} aria-label="Include ${esc(k.Title)}" /><b>${esc(k.Title)}</b><span class="muted">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}${kidUnits(k.Id).length ? `, includes ${esc(kidUnits(k.Id).map(x => x.Title).join(', '))}` : ''}</span>
       <span class="row" style="gap:4px;margin-left:auto"><span class="muted" style="font-size:12px">goes to</span><select class="sel dlg-tw" style="width:auto" aria-label="Who gets it for ${esc(k.Title)}">${ppl.map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (supervisor)' : ''}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></span></label>`; }).join('');
     const tpls = handTpls();
     const simple = `
-      ${tpls.length ? `<div class="row" style="gap:8px"><label for="dlg-use" class="muted" style="font-size:13px">Use a saved hand-down</label><select id="dlg-use" class="sel" style="width:auto"><option value="">Pick one</option>${tpls.map(x => `<option value="${esc(x.id)}" ${S.modal.tplName === x.name ? 'selected' : ''}>${esc(x.name)}${x.every ? ` (${esc(HAND_EVERY.find(([k]) => k === x.every)[1].toLowerCase())})` : ''}</option>`).join('')}</select>${(() => { const x = tpls.find(y => y.name === S.modal.tplName); return x ? `<button type="button" class="btn sm" data-handdel="${esc(x.id)}">Delete it</button>` : ''; })()}</div>` : ''}
+      ${tpls.length ? `<div class="row" style="gap:8px"><label for="dlg-use" class="muted" style="font-size:13px">Reuse one you saved</label><select id="dlg-use" class="sel" style="width:auto"><option value="">Pick one</option>${tpls.map(x => `<option value="${esc(x.id)}" ${S.modal.tplName === x.name ? 'selected' : ''}>${esc(x.name)}${x.every ? ` (${esc(HAND_EVERY.find(([k]) => k === x.every)[1].toLowerCase())})` : ''}</option>`).join('')}</select>${(() => { const x = tpls.find(y => y.name === S.modal.tplName); return x ? `<button type="button" class="btn sm" data-handdel="${esc(x.id)}">Delete it</button>` : ''; })()}</div>` : ''}
       <div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">1</span> Who gets it</div>
         <div class="seg">${teams.length ? segB('teams', 'Teams') : ''}${segB('each', 'People')}${segB('pass', 'One person')}</div>
         ${who === 'teams' ? `<div class="muted" style="font-size:12.5px">Each team's supervisor gets it for their team and can pass it on to their people.</div><div class="dlg-tlist">${teamRows}</div>` : ''}
@@ -83,7 +87,7 @@
       <div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">${who === 'pass' ? 2 : 3}</span> When</div><div class="fg">
         <div class="f"><label for="dlg-due">Due back to you</label><input id="dlg-due" type="date" class="inp" value="${esc(due)}" ${due ? `max="${esc(due)}"` : ''} /></div>
         <div class="f"><label for="dlg-note">Note to them (optional)</label><input id="dlg-note" class="inp" maxlength="500" placeholder="Intent, what good looks like, who to call" /></div></div></div>
-      ${who !== 'pass' ? `<details class="dlg-save"${S.modal.tplName ? ' open' : ''}><summary>Save this hand-down for next time</summary><div class="fg"><div class="f"><label for="dlg-tpl">Name</label><input id="dlg-tpl" class="inp" maxlength="80" placeholder="e.g. Monthly CBT push" value="${esc(S.modal.tplName || '')}" /></div>
+      ${who !== 'pass' ? `<details class="dlg-save"${S.modal.tplName ? ' open' : ''}><summary>Save this for next time</summary><div class="fg"><div class="f"><label for="dlg-tpl">Name</label><input id="dlg-tpl" class="inp" maxlength="80" placeholder="e.g. Monthly CBT push" value="${esc(S.modal.tplName || '')}" /></div>
         <div class="f"><label for="dlg-every">Repeat</label><select id="dlg-every" class="sel">${HAND_EVERY.map(([k, l]) => `<option value="${k}" ${(S.modal.tplEvery || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
         <div class="muted" style="font-size:12px">With a repeat, it shows on your dashboard when it is due again, and one press sends it to the same teams or people.</div></details>` : ''}
       <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">Hand it out</button><span class="muted">Your task stays on your dashboard and shows their progress. Different pieces for different people? Use Advanced.</span></div>`;
@@ -97,7 +101,7 @@
     return `<div class="veil" id="ech-veil"><div class="modal wide" role="dialog" aria-label="Hand out">
       <div class="ch"><h3>Hand out: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="row">${chipFor(Object.assign({ _type: 'task', id: t.Id }, t))}${fromOf(t) ? `<span class="muted">From ${esc(fromOf(t))}</span>` : ''}</div>
-      ${!tier.length ? '<div class="focus">You have nobody under you yet. Set yourself as a team lead in the Work center.</div>' : ''}
+      ${!tier.length ? '<div class="focus">You have nobody under you yet. Set yourself as a team lead on the People and teams tab.</div>' : ''}
       <div class="seg"><button type="button" data-act="dlgMode" data-mode="simple" aria-selected="${mode === 'simple'}">Simple</button><button type="button" data-act="dlgMode" data-mode="adv" aria-selected="${mode === 'adv'}">Advanced</button></div>
       ${mode === 'simple' ? simple : advanced}
     </div></div>`;
@@ -205,7 +209,7 @@
       return !q || String(m.Title).toLowerCase().includes(q) || w.some(t => isOpen(t.Status) && String(t.Title).toLowerCase().includes(q));
     };
     const groups = teams.map(g => Object.assign({}, g, { ppl: g.ppl.filter(keep) })).filter(g => g.ppl.length);
-    if (!teams.some(g => g.ppl.length)) return '<div class="card"><div class="muted">Nobody is under you yet. Leads are set in the Work center.</div></div>';
+    if (!teams.some(g => g.ppl.length)) return '<div class="card"><div class="muted">Nobody is under you yet. Leads are set on the People and teams tab.</div></div>';
     return `<div class="card pboard">
       <div class="phead"><span>Person</span><span>To do</span><span>Doing</span><span>Done this week</span></div>
       ${groups.map(g => { const shut = S.collapsed.has('tt' + g.uid), all = g.ppl.flatMap(workOf).filter(t => isOpen(t.Status));
@@ -447,7 +451,7 @@
     const mine = leadUnitsOf(S.me, 'all').find(u => ids.includes(u)) || leadUnitsOf(S.me, 'all')[0];
     if (!list.length && !mine) return '';
     return `<div class="sidehead"><span>From your team</span>${mine ? `<button type="button" class="lnk" data-act="editBoard" data-id="${mine}">Edit</button>` : ''}</div>
-      ${list.map(b => widgetHtml(b, { side: true, unit: num(b.UnitId) !== num(S.me.UnitId) ? unitTitle(b.UnitId) : '' })).join('') || `<div class="wdg empty"><div class="muted">Nothing here yet. Add widgets on your team board and turn on "Queue" so your people see them here.</div></div>`}`;
+      ${list.map(b => widgetHtml(b, { side: true, unit: num(b.UnitId) !== num(S.me.UnitId) ? unitTitle(b.UnitId) : '' })).join('') || `<div class="wdg empty"><div class="muted">Nothing here yet. Add widgets on your team board and press Dashboard on one so your people see it here.</div></div>`}`;
   };
   /* ----- Widget picker: start from an example, or build from a grouped list ----- */
   const WTPL = [
@@ -494,7 +498,7 @@
     if (!S.dashUnit || !units.some(u => num(u.Id) === num(S.dashUnit))) S.dashUnit = num((leadUnitsOf(S.me, S.hat).map(id => units.find(u => num(u.Id) === id)).find(Boolean) || units[0]).Id);
     const u = units.find(x => num(x.Id) === num(S.dashUnit)), can = canEditDash(u.Id), edit = S.dashEdit && can;
     const blocks = (S.dash || []).filter(b => num(b.UnitId) === num(u.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || num(a.Id) - num(b.Id));
-    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My dashboard.' : 'Your team sees this. Widgets marked "on dashboard" also show beside their dashboard list.') : 'From your leads'}</div></div>
+    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. Dashboard puts a widget on everyone\'s My dashboard.' : 'Your team sees this. Widgets marked "on dashboard" also show beside their dashboard list.') : 'From your leads'}</div></div>
         <div class="row">${units.length > 1 ? `<select id="tm-unit" class="sel" style="width:auto" aria-label="Which team board">${units.map(x => `<option value="${x.Id}" ${num(x.Id) === num(u.Id) ? 'selected' : ''}>${esc(x.Title)}</option>`).join('')}</select>` : ''}
         ${can ? `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Team settings</button><button type="button" class="btn ${edit ? 'pri' : ''}" id="tm-edit">${edit ? 'Done editing' : 'Edit board'}</button>` : ''}</div></div>
       <div class="wgrid ${edit ? 'editing' : ''}">${blocks.map(b => widgetHtml(b, { edit })).join('')}${edit ? '<button type="button" class="wadd" data-act="wgal"><b>+</b><span>Add a widget</span></button>' : ''}

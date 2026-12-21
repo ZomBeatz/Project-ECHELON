@@ -44,8 +44,8 @@
   const renderOrg = () => {
     const tabs = orgScope() ? [['people', 'Org chart']] : [['people', 'Org chart'], ['structure', 'Edit as table'], ['import', 'Import roster']];
     if (orgScope()) S.orgTab = 'people';
-    const seg = `<div class="seg" role="tablist" aria-label="Work center setup">${tabs.map(([k, l]) => `<button type="button" role="tab" data-act="orgTab" data-tab="${k}" aria-selected="${S.orgTab === k}">${l}</button>`).join('')}</div>`;
-    return `<div class="ch"><h2 style="font-size:21px">Work center setup</h2>${seg}</div>` + ({ people: renderChart, structure: renderStructure, import: renderImport, settings: renderOrgSettings }[S.orgTab] || renderChart)();
+    const seg = `<div class="seg" role="tablist" aria-label="People and teams">${tabs.map(([k, l]) => `<button type="button" role="tab" data-act="orgTab" data-tab="${k}" aria-selected="${S.orgTab === k}">${l}</button>`).join('')}</div>`;
+    return `<div class="ch"><h2 style="font-size:21px">People and teams</h2>${seg}</div>` + ({ people: renderChart, structure: renderStructure, import: renderImport, settings: renderOrgSettings }[S.orgTab] || renderChart)();
   };
 
   const galHits = () => `${S.galNote ? `<div class="muted">${esc(S.galNote)}</div>` : ''}` + S.gal.map((g, i) => {
@@ -62,7 +62,15 @@
   const incomingIn = (uid) => S.allMembers.filter(m => isIncoming(m) && num(m.UnitId) === num(uid)).sort(byRank);
   const incSub = (m) => [String(m.ArrivalDate || '').slice(0, 10) > todayStr() ? `Arrives ${fmtDay(m.ArrivalDate)}` : '', !String(m.Email || '').trim() ? 'Not in the GAL yet' : '', m.AFSC || ''].filter(Boolean).join(' · ');
   // Org chart: each team is a box with its seats on top, its people below, and its sub-teams inside it.
+  // A big roster opens folded below the top two levels (squadron and flights), and the chart remembers what you opened or closed.
+  const ocSave = () => { try { localStorage.setItem('ech-oc', JSON.stringify([...S.collapsed].filter(x => typeof x === 'number'))); } catch (e) {} };
+  const ocInit = () => { if (S.ocDone) return; S.ocDone = true;
+    try { const v = JSON.parse(localStorage.getItem('ech-oc') || 'null'); if (Array.isArray(v)) { v.forEach(x => S.collapsed.add(num(x))); return; } } catch (e) {}
+    if (S.members.length < 60) return;
+    const depth = (u) => { let d = 0, x = u; while (x && num(x.ParentUnitId) && d < 20) { x = S.units.find(k => num(k.Id) === num(x.ParentUnitId)); d++; } return d; };
+    S.units.forEach(u => { if (depth(u) >= 1 && S.units.some(k => num(k.ParentUnitId) === num(u.Id))) S.collapsed.add(num(u.Id)); }); };
   const renderChart = () => {
+    ocInit();
     const wl = workload(), live = activeAssignments(), depCol = hasCol(S.allMembers, 'DepartedOn');
     const ids = new Set(S.units.filter(u => inOrg(u.Id)).map(u => num(u.Id))), scoped = !!orgScope();
     const kidsOf = (pid) => S.units.filter(u => num(u.ParentUnitId) === num(pid) && num(u.Id) !== num(pid)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b));
@@ -94,12 +102,12 @@
       const seatHtml = (leads.length ? leads.map((p, i) => seatRow(p, isTL(p) ? 'Team lead' : i ? 'Deputy' : 'Lead')).join('') : `<button type="button" class="vacant" data-act="setLead" data-id="${u.Id}">No lead yet, click to set one</button>`)
         + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
       const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id)) && !isIncoming(m)).sort(byRank), inc = incomingIn(u.Id);
-      const incHtml = `<div class="oinc"><div class="oinc-h"><span>Incoming${inc.length ? ` (${inc.length})` : ''}</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</div>${inc.map(m => prow(m, incSub(m))).join('')}</div>`;
+      const incHtml = !inc.length ? '' : `<div class="oinc"><div class="oinc-h"><span>Incoming${inc.length ? ` (${inc.length})` : ''}</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</div>${inc.map(m => prow(m, incSub(m))).join('')}</div>`;
       const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id));
       // A team far bigger than its sister teams gets its own row under them, so the small ones are not squeezed beside it.
       const kidRows = (ks) => {
         const n = ks.map(k => S.members.filter(m => subtree(k.Id).includes(num(m.UnitId))).length), med = n.slice().sort((a, b) => a - b)[Math.floor((n.length - 1) / 2)];
-        const big = ks.filter((k, i) => ks.length > 1 && n[i] >= 12 && n[i] > 4 * Math.max(1, med));
+        const big = ks.filter((k, i) => ks.length > 1 && n[i] >= 12 && n[i] > 4 * Math.max(1, med) && !S.collapsed.has(num(k.Id)));
         if (!big.length || big.length === ks.length) return `<div class="okids">${ks.map(k => box(k, leaves(k.Id))).join('')}</div>`;
         return `<div class="okids">${ks.filter(k => !big.includes(k)).map(k => box(k, leaves(k.Id))).join('')}</div><div class="okids okids-big">${big.map(k => box(k, 0)).join('')}</div>`;
       };
@@ -155,6 +163,7 @@
     const lp = (i) => { const st = u && leadSeats(u.Id)[i]; const a = st && activeAssignments().find(x => num(x.PositionId) === num(st.Id) && x.AssignType === 'Primary'); return num(a && a.MemberId); };
     const body = mode === 'person' ? `
         <div class="row"><input id="gal-q" class="inp grow" style="min-width:200px" placeholder="Type a last name or email (3+ letters)" value="${esc(S.galQ)}" aria-label="Search the GAL" autocomplete="off" /></div>
+        <div class="row"><button type="button" class="btn sm" data-act="incNew" data-id="${u.Id}">Add someone incoming (not here yet)</button></div>
         <div id="gal-res" aria-live="polite">${galHits()}</div>
         <details><summary>Paste a list of emails</summary>
           <div class="f" style="margin-top:8px"><textarea id="gal-paste" placeholder="One per line, or separated by commas or semicolons (Outlook To: lines work)"></textarea></div>

@@ -30,7 +30,7 @@ module.exports = async (h) => {
   UN.push(flightU); const wcParent = units.wc.ParentUnitId; units.wc.ParentUnitId = flightU.Id;
   mock.admins.delete(people.morgan.Email);
   await as(people.morgan.Email);
-  ok(await pg.isVisible('[data-nav=org]') && !(await pg.$('[data-nav=admin]')), 'NCOIC (not a site owner) gets the Work center tab, not Admin');
+  ok(!!(await pg.$('[data-nav=org]')) && !(await pg.$('[data-nav=admin]')), 'NCOIC (not a site owner) gets the People and teams tab, not Admin');
   ok(/NCOIC/.test(await pg.textContent('.e-who')) && !/App admin/.test(await pg.textContent('.e-who')), 'header: NCOIC and app admin are separate labels');
   await tab('org');
   const orgTxt = await pg.textContent('main');

@@ -194,16 +194,18 @@
   });
 
   let toastTimer;
-  const toast = (msg, undoFn) => {
+  // extra: one more button, { label, fn }, such as Add to WAR after Done.
+  const toast = (msg, undoFn, extra) => {
     let t = root.querySelector('.toast');
     if (t) t.remove();
     t = document.createElement('div');
     t.className = 'toast'; announce(msg);
-    t.innerHTML = `<span>${esc(msg)}</span>` + (undoFn ? `<button type="button" id="ech-undo">Undo</button>` : '');
+    t.innerHTML = `<span>${esc(msg)}</span>` + (extra ? `<button type="button" id="ech-tx">${esc(extra.label)}</button>` : '') + (undoFn ? `<button type="button" id="ech-undo">Undo</button>` : '');
     root.appendChild(t);
     if (undoFn) t.querySelector('#ech-undo').onclick = () => { t.remove(); run(undoFn); };
+    if (extra) t.querySelector('#ech-tx').onclick = () => { t.remove(); extra.fn(); };
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.remove(), undoFn ? 7000 : 2800);
+    toastTimer = setTimeout(() => t.remove(), undoFn || extra ? 7000 : 2800);
   };
 
   const run = async (fn, btn) => {
@@ -386,8 +388,8 @@
     const teams = {};
     people.forEach(p => {
       const k = p.m.TeamName || 'Unassigned';
-      const T = teams[k] = teams[k] || { team: k, people: 0, pts: 0, cap: 0 };
-      T.people++; T.pts += p.pts; T.cap += p.cap;
+      const T = teams[k] = teams[k] || { team: k, people: 0, pts: 0, cap: 0, over: 0 };
+      T.people++; T.pts += p.pts; T.cap += p.cap; if (p.util > 110) T.over++;
     });
     Object.values(teams).forEach(T => { T.util = pct(T.pts, T.cap); T.band = bandOf(T.util); });
     return { people, teams: Object.values(teams).sort((a, b) => a.team.localeCompare(b.team)), orphanSeat: orphanSeat.filter(t => inScope(t.TeamName)) };
@@ -407,7 +409,7 @@
     const utilOf = (p) => pct(sim.get(num(p.m.Id)), p.cap);
     const out = [];
     wl.people.filter(p => p.util > 85).sort((a, b) => b.util - a.util).forEach(from => {
-      const movable = from.tasks.filter(t => !num(t.AssignedSeatId) && t.Kind !== 'Mass' && t.Kind !== 'RFI' && t.Kind !== 'Personal' && t.Status !== 'In Progress' && !isSelfReq(t)).sort((a, b) => effortOf(a) - effortOf(b));
+      const movable = from.tasks.filter(t => !num(t.AssignedSeatId) && t.Kind !== 'Mass' && t.Kind !== 'RFI' && t.Kind !== 'Personal' && t.Status !== 'In Progress' && !isSelfReq(t) && !num(t.GroupId) && !num(t.FromPostId) && !(t.Priority === 'Urgent' && daysLeft(t.DueDate) !== null && daysLeft(t.DueDate) < 0)).sort((a, b) => effortOf(a) - effortOf(b));
       for (const t of movable) {
         if (utilOf(from) <= 85 || out.length >= 6) break;
         const e = effortOf(t);

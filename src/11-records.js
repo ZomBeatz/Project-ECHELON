@@ -43,7 +43,7 @@
     const tops = leadUnitsOf(S.me, 'all').filter(id => !leadUnitsOf(S.me, 'all').some(o => o !== id && subtreeIds(o).includes(id))), rows = accTeamRows(tops, below);
     return `<div class="card" id="acc-team"><div class="ch"><h3>Paperwork that needs action (${all.length})</h3><button type="button" class="btn sm" data-nav="records">Open Records</button></div>
       ${rows.length > 1 ? accChart(rows) : ''}
-      ${(() => { const c = accChase(below, true), n = c.them.length + Object.keys(c.office).length + c.sups.length; return n ? `<details class="acc-more"${S.accChaseOpen ? ' open' : ''}><summary class="btn sm">See who to get onto (${c.them.length} ${c.them.length === 1 ? 'person' : 'people'}${Object.keys(c.office).length ? `, ${Object.keys(c.office).length} office${Object.keys(c.office).length === 1 ? '' : 's'}` : ''})</summary>${accChaseHtml(below, 8, true)}</details>` : ''; })()}</div>`; };
+      ${(() => { const c = accChase(below, true), n = c.them.length + Object.keys(c.office).length + c.sups.length; return n ? `<details class="acc-more"${S.accChaseOpen ? ' open' : ''}><summary class="btn sm" title="People you lead directly, and anyone further down who has waited past the escalation limit. Records lists everyone.">See who to follow up with (${c.them.length} ${c.them.length === 1 ? 'person' : 'people'}${(() => { const a = accChase(below, false).them.length; return a > c.them.length ? ` of ${a}` : ''; })()}${Object.keys(c.office).length ? `, ${Object.keys(c.office).length} office${Object.keys(c.office).length === 1 ? '' : 's'}` : ''})</summary>${accChaseHtml(below, 8, true)}</details>` : ''; })()}</div>`; };
   /* Who to get onto: what each person still owes on their accounts, how long it has sat, and whether they were nudged.
      "Waiting on Supervisor" is on the lead; any other office is grouped by office so you know who to call. */
   const NUDGE = 'Paperwork: ', NUDGE_OLD = 'Account paperwork: ';
@@ -123,9 +123,10 @@
   const accFor = (m) => { const t = accTypes(m.UnitId), own = [...new Set((S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && x.Account).map(x => x.Account))];
     return t.concat(own.filter(a => !t.includes(a))); };
   const accOf = (mid, a) => (S.accts || []).filter(x => num(x.MemberId) === num(mid) && x.Account === a).sort((p, q) => num(q.Id) - num(p.Id))[0];
-  const accChip = (r) => {
+  // mine: shown to the person themselves, so "Waiting on me" reads as waiting on you.
+  const accChip = (r, mine) => {
     if (!r || !r.Status) return '<span class="muted">Not set</span>';
-    if (/^Waiting on me$/i.test(r.Status)) return '<span class="chip t-amb">Waiting on them</span>';
+    if (/^Waiting on me$/i.test(r.Status)) return `<span class="chip t-amb">${mine ? 'Waiting on you' : 'Waiting on them'}</span>`;
     if (/^Waiting on /i.test(r.Status)) return `<span class="chip t-blue">${esc(r.Status)}</span>`;
     const d = daysTo(r.Expires), exp = r.Expires ? ` ${fmtDay(String(r.Expires).slice(0, 10))}` : '';
     if (r.Status === 'Active' && d !== null && d < 0) return `<span class="chip t-red">Expired${exp}</span>`;
@@ -173,7 +174,7 @@
       const own = accTypes(sc), tint = (a, pc) => { const c = accColor(sc, a); return c ? ` style="background:color-mix(in srgb, ${c} ${pc}%, var(--panel))${pc > 15 ? `;border-top:4px solid ${c}` : ''}"` : ''; };
       const mv = (a) => { const i = own.indexOf(a); return cols && i >= 0 ? `<span class="acc-mv">${i > 0 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="-1" aria-label="Move ${esc(a)} left" title="Move left">&lsaquo;</button>` : ''}${i < own.length - 1 ? `<button type="button" class="lnk" data-accmove="${esc(a)}" data-dir="1" aria-label="Move ${esc(a)} right" title="Move right">&rsaquo;</button>` : ''}</span>` : ''; };
       const th = (a) => { const st = accSetOf(sc, a); return `<th${tint(a, 24)}>${mv(a)}${esc(a)}${st.every ? `<div class="muted" style="font-size:11px;font-weight:400">Log in every ${num(st.every)} days</div>` : ''}${st.self ? '<div class="muted" style="font-size:11px;font-weight:400">They update it</div>' : ''}${cols ? ` <button type="button" class="lnk" data-acccol="${esc(a)}" aria-label="Change the ${esc(a)} column" title="Change this column">Edit</button>` : ''}</th>`; };
-      const kids = kidUnits(sc), chart = kids.length ? accTeamRows([sc], ppl) : [], tot = chart.reduce((n, x) => n + x.n, 0);
+      const kids = kidUnits(sc), chart = kids.length ? accTeamRows([sc], ppl.filter(m => num(m.Id) !== num(S.me.Id))) : [], tot = chart.reduce((n, x) => n + x.n, 0);
       const aPool = [...new Set(ppl.flatMap(accFor))].sort((x, y) => x.localeCompare(y)), who = aPool.includes(S.recWho) ? S.recWho : '';
       const holders = who ? ppl.map(m => ({ m, r: accOf(m.Id, who) })).filter(x => x.r && x.r.Status && x.r.Status !== 'Not needed') : [];
       const whoCard = `<div class="card" id="acc-who-card"><div class="ch"><h3>Everyone with an account</h3><select id="acc-who" class="sel" style="width:auto" aria-label="Account to list"><option value="">Pick an account</option>${aPool.map(x => `<option ${x === who ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
@@ -181,7 +182,7 @@
           <div class="tscroll"><table class="tt"><thead><tr><th>Person</th><th>Team</th><th>Status</th><th>Last login</th></tr></thead><tbody>${holders.map(({ m, r }) => `<tr><td>${esc(m.Title)}</td><td>${esc(unitTitle(m.UnitId))}</td><td>${accChip(r)}</td><td>${r.LastLogin ? fmtDay(String(r.LastLogin).slice(0, 10)) : '<span class="muted">-</span>'}${accLoginChip(m.UnitId, who, r) ? ' ' + accLoginChip(m.UnitId, who, r) : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`
           : '<div class="muted" style="font-size:13px">See everyone here who holds one account (for example SIPR), across every team under you.</div>'}</div>`;
       const chase = accChaseHtml(ppl.filter(m => num(m.Id) !== num(S.me.Id)));
-      const chartCard = chart.length > 1 || chase ? `<div class="card" id="acc-chart-card"><div class="ch"><h3>Who to get onto</h3><span class="muted">${tot ? `${tot} ${tot === 1 ? 'item needs' : 'items need'} action` : 'Nothing needs action'}</span></div>${chart.length > 1 ? accChart(chart) : ''}${chase}</div>` : '';
+      const chartCard = chart.length > 1 || chase ? `<div class="card" id="acc-chart-card"><div class="ch"><h3>Who to follow up with</h3><span class="muted">${tot ? `${tot} ${tot === 1 ? 'item needs' : 'items need'} action` : 'Nothing needs action'}</span></div>${chart.length > 1 ? accChart(chart) : ''}${chase}</div>` : '';
       return head + chartCard + whoCard + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
         ${cols ? `<div class="row"><button type="button" class="btn sm pri" data-acccol="">+ Column</button><button type="button" class="btn sm" id="acc-waitbtn" title="The offices an account can be waiting on">Waiting on list</button></div>` : ''}</div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(th).join('')}<th></th></tr></thead><tbody>
@@ -200,7 +201,7 @@
       const due = ppl.filter(m => trDue(trOf(m.Id))).length, inT = ppl.filter(m => trOpen(trOf(m.Id))).length;
       return head + `<div class="card"><div class="ch"><h3>Upgrade training</h3><span class="muted">${due ? `<span class="chip t-amb">${due} check${due > 1 ? 's' : ''} due</span> ` : ''}${inT} in training. Months count from the start date. A check older than 30 days puts a reminder on their supervisor's My dashboard.</span></div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th><th>Training</th><th>Started</th><th>Months</th><th>CDCs</th><th>Core tasks</th><th>Last check</th><th></th></tr></thead><tbody>
-        ${ppl.map(m => { const r = trOf(m.Id), mo = trMonths(r), cur = r && r.Status !== 'Completed';
+        ${ppl.slice().sort((a, b) => { const k = (m) => { const r = trOf(m.Id); return trDue(r) ? 0 : trOpen(r) ? 1 : r ? 2 : 3; }; return k(a) - k(b); }).map(m => { const r = trOf(m.Id), mo = trMonths(r), cur = r && r.Status !== 'Completed';
           return `<tr>${nm(m)}<td>${trChip(r)}</td><td>${r && r.StartDate ? esc(fmtDay(String(r.StartDate).slice(0, 10))) : '<span class="muted">Not set</span>'}</td><td>${cur && mo !== null ? mo : ''}</td>
             <td>${cur ? trAmt(r.CDCDone, r.CDCTotal) : ''}</td><td>${cur ? trAmt(r.TasksDone, r.TasksTotal) : ''}</td><td>${trCheck(r)}</td>
             <td>${canRec(m) ? `<button type="button" class="btn sm" data-rectr="${m.Id}">${cur ? 'Update' : r ? 'Start next' : 'Start'}</button>` : ''}</td></tr>`; }).join('')}
@@ -253,14 +254,14 @@
   // Your own records, read only, on My log.
   // One of your accounts: its status, login reminder, and (when your supervisor lets you) Update and Logged in today.
   const accMineRow = (me, a, r) => { const self = accSelf(me, a), ev = num(accSetOf(me.UnitId, a).every) && accLogSelf(me, a) && !(r && r.Status && r.Status !== 'Active');
-    return `<div class="row" style="gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><b style="min-width:110px">${esc(a)}</b>${accChip(r)} ${accLoginChip(me.UnitId, a, r)}<span class="grow"></span>
-      ${ev ? `<button type="button" class="btn sm pri" data-acclog="${esc(a)}">Logged in today</button>` : ''}${self ? `<button type="button" class="btn sm${accOpen(r) && !ev ? ' pri' : ''}" data-recacc="${me.Id}" data-acc="${esc(a)}">${accOpen(r) ? 'Where is it at?' : 'Update'}</button>` : ''}</div>`; };
+    return `<div class="row" style="gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><b style="min-width:110px">${esc(a)}</b>${accChip(r, true)} ${accLoginChip(me.UnitId, a, r)}<span class="grow"></span>
+      ${ev ? `<button type="button" class="btn sm pri" data-acclog="${esc(a)}">Logged in today</button>` : ''}${self ? `<button type="button" class="btn sm${accOpen(r) && !ev ? ' pri' : ''}" data-recacc="${me.Id}" data-acc="${esc(a)}">${accOpen(r) && !(r && /^Waiting on /i.test(r.Status || '')) ? 'Where is it at?' : 'Update'}</button>` : ''}</div>`; };
   // My dashboard: your account logins due within a week.
   const accLoginCard = () => { const me = S.me; if (!me || !num(me.Id) || !recOn('accts')) return '';
     const login = (a, r) => { const d = accLoginDue(me.UnitId, a, r); return d && daysTo(d) <= 7; };
     const due = accFor(me).map(a => [a, accOf(me.Id, a)]).filter(([a, r]) => login(a, r) || (accOpen(r) && r.Status !== 'Expired') || (r && r.Status === 'Expired' && accSelf(me, a))); if (!due.length) return '';
     const anyLogin = due.some(([a, r]) => login(a, r)), anyOpen = due.some(([a, r]) => !login(a, r));
-    return `<div class="card alertc" id="acc-due"><h3>${anyLogin && !anyOpen ? 'Log in to keep your access' : anyOpen && !anyLogin ? 'Your accounts: where are they at?' : 'Your accounts need you'}</h3><div class="muted">${anyLogin ? 'Some accounts lock if you do not log in: log in, then press Logged in today (or set the date with Update). ' : ''}${anyOpen ? 'For an account that is not active yet, say where it is at: waiting on you, or on which office.' : ''}</div>
+    return `<div class="card alertc" id="acc-due"><h3>${anyLogin && !anyOpen ? 'Log in to keep your access' : anyOpen && !anyLogin ? 'Accounts not active yet' : 'Your accounts need you'}</h3><div class="muted">${anyLogin ? 'Some accounts lock if you do not log in: log in, then press Logged in today (or set the date with Update). ' : ''}${anyOpen ? 'For an account that is not active yet, say where it is at: waiting on you, or on which office.' : ''}</div>
       <div class="acc-mine">${due.map(([a, r]) => accMineRow(me, a, r)).join('')}</div></div>`; };
   const myRecordsCard = () => {
     const me = S.me; if (!me || !num(me.Id)) return '';
@@ -309,7 +310,7 @@
     const rows = snapRows(sc), tot = (k) => rows.reduce((a, r) => a + r[k], 0);
     return `<div class="ch"><div><h2 style="font-size:21px">Snapshot</h2><div class="muted">${esc(unitTitle(sc))} on ${esc(fmtDay(todayStr()))}: one page for a staff meeting. Green is 90% or better, amber 70% or better.</div></div>
       <div class="row"><select id="rec-scope" class="sel" style="width:auto" aria-label="Which unit">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select><button type="button" class="btn" id="snap-print">Print</button></div></div>
-      <div class="card"><div class="tscroll"><table class="tt snap-t"><thead><tr><th>Team</th><th>People</th><th>Accounts current</th><th>Checklists done</th><th>Feedback current</th><th>Training checks</th><th>Roll call today</th><th>Overdue tasks</th><th>Paperwork to chase</th></tr></thead><tbody>
+      <div class="card"><div class="tscroll"><table class="tt snap-t"><thead><tr><th>Team</th><th>People</th><th title="Accounts current">Accounts</th><th title="Checklists done">Checklists</th><th title="Feedback sessions current">Feedback</th><th title="Upgrade training checks">Training</th><th title="Roll call today">Roll call</th><th title="Overdue tasks">Overdue</th><th title="Paperwork still to chase">To chase</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td><button type="button" class="lnk" data-recsc="${r.u.Id}"><b>${esc(r.u.Title)}</b></button></td><td data-l="People">${r.n}</td><td data-l="Accounts current">${snapCell(r.acc)}</td><td data-l="Checklists done">${snapCell(r.cl)}</td><td data-l="Feedback current">${snapCell(r.fb)}</td><td data-l="Training checks">${snapCell(r.tr)}</td><td data-l="Roll call today">${snapRc(r.rc)}</td><td data-l="Overdue tasks">${r.late ? `<b>${r.late}</b>` : '0'}</td><td data-l="Paperwork to chase">${r.paper ? `<b>${r.paper}</b>` : '0'}</td></tr>`).join('')}
       </tbody>${rows.length > 1 ? `<tfoot><tr><th>All</th><th>${tot('n')}</th><th colspan="5"></th><th>${tot('late')}</th><th>${tot('paper')}</th></tr></tfoot>` : ''}</table></div></div>`; };
   const snapPrint = () => { const sc = S.recSc, rows = snapRows(sc), ban = 'UNCLASSIFIED // CUI WHERE MARKED', pv = (v) => v === null ? '-' : v + '%';

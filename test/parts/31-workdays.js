@@ -26,7 +26,7 @@ module.exports = async (h) => {
   const ash = people.ashby, A = LI('Ech_Accounts'), id = A.reduce((a, x) => Math.max(a, x.Id), 0) + 1;
   A.push({ Id: id, Title: `${ash.Title}: BUEM`, MemberId: ash.Id, MemberName: ash.Title, UnitId: ash.UnitId, Account: 'BUEM', Status: 'Waiting on SM', Expires: '', Note: '', UpdatedBy: 'x', LastLogin: '' });
   await as(ash.Email); await pg.click('[data-nav=log]'); await pg.waitForTimeout(300);
-  ok(/Where is it at/.test(await pg.textContent('#my-rec')), 'accounts: a not-active account asks the person where it is at');
+  ok(/Waiting on SM/.test(await pg.textContent('#my-rec')) && /Update/.test(await pg.textContent(`#my-rec [data-recacc="${ash.Id}"][data-acc="BUEM"]`)), 'accounts: a not-active account that already says where it is offers Update, not Where is it at?');
   await pg.click(`#my-rec [data-recacc="${ash.Id}"][data-acc="BUEM"]`);
   const opts = await pg.$$eval('#ra-st option', o => o.map(x => x.value));
   ok(!opts.includes('Not needed') && !(await pg.$('#ra-exp')), 'accounts: the person cannot pick Not needed, and sees no end date');
