@@ -7,12 +7,12 @@
   const acctTaker = () => !!S.me && S.units.some(u => (unitCfg(u.Id).acct || {}).on && acctTakerOf(u.Id));
   const acctUnits = () => S.units.filter(u => (unitCfg(u.Id).acct || {}).on && (isAdmin() || areaOf(S.me, 'all').has(num(u.Id)) || acctTakerOf(u.Id))).sort(byTitle);
   // Who is on a roll call: everyone under the team who is on board, minus the types and people the team leaves out (acct.skipTypes, acct.skip).
-  // Sorted by rank, or by last name when the team picks that (acct.sort = 'last').
+  // Sorted by rank, by last name (acct.sort = 'last') or by team then rank (acct.sort = 'team').
   const byLast = (a, b) => lastName(a.Title).localeCompare(lastName(b.Title)) || String(a.Title).localeCompare(String(b.Title));
   // One rule for who counts, used by roll call, alerts and reports: on board that day and not left out by the team (or the team whose roll call covers them).
   const acctSkipped = (uid, m) => { const a = (uid && unitCfg(uid).acct) || {}; return (a.skipTypes || []).includes(typeOf(m)) || (a.skip || []).map(num).includes(num(m.Id)); };
   const acctRoster = (uid, day) => { const ids = subtreeIds(uid), a = unitCfg(uid).acct || {};
-    return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m, day) && !acctSkipped(uid, m)).sort(a.sort === 'last' ? byLast : byRank); };
+    return S.members.filter(m => ids.includes(num(m.UnitId)) && onBoard(m, day) && !acctSkipped(uid, m)).sort(a.sort === 'last' ? byLast : a.sort === 'team' ? byTeam : byRankOnly); };
   // Out at roll call: a full-day entry, or (when roll call has a time) an appointment covering that time.
   const outAtRoll = (m, day, c) => { const a = absOn(m.Id, day), full = a.find(fullDay); if (full) return full;
     return (c && c.mode === 'time' && a.find(x => x.Kind === 'Appointment' && x.StartTime && x.StartTime <= c.time && (!x.EndTime || x.EndTime >= c.time))) || null; };
@@ -43,7 +43,7 @@
     const c = acctCfg(uid), d = acctDraft(uid, day), s = acctSum(d.rows), roster = acctRoster(uid, day);
     const sendSel = (mid, v) => `<select class="sel ac-send" data-mid="${mid}" aria-label="Send a follow-up task to">${[['sup', 'Task to supervisor'], ['person', 'Task to them'], ['both', 'Task to both'], ['none', 'No task']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     /* Each row: Present, Late, Out, Not here. Out opens the reasons. Rarely used things (not here yet, skip, TDY entry) sit under More.
-       People already out from their schedule wait in a closed group at the bottom; people not marked yet come first. */
+       People already out from their schedule wait in a closed group at the bottom. Marked people move down only when the team picks that. */
     const fq = String(S.acFind || '').trim().toLowerCase(), outs = outsFor(uid);
     const isOut = (r) => !!r.st && !['Present', 'Late', 'Not here'].includes(r.st);
     const row = (m) => { const r = d.rows[num(m.Id)] || {}, mid = num(m.Id), out = isOut(r), showOut = out || r.outOpen, trip = /^(TDY|Deployed)$/i.test(r.st || '') && !r.hint && !r.auto;
@@ -56,7 +56,8 @@
           ${!r.saved ? `<details class="ac-more"><summary class="lnk">More</summary><div class="ac-menu"><button type="button" class="lnk" data-acnothere="${mid}" title="They have not arrived on station yet. Set when they arrive; they are left off roll call until then.">Not here yet (arriving later)</button><button type="button" class="lnk" data-act="awayNew" data-id="${mid}">TDY or deployed for a while</button><button type="button" class="lnk" data-acskip="${mid}" data-uid="${uid}" title="Leave them off this roll call from now on. Undo in Team settings, Accountability.">Skip from roll call</button></div></details>` : ''}
         </div>`; };
     const early = roster.filter(m => { const r = d.rows[num(m.Id)] || {}; return r.auto && isOut(r); }), main = roster.filter(m => !early.includes(m));
-    const ord = main.filter(m => !(d.rows[num(m.Id)] || {}).st).concat(main.filter(m => (d.rows[num(m.Id)] || {}).st));
+    // Marked people move to the bottom only when the team turns that on (acct.moveDone); otherwise the list keeps its order.
+    const ord = c.moveDone ? main.filter(m => !(d.rows[num(m.Id)] || {}).st).concat(main.filter(m => (d.rows[num(m.Id)] || {}).st)) : main;
     return `<div class="muted ac-hint" style="font-size:12px">Out: away and you know why. Not here: missing, no known reason.</div><div class="row ac-sum"><span class="chip">${roster.length} assigned</span><span class="chip t-grn">${s.Present} present</span>${s.Late ? `<span class="chip t-amb">${s.Late} late</span>` : ''}${Object.entries(s.out).map(([k, v]) => `<span class="chip t-blue">${v} ${esc(k)}</span>`).join('')}${s['Not here'] ? `<span class="chip t-red">${s['Not here']} not here</span>` : ''}${s.none ? `<span class="chip">${s.none} not marked</span>` : ''}
         <span class="grow"></span><button type="button" class="btn sm" id="ac-allp" ${s.none ? '' : 'disabled'}>Everyone not marked is present</button></div>
       ${roster.length > 8 ? `<div class="row"><input type="search" id="ac-find" class="inp" style="max-width:320px" placeholder="Find a name or team" aria-label="Find a person on the roll call" value="${esc(S.acFind || '')}" /><span class="muted" id="ac-findn" style="font-size:12.5px"></span></div>` : ''}
@@ -189,6 +190,19 @@
       ${groups.length > 1 ? groups.map(g => `<tr><td><b>${esc(g.title)}</b></td>${b.codes.map(k => `<td>${cell(g, k)}</td>`).join('')}${b.none.length ? `<td>${b.none.filter(g.test).length || '-'}</td>` : ''}</tr>`).join('') : ''}
       <tr><td><b>Total</b></td>${b.codes.map(k => `<td class="${b.off.includes(k) ? 'bad' : ''}"><b>${b.c[k]}</b></td>`).join('')}${b.none.length ? `<td>${b.none.length}</td>` : ''}</tr></tbody></table></div>
       ${b.none.length ? `<details><summary>Who has no AEFI</summary><div class="row">${b.none.sort(byRank).map(m => `<button type="button" class="lnk" data-act="person" data-id="${m.Id}">${esc(m.Title)}</button>`).join(' ')}</div></details>` : ''}</div>`; };
+  /* Position numbers (the manning document's position number, on Edit person or from a roster import). Shows who sits on which position,
+     two people on one position, and who has none, so the roster can be checked against the manning document. */
+  const posOf = (m) => String((m && m.PositionNum) || '').trim().toUpperCase();
+  const posCard = (now) => { if (!hasCol(S.allMembers, 'PositionNum')) return '';
+    const by = {}; now.forEach(m => { const k = posOf(m); if (k) (by[k] = by[k] || []).push(m); });
+    const keys = Object.keys(by).sort(), dup = keys.filter(k => by[k].length > 1), none = now.filter(m => !posOf(m));
+    if (!keys.length) return `<div class="card" id="mp-pos"><h3>Position numbers</h3><div class="muted">Nobody here has a position number yet. Add it in Edit person (Position number), or import a manning document or roster that shows it.</div></div>`;
+    const who = (l) => l.slice().sort(byRank).map(m => `<button type="button" class="lnk" data-act="person" data-id="${m.Id}">${esc(m.Title)}</button>`).join(', ');
+    return `<div class="card" id="mp-pos"><div class="ch"><h3>Position numbers</h3><span>${dup.length ? `<span class="chip t-amb">${dup.length} shared</span>` : '<span class="chip t-grn">One person each</span>'}</span></div>
+      <div class="muted" style="font-size:12.5px">${keys.length} position${keys.length === 1 ? '' : 's'} filled by the ${now.length - none.length} people here who have one.${none.length ? ` ${none.length} ${none.length === 1 ? 'person has' : 'people have'} no position number.` : ''} Check these against the manning document.</div>
+      ${dup.length ? `<div class="focus" style="font-size:13px"><b>On the same position:</b> ${dup.map(k => `${esc(k)} (${who(by[k])})`).join('; ')}</div>` : ''}
+      <details><summary>Every position (${keys.length})</summary><div class="scroll"><table class="tt"><thead><tr><th>Position</th><th>Who</th><th>Team</th></tr></thead><tbody>${keys.map(k => `<tr><td>${esc(k)}</td><td>${who(by[k])}</td><td>${esc([...new Set(by[k].map(m => unitTitle(m.UnitId)))].join(', '))}</td></tr>`).join('')}</tbody></table></div></details>
+      ${none.length ? `<details><summary>Who has no position number (${none.length})</summary><div class="row">${who(none)}</div></details>` : ''}</div>`; };
   const renderManpower = () => {
     const scopes = scopeOpts(); if (!scopes.length) return '<div class="card"><div class="muted">You do not lead a team.</div></div>';
     const sc = scopes.some(x => num(x.u.Id) === num(S.mpScope)) ? num(S.mpScope) : num(scopes[0].u.Id), ids = subtreeIds(sc);
@@ -211,13 +225,14 @@
       const dv = (n) => n === n0 ? `${n}` : `${n} <span class="${n < n0 ? 'dn' : 'up'}">${n < n0 ? '' : '+'}${n - n0}</span>`;
       return `<tr><td><b>${esc(g.title)}</b></td><td>${n0}</td><td>${dv(c(90))}</td><td>${dv(c(182))}</td><td>${dv(c(365))}</td><td class="${out90 ? 'bad' : ''}">${out90 || '-'}</td><td>${in90n || '-'}</td></tr>`; };
     return `<div class="ch"><div><h2 style="font-size:21px">Manpower</h2><div class="muted">Who was here, who is here and who is coming and going. Built from arrival dates, DEROS and departures on each person.</div></div>
-        <select id="mp-scope" class="sel" aria-label="Team">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select></div>
+        <div class="row">${nameSortSel()}<select id="mp-scope" class="sel" style="width:auto" aria-label="Team">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select></div></div>
       <div class="tiles"><div class="tile"><b>${now.length}</b><span>Here now</span></div><div class="tile"><b>${at(-12)}</b><span>A year ago</span></div><div class="tile ${at(6) < now.length * 0.85 ? 'bad' : ''}"><b>${at(6)}</b><span>In 6 months</span></div><div class="tile ${at(12) < now.length * 0.85 ? 'bad' : ''}"><b>${at(12)}</b><span>In 12 months</span></div><div class="tile"><b>${leaving.filter(m => String(m.DEROS).slice(0, 10) <= in90).length} / ${coming.filter(m => arrOf(m) <= in90).length}</b><span>Leaving / arriving, 90 days</span></div></div>
       <div class="card"><div class="ch"><h3>Headcount by month</h3><span class="muted">Past is solid, future is from DEROS and known arrivals. Stacked by team.</span></div>
         <div class="mpc">${pts.map((p, i) => { const tot = cnt[i].reduce((a, b) => a + b, 0); return `<div class="mpm ${p.k === 0 ? 'now' : p.k > 0 ? 'fut' : ''}" title="${esc(parseDay(p.d).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}: ${tot}${groups.length > 1 ? ' (' + groups.map((g, gi) => `${g.title} ${cnt[i][gi]}`).join(', ') + ')' : ''}"><span class="mpn">${tot}</span><div class="mpb">${cnt[i].map((v, gi) => v ? `<i style="height:${v / max * 100}%;background:${PAL[gi % PAL.length]}"></i>` : '').join('')}</div><span class="mpl">${p.k % 3 === 0 ? esc(parseDay(p.d).toLocaleDateString(undefined, { month: 'short' })) + (p.k === 0 ? '' : '') : ''}</span></div>`; }).join('')}</div>
         ${groups.length > 1 ? `<div class="muted" style="font-size:12px;display:flex;flex-wrap:wrap;gap:10px">${groups.map((g, gi) => `<span><span class="key" style="background:${PAL[gi % PAL.length]}"></span> ${esc(g.title)}</span>`).join('')}</div>` : ''}</div>
       <div class="card"><h3>By team</h3><div class="scroll"><table class="tt"><thead><tr><th>Team</th><th>Now</th><th>In 3 months</th><th>In 6 months</th><th>In 12 months</th><th>Leaving, 90 days</th><th>Arriving, 90 days</th></tr></thead><tbody>${groups.map(teamRow).join('')}</tbody></table></div></div>
       ${aefiCard(now.filter(m => !m.DepartedOn), groups)}
+      ${posCard(now.filter(m => !m.DepartedOn))}
       <div class="cols2"><div class="stk">
         <div class="card"><h3>Leaving in the next year (${leaving.length})</h3>${ppl(leaving, m => m.DEROS, m => String(m.DEROS).slice(0, 10) <= in90 ? 't-red' : String(m.DEROS).slice(0, 10) <= addDays(180) ? 't-amb' : '') || '<div class="muted">Nobody has a DEROS in the next year.</div>'}</div>
         <div class="card"><h3>Left in the past year (${gone.length})</h3>${ppl(gone, m => m.DepartedOn) || '<div class="muted">Nobody.</div>'}</div>
@@ -250,7 +265,7 @@
   const bdRow = (t, v) => {
     const due = String(t.DueDate || '').slice(0, 10), opts = assignable().slice().sort(byRank);
     return `<tr class="bd-row">
-      <td><input class="inp bd-t" maxlength="250" placeholder="Subtask" value="${esc(v || '')}" aria-label="Subtask title" /></td>
+      <td class="bd-tc"><textarea class="inp bd-t sub-ta" rows="2" maxlength="250" placeholder="Subtask" aria-label="Subtask title">${esc(v || '')}</textarea></td>
       <td><select class="sel bd-o" aria-label="Who does it">${opts.map(m => `<option value="${m.Id}" ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${m.TeamName !== S.me.TeamName ? ` (${esc(m.TeamName)})` : ''}</option>`).join('')}</select></td>
       <td><select class="sel bd-e" style="width:auto" aria-label="Points">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
       <td><input type="date" class="inp bd-d" style="width:auto" value="${esc(due)}" ${due ? `max="${esc(due)}"` : ''} aria-label="Due" /></td></tr>`;

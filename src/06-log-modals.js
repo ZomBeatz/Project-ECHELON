@@ -167,7 +167,7 @@
         <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;">
         <h4>Handed out (${kids.length})</h4>
         ${kids.map(k => `<div class="ch" style="font-size:13px;"><span>${k.Status === 'Done' ? '✓' : '○'} <button type="button" class="lnk" data-act="openModal" data-id="${k.Id}">${esc(k.Title)}</button> <span class="muted">${ownerOf(k)}</span></span><span class="row">${k.Status === 'Done' ? '' : dueChip(k)}<span class="chip">${esc(k.Status)}</span></span></div>`).join('')}
-        <input id="sub-title" class="inp" style="width:100%" maxlength="250" placeholder="Hand out a piece: what needs doing?" aria-label="New piece to hand out" />
+        <textarea id="sub-title" class="inp sub-ta" rows="2" maxlength="250" placeholder="Hand out a piece: what needs doing?" aria-label="New piece to hand out"></textarea>
         <div class="row">
           <select id="sub-owner" class="sel" style="width:auto;max-width:240px" aria-label="Who does it">${memOpts(0)}</select>
           <select id="sub-eff" class="sel" style="width:auto" aria-label="Size in points">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e} ${e === 1 ? 'point' : 'points'}</option>`).join('')}</select>

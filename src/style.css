@@ -504,3 +504,7 @@
   #ech .snap-t td[data-l]::before{content:attr(data-l);color:var(--sub);font-size:12.5px}}
 /* Records sub-tabs and the scope picker: a 2 by 2 grid on phones */
 @media (max-width:600px){#ech .rec-seg{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:3px}#ech .rec-seg button{white-space:normal;min-height:40px}#ech .ch .row:has(.rec-seg){width:100%}#ech #rec-scope{width:100%!important}}
+/* Subtask titles: two lines, so a longer piece of work reads in full while you type it */
+#ech textarea.sub-ta{height:auto;min-height:58px;padding:7px 10px;line-height:1.35;resize:vertical;font-family:inherit}
+#ech .bd-tc{min-width:260px;width:50%}
+#ech .upd-hand{margin-top:8px}#ech .upd-hl{margin:6px 0 6px 18px;padding:0;font-size:13px}#ech .upd-hl li{margin:3px 0}

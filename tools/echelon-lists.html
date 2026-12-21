@@ -32,7 +32,7 @@
   const SCHEMA = {
     Ech_Units: { ParentUnitId: 'N', SortOrder: 'N', Settings: 'M' },
     Ech_Positions: { UnitId: 'N', SeatType: 'T', IsLead: 'B' },
-    Ech_Members: { Email: 'T', UnitId: 'N', TeamName: 'T', RoleLevel: 'T', Capacity: 'N', DepartedOn: 'T', Prefs: 'M', LastSeen: 'T', ArrivalDate: 'T', DEROS: 'T', MemberType: 'T', DutyStart: 'T', RankDate: 'T', SepDate: 'T', AFSC: 'T', DutyTitle: 'T', AEFI: 'T', Building: 'T', OtherInfo: 'M' },
+    Ech_Members: { Email: 'T', UnitId: 'N', TeamName: 'T', RoleLevel: 'T', Capacity: 'N', DepartedOn: 'T', Prefs: 'M', LastSeen: 'T', ArrivalDate: 'T', DEROS: 'T', MemberType: 'T', DutyStart: 'T', RankDate: 'T', SepDate: 'T', AFSC: 'T', DutyTitle: 'T', AEFI: 'T', Building: 'T', OtherInfo: 'M', PositionNum: 'T' },
     Ech_Assignments: { PositionId: 'N', PositionName: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', AssignType: 'T', EndDate: 'T' },
     Ech_Tasks: { Kind: 'T', Lane: 'T', Priority: 'T', Status: 'T', DueDate: 'T', OwnerMemberId: 'N', OwnerName: 'T', UnitId: 'N', TeamName: 'T', Details: 'M', IsCCPriority: 'B', CompletedAt: 'T',
       AssignedSeatId: 'N', ParentTaskId: 'N', AnswerOptions: 'T', IsCUI: 'B', Effort: 'N', IsPinned: 'B', LogCategory: 'T',
@@ -54,7 +54,7 @@
     Ech_Recalls: { Kind: 'T', UnitId: 'N', Details: 'M', StartedById: 'N', StartedByName: 'T', StartedAt: 'T', EndedAt: 'T', EndedByName: 'T', Building: 'T' },
     Ech_RecallReplies: { RecallId: 'N', MemberId: 'N', MemberName: 'T', UnitId: 'N', Status: 'T', Note: 'T', AnsweredAt: 'T', MarkedBy: 'T' },
     Ech_Accounts: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Account: 'T', Status: 'T', Expires: 'T', Note: 'T', UpdatedBy: 'T', LastLogin: 'T' },
-    Ech_PerfFeedback: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Kind: 'T', DoneOn: 'T', RecordedBy: 'T' },
+    Ech_PerfFeedback: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Kind: 'T', DoneOn: 'T', RecordedBy: 'T', SupervisorId: 'N', SupervisorName: 'T' },
     Ech_Duties: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Duty: 'T', StartDate: 'T', EndDate: 'T', Letter: 'B', UpdatedBy: 'T' },
     Ech_Training: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Level: 'T', Status: 'T', StartDate: 'T', CDCDone: 'N', CDCTotal: 'N', TasksDone: 'N', TasksTotal: 'N', CheckedOn: 'T', Note: 'T', UpdatedBy: 'T' },
     Ech_Feedback: { Kind: 'T', Details: 'M', FromName: 'T', FromEmail: 'T', Status: 'T', Reply: 'M', RepliedBy: 'T' }

@@ -263,7 +263,7 @@
   };
 
   /* ===== Import a recall or alpha roster (JSON made by GenAI.mil from the prompt below) ===== */
-  const IMPORT_PROMPT = `You are helping keep ECHELON, a tasking app for a US Air Force unit, up to date. I will give you a personnel product: an alpha roster, recall roster, org chart, unit manning document, gains and losses list, DEROS or PCS report, or any other list of people. It may cover the whole unit or only part of it, and each product shows different columns. Turn what it actually shows into JSON. Never add people, teams or details that are not in the product.
+  const IMPORT_PROMPT_BASE = `You are helping keep ECHELON, a tasking app for a US Air Force unit, up to date. I will give you a personnel product: an alpha roster, recall roster, org chart, unit manning document, gains and losses list, DEROS or PCS report, or any other list of people. It may cover the whole unit or only part of it, and each product shows different columns. Turn what it actually shows into JSON. Never add people, teams or details that are not in the product.
 
 PRIVACY RULES (most important):
 - Output ONLY rank, name, work email address (if shown), team names, duty titles, the work dates and codes listed under PERSONNEL INFO, and the work records listed under RECORDS.
@@ -297,6 +297,7 @@ PERSONNEL INFO (add each one to a person ONLY if the product shows it; never gue
 - "afsc": duty AFSC (for example "1D771"). Civilians: the series, like "2210".
 - "dutyTitle": duty title, also for people who are not in a lead seat.
 - "aefi": AEF indicator (AEFI) code, exactly as shown (for example "A2").
+- "position": the position number from the unit manning document (UMD) or manning list, exactly as shown (for example "0012345" or "CS0123"). Only when the product shows it.
 
 RECORDS (add to a person ONLY what the product shows; leave out the rest):
 - "duties": additional duties, as a list: [ { "duty": "Unit Security Manager", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "letter": true } ]. "letter" means an appointment letter is on file.
@@ -330,6 +331,16 @@ OUTPUT: only the JSON below, no other text.
 
 Here is the roster:
 `;
+  /* The prompt with this site's team names in it, so GenAI puts people on a gains or inbound list on the team they are going to,
+     and uses the same spelling for teams Echelon already has. Built each time it is shown or copied. */
+  const importPrompt = () => { const t = S.units.filter(u => inOrg(u.Id) && String(u.Title || '').trim()).sort(byTitle).slice(0, 200); if (!t.length) return IMPORT_PROMPT_BASE;
+    const lines = t.map(u => `- ${String(u.Title).trim()}${num(u.ParentUnitId) && num(u.ParentUnitId) !== num(u.Id) ? ` (under ${unitTitle(u.ParentUnitId)})` : ''}`).join('\n');
+    return IMPORT_PROMPT_BASE.replace('\nOUTPUT: only the JSON below', `\nTEAMS ALREADY IN ECHELON (use these names exactly):
+${lines}
+- When someone is projected, inbound, gaining or arriving and the product shows the section, office symbol, work center or duty they are going to, set "team" on that person to the one name above that it matches, written exactly as above without the part in parentheses. If none clearly matches, leave "team" out; never guess.
+- In the "teams" shape, when a box or section on the product is one of these teams, use its name exactly as written above.
+
+OUTPUT: only the JSON below`); };
 
   const splitName = (full) => {
     const t = String(full || '').trim(), civ = /\((CIV|CTR)\)/i.exec(t);
@@ -347,10 +358,11 @@ Here is the roster:
     else if ((m = s.match(/^(\d{1,2})[ -]([A-Za-z]{3})[A-Za-z]*[ -](\d{4})$/)) && MON3.includes(m[2].toLowerCase())) s = `${m[3]}-${pad(MON3.indexOf(m[2].toLowerCase()) + 1)}-${pad(num(m[1]))}`;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ''; const d = new Date(s + 'T12:00:00'); return !isNaN(d) && localISO(d) === s ? s : ''; };
   const IMP_KEYS = { ArrivalDate: ['arrived', 'das', 'arrivaldate'], DutyStart: ['dutystart', 'dutystartdate', 'dutyeffective', 'dutyeffectivedate'], DEROS: ['deros', 'leaves', 'departs'], RankDate: ['dor', 'daterank', 'dateofrank', 'rankdate'],
-    SepDate: ['sepdate', 'dos', 'ets', 'separation', 'retirement'], AFSC: ['afsc', 'dafsc', 'series'], DutyTitle: ['dutytitle', 'duty'], AEFI: ['aefi', 'aefindicator', 'aef'] };
+    SepDate: ['sepdate', 'dos', 'ets', 'separation', 'retirement'], AFSC: ['afsc', 'dafsc', 'series'], DutyTitle: ['dutytitle', 'duty'], AEFI: ['aefi', 'aefindicator', 'aef'],
+    PositionNum: ['positionnumber', 'posnr', 'posnum', 'posno', 'positionno', 'position', 'pos', 'umdposition', 'positionnbr', 'authposition'] };
   const impInfo = (p) => { const low = {}; Object.keys(p || {}).forEach(k => { low[k.toLowerCase().replace(/[^a-z]/g, '')] = p[k]; }); const o = {};
     PFIELDS.forEach(([c, , t]) => { const v = (IMP_KEYS[c] || []).map(k => low[k]).find(x => x != null && String(x).trim() !== ''); if (v == null) return;
-      const s = t === 'd' ? impDay(v) : String(v).trim().replace(/\s+/g, ' ').slice(0, 100); if (s) o[c] = c === 'AFSC' ? s.toUpperCase().slice(0, 12) : c === 'AEFI' ? s.toUpperCase().replace(/\s+/g, '').slice(0, 8) : s; });
+      const s = t === 'd' ? impDay(v) : String(v).trim().replace(/\s+/g, ' ').slice(0, 100); if (s) o[c] = c === 'AFSC' ? s.toUpperCase().slice(0, 12) : c === 'AEFI' ? s.toUpperCase().replace(/\s+/g, '').slice(0, 8) : c === 'PositionNum' ? s.toUpperCase().replace(/\s+/g, '').slice(0, 20) : s; });
     return o; };
   // What an import would change on someone already on Echelon: { column: [old, new] } for each field the roster has that differs. Blank on the roster never clears a field.
   const impDiff = (p, cols) => { const m = S.allMembers.find(x => num(x.Id) === num(p.memberId)); if (!m) return {}; const d = {}, info = Object.assign({}, p.info, p.arrives ? { ArrivalDate: p.arrives } : {});
@@ -454,7 +466,7 @@ Here is the roster:
     const intro = `<div class="card">
         <h3>Import a roster or personnel product</h3>
         <div class="muted">1. Copy the prompt below into GenAI.mil and attach or paste your roster. 2. Paste GenAI's JSON answer here. 3. Check the preview. Everyone is looked up in the GAL, so names and emails come out right. 4. Press Import. You can clean anything up afterward in the org chart.</div>
-        <details><summary>Show the GenAI prompt</summary><textarea id="imp-prompt" readonly style="height:220px;font-family:ui-monospace,monospace;font-size:12px">${esc(IMPORT_PROMPT)}</textarea></details>
+        <details><summary>Show the GenAI prompt</summary><textarea id="imp-prompt" readonly style="height:220px;font-family:ui-monospace,monospace;font-size:12px">${esc(importPrompt())}</textarea></details>
         <div class="row"><button type="button" class="btn" id="imp-copy">Copy the GenAI prompt</button><span class="muted">The prompt tells GenAI to leave out phone numbers, addresses and other personal details.</span></div>
         <div class="f"><label for="imp-json">GenAI's JSON answer</label><textarea id="imp-json" style="height:160px;font-family:ui-monospace,monospace;font-size:12px" placeholder='{ "echelon": 1, "teams": [ ... ] }'>${esc(I ? I.text : '')}</textarea></div>
         <div class="f"><label for="imp-unit">Your unit as it shows in GAL names (optional)</label><input id="imp-unit" class="inp" style="max-width:320px" placeholder="e.g. 52 CS" value="${esc(galUnit())}" /><div class="muted" style="font-size:12px">When the GAL has more than one person with a name, the one whose GAL name has this in it is picked. Separate more than one with commas.</div></div>

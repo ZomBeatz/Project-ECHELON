@@ -165,7 +165,17 @@
     if (r) t = t.slice(r.length).trim();
     return t.split(/\s+/).pop() || t;
   };
-  const byRank = (a, b) => rankIdx(a.Title) - rankIdx(b.Title) || lastName(a.Title).localeCompare(lastName(b.Title)) || String(a.Title).localeCompare(String(b.Title));
+  const byRankOnly = (a, b) => rankIdx(a.Title) - rankIdx(b.Title) || lastName(a.Title).localeCompare(lastName(b.Title)) || String(a.Title).localeCompare(String(b.Title));
+  const byLastName = (a, b) => lastName(a.Title).localeCompare(lastName(b.Title)) || String(a.Title).localeCompare(String(b.Title));
+  const teamNameOf = (m) => String(((S.units || []).find(u => num(u.Id) === num(m && m.UnitId)) || {}).Title || (m && m.TeamName) || '');
+  const byTeam = (a, b) => teamNameOf(a).localeCompare(teamNameOf(b)) || byRankOnly(a, b);
+  /* Lists of names follow each person's own pick (personal setting "nameSort"): rank then last name (the default), last name only, or team then rank.
+     The pick is read late, so this works before the personal settings code has loaded. */
+  const NAME_SORTS = [['rank', 'Rank, then last name'], ['last', 'Last name'], ['team', 'Team, then rank']];
+  const nameSort = () => { try { const v = (myPrefs() || {}).nameSort; return NAME_SORTS.some(([k]) => k === v) ? v : 'rank'; } catch (e) { return 'rank'; } };
+  const byRank = (a, b) => { const k = nameSort(); return k === 'last' ? byLastName(a, b) : k === 'team' ? byTeam(a, b) : byRankOnly(a, b); };
+  // The picker that changes it, for pages with lists of names. Saved right away, for this person only.
+  const nameSortSel = () => `<label class="row nsort" style="gap:6px;font-size:13px">Sort names <select class="sel" data-namesort style="width:auto" aria-label="Sort names by">${NAME_SORTS.map(([k, l]) => `<option value="${k}" ${nameSort() === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
   const isCivOrCtr = (m) => /^(CIV|CTR)$/.test(rankOf(m && m.Title));
 
   const S = {
@@ -181,7 +191,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.58'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.59'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -361,9 +371,9 @@
   /* ===== Workload: effort points on open leaf tasks vs. weekly capacity (spec section 10) ===== */
   const hasCol = (arr, c) => arr.some(x => Object.prototype.hasOwnProperty.call(x, c));
   /* Personnel info on Ech_Members, from the roster import or Edit person. [column, label, d = date or t = text]
-     ArrivalDate and DEROS were there before; the rest were added in v0.0.42. */
+     ArrivalDate and DEROS were there before; the rest were added in v0.0.42, PositionNum (the manning document's position number) in v0.0.59. */
   const PFIELDS = [['ArrivalDate', 'Arrived on station (DAS)', 'd'], ['DutyStart', 'Duty start', 'd'], ['DEROS', 'DEROS / leaving', 'd'], ['RankDate', 'Date of rank', 'd'],
-    ['SepDate', 'Separation or retirement (DOS)', 'd'], ['AFSC', 'Duty AFSC', 't'], ['DutyTitle', 'Duty title', 't'], ['AEFI', 'AEFI (AEF indicator)', 't'], ['Building', 'Work building', 't']];
+    ['SepDate', 'Separation or retirement (DOS)', 'd'], ['AFSC', 'Duty AFSC', 't'], ['DutyTitle', 'Duty title', 't'], ['AEFI', 'AEFI (AEF indicator)', 't'], ['Building', 'Work building', 't'], ['PositionNum', 'Position number (UMD)', 't']];
   // Which Ech_Members columns exist (asked once). Used where no loaded person can tell, such as the first import into an empty roster.
   // Columns a list has (cached), so a save leaves out ones an older site does not have yet.
   const listCols = async (list) => { S.cols = S.cols || {}; if (S.cols[list]) return S.cols[list];

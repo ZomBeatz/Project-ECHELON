@@ -95,6 +95,11 @@
   const looseOn = (ra, oid, keep) => ((ra && ra.value) || []).filter(a => num(a.PrincipalId) !== num(oid) && !(keep && num(a.PrincipalId) === num(keep)))
     .map(a => ({ id: num(a.PrincipalId), name: (a.Member && a.Member.Title) || `Id ${a.PrincipalId}`, roles: realRoles(ra, a.PrincipalId) }))
     .filter(a => a.roles.some(canEditRole) && !a.roles.some(y => num(y.RoleTypeKind) === 5));
+  /* Who else can read an Echelon list: anyone with a real role on it besides the site owners group, Full Control holders, Echelon Users
+     and the Echelon Admins group. Fix access leaves them Read; Hide the lists takes that away too, so only Echelon people see the data. */
+  const seenOn = (ra, oid, keep) => { const ag = num(S.agrp && S.agrp.id); return ((ra && ra.value) || []).filter(a => ![num(oid), num(keep), ag].includes(num(a.PrincipalId)))
+    .map(a => ({ id: num(a.PrincipalId), name: (a.Member && a.Member.Title) || `Id ${a.PrincipalId}`, roles: realRoles(ra, a.PrincipalId) }))
+    .filter(a => a.roles.length && !a.roles.some(y => num(y.RoleTypeKind) === 5)); };
   const accGq = `web/sitegroups/getbyname('${ACCESS_GROUP}')`;
   const accPage = () => `web/getfilebyserverrelativeurl('${decodeURIComponent(location.pathname).replace(/'/g, "''")}')/listitemallfields`;
   // People who should get in: everyone on the roster who has not left (people arriving later too).
@@ -123,7 +128,7 @@
     const info = async (t, keepGroup = true) => {
       const q = `web/lists/getbytitle('${t}')`, l = await apiJ(`${q}?$select=HasUniqueRoleAssignments,ReadSecurity`); if (!l) return null;
       const ra = l.HasUniqueRoleAssignments ? await apiJ(`${q}/roleassignments?$expand=Member,RoleDefinitionBindings`) : web;
-      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [], loose: looseOn(ra, r.ownerId, keepGroup ? gid : 0).map(a => a.name) };
+      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [], loose: looseOn(ra, r.ownerId, keepGroup ? gid : 0).map(a => a.name), seen: keepGroup && l.HasUniqueRoleAssignments ? seenOn(ra, r.ownerId, gid).map(a => a.name) : [] };
     };
     r.lists = [];
     r.unverified = [];
@@ -142,6 +147,8 @@
     // Everything that someone besides site owners and Echelon Users can change. Each one counts as a problem; Fix access takes the edit rights away.
     r.loose = [].concat(r.page && r.page.loose.length ? [{ k: 'page', what: 'the Echelon page', who: r.page.loose }] : [], r.app && r.app.loose.length ? [{ k: 'AppRegistry', what: 'AppRegistry (the app code)', who: r.app.loose }] : [],
       r.lists.filter(x => x.loose.length).sort((a, b) => a.t.localeCompare(b.t)).map(x => ({ k: x.t, what: x.t, who: x.loose })));
+    // Lists others can still read (lists that follow the site count under Save in the Echelon lists; Fix access separates them first).
+    r.seen = r.lists.filter(x => x.seen.length).sort((a, b) => a.t.localeCompare(b.t)).map(x => ({ k: x.t, what: x.t, who: x.seen }));
     return r;
   };
   // Problems an admin chose to ignore (they cannot be fixed here). Ignored ones are left out of the count and of Fix access.
@@ -154,7 +161,7 @@
       page: r.page && ig.has('page') ? Object.assign({}, r.page, { ok: true, unique: true }) : r.page,
       app: r.app && ig.has('app') ? Object.assign({}, r.app, { unique: true }) : r.app, appRead: r.appRead || ig.has('app'),
       lists: r.lists.filter(x => !ig.has('list:' + x.t)), noEdit: r.noEdit.filter(t => !ig.has('list:' + t)),
-      priv: r.priv.filter(t => !ig.has('priv:' + t)), missing: r.missing.filter(m => !ig.has(em(m))), loose: (r.loose || []).filter(x => !ig.has('loose:' + x.k))
+      priv: r.priv.filter(t => !ig.has('priv:' + t)), missing: r.missing.filter(m => !ig.has(em(m))), loose: (r.loose || []).filter(x => !ig.has('loose:' + x.k)), seen: (r.seen || []).filter(x => !ig.has('seen:' + x.k))
     });
   };
   const accIgnored = (r) => { const ig = accIgn(), out = [];
@@ -165,6 +172,7 @@
     r.noEdit.filter(t => ig.has('list:' + t)).forEach(t => out.push(['list:' + t, `Saving in ${t}`]));
     r.priv.filter(t => ig.has('priv:' + t)).forEach(t => out.push(['priv:' + t, `${t} private`]));
     (r.loose || []).filter(x => ig.has('loose:' + x.k)).forEach(x => out.push(['loose:' + x.k, `Others can change ${x.what}`]));
+    (r.seen || []).filter(x => ig.has('seen:' + x.k)).forEach(x => out.push(['seen:' + x.k, `Others can read ${x.what}`]));
     r.missing.filter(m => ig.has('person:' + String(m.Email || '').toLowerCase())).forEach(m => out.push(['person:' + String(m.Email || '').toLowerCase(), `${m.Title} getting in`]));
     return out; };
   // How many things are wrong, for the Admin badge.
@@ -183,6 +191,7 @@
     on('acc-re', () => { S.acc = null; render(); });
     on('acc-leads', (btn) => accLeads(btn.dataset.on === '1'));
     on('acc-drop', (btn) => accDrop(btn));
+    on('acc-hide', (btn) => accHide(btn));
     root.querySelectorAll('[data-accign]').forEach(b => b.onclick = () => run(async () => {
       const keys = b.dataset.accign.split('|').filter(Boolean), ig = accIgn(), off = b.dataset.off === '1';
       keys.forEach(k => off ? ig.delete(k) : ig.add(k));
@@ -270,6 +279,24 @@
     catch (e) { toast(`Could not change it: ${e.message}`); }
     await accRun();
   };
+  // Hide the lists: take every role off each Echelon list from anyone but the site owners, Full Control, Echelon Users and Echelon Admins.
+  // Read fresh, so it only touches what is there now. The site itself and the page and app code are not changed.
+  const accHide = async (btn) => {
+    const r = accEff(S.acc), gid = num(r.group && r.group.Id), oid = num(r.ownerId), l = r.seen || [];
+    const who = [...new Set(l.flatMap(x => x.who))];
+    if (!gid || !l.length || !confirm(`Hide ${l.length} Echelon list${l.length === 1 ? '' : 's'} from ${who.slice(0, 4).join(', ')}${who.length > 4 ? ` and ${who.length - 4} more` : ''}? They will not be able to read them. Site owners, ${ACCESS_GROUP} and ${ADMIN_GROUP} keep their access. Anyone on the roster is in ${ACCESS_GROUP}, so Echelon keeps working for them.`)) return;
+    let n = 0; const skipped = [];
+    try {
+      for (const x of l) {
+        if (btn) btn.textContent = `${x.k}...`; const path = `web/lists/getbytitle('${x.k}')`;
+        const ra = await apiJ(`${path}/roleassignments?$expand=Member,RoleDefinitionBindings`); if (!ra) { skipped.push(x.k); continue; }
+        for (const a of seenOn(ra, oid, gid)) for (const y of a.roles) await write(`${siteUrl}/_api/${path}/roleassignments/removeroleassignment(principalid=${a.id},roledefid=${num(y.Id)})`, {}, null, `Take ${y.Name || 'access'} on ${x.k} away from ${a.name}`);
+        n++;
+      }
+      toast(`Hidden: ${n} list${n === 1 ? '' : 's'} only Echelon people can read now${skipped.length ? `. Could not read the permissions on ${skipped.join(', ')}` : ''}`);
+    } catch (e) { toast(`Stopped: ${e.message}. You need to be a site owner.`); }
+    await accRun();
+  };
   const accDrop = async (btn) => {
     const x = S.acc.extra; if (!x.length || !confirm(`Take Echelon access away from ${x.map(u => u.Title || u.Email).join(', ')}? They are in ${ACCESS_GROUP} but not on the roster (or marked departed). You can add them back from the roster.`)) return;
     const res = []; await pool(x, async (u) => { btn.textContent = 'Removing...'; res.push(await accessRemove(u.Email, u.LoginName)); }, 3);
@@ -296,6 +323,7 @@
         ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '', r.siteOpen ? ['site'] : [])}
         ${row(`Save in the Echelon lists (${raw.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '', r.noEdit.map(t => 'list:' + t))}
         ${row('Only site owners and the group can change Echelon', (r.loose || []).length ? bad(`Others can in ${r.loose.length}`) : ok('Yes'), (r.loose || []).length ? `${names(r.loose, x => `${x.what} (${x.who.join(', ')})`)}. Fix access takes their edit rights away; they can still read.` : '', (r.loose || []).map(x => 'loose:' + x.k))}
+        ${row('Only Echelon people can read the lists', (r.seen || []).length ? `<span class="chip t-amb">Others can read ${r.seen.length}</span>` : ok('Yes'), (r.seen || []).length ? `${names(r.seen, x => `${x.what} (${x.who.join(', ')})`)}. Anyone with access to the site in these groups can read names, records and tasks. Hide the lists takes their access to the Echelon lists away.` : '', (r.seen || []).map(x => 'seen:' + x.k))}
         ${(raw.unverified || []).length ? row('Could not check', `<span class="chip t-amb">${raw.unverified.length}</span>`, `${names(raw.unverified, x => x)}. Echelon could not read their permissions, so it cannot say they are right. Try Check again; if it stays, look at them in SharePoint.`) : ''}
         ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.', r.priv.map(t => 'priv:' + t)) : ''}
         ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '', r.missing.map(m => 'person:' + String(m.Email || '').toLowerCase()))}
@@ -306,7 +334,8 @@
       </tbody></table>
       <div class="row"><button type="button" class="btn pri" id="acc-fix" ${n ? '' : 'disabled'}>${!r.group ? 'Set up access' : n ? `Fix access (${n})` : 'Nothing to fix'}</button><button type="button" class="btn" id="acc-re">Check again</button>
         ${r.group ? `<button type="button" class="btn" id="acc-leads" data-on="${r.group.AllowMembersEditMembership ? 0 : 1}">${r.group.AllowMembersEditMembership ? 'Only owners give access' : 'Let leads give access'}</button>` : ''}
-        ${r.extra.length ? '<button type="button" class="btn" id="acc-drop">Take their access away</button>' : ''}</div>
+        ${r.extra.length ? '<button type="button" class="btn" id="acc-drop">Take their access away</button>' : ''}
+        ${(r.seen || []).length && r.group ? `<button type="button" class="btn" id="acc-hide">Hide the lists (${r.seen.length})</button>` : ''}</div>
       ${S.accessNote ? `<div class="muted" id="ac-note">${esc(S.accessNote)}</div>` : ''}
       <div class="muted">Version history, locking the app code and new lists are in the <a href="${esc(appUrl('Echelon-Lists'))}">list checker</a>.</div>
     </div>`;
@@ -362,6 +391,14 @@
   };
   const guideCard = () => `<div class="card"><h3>Full guide</h3><div class="muted">An optional how-to guide for everyone, kept as its own AppRegistry item (Echelon-Guide). When it is there, Help shows Open the full guide.</div>
     <div class="row"><button type="button" class="btn" id="gd-add">${S.guideId ? 'Update the guide' : 'Add the guide'}</button>${S.guideId ? `<a href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener">Open it</a>` : ''}</div></div>`;
+  /* Update by hand: everything a site owner needs open to paste a new version in themselves, for when Update now cannot reach the site
+     or they would rather do it by hand. The code pages are plain text copies of the newest version, so Select all and Copy works. */
+  const UPD_HAND = () => [['upd-h-list', 'AppRegistry list', `${siteUrl}/Lists/AppRegistry/AllItems.aspx`, 'Where the code is pasted: open the Echelon item, then Echelon-Lists.'],
+    ['upd-h-app', 'Echelon code (echelon.html)', updBase() + 'download/echelon.html.txt', 'Paste into the Payload of the item named Echelon.'],
+    ['upd-h-lists', 'List checker code (echelon-lists.html)', updBase() + 'download/echelon-lists.html.txt', 'Paste into the Payload of the item named Echelon-Lists.']];
+  const updHand = () => `<details class="upd-hand" id="upd-hand"><summary>Update by hand</summary>
+    <ol class="upd-hl">${UPD_HAND().map(([id, t, u, n]) => `<li><a id="${id}" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a> <span class="muted" style="font-size:12px">${esc(n)}</span></li>`).join('')}</ol>
+    <div class="row"><button type="button" class="btn sm" id="upd-h-all">Open all three</button><span class="muted" style="font-size:12px">In each code tab, press Ctrl+A then Ctrl+C, and paste over the old code. Then open the list checker and reload Echelon. If your browser only opens one tab, allow pop-ups for this site or use the links.</span></div></details>`;
   const updCard = () => {
     const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
     const body = u.busy ? '<div class="muted">Checking...</div>'
@@ -376,6 +413,7 @@
         <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${updBase()}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
     return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
       <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}
+      ${updHand()}
       <details class="upd-base" ${orgCfg().updBase ? 'open' : ''}><summary>Update address${orgCfg().updBase ? ' (changed)' : ''}</summary>
         <div class="muted" style="font-size:12px">If your network blocks the Echelon site, put the address your browser uses to reach it, for example through a web filter: https://safe.menlosecurity.com/${UPD_DEF}</div>
         <div class="row"><input id="upd-base" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().updBase || '')}" placeholder="${UPD_DEF}" aria-label="Update address" /><button type="button" class="btn sm" id="upd-base-save">Save</button>${orgCfg().updBase ? '<button type="button" class="btn sm" id="upd-base-reset">Use the normal address</button>' : ''}</div></details></div>`;
