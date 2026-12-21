@@ -94,7 +94,7 @@
      permissions, and SharePoint adds a hidden Limited Access role on the site so people can reach them. Owners keep full control. */
   const GROUP = 'Echelon Users';
   const getJ = async (url) => { const r = await fetch(url, { headers: NOMETA, credentials: 'same-origin' }); return r.ok ? r.json() : null; };
-  const perm = { group: null, open: [], noEdit: [], appNoRead: false, pageNoRead: false, siteOpen: false, members: [], noVer: [], appEdit: [], owners: null };
+  const perm = { group: null, open: [], noEdit: [], appNoRead: false, pageNoRead: false, siteOpen: false, members: [], noVer: [], appEdit: [], owners: null, loose: [] };
   // This page, as a Site Pages item. The list checker runs on Echelon's own page (?app=Echelon-Lists).
   const PAGE = `${siteUrl}/_api/web/getfilebyserverrelativeurl('${decodeURIComponent(location.pathname).replace(/'/g, "''")}')/listitemallfields`;
   // Real roles only, not the hidden Limited Access that SharePoint adds by itself.
@@ -103,8 +103,24 @@
   const VER_LISTS = () => Object.keys(SCHEMA).concat(['AppRegistry']);
   // A role that lets someone change items: Contribute, Design, Full Control, Edit, or a custom role with Edit Items.
   const canEditRole = (r) => [3, 4, 5, 6].includes(Number(r.RoleTypeKind)) || (Number((r.BasePermissions || {}).Low) & 4) !== 0;
+  // Who else can change something Echelon runs on: anyone but the site owners group, people with Full Control and (on the Ech_ lists) Echelon Users.
+  // Separating permissions copies the site's roles, so the site Members group (Edit) lands on every list unless it is taken off.
+  const looseOn = (ra, keep) => ((ra && ra.value) || []).filter(a => !(perm.owners && Number(a.PrincipalId) === Number(perm.owners.Id)) && !(keep && Number(a.PrincipalId) === Number(keep)))
+    .map(a => ({ id: a.PrincipalId, name: (a.Member && a.Member.Title) || `Id ${a.PrincipalId}`, roles: [].concat(a.RoleDefinitionBindings || []).filter(r => Number(r.RoleTypeKind) !== 1 && !r.Hidden) }))
+    .filter(a => a.roles.some(canEditRole) && !a.roles.some(r => Number(r.RoleTypeKind) === 5));
+  // Takes every role that can change items on one place away from anyone but the owners (and keep), leaving them Read. Safe to run again.
+  const lockDown = async (url, what, keep, read) => {
+    const loose = looseOn(await getJ(`${url}/roleassignments?$expand=Member,RoleDefinitionBindings`), keep);
+    for (const a of loose) {
+      if (!a.roles.some(r => !canEditRole(r))) await post(`${url}/roleassignments/addroleassignment(principalid=${a.id},roledefid=${read})`, {}, `Let ${a.name} read ${what}`);
+      for (const r of a.roles.filter(canEditRole)) await post(`${url}/roleassignments/removeroleassignment(principalid=${a.id},roledefid=${r.Id})`, {}, `Take ${r.Name} on ${what} away from ${a.name}`);
+    }
+    return loose.map(a => a.name);
+  };
   const checkPerms = async () => {
     perm.group = await getJ(`${siteUrl}/_api/web/sitegroups/getbyname('${GROUP}')`);
+    perm.owners = await getJ(`${siteUrl}/_api/web/associatedownergroup?$select=Id,Title`);
+    perm.loose = [];
     perm.open = []; perm.noEdit = []; perm.appNoRead = false; perm.pageNoRead = false; perm.siteOpen = false;
     // Lists added after the group was set up still inherit the site, where the group can only read. Lists with their own permissions need the group on them.
     const gid = perm.group && perm.group.Id;
@@ -113,6 +129,8 @@
       const l = await getJ(`${listUrl(list)}?$select=HasUniqueRoleAssignments`); if (!l) continue;
       if (!l.HasUniqueRoleAssignments) perm.open.push(list);
       else if (gid && !(await rolesOn(list)).some(canEditRole)) perm.noEdit.push(list);
+      const who = looseOn(await getJ(`${listUrl(list)}/roleassignments?$expand=Member,RoleDefinitionBindings`), gid);
+      if (who.length) perm.loose.push(`${list} (${who.map(a => a.name).join(', ')})`);
     }
     const app = await getJ(`${listUrl('AppRegistry')}?$select=HasUniqueRoleAssignments`);
     perm.appNoRead = !!(gid && app && (!app.HasUniqueRoleAssignments || !(await rolesOn('AppRegistry')).length));
@@ -124,11 +142,12 @@
     perm.noVer = [];
     for (const list of VER_LISTS()) { const l = await getJ(`${listUrl(list)}?$select=EnableVersioning`); if (l && !l.EnableVersioning) perm.noVer.push(list); }
     // Anyone besides the site owners who can change AppRegistry can change the app's code for everyone.
-    perm.owners = await getJ(`${siteUrl}/_api/web/associatedownergroup?$select=Id,Title`);
     const ra = await getJ(`${listUrl('AppRegistry')}/roleassignments?$expand=Member,RoleDefinitionBindings`);
     perm.appEdit = ((ra && ra.value) || []).filter(a => !(perm.owners && Number(a.PrincipalId) === Number(perm.owners.Id)))
       .map(a => ({ id: a.PrincipalId, name: (a.Member && a.Member.Title) || `Id ${a.PrincipalId}`, roles: [].concat(a.RoleDefinitionBindings || []).filter(canEditRole) }))
       .filter(a => a.roles.length);
+    const pageWho = looseOn(await getJ(`${PAGE}/roleassignments?$expand=Member,RoleDefinitionBindings`), 0);
+    if (pageWho.length) perm.loose.unshift(`this page (${pageWho.map(a => a.name).join(', ')})`);
   };
   const turnOnVersions = async () => {
     const btn = root.querySelector('#echl-ver'); btn.disabled = true; const log = [];
@@ -188,6 +207,12 @@
         log.push(`${GROUP}: Contribute on ${list}`);
         if (PRIVATE.includes(list)) { await makePrivate(list); log.push(`${list}: each person only sees the items they wrote`); }
       }
+      // Separating permissions copied the site's roles (usually Members with Edit). Take every edit right off that is not the owners' or the group's.
+      btn.textContent = 'Locking down...';
+      const lock = async (url, what, keep) => { const who = await lockDown(url, what, keep, read); if (who.length) log.push(`${what}: ${who.join(', ')} can read it, not change it`); };
+      if (pageOk) await lock(PAGE, 'the Echelon page', 0);
+      if (appOk) await lock(listUrl('AppRegistry'), 'AppRegistry', 0);
+      for (const list of lists) await lock(listUrl(list), list, gid);
       log.push('Done. Next: move people out of the site Members group (see the list below), so Echelon Users is how they get in.');
     } catch (e) { console.error(e); log.push('STOPPED: ' + e.message); }
     await start(log.join('\n'));
@@ -200,11 +225,12 @@
         <tr><td>${GROUP} can load the app (AppRegistry)</td><td>${perm.appNoRead ? '<span class="chip bad">No</span> <span class="muted">AppRegistry needs its own permissions with the group on it, or Echelon will not load for them.</span>' : '<span class="chip ok">Yes</span>'}</td></tr>
         <tr><td>${GROUP} can open this page</td><td>${perm.pageNoRead ? '<span class="chip bad">No</span> <span class="muted">This page needs its own permissions with the group on it.</span>' : '<span class="chip ok">Yes</span>'}</td></tr>
         <tr><td>${GROUP} can open the rest of the site</td><td>${perm.siteOpen ? '<span class="chip bad">Yes</span> <span class="muted">An older version gave the group Read on the whole site, so people can type the address of any page. Set up access closes it and keeps Echelon open.</span>' : '<span class="chip ok">No, only Echelon</span>'}</td></tr>
+        <tr><td>Only site owners and ${GROUP} can change Echelon</td><td>${perm.loose.length ? `<span class="chip bad">Others can in ${perm.loose.length}</span> <span class="muted">${esc(perm.loose.slice(0, 8).join('; '))}${perm.loose.length > 8 ? '...' : ''}. Set up access takes their edit rights away; they can still read.</span>` : '<span class="chip ok">Yes</span>'}</td></tr>
         <tr><td>Version history on every Echelon list</td><td>${perm.noVer.length ? `<span class="chip bad">Off for ${perm.noVer.length}</span> <span class="muted">${esc(perm.noVer.join(', '))}</span>` : '<span class="chip ok">On</span>'}</td></tr>
         <tr><td>Who can change the app code (AppRegistry)</td><td>${perm.appEdit.length ? `<span class="chip bad">Not only owners</span> <span class="muted">${esc(perm.appEdit.map(a => `${a.name} (${a.roles.map(r => r.Name).join(', ')})`).join('; '))} can change it, so they could change Echelon for everyone.</span>` : '<span class="chip ok">Site owners only</span>'}</td></tr>
         <tr><td>People in the site Members group</td><td>${perm.members.length ? `<span class="chip bad">${perm.members.length}</span> <span class="muted">Members can edit everything on the site. Move them to ${GROUP} in Site settings > People and groups: ${perm.members.slice(0, 8).map(u => esc(u.Email)).join(', ')}${perm.members.length > 8 ? '...' : ''}</span>` : '<span class="chip ok">None</span>'}</td></tr>
       </tbody></table>
-      <div class="row"><button type="button" class="btn" id="echl-perm" ${perm.group && !perm.open.length && !perm.noEdit.length && !perm.appNoRead && !perm.pageNoRead && !perm.siteOpen ? 'disabled' : ''}>Set up ${GROUP} access</button>
+      <div class="row"><button type="button" class="btn" id="echl-perm" ${perm.group && !perm.open.length && !perm.noEdit.length && !perm.appNoRead && !perm.pageNoRead && !perm.siteOpen && !perm.loose.length ? 'disabled' : ''}>Set up ${GROUP} access</button>
         <button type="button" class="btn" id="echl-ver" ${perm.noVer.length ? '' : 'disabled'}>Turn on version history</button>
         <button type="button" class="btn" id="echl-lock" ${perm.appEdit.length ? '' : 'disabled'}>Lock AppRegistry</button></div>
     </div>`;
@@ -283,7 +309,8 @@
           if (grp) {
             await post(`${listUrl(p.list)}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, `Separate permissions on ${p.list}`);
             await post(`${listUrl(p.list)}/roleassignments/addroleassignment(principalid=${grp.Id},roledefid=${contrib})`, {}, `Give ${GROUP} Contribute on ${p.list}`);
-            log.push(`${GROUP} can save in ${p.list}`);
+            await lockDown(listUrl(p.list), p.list, grp.Id, (await getJ(`${siteUrl}/_api/web/roledefinitions/getbytype(2)`)).Id);
+            log.push(`${GROUP} can save in ${p.list}; nobody else but site owners can change it`);
           }
           if (PRIVATE.includes(p.list)) { await makePrivate(p.list); log.push(`${p.list}: each person only sees the items they wrote`); }
         }

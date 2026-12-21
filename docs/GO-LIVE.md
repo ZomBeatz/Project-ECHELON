@@ -43,6 +43,7 @@ Check these on the DAF365 site during the pilot. They cannot be tested in the de
 | --- | --- | --- |
 | Site owners | Everything: Setup, Admin, test mode, change the app code. They can always open Echelon, on the roster or not | |
 | Echelon Users | Open the Echelon page and load the app; add, edit and delete items in the Ech_ lists | Open the home page or any other page of the site, change pages, AppRegistry (the app code), or site settings |
+| Site Members, Visitors and anyone else | Read the Ech_ lists, the app code and the Echelon page (Fix access leaves them Read there); whatever the site gives them elsewhere | Change anything Echelon runs on. Fix access and Set up access take those edit rights away |
 | Leads (in Echelon) | Hand out work, see their teams, set focus and goals, roll call | Anything outside the teams they lead |
 
 Echelon hides buttons people should not use, but SharePoint is what actually allows or blocks a change. Anyone in Echelon Users could open an Ech_ list directly and edit an item there. Version history records who did it, and task details show every saved change under **History: every saved change**, including edits made straight in the list. For most teams that is enough. If it is not, keep the pilot small and review History when something looks off.

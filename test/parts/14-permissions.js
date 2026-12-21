@@ -19,6 +19,8 @@ module.exports = async (h) => {
   await pg.click('#md-close');
 
   // List checker: version history and who can change the app code
+  // Set up access already left Members read-only on the app code; someone gives them Edit again by hand.
+  { const a = mock.lists.AppRegistry.ra.find(x => x.PrincipalId === 5); if (a) a.RoleDefinitionBindings = [{ Id: 1073741826, Name: 'Edit', RoleTypeKind: 6 }]; }
   await as(people.morgan.Email, '?app=Echelon-Lists'); await pg.waitForTimeout(600);
   let lt = await pg.textContent('body');
   ok(/Version history on every Echelon list/.test(lt) && /Off for/.test(lt), 'list checker: says which lists have no version history');
@@ -48,7 +50,7 @@ module.exports = async (h) => {
   await as(me); await tab('admin'); await pg.waitForSelector('#acc-re');
   let ac = await pg.textContent('#acc-card');
   ok(/Open the page Echelon is on\s*No/.test(ac) && /Load the app \(AppRegistry\)\s*No/.test(ac) && /Not in 1\s*Ech_Absences/.test(ac) && /Profile notes private\s*No/.test(ac) && /1 cannot get in\s*\S+ Ashby/.test(ac) && /not on the roster\s*1\s*stranger/.test(ac) && /Rest of the site \(home page, other pages\)\s*Open to them/.test(ac) && /Others who can open the whole site\s*2\s*Demo Site Members, Demo Site Visitors/.test(ac), 'who can open Echelon: shows the page, app code, list, private notes, people, and the rest of the site being open');
-  ok((await pg.textContent('.e-nav [data-nav=setup]')).includes('6'), 'who can open Echelon: Setup shows how many problems there are');
+  ok((await pg.textContent('.e-nav [data-nav=setup]')).includes('7') && /can change Echelon\s*Others can in 1\s*Ech_Absences \(Demo Site Members\)/.test(ac), 'who can open Echelon: Setup shows how many problems there are (the list that follows the site also lets Members change it)');
   mock.calls.length = 0;
   await pg.click('#acc-fix'); await pg.waitForTimeout(1500); await pg.waitForSelector('#acc-re');
   ok(abs.unique && grpRoles(abs.ra).includes('Contribute') && grpRoles(ar.ra).includes('Read') && grpRoles(mock.page.ra).includes('Read') && mock.lists.Ech_ProfileNotes.readSecurity === 2 && g.users.includes('ashby@us.af.mil'), 'fix access: the group can open the page, load the app, save in every list, and everyone on the roster is in it');

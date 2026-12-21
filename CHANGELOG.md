@@ -3,6 +3,13 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.57 (2026-12-21)
+- Fix access (Admin > Who can open Echelon) and Set up Echelon Users access (list checker) now lock Echelon down all the way. Giving a list, the app code or the page its own permissions copies the site's roles, so the site Members group kept Edit on them. Now anyone besides site owners and Echelon Users loses their edit rights there and keeps Read. Running it again cleans up a site set up by an older version.
+- Who can open Echelon has a new row, Only site owners and the group can change Echelon, that names every list, the app code or the page someone else can still change. The list checker shows the same.
+- Lists the list checker creates start locked down.
+- The site itself is not changed. People in the site Members group can still edit other pages and libraries on the site, as before.
+- The top bar no longer flickers when the page is scrolled just a few pixels in full screen.
+
 ## v0.0.56 (2026-12-21)
 Ease-of-use review 2 fixes, desktop first.
 - Overload is never hidden: Overview's People overloaded counts everyone under you, Workload names anyone overloaded below your level with Show everyone below, team rows show "2 overloaded", and a lead's Your people card lists who is overloaded with See workload.
