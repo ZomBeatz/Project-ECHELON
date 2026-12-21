@@ -4,6 +4,14 @@
     if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
     if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
     root.querySelectorAll('[data-recsc]').forEach(b => b.onclick = () => { S.recScope = num(b.dataset.recsc); S.recTab = 'accounts'; S.view = 'records'; S.modal = null; render(); });
+    root.querySelectorAll('[data-accnudge]').forEach(b => b.onclick = () => run(async () => { const m = memById(b.dataset.accnudge); if (!m || !canRec(m)) return toast('Only their supervisors can nudge them');
+      const x = accChase([m]).them[0]; if (!x) return toast('Nothing owed');
+      const list = x.owe.map(o => `- ${o.a}: ${o.why}`).join('\n');
+      const t = await spCreate(L.tasks, Object.assign({ Title: (NUDGE + x.owe.map(o => o.a).join(', ')).slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: x.owe.some(o => o.k === 'over') ? 'High' : 'Normal', Status: 'Open', DueDate: dueDefault(3),
+        OwnerMemberId: num(m.Id), OwnerName: m.Title, UnitId: num(m.UnitId), TeamName: m.TeamName || '', AssignedSeatId: 0, Effort: 1, CompletedAt: '',
+        Details: `${S.me.Title} asked you to take care of these accounts:\n${list}\n\nUpdate each one on My log (Where is it at? or I logged in), then mark this done.` }, dlgCols()));
+      if (t && t.Id) await logUpdate(t.Id, 'Created', `${asWho()} nudged ${m.Title} about account paperwork`);
+      await loadAll(); toast(`Nudged ${m.Title}`); }, b));
     on('accreg-save', async () => { if (!isAdmin()) return toast('Only Echelon admins keep this list');
       const into = [...root.querySelectorAll('.accreg-into')].map(x => [x.dataset.from, x.value]).filter(([f, t]) => t && t !== f);
       const add = $('accreg-new').value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean);

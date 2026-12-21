@@ -69,7 +69,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const task = (title) => T().find(t => t.Title === title);
 
   // Helpers the parts share
-  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }; // local date, like the app
   const addTask = (o) => { const it = Object.assign({ Id: T().reduce((a, x) => Math.max(a, x.Id), 0) + 1, Kind: 'Task', Lane: 'Mission', Priority: 'Normal', Status: 'Open', DueDate: day(5), Effort: 2, AssignedSeatId: 0, ParentTaskId: 0, IsCUI: false, IsPinned: false, Details: '', CompletedAt: '' }, o); T().push(it); return it; };
   const own = (m) => ({ OwnerMemberId: m.Id, OwnerName: m.Title, UnitId: m.UnitId, TeamName: m.TeamName });
   const upd = (id) => mock.lists.Ech_TaskUpdates.items.filter(u => u.TaskId === id);

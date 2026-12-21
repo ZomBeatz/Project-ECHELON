@@ -470,3 +470,6 @@
 #ech .dlg-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px}
 #ech .dlg-tlist{display:grid;gap:6px}#ech .dlg-trow{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;flex-wrap:wrap;cursor:pointer}
 #ech .dlg-lrow{flex-wrap:nowrap}#ech .dlg-lrow .inp{flex:1}
+/* Accounts: who to get onto */
+#ech .acc-chase{display:grid;gap:12px;margin-top:8px}#ech .acc-cs{display:grid;gap:6px}#ech .acc-csh{font-weight:600;font-size:13.5px}#ech .acc-csh .muted{font-weight:400;font-size:12px;margin-left:4px}
+#ech .acc-cr{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;flex-wrap:wrap}#ech .acc-ci{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}

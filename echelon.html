@@ -471,6 +471,9 @@
 #ech .dlg-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px}
 #ech .dlg-tlist{display:grid;gap:6px}#ech .dlg-trow{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;flex-wrap:wrap;cursor:pointer}
 #ech .dlg-lrow{flex-wrap:nowrap}#ech .dlg-lrow .inp{flex:1}
+/* Accounts: who to get onto */
+#ech .acc-chase{display:grid;gap:12px;margin-top:8px}#ech .acc-cs{display:grid;gap:6px}#ech .acc-csh{font-weight:600;font-size:13.5px}#ech .acc-csh .muted{font-weight:400;font-size:12px;margin-left:4px}
+#ech .acc-cr{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;flex-wrap:wrap}#ech .acc-ci{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -636,7 +639,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.53'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.54'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -4953,11 +4956,30 @@ Here is the roster:
   // My dashboard, for leads: what accounts need action under you, by team when you have teams under you, and the people you lead directly.
   const accTeamCard = () => { if (!S.me || !num(S.me.Id) || !recOn('accts') || !isLead()) return ''; const below = everyoneBelow(); if (!below.length) return '';
     const all = below.flatMap(accIssuesOf); if (!all.length) return '';
-    const tops = leadUnitsOf(S.me, 'all').filter(id => !leadUnitsOf(S.me, 'all').some(o => o !== id && subtreeIds(o).includes(id))), rows = accTeamRows(tops, below), direct = new Set(nextTier().map(x => num(x.m.Id))), mine = all.filter(x => direct.has(num(x.m.Id)));
-    const lbl = Object.fromEntries(ACC_ISS.map(([k, l]) => [k, l]));
+    const tops = leadUnitsOf(S.me, 'all').filter(id => !leadUnitsOf(S.me, 'all').some(o => o !== id && subtreeIds(o).includes(id))), rows = accTeamRows(tops, below);
     return `<div class="card" id="acc-team"><div class="ch"><h3>Accounts that need action (${all.length})</h3><button type="button" class="btn sm" data-nav="records">Open Records</button></div>
       ${rows.length > 1 ? accChart(rows) : ''}
-      ${mine.length ? `<div class="muted" style="font-size:12.5px">People you lead directly:</div><div class="acc-act">${mine.slice(0, 12).map(x => `<div class="row" style="gap:6px"><b>${esc(x.m.Title)}</b> <span>${esc(x.a)}</span> <span class="chip" style="border-color:${ACC_ISS.find(([k]) => k === x.k)[2]}">${esc(lbl[x.k])}</span>${x.k === 'office' ? ` <span class="muted">${esc(x.r.Status)}</span>` : ''}</div>`).join('')}${mine.length > 12 ? `<div class="muted">and ${mine.length - 12} more in Records</div>` : ''}</div>` : ''}</div>`; };
+      ${accChaseHtml(below, 8)}</div>`; };
+  /* Who to get onto: what each person still owes on their accounts, how long it has sat, and whether they were nudged.
+     "Waiting on Supervisor" is on the lead; any other office is grouped by office so you know who to call. */
+  const NUDGE = 'Account paperwork: ';
+  const accDays = (s) => { const t = Date.parse(s || ''); return isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 864e5)); };
+  const accNudgeOf = (m) => S.tasks.filter(t => num(t.OwnerMemberId) === num(m.Id) && String(t.Title || '').startsWith(NUDGE) && isOpen(t.Status)).sort((p, q) => num(q.Id) - num(p.Id))[0];
+  const accChase = (ppl) => { const them = [], office = {}, you = [];
+    ppl.forEach(m => { const owe = [];
+      accIssuesOf(m).forEach(x => { const d = accDays(x.r.Modified), it = Object.assign({ d }, x);
+        if (x.k === 'office') { const o = String(x.r.Status).replace(/^Waiting on /i, '') || 'an office'; if (/^supervisor$/i.test(o)) you.push(it); else (office[o] = office[o] || []).push(it); }
+        else owe.push(Object.assign(it, { why: x.k === 'me' ? 'waiting on them' : x.k === 'over' ? 'login overdue' : x.k === 'soon' ? 'log in this week' : 'expired, needs renewing' })); });
+      if (owe.length) them.push({ m, owe, old: Math.max(...owe.map(x => x.d || 0)), n: accNudgeOf(m) }); });
+    them.sort((p, q) => q.old - p.old || q.owe.length - p.owe.length); return { them, office, you }; };
+  const accChaseHtml = (ppl, max) => { const c = accChase(ppl), offs = Object.keys(c.office).sort(); if (!c.them.length && !offs.length && !c.you.length) return '';
+    const age = (d) => d === null ? '' : d === 0 ? ' (today)' : ` (${d} day${d === 1 ? '' : 's'})`, show = c.them.slice(0, max || 999);
+    return `<div class="acc-chase">${c.them.length ? `<div class="acc-cs"><div class="acc-csh">They owe paperwork <span class="muted">${c.them.length} ${c.them.length === 1 ? 'person' : 'people'}, longest wait first</span></div>
+      ${show.map(x => `<div class="acc-cr"><div class="grow"><b>${esc(x.m.Title)}</b> <span class="muted">${esc(unitTitle(x.m.UnitId))}</span><div class="acc-ci">${x.owe.map(o => `<span class="chip ${o.k === 'over' || (o.d || 0) >= 14 ? 't-red' : 't-amb'}">${esc(o.a)}: ${esc(o.why)}${age(o.d)}</span>`).join(' ')}</div></div>
+        ${x.n ? `<span class="muted" style="font-size:12px">Nudged ${fmtDay(String(x.n.Created || x.n.Modified || '').slice(0, 10))}</span>` : ''}<button type="button" class="btn sm${x.n ? '' : ' pri'}" data-accnudge="${x.m.Id}" title="Put a task on their queue listing what they owe">${x.n ? 'Nudge again' : 'Nudge'}</button></div>`).join('')}
+      ${c.them.length > show.length ? `<div class="muted">and ${c.them.length - show.length} more in Records</div>` : ''}</div>` : ''}
+      ${offs.length ? `<div class="acc-cs"><div class="acc-csh">Waiting on an office <span class="muted">who to call</span></div>${offs.map(o => `<div class="acc-cr"><div class="grow"><b>${esc(o)}</b> <span class="muted">${c.office[o].length} account${c.office[o].length === 1 ? '' : 's'}</span><div class="acc-ci">${c.office[o].sort((p, q) => (q.d || 0) - (p.d || 0)).map(x => `<span class="chip">${esc(x.m.Title)}, ${esc(x.a)}${age(x.d)}</span>`).join(' ')}</div></div></div>`).join('')}</div>` : ''}
+      ${c.you.length ? `<div class="acc-cs"><div class="acc-csh">Waiting on a supervisor</div><div class="acc-ci">${c.you.map(x => `<span class="chip t-blue">${esc(x.m.Title)}, ${esc(x.a)}${age(x.d)}</span>`).join(' ')}</div></div>` : ''}</div>`; };
   // Admin: every account name in use, which ones are on the site's list, and merging duplicates into one.
   const accRegCard = () => { if (!recOn('accts')) return ''; const use = accInUse(), reg = accReg(), names = accAllNames();
     const twins = (n) => names.filter(x => x !== n && (accNorm(x) === accNorm(n) || accNorm(x).startsWith(accNorm(n)) || accNorm(n).startsWith(accNorm(x))));
@@ -5041,7 +5063,8 @@ Here is the roster:
         ${who ? `<div class="muted" style="font-size:13px">${holders.length} ${holders.length === 1 ? 'person' : 'people'} in ${esc(unitTitle(sc))} with ${esc(who)}${holders.filter(x => x.r.Status === 'Active').length !== holders.length ? `, ${holders.filter(x => x.r.Status === 'Active').length} active` : ''}.</div>
           <div class="tscroll"><table class="tt"><thead><tr><th>Person</th><th>Team</th><th>Status</th><th>Last login</th></tr></thead><tbody>${holders.map(({ m, r }) => `<tr><td>${esc(m.Title)}</td><td>${esc(unitTitle(m.UnitId))}</td><td>${accChip(r)}</td><td>${r.LastLogin ? fmtDay(String(r.LastLogin).slice(0, 10)) : '<span class="muted">-</span>'}${accLoginChip(m.UnitId, who, r) ? ' ' + accLoginChip(m.UnitId, who, r) : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`
           : '<div class="muted" style="font-size:13px">See everyone here who holds one account (for example SIPR), across every team under you.</div>'}</div>`;
-      const chartCard = chart.length > 1 ? `<div class="card" id="acc-chart-card"><div class="ch"><h3>What needs action, by team</h3><span class="muted">${tot ? `${tot} in all` : 'Nothing needs action'}</span></div>${accChart(chart)}</div>` : '';
+      const chase = accChaseHtml(ppl.filter(m => num(m.Id) !== num(S.me.Id)));
+      const chartCard = chart.length > 1 || chase ? `<div class="card" id="acc-chart-card"><div class="ch"><h3>Who to get onto</h3><span class="muted">${tot ? `${tot} account${tot === 1 ? '' : 's'} need action` : 'Nothing needs action'}</span></div>${chart.length > 1 ? accChart(chart) : ''}${chase}</div>` : '';
       return head + chartCard + whoCard + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
         ${cols ? `<div class="row"><button type="button" class="btn sm pri" data-acccol="">+ Column</button><button type="button" class="btn sm" id="acc-waitbtn" title="The offices an account can be waiting on">Waiting on list</button></div>` : ''}</div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(th).join('')}<th></th></tr></thead><tbody>
@@ -6024,6 +6047,14 @@ Here is the roster:
     if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
     if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
     root.querySelectorAll('[data-recsc]').forEach(b => b.onclick = () => { S.recScope = num(b.dataset.recsc); S.recTab = 'accounts'; S.view = 'records'; S.modal = null; render(); });
+    root.querySelectorAll('[data-accnudge]').forEach(b => b.onclick = () => run(async () => { const m = memById(b.dataset.accnudge); if (!m || !canRec(m)) return toast('Only their supervisors can nudge them');
+      const x = accChase([m]).them[0]; if (!x) return toast('Nothing owed');
+      const list = x.owe.map(o => `- ${o.a}: ${o.why}`).join('\n');
+      const t = await spCreate(L.tasks, Object.assign({ Title: (NUDGE + x.owe.map(o => o.a).join(', ')).slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: x.owe.some(o => o.k === 'over') ? 'High' : 'Normal', Status: 'Open', DueDate: dueDefault(3),
+        OwnerMemberId: num(m.Id), OwnerName: m.Title, UnitId: num(m.UnitId), TeamName: m.TeamName || '', AssignedSeatId: 0, Effort: 1, CompletedAt: '',
+        Details: `${S.me.Title} asked you to take care of these accounts:\n${list}\n\nUpdate each one on My log (Where is it at? or I logged in), then mark this done.` }, dlgCols()));
+      if (t && t.Id) await logUpdate(t.Id, 'Created', `${asWho()} nudged ${m.Title} about account paperwork`);
+      await loadAll(); toast(`Nudged ${m.Title}`); }, b));
     on('accreg-save', async () => { if (!isAdmin()) return toast('Only Echelon admins keep this list');
       const into = [...root.querySelectorAll('.accreg-into')].map(x => [x.dataset.from, x.value]).filter(([f, t]) => t && t !== f);
       const add = $('accreg-new').value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean);

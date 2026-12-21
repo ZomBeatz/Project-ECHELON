@@ -212,7 +212,10 @@ function seedDemo(mock) {
   })));
 
   Object.values(p).forEach((m, i) => {
-    const AC = (a, st, ex, ll) => P('Ech_Accounts', { Title: `${m.Title}: ${a}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Account: a, Status: st, Expires: ex || '', Note: '', UpdatedBy: p.morgan.Title, LastLogin: ll || '' });
+    const AC = (a, st, ex, ll) => { const it = P('Ech_Accounts', { Title: `${m.Title}: ${a}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Account: a, Status: st, Expires: ex || '', Note: '', UpdatedBy: p.morgan.Title, LastLogin: ll || '' });
+      // How long it has sat: waiting ones were last touched 2 to 25 days ago.
+      if (it && st !== 'Active') it.Modified = stamp(-[3, 9, 17, 25, 6, 12, 2][(i + a.length) % 7]);
+      return it; };
     AC('NIPR', i === 4 ? 'Waiting on me' : 'Active', '');
     // SIPR needs a login every 30 days: some recent, one due soon, one overdue. Some are still waiting on an office or on the person.
     AC('SIPR', i % 3 === 0 ? 'Waiting on SM' : i % 5 === 2 ? 'Waiting on me' : 'Active', '', i % 3 === 0 ? '' : day([-3, -26, -9, -34, -14][i % 5]));

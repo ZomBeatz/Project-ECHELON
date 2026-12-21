@@ -3,6 +3,10 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.54 (2026-12-20)
+- Who to get onto: the Accounts card on a lead's dashboard and the top of Records > Accounts now say who to chase. They owe paperwork lists each person with what they still owe (waiting on them, login overdue, log in this week, expired) and how many days it has sat, longest wait first. Waiting on an office groups accounts by office (WCO, SM and so on) so you know who to call. Waiting on a supervisor shows what is on the lead.
+- Nudge: one button puts a task on the person's queue listing every account they owe, due in three work days (High when a login is overdue). The list shows when you last nudged them.
+
 ## v0.0.53 (2026-12-20)
 - Account types for the whole site: Admin has an Account types list. Admins tick the official names, add new ones, and merge duplicates (for example "Sipr acct" into SIPR), which moves every record and team column to the one name. Once the list is set, teams pick their columns from it, so a unit has one SIPR instead of several spellings. Names close to each other are flagged as possible duplicates.
 - Everyone with an account: Records > Accounts can list everyone under you who holds one account (for example SIPR), across every team, with status and last login.
