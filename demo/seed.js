@@ -227,7 +227,7 @@ function seedDemo(mock) {
     if (i % 2) P('Ech_PerfFeedback', { Title: `${m.Title}: Midterm`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Kind: 'Midterm', DoneOn: day(-20 - i), RecordedBy: p.morgan.Title });
   });
   [['Unit Deployment Manager', -200, 160, true], ['Safety Rep', -90, 20, true], ['Fitness Program Manager', -30, 335, false], ['Key Control Custodian', -400, -3, true]].forEach(([d, s0, e0, l], i) => { const m = Object.values(p)[i + 1]; if (m) P('Ech_Duties', { Title: `${m.Title}: ${d}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Duty: d, StartDate: day(s0), EndDate: day(e0), Letter: l, UpdatedBy: p.morgan.Title }); });
-  P('Ech_Feedback', { Title: 'Show my dashboard as a list', Kind: 'Feature', Details: 'A plain list view of my queue would be easier to print.', FromName: p.ashby.Title, FromEmail: p.ashby.Email, Status: 'New' });
+  P('Ech_Feedback', { Title: 'Show my dashboard as a list', Kind: 'Feature', Details: 'A plain list view of my dashboard would be easier to print.', FromName: p.ashby.Title, FromEmail: p.ashby.Email, Status: 'New' });
   P('Ech_Feedback', { Title: 'Calendar date was off by a day', Kind: 'Bug', Details: 'Leave I added for Friday showed on Thursday once.', FromName: p.brandt.Title, FromEmail: p.brandt.Email, Status: 'Done', Reply: 'Fixed in the last update. Thanks for the steps.', RepliedBy: p.morgan.Title });
   P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15, Config: JSON.stringify({ feedback: 'https://github.com/ZomBeatz/Project-ECHELON/issues' }) });
   units.wc.Settings = JSON.stringify({ recapDay: 5, acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' },

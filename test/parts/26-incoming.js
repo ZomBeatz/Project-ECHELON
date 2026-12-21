@@ -1,11 +1,11 @@
-// Tests: Incoming spot under each section on the org chart, for gains not in the GAL yet, and the pool of gains not placed yet.
+// Tests: Incoming people under each section on the org chart (added from + Add or change), for gains not in the GAL yet, and the pool of gains not placed yet.
 // Runs after the parts before it (npm test), or alone from the state they left (npm run test:part -- incoming).
 module.exports = async (h) => {
   const { pg, mock, ok, idle, as, tab, people, units, day } = h;
   const M = () => mock.lists.Ech_Members.items, byName = (n) => M().find(m => m.Title === n);
   await as(people.morgan.Email); await tab('org'); await pg.click('[data-act=orgTab][data-tab=people]');
-  ok(!!(await pg.$(`[data-drop="${units.ta.Id}"] .oinc`)) && !!(await pg.$('.oinc-pool')), 'incoming: each section has an Incoming spot, and there is a pool for gains not placed yet');
-  await pg.click(`[data-act=incNew][data-id="${units.ta.Id}"]`); await pg.fill('#in-name', 'Amn Inbound Gain'); await pg.fill('#in-arr', day(25)); await pg.fill('#in-afsc', '1d731'); await pg.click('#in-save'); await idle();
+  ok(!(await pg.$(`[data-drop="${units.ta.Id}"] .oinc`)) && !!(await pg.$('.oinc-pool')), 'incoming: a section with nobody incoming has no empty Incoming row, and there is a pool for gains not placed yet');
+  await pg.click(`[data-act=addTo][data-id="${units.ta.Id}"]`); await pg.click(`.modal [data-act=incNew][data-id="${units.ta.Id}"]`); await pg.fill('#in-name', 'Amn Inbound Gain'); await pg.fill('#in-arr', day(25)); await pg.fill('#in-afsc', '1d731'); await pg.click('#in-save'); await idle();
   const g = byName('Amn Inbound Gain');
   ok(g && !g.Email && g.UnitId === units.ta.Id && g.ArrivalDate === day(25) && g.AFSC === '1D731', 'incoming: add someone to a section without a GAL account');
   const taInc = await pg.textContent(`[data-drop="${units.ta.Id}"] .oinc`);

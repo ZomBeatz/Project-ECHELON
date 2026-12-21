@@ -34,7 +34,7 @@ module.exports = async (h) => {
   const fb = mock.lists.Ech_Feedback.items.find(x => x.Title === 'Button does nothing');
   ok(fb && fb.Kind === 'Bug' && fb.FromEmail === people.ashby.Email.toLowerCase() && fb.Status === 'New', 'feedback: anyone can send it from inside Echelon');
   await as(people.morgan.Email);
-  ok(/Feedback\s*\d/.test(await pg.textContent('.e-nav [data-nav=feedback]')), 'feedback: admins see how many are new');
+  ok(/Suggestions\s*\d/.test(await pg.textContent('.e-nav [data-nav=feedback]')), 'feedback: admins see how many are new');
   await pg.click('[data-nav=feedback]'); await pg.selectOption(`[data-fbst="${fb.Id}"]`, 'Done'); await pg.fill(`[data-fbrep="${fb.Id}"]`, 'Fixed it'); await pg.click(`[data-fbsave="${fb.Id}"]`); await idle();
   ok(fb.Status === 'Done' && fb.Reply === 'Fixed it', 'feedback: admins mark and reply');
   await as(people.ashby.Email); await pg.click('[data-nav=feedback]'); await pg.click('[data-fbf=all]');

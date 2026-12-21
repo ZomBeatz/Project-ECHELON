@@ -15,5 +15,5 @@ module.exports = async (h) => {
   ok(!!t && /NIPR/.test(t.Title) && /waiting on them/.test(t.Details), 'chase: Nudge puts a task on their queue listing what they owe');
   ok(/Nudged/.test(await pg.textContent('#acc-team')), 'chase: the list shows they were nudged');
   await tab('records'); await pg.waitForTimeout(300);
-  ok(/Who to get onto/.test(await pg.textContent('main')), 'chase: Records > Accounts has Who to get onto');
+  ok(/Who to follow up with/.test(await pg.textContent('main')), 'chase: Records > Accounts has Who to follow up with');
 };

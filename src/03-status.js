@@ -151,7 +151,7 @@
       <button type="button" id="bk-apply" class="btn sm pri">Apply to selected</button></div>`;
 
     // Workload summary (full view on the Workload tab)
-    const capRows = wlB.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} <span class="chip ${T.band.cls}">${T.band.label}</span></span></div>`).join('');
+    const capRows = wlB.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} <span class="chip ${T.band.cls}">${T.band.label}</span>${overChip(T)}</span></div>`).join('');
 
     // Watch items (RAG)
     const watchLive = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()));
@@ -170,7 +170,7 @@
       <div class="card">
         <div class="ch"><h3>Open tasks (${open.length})</h3><select id="sb-lane" class="sel" style="width:auto;">${['All', ...LANES].map(l => `<option ${S.boardLane === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         ${bulk}
-        <div class="scroll"><table><thead><tr><th><input type="checkbox" id="bk-all" aria-label="Select all" /></th><th>Title</th><th>Owner / Seat</th><th>Lane</th><th>Pts</th><th>Status</th><th>Due</th></tr></thead><tbody>${taskRows}</tbody></table></div>
+        <div class="scroll"><table><thead><tr><th><input type="checkbox" id="bk-all" aria-label="Select all" /></th><th>Title</th><th>Owner / Seat</th><th>Lane</th><th>Points</th><th>Status</th><th>Due</th></tr></thead><tbody>${taskRows}</tbody></table></div>
       </div>
       <div class="cols">
         <div class="card"><div class="ch"><h3>Workload</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Per person</button></div>${capRows}<div class="muted">${esc(WINDOWS[S.wlWin])}. Select tasks above to move several at once.</div></div>
@@ -253,7 +253,7 @@
     const seats = S.positions.filter(p => inScope(unitTitle(p.UnitId)));
     const vacant = seats.filter(p => !live.some(a => num(a.PositionId) === num(p.Id)));
     const ending = live.filter(a => a.AssignType !== 'Primary' && a.EndDate && daysLeft(a.EndDate) <= 3 && inScope(unitTitle(a.UnitId)));
-    const over = wl.people.filter(p => p.util > 110), room = wl.people.filter(p => p.util < 50);
+    const over = lv ? overBelow(wl0) : wl.people.filter(p => p.util > 110), room = wl.people.filter(p => p.util < 50);
     const tile = (n, label, cls, key) => `<button type="button" class="tile ${n && cls ? cls : ''} ${S.drill === key ? 'is-sel' : ''}" data-drill="${S.drill === key ? '' : key}" aria-pressed="${S.drill === key}" title="Show these"><b>${n}</b><span>${label}</span></button>`;
     const teamRows = wl.teams.map(T => {
       const ot = open.filter(t => (t.TeamName || 'Unassigned') === T.team);
@@ -261,7 +261,7 @@
       return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} ${T.people === 1 ? 'person' : 'people'}</div></td><td>${cnt(ot.length, 'open', '')}</td>
         <td>${cnt(ot.filter(late).length, 'overdue', 't-red')}</td>
         <td>${cnt(ot.filter(t => t.Status === 'Blocked').length, 'blocked', 't-red')}</td>
-        <td style="min-width:140px">${bar(T.util, T.band.color)}</td><td>${T.pts}/${T.cap} pts</td><td><span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span></td></tr>`;
+        <td style="min-width:140px">${bar(T.util, T.band.color)}</td><td>${T.pts}/${T.cap} points</td><td><span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span>${overChip(T)}</td></tr>`;
     }).join('') || '<tr><td colspan="7" class="muted">No teams in scope.</td></tr>';
 
     const intents = open.filter(t => t.Kind === 'Intent' || childrenOf(t.Id).length).sort((a, b) => String(a.DueDate || '9').localeCompare(String(b.DueDate || '9')));
@@ -290,7 +290,7 @@
       <div class="tiles">
         ${tile(open.length, 'Open tasks', '', 'open')}${tile(overdue.length, 'Overdue', 'bad', 'overdue')}${tile(blocked.length, 'Blocked', 'bad', 'blocked')}
         ${tile(due3.length, 'Due in 3 days', 'warn', 'due3')}${tile(doneWk.length, 'Done last 7 days', '', 'done')}
-        ${tile(over.length, 'People overloaded', 'bad', 'over')}${tile(room.length, 'People with room', '', 'room')}${tile(vacant.length, 'Vacant seats', 'warn', 'vacant')}
+        ${tile(over.length, lv ? 'People overloaded (everyone under you)' : 'People overloaded', 'bad', 'over')}${tile(room.length, 'People with room', '', 'room')}${tile(vacant.length, 'Vacant seats', 'warn', 'vacant')}
       </div>
       ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant }) : ''}
       <div class="card"><div class="ch"><h3>Teams</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Open workload</button></div>
@@ -325,26 +325,27 @@
     const rows = ppl.map(p => {
       const id = num(p.m.Id), openRow = S.wlOpen === id;
       const drill = openRow ? `<tr><td colspan="6" style="background:var(--soft)">${p.tasks.map(t => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)">
-          <div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button> <span class="chip">${effortOf(t)} pts</span> ${dueChip(t)} ${num(t.AssignedSeatId) ? `<span class="chip">Seat: ${esc(seatTitle(t.AssignedSeatId))}</span>` : ''}</div>
+          <div><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${t.IsCUI ? '[CUI] ' : ''}${esc(t.Title)}</button> <span class="chip">${effortOf(t)} ${effortOf(t) === 1 ? 'point' : 'points'}</span> ${dueChip(t)} ${num(t.AssignedSeatId) ? `<span class="chip">Seat: ${esc(seatTitle(t.AssignedSeatId))}</span>` : ''}</div>
           ${num(t.AssignedSeatId) ? '<span class="muted">Seat task: follows the seat holder</span>' : `<div class="row"><select id="wlm-${t.Id}" class="sel" style="width:auto;max-width:260px" aria-label="Move to">${moveOpts(id)}</select><button type="button" class="btn sm" data-act="wlMove" data-id="${t.Id}">Move</button></div>`}
         </div>`).join('') || '<span class="muted">No open work in this window.</span>'}</td></tr>` : '';
       return `<tr><td><button type="button" class="lnk" data-act="wlOpen" data-id="${id}" aria-expanded="${openRow}">${esc(p.m.Title)}</button><div class="muted">${esc(p.m.TeamName || '')}</div></td>
-        <td style="min-width:160px">${bar(p.util, p.band.color)}</td><td>${p.pts}/${p.cap} pts</td>
+        <td style="min-width:160px">${bar(p.util, p.band.color)}</td><td>${p.pts}/${p.cap} points</td>
         <td><span class="chip ${p.band.cls}">${p.band.label} ${p.util}%</span></td><td>${p.tasks.length} ${p.tasks.length === 1 ? "task" : "tasks"}</td>
         <td><button type="button" class="btn sm" data-act="wlOpen" data-id="${id}">${openRow ? 'Hide' : 'Show'} tasks</button></td></tr>${drill}`;
     }).join('') || '<tr><td colspan="6" class="muted">No people in scope.</td></tr>';
 
     return `
       <div class="ch"><div><h2 style="font-size:21px">Workload balance</h2><div class="muted">${esc(scopeLabel())}. Only tasks with no subtasks count, so nothing is counted twice.${care && !deep() ? ' Showing your team and the leads right under you.' : ''}</div></div><div class="row">${care ? depthSeg() : ''}${winSel()}</div></div>
-      <div class="card"><h3>Teams</h3>${wl.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} pts <span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span></span></div>`).join('')}</div>
+      ${(() => { if (!care || deep()) return ''; const hid = overBelow(wl0).filter(p => !care.has(num(p.m.Id))); return hid.length ? `<div class="focus" id="wl-hidden-over"><span>Below your level, ${overLine(hid)}</span><button type="button" class="btn sm" data-depth="all">Show everyone below</button></div>` : ''; })()}
+      <div class="card"><h3>Teams</h3>${wl.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} points <span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span>${overChip(T)}</span></div>`).join('')}</div>
       <div class="card"><div class="ch"><h3>Suggested moves (${sugg.length})</h3><span class="muted">From people over 85% to people under 50%, same team first. Training and CBTs are never moved.</span></div>
-        ${sugg.map(s => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>Move <strong>${esc(s.t.Title)}</strong> (${s.e} pts) from ${esc(s.from.m.Title)} (${s.from.util}%) to ${esc(s.to.m.Title)} (${s.to.util}%)</span><button type="button" class="btn sm pri" data-act="wlSuggest" data-id="${s.t.Id}" data-to="${s.to.m.Id}">Move it</button></div>`).join('') || (() => { const over = ppl.filter(p => p.util > 85), lvl = isLead() && !deep() ? ' at your level' : '';
+        ${sugg.map(s => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>Move <strong>${esc(s.t.Title)}</strong> (${s.e} ${s.e === 1 ? 'point' : 'points'}) from ${esc(s.from.m.Title)} (${s.from.util}%) to ${esc(s.to.m.Title)} (${s.to.util}%)</span><button type="button" class="btn sm pri" data-act="wlSuggest" data-id="${s.t.Id}" data-to="${s.to.m.Id}">Move it</button></div>`).join('') || (() => { const over = ppl.filter(p => p.util > 85), lvl = isLead() && !deep() ? ' at your level' : '';
           let more = 0; if (lvl) { const all = new Set(everyoneBelow().concat([S.me]).map(m => num(m.Id))); more = suggestMoves(Object.assign({}, wl0, { people: wl0.people.filter(p => all.has(num(p.m.Id))) })).length; }
-          return `<div class="muted">Nothing to suggest${lvl}. ${over.length ? `${over.length} ${over.length === 1 ? 'person is' : 'people are'} over 85%, but nobody${lvl} is under 50% with room for their work.` : 'No one is over 85%.'}${more ? ` <button type="button" class="lnk" data-depth="all">${more} suggestion${more === 1 ? '' : 's'} for everyone below you</button>` : ''}</div>`; })()}</div>
-      ${wl.orphanSeat.length ? `<div class="focus">Seat tasks with no one in the seat: ${wl.orphanSeat.map(t => `<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> (${esc(seatTitle(t.AssignedSeatId))})`).join(', ')}. Fill the seat on the Work center tab.</div>` : ''}
+          return `<div class="muted">Nothing to suggest${lvl}. ${over.length ? `${over.length} ${over.length === 1 ? 'person is' : 'people are'} over 85%, but nobody${lvl} is under 50% with room for their work.` : `No one${lvl} is over 85%.`}${more ? ` <button type="button" class="lnk" data-depth="all">${more} suggestion${more === 1 ? '' : 's'} for everyone below you</button>` : ''}</div>`; })()}</div>
+      ${wl.orphanSeat.length ? `<div class="focus">Seat tasks with no one in the seat: ${wl.orphanSeat.map(t => `<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> (${esc(seatTitle(t.AssignedSeatId))})`).join(', ')}. Fill the seat on the People and teams tab.</div>` : ''}
       <div class="card"><h3>People (${ppl.length})</h3>
         <div class="scroll"><table><thead><tr><th>Person</th><th>Load</th><th>Points</th><th>Band</th><th>Open</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-        <div class="muted">Bands: Available under 50%, Loaded 50 to 85%, Full 85 to 110%, Overloaded over 110%. Capacity is weekly points per person (default ${defaultCap()}${adminView() ? ', change it on the Work center tab' : ''}).</div>
+        <div class="muted">Bands: Available under 50%, Loaded 50 to 85%, Full 85 to 110%, Overloaded over 110%. Capacity is weekly points per person (default ${defaultCap()}${adminView() ? ', change it on the People and teams tab' : ''}).</div>
       </div>`;
   };
 

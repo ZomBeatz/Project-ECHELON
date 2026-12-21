@@ -2,7 +2,7 @@
   // Tabs that hold pages along their top: Team (leads) and Setup (when you have both Work center and Admin).
   // Admin shows how many access problems the last check found (Admin > Who can open Echelon).
   const accBadge = () => { const n = isAdmin() ? accIssues() : 0; return n ? ` <span class="nbadge" title="Access problems">${n}</span>` : ''; };
-  const setupSubs = () => canOrg() && adminView() ? [['org', 'Work center'], ['admin', 'Admin' + accBadge()]] : [];
+  const setupSubs = () => canOrg() && adminView() ? [['org', 'People and teams'], ['admin', 'Settings' + accBadge()]] : [];
   const tabGroups = () => ({ status: statusSubs(), setup: setupSubs() });
   const groupOf = (v) => { const g = tabGroups(); return Object.keys(g).find(k => g[k].some(([x]) => x === v)) || ''; };
   const lastSub = () => (S.lastSub = S.lastSub || {});
@@ -18,10 +18,10 @@
     if (isLead()) n.push(['status', 'Team']); else if (!worker) n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; if (featOn('groups') && (!worker || r || myGroups().length)) n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
-    if ((isLead() || acctTaker()) && featOn('acct')) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
+    if ((isLead() || acctTaker()) && featOn('acct')) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge" title="Not accounted for yet: not marked, or marked Not here">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
-    if (fbOn() || isAdmin()) { const k = fbNew(); n.push(['feedback', k ? `Feedback <span class="nbadge">${k}</span>` : 'Feedback']); }
-    if (setupSubs().length) n.push(['setup', 'Admin' + accBadge()]); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
+    if (fbOn() || isAdmin()) { const k = fbNew(); n.push(['feedback', k ? `Suggestions <span class="nbadge">${k}</span>` : 'Suggestions']); }
+    if (setupSubs().length) n.push(['setup', 'Admin' + accBadge()]); else if (canOrg()) n.push(['org', 'People and teams']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
     return n;
   };
 
@@ -53,6 +53,7 @@
         ${hatSel}${testSel}
         ${isLead() ? `<button type="button" class="e-new" data-nav="new" ${S.view === 'new' && !S.q.trim() ? 'aria-current="page"' : ''} title="New task, checklist or question">+ New</button>` : ''}
         ${testBtn}
+        <button type="button" class="e-help" id="ech-help-top" aria-label="Help" title="Help: how Echelon works, its words and shortcuts (press ?)">?</button>
         <details class="mnu umenu"><summary class="e-me" aria-label="Your menu: ${esc(S.me.Title)}" title="${esc(S.me.Title)}">${esc(initials(S.me.Title))}</summary><div class="mnu-p" role="menu">
           <div class="e-who"><b>${esc(S.me.Title)}</b><span>${testing && S.testRole && !testPerson() ? esc(S.testRole) + ' (test)' : esc(roleName(S.me, S.hat))}${adminView() ? ' · App admin' : ''}</span></div>
           ${isAdmin() ? `<button type="button" class="btn sm" id="ech-admin" aria-pressed="${ui.admin === true}" title="Admin tools show the Admin tab and every team in the work center">${ui.admin === true ? 'Hide admin tools' : 'Show admin tools'}</button>` : ''}
@@ -65,7 +66,7 @@
       </header>
       </div>
       ${testBar}${rcBar()}
-      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send feedback</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
+      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send a suggestion</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
     fitWidgets(); pickSearch(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });
@@ -324,7 +325,7 @@
   /* Task editor save: only changed fields are written, each change goes to History with old and new values. */
   const TASK_FIELDS = [['Title', 'Title'], ['Status', 'Status'], ['Lane', 'Lane'], ['Priority', 'Priority'], ['Effort', 'Size'], ['DueDate', 'Due'], ['IsCUI', 'CUI'], ['IsPinned', 'Pinned'], ['Details', 'Details']];
   const normF = (k, x) => k === 'DueDate' ? String(x || '').slice(0, 10) : (k === 'IsCUI' || k === 'IsPinned') ? yes(x) : k === 'Effort' ? (num(x) || 2) : String(x ?? '');
-  const showF = (k, x) => k === 'DueDate' ? (x ? fmtDay(x) : 'none') : (k === 'IsCUI' || k === 'IsPinned') ? (x ? 'yes' : 'no') : k === 'Effort' ? `${x} pts` : (String(x) || '(blank)');
+  const showF = (k, x) => k === 'DueDate' ? (x ? fmtDay(x) : 'none') : (k === 'IsCUI' || k === 'IsPinned') ? (x ? 'yes' : 'no') : k === 'Effort' ? `${x} ${num(x) === 1 ? 'point' : 'points'}` : (String(x) || '(blank)');
   const saveTask = async (id) => {
     const t = taskById(id); if (!t) return;
     const note = $('md-note').value.trim();

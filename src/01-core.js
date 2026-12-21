@@ -158,7 +158,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.55'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.56'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -194,16 +194,18 @@
   });
 
   let toastTimer;
-  const toast = (msg, undoFn) => {
+  // extra: one more button, { label, fn }, such as Add to WAR after Done.
+  const toast = (msg, undoFn, extra) => {
     let t = root.querySelector('.toast');
     if (t) t.remove();
     t = document.createElement('div');
     t.className = 'toast'; announce(msg);
-    t.innerHTML = `<span>${esc(msg)}</span>` + (undoFn ? `<button type="button" id="ech-undo">Undo</button>` : '');
+    t.innerHTML = `<span>${esc(msg)}</span>` + (extra ? `<button type="button" id="ech-tx">${esc(extra.label)}</button>` : '') + (undoFn ? `<button type="button" id="ech-undo">Undo</button>` : '');
     root.appendChild(t);
     if (undoFn) t.querySelector('#ech-undo').onclick = () => { t.remove(); run(undoFn); };
+    if (extra) t.querySelector('#ech-tx').onclick = () => { t.remove(); extra.fn(); };
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.remove(), undoFn ? 7000 : 2800);
+    toastTimer = setTimeout(() => t.remove(), undoFn || extra ? 7000 : 2800);
   };
 
   const run = async (fn, btn) => {
@@ -386,8 +388,8 @@
     const teams = {};
     people.forEach(p => {
       const k = p.m.TeamName || 'Unassigned';
-      const T = teams[k] = teams[k] || { team: k, people: 0, pts: 0, cap: 0 };
-      T.people++; T.pts += p.pts; T.cap += p.cap;
+      const T = teams[k] = teams[k] || { team: k, people: 0, pts: 0, cap: 0, over: 0 };
+      T.people++; T.pts += p.pts; T.cap += p.cap; if (p.util > 110) T.over++;
     });
     Object.values(teams).forEach(T => { T.util = pct(T.pts, T.cap); T.band = bandOf(T.util); });
     return { people, teams: Object.values(teams).sort((a, b) => a.team.localeCompare(b.team)), orphanSeat: orphanSeat.filter(t => inScope(t.TeamName)) };
@@ -407,7 +409,7 @@
     const utilOf = (p) => pct(sim.get(num(p.m.Id)), p.cap);
     const out = [];
     wl.people.filter(p => p.util > 85).sort((a, b) => b.util - a.util).forEach(from => {
-      const movable = from.tasks.filter(t => !num(t.AssignedSeatId) && t.Kind !== 'Mass' && t.Kind !== 'RFI' && t.Kind !== 'Personal' && t.Status !== 'In Progress' && !isSelfReq(t)).sort((a, b) => effortOf(a) - effortOf(b));
+      const movable = from.tasks.filter(t => !num(t.AssignedSeatId) && t.Kind !== 'Mass' && t.Kind !== 'RFI' && t.Kind !== 'Personal' && t.Status !== 'In Progress' && !isSelfReq(t) && !num(t.GroupId) && !num(t.FromPostId) && !(t.Priority === 'Urgent' && daysLeft(t.DueDate) !== null && daysLeft(t.DueDate) < 0)).sort((a, b) => effortOf(a) - effortOf(b));
       for (const t of movable) {
         if (utilOf(from) <= 85 || out.length >= 6) break;
         const e = effortOf(t);

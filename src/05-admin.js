@@ -349,10 +349,20 @@
         <div class="row"><input id="upd-base" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().updBase || '')}" placeholder="${UPD_DEF}" aria-label="Update address" /><button type="button" class="btn sm" id="upd-base-save">Save</button>${orgCfg().updBase ? '<button type="button" class="btn sm" id="upd-base-reset">Use the normal address</button>' : ''}</div></details></div>`;
   };
 
+  // First setup, in order, with a tick on each step that is done. It folds away once all four are done.
+  const setupCard = (miss) => { const r = accEff(S.acc), accDone = !!r && !r.loading && !r.err && accIssues() === 0;
+    const steps = [[!miss.length, 'Check the lists', 'Adds any missing lists and columns.', `<a class="btn sm" href="${esc(appUrl('Echelon-Lists'))}">Open the list checker</a>`],
+      [S.members.length > 1, 'Add your people', 'Import the roster or add people and teams.', '<button type="button" class="btn sm" data-act="gotoImport">Import the roster</button>'],
+      [accDone, 'Set up access', 'Make sure everyone on the roster can open Echelon.', '<button type="button" class="btn sm" data-jump="acc-card">Go to Who can open Echelon</button>'],
+      [adminsLive().length > 0, 'Pick admins', 'Choose who runs Echelon, besides site owners.', '<button type="button" class="btn sm" data-jump="adm-card">Go to Echelon admins</button>']];
+    const left = steps.filter(s => !s[0]).length;
+    return `<details class="card" id="setup-card"${left ? ' open' : ''}><summary><b>Get set up</b> <span class="muted">${left ? `${4 - left} of 4 done` : 'All 4 steps done'}</span></summary>
+      <ol class="setup-l">${steps.map(([ok, t, d, b]) => `<li class="${ok ? 'done' : ''}"><span class="chip ${ok ? 't-grn' : ''}">${ok ? 'Done' : 'To do'}</span> <b>${t}</b> <span class="muted">${d}</span> ${ok ? '' : b}</li>`).join('')}</ol></details>`; };
   const renderAdmin = () => {
     const miss = adminChecks(), site = siteUrl;
     if (!S.acc) { S.acc = { loading: true }; setTimeout(accRun, 0); }
-    return `<div class="ch"><div><h2 style="font-size:21px">Admin</h2><div class="muted">${adminsLive().length ? 'Only the Echelon admins below see this tab.' : 'Site owners are Echelon admins until you pick who is, under Echelon admins.'} Maintenance tools live here. Running Echelon ${ECH_VERSION}.</div></div></div>
+    return `<div class="ch"><div><h2 style="font-size:21px">Settings</h2><div class="muted">${adminsLive().length ? 'Only the Echelon admins below see this tab.' : 'Site owners are Echelon admins until you pick who is, under Echelon admins.'} Maintenance tools live here. Running Echelon ${ECH_VERSION}.</div></div></div>
+    ${setupCard(miss)}
     <div class="cols2">
       <div class="stk">
         <div class="card"><h3>Lists and columns</h3>
@@ -415,7 +425,7 @@
   const renderOrgSettings = () => {
     const dcapCol = !S.settings || hasCol([S.settings], 'DefaultCapacity');
     return `<div class="card"><h3>Feedback button</h3>
-      <div class="muted">A link to a form, list or mailbox for feedback. When set, everyone sees Send feedback at the bottom of every page and in Help.</div>
+      <div class="muted">A link to a form, list or mailbox for feedback. When set, everyone sees Send a suggestion at the bottom of every page and in Help.</div>
       ${orgCfgOk() ? `<div class="row"><input id="org-fb" class="inp" style="flex:1;min-width:220px" placeholder="https://... or mailto:..." value="${esc(orgCfg().feedback || '')}" aria-label="Feedback link" /><button type="button" id="org-fb-save" class="btn pri">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}
     </div>
     <div class="card"><h3>Default weekly capacity</h3>
@@ -448,7 +458,7 @@
       ${hasCol(S.allMembers, 'OtherInfo') ? `<div class="f"><label for="pm-other">Other info (one per line, Label: value)</label><textarea id="pm-other" style="height:${Object.keys(otherOf(m)).length ? 90 : 50}px" placeholder="Security clearance: Secret">${esc(Object.entries(otherOf(m)).map(([k, v]) => `${k}: ${v}`).join('\n'))}</textarea><div class="muted" style="font-size:12px">Roster imports add to this. Work information only: no phone numbers, addresses, medical or family details.</div></div>` : ''}
       <div id="pm-galnote" class="muted" style="font-size:12px"></div>
       <div class="row">${hats.map(a => `<span class="chip ${a.AssignType === 'Primary' ? 't-blue' : 't-amb'}">${esc(a.PositionName)} (${esc(a.AssignType)})</span>`).join('') || '<span class="muted">Not leading a team.</span>'}</div>
-      ${p ? `<div class="lr"><span>Workload</span>${bar(p.util, p.band.color)}<span>${p.pts}/${p.cap} pts <span class="chip ${p.band.cls}">${p.band.label}</span></span></div>` : ''}
+      ${p ? `<div class="lr"><span>Workload</span>${bar(p.util, p.band.color)}<span>${p.pts}/${p.cap} points <span class="chip ${p.band.cls}">${p.band.label}</span></span></div>` : ''}
       <div class="row"><button type="button" class="btn pri" id="pm-save" data-id="${m.Id}">Save</button>${canProfile(m) ? `<button type="button" class="btn" data-act="prof" data-id="${m.Id}">Profile and notes</button>` : ''}${canMove(m) && !m.DepartedOn ? `<button type="button" class="btn" data-act="moveP" data-id="${m.Id}">Move to another team</button>` : ''}${(depCol || canDel) && !m.DepartedOn ? `<button type="button" class="btn" id="pm-leave">${depCol ? 'Mark departed (PCS, separation)' : ''}${depCol && canDel ? ' or delete' : canDel ? 'Delete person' : ''}</button>` : ''}</div>
       ${(depCol || canDel) && !m.DepartedOn ? `<div id="pm-leave-box" class="card" style="display:none;background:var(--soft)">
         <div>${depCol ? `Departed: ${esc(m.Title)} drops off the roster and out of every picker. Their positions end today. History stays.` : ''}${canDel ? ' <b>Delete (test mode):</b> also removes them from the roster list (it goes to the site recycle bin).' : ''}</div>

@@ -179,7 +179,7 @@
     root.querySelectorAll('details[data-pbk]').forEach(d => d.ontoggle = () => { S.pbSt = S.pbSt || {}; S.pbSt[d.dataset.pbk] = d.open; });
     // A site owner not on the roster adds themselves.
     on('own-join', async () => { const rec = await joinRoster($('own-team').value); S.acc = null; await loadAll(); toast(rec ? `You are on the roster in ${rec.TeamName}` : 'You are already on the roster'); });
-    on('own-hide', async () => { ui.ownerHide = true; saveUi(); render(); toast('Hidden. Work center > People can add you any time.'); });
+    on('own-hide', async () => { ui.ownerHide = true; saveUi(); render(); toast('Hidden. People and teams > People can add you any time.'); });
     if ($('ech-theme')) $('ech-theme').onclick = () => { ui.dark = !ui.dark; saveUi(); render(); };
     if ($('ech-full')) $('ech-full').onclick = () => { ui.full = !ui.full; saveUi(); render(); };
     const srch = $('ech-srch');
@@ -213,6 +213,8 @@
       const act = b.dataset.act, id = num(b.dataset.id), type = b.dataset.type;
       if (act === 'openModal') { newsRead(id); S.verOpen = 0; S.ver = null; S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
       if (act === 'goto') { S.view = b.dataset.view; S.modal = null; render(); return; }
+      if (act === 'gotoImport') { S.view = 'org'; S.orgTab = 'import'; S.modal = null; render(); return; }
+      if (act === 'wlAll') { ui.depth = 'all'; saveUi(); S.view = 'workload'; S.modal = null; render(); return; }
       if (act === 'watch') { S.modal = { type: 'watch', id }; render(); return; }
       if (act === 'wlPerson') { S.view = 'workload'; lastSub().status = 'workload'; S.wlOpen = id; S.modal = null; render(); return; }
       if (act === 'kudos') { S.modal = { type: 'kudos', id }; render(); return; }
@@ -247,8 +249,8 @@
       if (act === 'addMode') { S.modal.mode = b.dataset.mode; render(); return; }
       if (act === 'incNew') { S.modal = { type: 'incNew', id }; render(); setTimeout(() => { const f = $('in-name'); if (f) f.focus(); }, 30); return; }
       if (act === 'setLead') { S.modal = { type: 'addTo', id, mode: 'lead' }; render(); return; }
-      if (act === 'ocol') { S.collapsed.has(id) ? S.collapsed.delete(id) : S.collapsed.add(id); render(); return; }
-      if (act === 'ocolAll') { if (S.collapsed.size) S.collapsed.clear(); else S.units.forEach(u => { if (S.units.some(k => num(k.ParentUnitId) === num(u.Id))) S.collapsed.add(num(u.Id)); }); render(); return; }
+      if (act === 'ocol') { S.collapsed.has(id) ? S.collapsed.delete(id) : S.collapsed.add(id); ocSave(); render(); return; }
+      if (act === 'ocolAll') { if (S.collapsed.size) S.collapsed.clear(); else S.units.forEach(u => { if (S.units.some(k => num(k.ParentUnitId) === num(u.Id))) S.collapsed.add(num(u.Id)); }); ocSave(); render(); return; }
       if (act === 'wlOpen') { S.wlOpen = S.wlOpen === id ? 0 : id; render(); return; }
       if (act === 'markModal') { S.modal = { type: 'mark', id }; render(); return; }
       if (act === 'board') { S.boardKey = b.dataset.key; render(); return; }
@@ -264,7 +266,9 @@
             if (st === 'Done') {
               await loadAll();
               await checkAutoCloseParent(parentId); await loadAll();
-              toast('Done!', async () => { await spUpdate(L.tasks, id, { Status: prev, CompletedAt: '' }); await loadAll(); await reopenAutoClosed(id); await loadAll(); });
+              { const dn = taskById(id), war = dn && dn.Kind !== 'Personal' && dn.Kind !== 'RFI' && dn.Kind !== 'Mass' && (!S.tasks.length || hasCol(S.tasks, 'OnWar'));
+                toast('Done!', async () => { await spUpdate(L.tasks, id, { Status: prev, CompletedAt: '' }); await loadAll(); await reopenAutoClosed(id); await loadAll(); },
+                  war ? { label: 'Add to WAR', fn: () => { S.modal = { type: 'war', id }; render(); } } : null); }
               return;
             }
             if (prev === 'Done') { await loadAll(); await reopenAutoClosed(id); }
@@ -494,7 +498,9 @@
 
     // Roster filter and drag a person to another team
     const pplQ = $('ppl-q');
-    if (pplQ) pplQ.oninput = () => { const q = pplQ.value.trim().toLowerCase(); root.querySelectorAll('.prow').forEach(c => { c.style.display = !q || c.dataset.q.includes(q) ? '' : 'none'; }); if (q) S.collapsed.clear(); };
+    if (pplQ) pplQ.oninput = () => { const q = pplQ.value.trim().toLowerCase(); root.querySelectorAll('.prow').forEach(c => { c.style.display = !q || c.dataset.q.includes(q) ? '' : 'none'; });
+      // Folded teams hold no rows to filter: open them all, then filter again.
+      if (q && [...S.collapsed].some(x => typeof x === 'number')) { const v = pplQ.value; S.collapsed.clear(); ocSave(); render(); const n = $('ppl-q'); if (n) { n.value = v; n.focus(); n.dispatchEvent(new Event('input')); } } };
     root.querySelectorAll('.prow').forEach(c => { c.ondragstart = (e) => { e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; }; });
     root.querySelectorAll('[data-drop]').forEach(col => {
       col.ondragover = (e) => { e.preventDefault(); e.stopPropagation(); col.classList.add('over'); };
@@ -686,7 +692,7 @@
     on('org-dcap-save', async () => {
       const v = num($('org-dcap').value); if (v < 1) return toast('Enter a number of points');
       if (S.settings?.Id) await spUpdate(L.settings, S.settings.Id, { DefaultCapacity: v }); else await spCreate(L.settings, { Title: 'Main', DefaultCapacity: v });
-      await loadAll(); toast(`Default capacity is ${v} pts`);
+      await loadAll(); toast(`Default capacity is ${v} points`);
     });
 
     const wlWin = $('wl-win');
@@ -838,7 +844,7 @@
     if ($('q-more')) $('q-more').onclick = () => { S.showAllQ = !S.showAllQ; render(); };
     if ($('ech-skip')) $('ech-skip').onclick = () => { const m = $('ech-main'); if (m) m.focus(); };
     wireAi();
-    if ($('ech-help')) $('ech-help').onclick = () => { S.modal = { type: 'help' }; render(); };
+    ['ech-help', 'ech-help-top'].forEach(k => { if ($(k)) $(k).onclick = () => { S.modal = { type: 'help' }; render(); }; });
     if ($('hp-close')) $('hp-close').onclick = () => { S.modal = null; render(); };
     const mver = $('md-ver');
     if (mver) mver.ontoggle = async () => { if (!mver.open) { S.verOpen = 0; return; } const id = num(mver.dataset.id); S.verOpen = id; if (!S.ver || S.ver.id !== id || S.ver.err) { await verLoad(id); const vb = $('md-ver-body'); if (vb) vb.innerHTML = verHtml(id); } };
@@ -875,6 +881,12 @@
     on('rc-hide', async () => { await savePrefsNow({ recapSeen: todayStr() }); render(); });
     if ($('lg-week')) $('lg-week').onclick = () => { S.logWeek = !S.logWeek; render(); };
     /* ----- Team settings ----- */
+    root.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { const el = $(b.dataset.jump); if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); const f = el.querySelector('button, a, input, select'); if (f) f.focus({ preventScroll: true }); } });
+    root.querySelectorAll('[data-tsjump]').forEach(b => b.onclick = () => { const h = $(b.dataset.tsjump); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    // Date pickers add a line to the box under them; the box is what gets saved.
+    root.querySelectorAll('[data-tsadd]').forEach(b => b.onclick = () => { const k = b.dataset.tsadd, box = $(k), d = $(k + '-d'), n = $(k + '-n');
+      if (!box || !d || !d.value) { if (d) d.focus(); return; } const line = `${d.value}${n && n.value.trim() ? ' ' + n.value.trim() : ''}`;
+      box.value = (box.value.trim() ? box.value.trim() + '\n' : '') + line; d.value = ''; if (n) n.value = ''; announce(`Added ${line}`); });
     on('ts-caltest', async (btn) => {
       const uid = num(btn.dataset.id), out = $('ts-calres'), rows = [...root.querySelectorAll('.ts-cal')].map(r => ({ uid, name: r.querySelector('.ts-caln').value.trim(), url: r.querySelector('.ts-calu').value.trim(), titles: r.querySelector('.ts-calt').checked })).filter(x => x.url);
       if (!rows.length) { out.textContent = 'Paste a link first.'; return; } out.textContent = 'Checking...';
@@ -1245,6 +1257,13 @@
       await spUpdate(L.units, num(S.me.UnitId), { Settings: JSON.stringify(Object.assign({}, c, { handTpl: l })) }); await loadAll(); toast('Deleted'); }, b));
     const dlgTpl = $('dlg-use'); if (dlgTpl) dlgTpl.onchange = () => { const t = handTpls().find(x => x.id === dlgTpl.value); if (!t) return; S.modal.lines = t.lines && t.lines.length ? t.lines.slice() : [''];
       S.modal.choice = t.ch === 'all' ? 'all' : t.ch; S.modal.tplTeams = t.teams || null; S.modal.tplPeople = t.people || null; S.modal.tplName = t.name; S.modal.tplEvery = t.every || ''; render(); };
+    // Hand out: the button says how many teams or people it goes to, so one press never surprises anyone.
+    const dlgCount = () => { const b = $('dlg-go'); if (!b) return; const ch = (root.querySelector('[data-act=dlgChoice][aria-selected=true]') || {}).dataset || {};
+      let n = 0, w = '';
+      if (ch.c === 'teams') { n = root.querySelectorAll('.dlg-tk:checked').length; w = n === 1 ? 'team' : 'teams'; }
+      else if (ch.c === 'each') { n = $('dlg-deep') && $('dlg-deep').checked ? everyoneBelow().length : root.querySelectorAll('.dlg-p:checked').length; w = n === 1 ? 'person' : 'people'; }
+      b.textContent = w ? `Hand it out to ${n} ${w}` : 'Hand it out'; };
+    root.querySelectorAll('.dlg-tk, .dlg-p, #dlg-deep').forEach(x => x.addEventListener('change', dlgCount)); dlgCount();
     on('dlg-go', async (btn) => {
       const p = taskById(btn.dataset.id); if (!p) return;
       let ch = S.modal.choice || (teamsUnder().length ? 'teams' : 'each'); if (ch === 'steps') ch = 'teams'; if (ch === 'all') ch = 'each';
