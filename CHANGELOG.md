@@ -3,6 +3,33 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.55 (2026-12-20)
+- Paperwork that needs action (was Accounts that need action) now covers all paperwork, sorted by who has to act:
+  - They need to act: accounts, checklist boxes past due, overdue Admin tasks, and no WAR input by Thursday.
+  - Supervisors need to act: initial feedback not done 60 days after arriving, sessions over 180 days old, upgrade training checks over 30 days, and accounts waiting on a supervisor, grouped by supervisor.
+  - Waiting on an office: grouped by office, with Log a call (what they said and when to follow up). Everyone sees the last call, and a follow-up that is due is flagged.
+- Nudge everyone waiting 7, 14 or 21+ days in one press. Nudge now lists every kind of paperwork the person owes.
+- Escalation: on a lead's dashboard the list shows the people they lead directly, plus anyone further down whose oldest item passed 21 days (marked Escalated). Records shows everyone.
+- Saved hand-downs: Hand out can save what you sent (the tasks, the teams or people) by name, with an optional repeat (every week, month, 3 months or year). Pick it next time under Use a saved hand-down. A repeat that is due shows on your dashboard: Send now or Skip this time.
+- Team > Snapshot: one page per unit for a staff meeting: people, accounts current, checklists done, feedback current, training checks, today's roll call, overdue tasks and paperwork to chase, for each team. Click a team to go one level down. Print makes a clean sheet with the banner.
+- Holidays: federal holidays (observed days) count as days off for due date warnings and roll call alerts, and the warning names the holiday. Team settings can add the team's own days off (family days) or turn federal holidays off.
+- Account types (Admin): Rename a type (every record and team column moves to the new name), and Not a duplicate clears the flag on names that look alike but are different accounts. The flag now says which name it looks like.
+- Areas: Team settings can turn off Groups, Accountability, Records, WAR, Team board, or Coverage and Manpower for a team and the teams under it. Admins still see everything.
+- Phones and narrow windows: top tabs and Team sub-tabs that do not fit go into a More menu, so nothing hides off the side (this also fixes the first tab sliding under the logo inside SharePoint). Up next rows stack (title, then tags, then buttons), the to-do box gets the full width, the header card buttons go under the title, and buttons and links are bigger on touch screens. The Snapshot stacks into cards.
+- Dashboard: the paperwork card sits below Up next and keeps the chase list folded behind a button.
+- Accounts: Logged in today only shows once an account is Active, and overdue logins sort first.
+- Calendar on phones and narrow windows: Day and List only (Work week needs a wide screen), and swiping left or right moves a day. Records sub-tabs sit in a 2 by 2 grid on phones.
+- Hand out: the task line starts empty (blank sends the original task, with the team name added for teams), and Due back to you defaults to a work day before your own due date.
+- Work center: dragging a person near the top or bottom of the window scrolls the page.
+- Search shows results as you type. A missing title shows under the box instead of a pop-up message.
+- Task details: Delete is at the bottom, and the timeline opens on This task.
+- Workload says when there are suggestions for everyone below you.
+- Roll call explains Out and Not here.
+- Chip text stays readable on any look (the studio checks the contrast).
+- Wording: "queue" and "delegated" are gone from what you read; Board is now Team board; Setup is called Admin; singular counts (1 person, 1 pt).
+- Not on the roster: Copy email button and what happens next.
+- Demo: about 200 people in a full communications squadron (Commander Support Staff, Operations, Plans and Resources, Mission Systems flights) with a Squadron Commander button; App admin opens with admin tools on; upgrade training samples; the welcome card is centered and hides the tips while open; the banner is read once by screen readers; holiday dates line up.
+
 ## v0.0.54 (2026-12-20)
 - Who to get onto: the Accounts card on a lead's dashboard and the top of Records > Accounts now say who to chase. They owe paperwork lists each person with what they still owe (waiting on them, login overdue, log in this week, expired) and how many days it has sat, longest wait first. Waiting on an office groups accounts by office (WCO, SM and so on) so you know who to call. Waiting on a supervisor shows what is on the lead.
 - Nudge: one button puts a task on the person's queue listing every account they owe, due in three work days (High when a login is overdue). The list shows when you last nudged them.

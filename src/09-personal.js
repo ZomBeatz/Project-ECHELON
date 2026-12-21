@@ -88,7 +88,19 @@
   const WD_DEF = [1, 2, 3, 4, 5];
   const workDaysOf = (uid) => { const v = cfgUp(uid, 'workDays'); return Array.isArray(v) && v.length ? v.map(Number) : WD_DEF; };
   const extraDaysOf = (uid) => { const out = new Set(); let id = num(uid); for (let i = 0; i < 40 && id; i++) { (unitCfg(id).extraDays || []).forEach(d => out.add(String(d).slice(0, 10))); id = parentOf(id); } return out; };
-  const isWorkDay = (uid, d) => { d = String(d || '').slice(0, 10); if (!d) return true; return extraDaysOf(uid).has(d) || workDaysOf(uid).includes(parseDay(d).getDay()); };
+  // US federal holidays (the observed day: Saturday moves to Friday, Sunday to Monday). On unless a team turns them off ("fedHol": false).
+  const fedHolidays = (y) => { const iso = (m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, nth = (m, wd, n) => { const f = new Date(y, m - 1, 1).getDay(); return iso(m, 1 + ((wd - f + 7) % 7) + (n - 1) * 7); };
+    const last = (m, wd) => { const ld = new Date(y, m, 0), dd = ld.getDate() - ((ld.getDay() - wd + 7) % 7); return iso(m, dd); };
+    const obs = (s) => { const x = parseDay(s), w = x.getDay(); if (w === 6) x.setDate(x.getDate() - 1); if (w === 0) x.setDate(x.getDate() + 1); return localISO(x); };
+    return [[obs(iso(1, 1)), "New Year's Day"], [nth(1, 1, 3), 'Martin Luther King Jr. Day'], [nth(2, 1, 3), "Washington's Birthday"], [last(5, 1), 'Memorial Day'], [obs(iso(6, 19)), 'Juneteenth'], [obs(iso(7, 4)), 'Independence Day'],
+      [nth(9, 1, 1), 'Labor Day'], [nth(10, 1, 2), 'Columbus Day'], [obs(iso(11, 11)), 'Veterans Day'], [nth(11, 4, 4), 'Thanksgiving Day'], [obs(iso(12, 25)), 'Christmas Day']]; };
+  const holidayOf = (uid, d) => { d = String(d || '').slice(0, 10); if (!d) return ''; if (cfgUp(uid, 'fedHol') !== false) { const y = num(d.slice(0, 4)), h = [...fedHolidays(y), ...fedHolidays(y + 1)].find(([x]) => x === d); if (h) return h[1]; }
+    let id = num(uid); for (let i = 0; i < 40 && id; i++) { const o = (unitCfg(id).offDays || []).find(x => String(x.d || x).slice(0, 10) === d); if (o) return o.n || 'Day off'; id = parentOf(id); } return ''; };
+  const isWorkDay = (uid, d) => { d = String(d || '').slice(0, 10); if (!d) return true; if (extraDaysOf(uid).has(d)) return true; if (holidayOf(uid, d)) return false; return workDaysOf(uid).includes(parseDay(d).getDay()); };
+  // Areas a unit can turn off (Team settings): hidden for everyone in it and the teams under it. Admin tools always show everything.
+  const FEATS = [['groups', 'Groups'], ['acct', 'Accountability (roll call)'], ['records', 'Records (accounts, feedback, training, duties) and the paperwork card'], ['war', 'WAR'], ['goals', 'Team board (goals, rewards, notes)'], ['coverage', 'Coverage and Manpower']];
+  const featOff = (uid) => { const v = cfgUp(uid, 'featOff'); return Array.isArray(v) ? v : []; };
+  const featOn = (k) => !S.me || adminView() || !featOff(S.me.UnitId).includes(k);
   const prevWorkDay = (uid, d) => { let x = d; for (let i = 0; i < 14; i++) { x = shiftDay(x, -1); if (isWorkDay(uid, x)) return x; } return d; };
   // A default due date n days out, moved back to a work day if it lands on a day off.
   const dueDefault = (n) => { const d = addDays(n), u = num((S.me || {}).UnitId); return !u || isWorkDay(u, d) ? d : prevWorkDay(u, d); };
@@ -96,7 +108,7 @@
   const dueNote = (el, uid) => { let n = el.parentNode.querySelector('.wd-note'); const d = el.value;
     if (!d || isWorkDay(uid, d) || d < todayStr()) { if (n) n.remove(); return; }
     if (!n) { n = document.createElement('div'); n.className = 'wd-note muted'; n.style.fontSize = '12px'; el.insertAdjacentElement('afterend', n); }
-    const p = prevWorkDay(uid, d); n.innerHTML = `${esc(DAYS[parseDay(d).getDay()])} is a day off for ${esc(unitTitle(uid) || 'your team')}. Keep it if you are working that day. <button type="button" class="lnk wd-move">Move to ${esc(fmtDay(p))}</button>`;
+    const p = prevWorkDay(uid, d); const hol = holidayOf(uid, d); n.innerHTML = `${esc(DAYS[parseDay(d).getDay()])}${hol ? ` (${esc(hol)})` : ''} is a day off for ${esc(unitTitle(uid) || 'your team')}. Keep it if you are working that day. <button type="button" class="lnk wd-move">Move to ${esc(fmtDay(p))}</button>`;
     n.querySelector('.wd-move').onclick = () => { el.value = p; el.dispatchEvent(new Event('change', { bubbles: true })); dueNote(el, uid); }; };
   const renderTset = () => {
     const uid = num(S.modal.id), c = unitCfg(uid), a = c.acct || {}, col = hasCol(S.units, 'Settings');
@@ -112,6 +124,11 @@
       <div class="muted">Due dates on a day off get a warning with a button to move them. Roll call alerts skip days off. Teams under this one use the same days unless they set their own.</div>
       <div class="row" style="flex-wrap:wrap" role="group" aria-label="Work days">${DAYS.map((d, i) => `<label class="row" style="gap:4px;font-size:13px"><input type="checkbox" class="ts-wd" value="${i}" ${workDaysOf(uid).includes(i) ? 'checked' : ''} /> ${d.slice(0, 3)}</label>`).join('')}</div>
       <div class="f"><label for="ts-extra">Also working on (a weekend or holiday you are working): one date per line, YYYY-MM-DD</label><textarea id="ts-extra" style="height:${(c.extraDays || []).length ? 70 : 44}px" placeholder="${esc(shiftDay(todayStr(), (6 - new Date().getDay() + 7) % 7 || 7))}">${esc((c.extraDays || []).filter(d => d >= shiftDay(todayStr(), -30)).join('\n'))}</textarea></div>
+      <div class="f"><label for="ts-off">Days off for this team (family days, a down day): one per line, YYYY-MM-DD and an optional name</label><textarea id="ts-off" style="height:${(c.offDays || []).length > 2 ? 90 : 56}px" placeholder="2027-01-15 Family day">${esc((c.offDays || []).map(x => `${x.d} ${x.n || ''}`.trim()).join('\n'))}</textarea></div>
+      <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ts-fedhol" ${cfgUp(uid, 'fedHol') !== false ? 'checked' : ''} /> Federal holidays are days off (New Year's Day, Memorial Day, Thanksgiving and the rest)</label>
+      <h4>Areas</h4>
+      <div class="muted">Turn off what this team does not use, so new people see less. Teams under this one follow unless they set their own. Admins still see everything.</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px 14px" role="group" aria-label="Areas">${FEATS.map(([k, l]) => `<label class="row" style="gap:4px;font-size:13px"><input type="checkbox" class="ts-feat" value="${k}" ${featOff(uid).includes(k) ? '' : 'checked'} /> ${esc(l)}</label>`).join('')}</div>
       <h4>Accounts to track</h4>
       <div class="f"><label for="ts-accts">Account types for this team and the teams under it (Team > Records)</label><input id="ts-accts" class="inp" value="${esc((Array.isArray(c.accounts) ? c.accounts : []).join(', '))}" placeholder="Same as the team above (${esc(accTypes(parentOf(uid) || uid).join(', '))})" /></div>
       <h4>Accountability</h4>
@@ -253,6 +270,7 @@
   };
 
   // The Team tab: one place for leads, with these pages along the top. Members just get the People page.
-  const statusSubs = () => isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Board'], ['workload', 'Workload'], ['war', 'WAR'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower'], ['records', 'Records']] : [];
+  const statusSubs = () => { const need = { team: 'goals', war: 'war', coverage: 'coverage', manpower: 'coverage', records: 'records' };
+    return isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Team board'], ['workload', 'Workload'], ['war', 'WAR'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower'], ['records', 'Records'], ['snapshot', 'Snapshot']].filter(([k]) => !need[k] || featOn(need[k])) : []; };
   const statusSeg = (g) => `<div class="seg statseg">${(tabGroups()[g || 'status'] || []).map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`;
 

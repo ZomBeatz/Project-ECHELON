@@ -20,7 +20,7 @@ body{margin:0;background:#faf9f8;font-family:"Segoe UI",system-ui,sans-serif;col
 }
 /* Keep the demo bar visible above Echelon's full screen mode */
 body #ech .e-ban{font-size:0!important}
-body #ech .e-ban::after{content:"PUBLIC DEMO // NOT APPROVED FOR CUI // DO NOT ENTER CUI, PII OR REAL INFORMATION";font-size:11px;letter-spacing:.06em;font-weight:700}
+body #ech .e-ban::after{content:"PUBLIC DEMO // NOT APPROVED FOR CUI // DO NOT ENTER CUI, PII OR REAL INFORMATION" / "";font-size:11px;letter-spacing:.06em;font-weight:700}
 .demo .nocui{color:#605e5c;font-weight:400}
 body #ech .veil{top:var(--demo-h,40px)!important}
 body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!important;max-height:calc(100dvh - var(--demo-h,40px))}.demo #d-quick{display:inline-flex;gap:4px;flex-wrap:wrap}.demo .q{padding:2px 8px;font-size:12px}.demo .q.on{background:#0b1f4b;color:#fff;border-color:#0b1f4b}
@@ -33,7 +33,8 @@ body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!i
 .site h1{font-size:22px;font-weight:600;margin:0}.site nav{font-size:14px;color:#605e5c;margin-top:4px}
 .canvas{max-width:1240px;margin:0 auto;padding:16px 24px 40px}
 /* First visit: how to look around. A card low on the page with no dimming, so the app's classification line stays in view. */
-.welcome{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(640px,calc(100vw - 24px));max-height:62vh;overflow:auto;background:#fff;border:1px solid #c8c6c4;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:16px 20px;z-index:2147483640;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#323130}
+body.wel-open #ech .tour{display:none!important}
+.welcome{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 100vmax rgba(15,23,42,.35),0 20px 50px rgba(0,0,0,.3);width:min(640px,calc(100vw - 24px));max-height:62vh;overflow:auto;background:#fff;border:1px solid #c8c6c4;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:16px 20px;z-index:2147483640;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#323130}
 .welcome h2{font-size:18px;margin:0 0 6px}.welcome ul{margin:6px 0;padding-left:20px}.welcome li{margin:4px 0}.welcome .r{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 .welcome button{font:inherit;border:1px solid #c8c6c4;background:#fff;border-radius:6px;padding:5px 14px;cursor:pointer}.welcome button.p{background:#0b1f4b;border-color:#0b1f4b;color:#fff}
 </style></head><body>
@@ -45,7 +46,7 @@ body #ech.full{top:var(--demo-h,40px)!important;bottom:0!important;height:auto!i
 <div class="welcome" id="welcome" role="dialog" aria-labelledby="w-h" hidden><h2 id="w-h">Welcome to the Echelon demo</h2>
 <div>Echelon is a task and team app that runs inside SharePoint. Everything here is made-up sample data, kept only in this browser. Click around freely: nothing you do here goes anywhere.</div>
 <ul><li><b>See it as different people.</b> Echelon looks different depending on who you are. Use the buttons in the gray bar at the very top (Flight Commander, Work center NCOIC, Supervisor, Team lead, Airman, App admin) to switch. The page reloads as that person. The <b>See it as</b> list has everyone.</li>
-<li><b>Move around with the tabs</b> in the dark blue bar inside the app: My queue, Team, Calendar, Accountability and more. Leads see more tabs than Airmen.</li>
+<li><b>Move around with the tabs</b> in the dark blue bar inside the app: My dashboard, Team, Calendar, Accountability and more. Leads see more tabs than Airmen.</li>
 <li><b>Things to try:</b> as the NCOIC, open Team, then Tasks, and hand a task to all your teams. Take roll call under Accountability. As an Airman, mark a task done and add it to the WAR from My log.</li>
 <li><b>Start over</b> any time with Reset demo. <b>What changed</b> lists the newest features.</li></ul>
 <div class="r"><button type="button" id="w-x" class="p">Start looking around</button></div></div>
@@ -68,16 +69,19 @@ window.ECH_APPS = { 'Echelon': 'app/echelon.html' + '?v={{VERSION}}', 'Echelon-L
   var by = {}; d.people().forEach(function (m) { (by[m.TeamName || 'Other'] = by[m.TeamName || 'Other'] || []).push(m); });
   as.innerHTML = Object.keys(by).map(function (t) { return '<optgroup label="' + t + '">' + by[t].map(function (m) { return '<option value="' + m.Email + '">' + m.Title + '</option>'; }).join('') + '</optgroup>'; }).join('') + '<optgroup label="Not on the roster"><option value="visitor@us.af.mil">Someone not on any team</option></optgroup>';
   as.value = d.me; as.onchange = function () { d.viewAs(as.value); };
-  var Q = [['Flight Commander', 'hollis@us.af.mil'], ['Work center NCOIC', 'alex.morgan@us.af.mil'], ['Supervisor', 'calloway@us.af.mil'], ['Team lead', 'gentry@us.af.mil'], ['Airman', 'ashby@us.af.mil'], ['App admin', 'diaz@us.af.mil'], ['Not on the roster', 'visitor@us.af.mil']];
+  var Q = [['Squadron Commander', 'radcliffe@us.af.mil'], ['Flight Commander', 'hollis@us.af.mil'], ['Work center NCOIC', 'alex.morgan@us.af.mil'], ['Supervisor', 'calloway@us.af.mil'], ['Team lead', 'gentry@us.af.mil'], ['Airman', 'ashby@us.af.mil'], ['App admin', 'diaz@us.af.mil'], ['Not on the roster', 'visitor@us.af.mil']];
   document.getElementById('d-quick').innerHTML = Q.map(function (q) { return '<button type="button" class="q' + (q[1] === d.me ? ' on' : '') + '" data-as="' + q[1] + '">' + q[0] + '</button>'; }).join('');
-  [].forEach.call(document.querySelectorAll('[data-as]'), function (b) { b.onclick = function () { d.viewAs(b.getAttribute('data-as')); }; });
+  [].forEach.call(document.querySelectorAll('[data-as]'), function (b) { b.onclick = function () { try { var u = JSON.parse(localStorage.getItem('ech-ui') || '{}'); u.admin = b.textContent === 'App admin'; localStorage.setItem('ech-ui', JSON.stringify(u)); } catch (e) {} d.viewAs(b.getAttribute('data-as')); }; });
+  // Screen readers: read the demo banner once, not the hidden real banner run into it.
+  var banFix = function () { [].forEach.call(document.querySelectorAll('#ech .e-ban:not([data-demo])'), function (b) { b.setAttribute('data-demo', '1'); b.innerHTML = '<span aria-hidden="true">' + b.innerHTML + '</span><span class="sr-only">Public demo. Not approved for CUI. Do not enter CUI, PII or real information.</span>'; }); };
+  new MutationObserver(banFix).observe(document.body, { childList: true, subtree: true }); banFix();
   // What changed panel: opens from its button only
   var news = document.getElementById('news'), nb = document.getElementById('d-news'), seen = 'echelon-demo-news-seen';
   var showNews = function (o) { news.hidden = !o; nb.setAttribute('aria-expanded', o); fit(); };
   nb.onclick = function () { showNews(news.hidden); }; document.getElementById('n-x').onclick = function () { showNews(false); try { localStorage.setItem(seen, '{{VERSION}}'); } catch (e) {} };
   // Welcome card: on the first visit, and from How to look around.
   var wel = document.getElementById('welcome'), wkey = 'echelon-demo-welcome';
-  var showWel = function (o) { wel.hidden = !o; if (o) document.getElementById('w-x').focus(); };
+  var showWel = function (o) { wel.hidden = !o; document.body.classList.toggle('wel-open', !!o); if (o) document.getElementById('w-x').focus(); };
   document.getElementById('d-help').onclick = function () { showWel(wel.hidden); };
   document.getElementById('w-x').onclick = function () { showWel(false); try { localStorage.setItem(wkey, '1'); } catch (e) {} };
   addEventListener('keydown', function (e) { if (e.key === 'Escape' && !wel.hidden) document.getElementById('w-x').click(); });

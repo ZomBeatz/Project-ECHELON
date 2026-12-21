@@ -23,7 +23,7 @@
     return `<div class="solo">
       ${S.logWeek ? recapCard(true) : ''}${myRecordsCard()}
       <div class="card">
-        <h3>Log an Accomplishment</h3>
+        <h3>Log an accomplishment</h3>
         <div class="fg">
           <div class="f"><label>What did you do?</label><input id="lg-title" class="inp" maxlength="250" /></div>
           <div class="f"><label>Category</label><select id="lg-cat" class="sel">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
@@ -46,7 +46,7 @@
         </div>
         ${list}
       </div>
-      ${led.length ? `<div class="card"><div class="ch"><h3>Work you led (${led.length})</h3><span class="muted">Tasks you delegated that got done. This stays yours if people change teams.</span></div>${led.map(t => `<div class="ch"><span>${esc(ledLine(t))}</span><span class="muted">${esc(fmtDay(t.CompletedAt))}</span></div>`).join('')}</div>` : ''}
+      ${led.length ? `<div class="card"><div class="ch"><h3>Work you led (${led.length})</h3><span class="muted">Tasks you handed out that got done. This stays yours if people change teams.</span></div>${led.map(t => `<div class="ch"><span>${esc(ledLine(t))}</span><span class="muted">${esc(fmtDay(t.CompletedAt))}</span></div>`).join('')}</div>` : ''}
     </div>`;
   };
 
@@ -65,6 +65,7 @@
     if (S.modal.type === 'person') return renderPersonModal();
     if (/^rec(Acc|Perf|Duty|Tr)$/.test(S.modal.type)) return renderRecModal();
     if (S.modal.type === 'acctPrint') return renderAcctPrint();
+    if (S.modal.type === 'offCall') return renderOffCallModal();
     if (S.modal.type === 'merge') return renderMergeModal();
     if (S.modal.type === 'accCol' || S.modal.type === 'accWait') return renderAccSetModal();
     if (S.modal.type === 'away') return renderAwayModal();
@@ -113,7 +114,7 @@
     const wl = boss ? workload() : null;
     const memOpts = (sel) => assignable().slice().sort(byRank).map(m => `<option value="${m.Id}"${farAttr(m, sel)} ${num(m.Id) === num(sel) ? 'selected' : ''}>${esc(m.Title)}${wl ? esc(loadLabel(wl, m.Id)) : ''}</option>`).join('');
     const seatOpts = `<option value="0">(Person-owned)</option>` + S.positions.map(p => `<option value="${p.Id}" ${num(p.Id) === num(t.AssignedSeatId) ? 'selected' : ''}>Seat: ${esc(p.Title)}</option>`).join('');
-    const effN = effortTasks(effortRoot(t)).length, whole = effN > 1 && S.tlWhole !== false;
+    const effN = effortTasks(effortRoot(t)).length, whole = effN > 1 && S.tlWhole === true;
     const hist = trailHtml(taskTrail(t, whole), whole);
     const isQ = t.Kind === 'RFI';
     const ro = boss ? '' : 'disabled title="Only the task\'s leads can change this"';
@@ -129,7 +130,7 @@
       ${parent ? `<div class="muted">Part of: <button type="button" class="lnk" data-act="openModal" data-id="${parent.Id}">${esc(parent.Title)}</button></div>` : ''}
       <div class="row">${chipFor(t)}<span class="chip">${esc(t.Status)}</span><span class="muted">${ownerOf(t)}</span></div>
       ${t.Status === 'Blocked' ? `<div class="focus" style="font-size:13px"><b>Blocked:</b> ${blockNote(t) ? esc(blockNote(t)) : 'No reason given. Add a note below saying what it is waiting on.'}</div>` : ''}
-      ${roll ? `<div class="lr"><strong>Rollup</strong><div class="bar"><i style="width:${roll.pct}%"></i></div><span>${roll.done}/${roll.total} (${roll.pct}%)</span></div>` : ''}
+      ${roll ? `<div class="lr"><strong>Subtasks</strong><div class="bar"><i style="width:${roll.pct}%"></i></div><span>${roll.done}/${roll.total} (${roll.pct}%)</span></div>` : ''}
       ${t.Details ? `<div class="md-read md-det">${esc(t.Details)}</div>` : ''}${snowRow(t)}
       ${!isQ && canEdit && isOpen(t.Status) ? `<div class="row md-read">${t.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="task" data-id="${t.Id}">Start</button>` : ''}<button type="button" class="btn sm pri" data-act="done" data-type="task" data-id="${t.Id}">Done</button>${t.Status !== 'Blocked' ? `<button type="button" class="btn sm" id="md-block">It is blocked</button>` : ''}</div>` : ''}
       ${!isQ && canEdit ? stepsBox(t) : ''}
@@ -155,7 +156,6 @@
         </div>
         <div class="f"><label for="md-note">Update note</label><input id="md-note" class="inp" maxlength="250" placeholder="Required for Blocked or Cancelled" /></div>
         <div class="row"><button type="button" class="btn pri" id="md-save" data-id="${t.Id}">Save changes</button><span class="muted">Every change is written to the timeline.</span></div></div>` : ''}
-      ${canDel || (gave && isOpen(t.Status)) ? `<div class="row" style="border-top:1px solid var(--line);padding-top:8px">${gave && isOpen(t.Status) ? `<button type="button" class="btn sm" id="md-recall" data-id="${t.Id}" title="Take it back from ${esc(t.OwnerName || '')} and put it on your own queue">Take it back</button>` : ''}${canDel ? `<button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Delete task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span>` : ''}</div>` : ''}
       ${!canEdit && !isQ ? '<div class="muted">You can view this task. Only the person doing it and their leads can change it.</div>' : ''}
       ${(() => { const gs = goalsFor(t, true); return gs.length ? `<div class="mgoals"><h4>Counts toward</h4>${gs.map(b => { const d = bodyOf(b), ts = wTasks(d), p = b.Kind === 'objective' && ts.length ? Math.round(ts.reduce((a, x) => a + taskPct(x), 0) / ts.length) : null; return `<div class="lr"><span><b>${esc(d.title || WNAME[b.Kind] || '')}</b> <span class="muted">${esc(WNAME[b.Kind] || '')}, ${esc(unitTitle(b.UnitId) || '')}${ts.length > 1 ? `, follows ${ts.length} tasks` : ''}</span></span>${p !== null ? `${bar(p, p >= 100 ? '#4b8f6b' : 'var(--acc)')}<b>${p}%</b>` : ''}</div>`; }).join('')}</div>` : ''; })()}
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"><div class="ch"><h4>Timeline</h4>${effN > 1 ? `<div class="seg" role="group" aria-label="Timeline scope"><button type="button" data-tl="whole" aria-selected="${whole}">Whole effort (${effN} tasks)</button><button type="button" data-tl="one" aria-selected="${!whole}">This task</button></div>` : ''}</div>
@@ -176,6 +176,7 @@
           <button type="button" class="btn sm" data-act="breakdown" data-id="${t.Id}">Add several</button>
         </div>
         <div class="muted" style="font-size:12px">You can give subtasks to ${assignable().length > 1 ? 'your team and the teams under you' : 'yourself'}.</div>` : ''}
+      ${canDel || (gave && isOpen(t.Status)) ? `<div class="row" style="border-top:1px solid var(--line);padding-top:8px">${gave && isOpen(t.Status) ? `<button type="button" class="btn sm" id="md-recall" data-id="${t.Id}" title="Take it back from ${esc(t.OwnerName || '')} and put it on your own dashboard">Take it back</button>` : ''}${canDel ? `<button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Delete task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span>` : ''}</div>` : ''}
     </div></div>`;
   };
 

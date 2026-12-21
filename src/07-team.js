@@ -50,30 +50,42 @@
   };
   const withNote = (p, note) => note ? `${note}\n\n${p.Details || ''}`.trim() : (p.Details || '');
 
+  /* Saved hand-downs (unit setting "handTpl"): the lines, who gets them, and an optional repeat. The lead who saved one sees it here and on their dashboard when it is due again. */
+  const HAND_EVERY = [['', 'Just save it'], ['week', 'Every week'], ['month', 'Every month'], ['quarter', 'Every 3 months'], ['year', 'Every year']];
+  const handNext = (d, ev) => { const x = parseDay(d); if (ev === 'week') x.setDate(x.getDate() + 7); else if (ev === 'month') x.setMonth(x.getMonth() + 1); else if (ev === 'quarter') x.setMonth(x.getMonth() + 3); else if (ev === 'year') x.setFullYear(x.getFullYear() + 1); else return ''; return localISO(x); };
+  const handTpls = () => S.me ? (unitCfg(S.me.UnitId).handTpl || []).filter(t => num(t.by) === num(S.me.Id)) : [];
+  const handDueCard = () => { const l = handTpls().filter(t => t.every && t.next && t.next <= todayStr()); if (!l.length || !isLead()) return '';
+    return `<div class="card" id="hand-due"><h3>Ready to hand out again</h3>${l.map(t => `<div class="ch" style="padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(t.name)}</b> <span class="muted">${esc((HAND_EVERY.find(([k]) => k === t.every) || ['', ''])[1].toLowerCase())}${t.last ? `, last sent ${esc(fmtDay(t.last))}` : ''}</span></span>
+      <span class="row"><button type="button" class="btn sm pri" data-handrun="${esc(t.id)}">Send now</button><button type="button" class="btn sm" data-handrun="${esc(t.id)}" data-skip="1">Skip this time</button></span></div>`).join('')}</div>`; };
   const renderDlgModal = () => {
     const t = taskById(S.modal.id); if (!t) return '';
     const mode = S.modal.mode || 'simple', tier = nextTier(), teams = teamsUnder(), below = everyoneBelow();
     const wl = workload(), lightest = tier.filter(x => !awayFull(x.m.Id)).sort((a, b) => ((wl.people.find(x => num(x.m.Id) === num(a.m.Id)) || {}).util || 0) - ((wl.people.find(x => num(x.m.Id) === num(b.m.Id)) || {}).util || 0))[0];
-    const due = String(t.DueDate || '').slice(0, 10), ch = S.modal.choice || (teams.length ? 'teams' : 'each');
+    const pdue = String(t.DueDate || '').slice(0, 10), due = pdue && daysTo(pdue) > 1 ? prevWorkDay(num(S.me.UnitId), pdue) : pdue, ch = S.modal.choice || (teams.length ? 'teams' : 'each');
     const load = (m) => esc(loadLabel(wl, m.Id));
-    const lines = S.modal.lines || [t.Title], who = ch === 'all' ? 'each' : ch === 'steps' ? 'teams' : ch;
+    const lines = S.modal.lines || [''], who = ch === 'all' ? 'each' : ch === 'steps' ? 'teams' : ch;
     const segB = (k, l) => `<button type="button" data-act="dlgChoice" data-c="${k}" aria-selected="${who === k}">${l}</button>`;
-    const teamRows = teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))).sort(byRank); return `<label class="dlg-t dlg-trow"><input type="checkbox" class="dlg-tk" ${ppl.length ? 'checked' : 'disabled'} aria-label="Include ${esc(k.Title)}" /><b>${esc(k.Title)}</b><span class="muted">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span>
+    const teamRows = teams.map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))).sort(byRank); return `<label class="dlg-t dlg-trow" data-uid="${k.Id}"><input type="checkbox" class="dlg-tk" ${ppl.length && (!S.modal.tplTeams || S.modal.tplTeams.includes(num(k.Id))) ? 'checked' : ppl.length ? '' : 'disabled'} aria-label="Include ${esc(k.Title)}" /><b>${esc(k.Title)}</b><span class="muted">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span>
       <span class="row" style="gap:4px;margin-left:auto"><span class="muted" style="font-size:12px">goes to</span><select class="sel dlg-tw" style="width:auto" aria-label="Who gets it for ${esc(k.Title)}">${ppl.map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (supervisor)' : ''}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></span></label>`; }).join('');
+    const tpls = handTpls();
     const simple = `
+      ${tpls.length ? `<div class="row" style="gap:8px"><label for="dlg-use" class="muted" style="font-size:13px">Use a saved hand-down</label><select id="dlg-use" class="sel" style="width:auto"><option value="">Pick one</option>${tpls.map(x => `<option value="${esc(x.id)}" ${S.modal.tplName === x.name ? 'selected' : ''}>${esc(x.name)}${x.every ? ` (${esc(HAND_EVERY.find(([k]) => k === x.every)[1].toLowerCase())})` : ''}</option>`).join('')}</select>${(() => { const x = tpls.find(y => y.name === S.modal.tplName); return x ? `<button type="button" class="btn sm" data-handdel="${esc(x.id)}">Delete it</button>` : ''; })()}</div>` : ''}
       <div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">1</span> Who gets it</div>
         <div class="seg">${teams.length ? segB('teams', 'Teams') : ''}${segB('each', 'People')}${segB('pass', 'One person')}</div>
         ${who === 'teams' ? `<div class="muted" style="font-size:12.5px">Each team's supervisor gets it for their team and can pass it on to their people.</div><div class="dlg-tlist">${teamRows}</div>` : ''}
-        ${who === 'each' ? `<div class="muted" style="font-size:12.5px">Each person gets their own copy.</div><div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" checked /> ${esc(x.m.Title)}</label>`).join('')}</div>
+        ${who === 'each' ? `<div class="muted" style="font-size:12.5px">Each person gets their own copy.</div><div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" ${!S.modal.tplPeople || S.modal.tplPeople.includes(num(x.m.Id)) ? 'checked' : ''} /> ${esc(x.m.Title)}</label>`).join('')}</div>
           ${below.length > tier.length ? `<label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="dlg-deep" ${ch === 'all' ? 'checked' : ''} /> Everyone on all my teams instead (${below.length} people, every level)</label>` : ''}` : ''}
         ${who === 'pass' ? `<div class="muted" style="font-size:12.5px">The whole task becomes theirs. You still see how it is going.</div><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select>` : ''}</div>
       ${who !== 'pass' ? `<div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">2</span> What needs to get done</div>
-        <div class="muted" style="font-size:12.5px">Each line is its own task for every ${who === 'teams' ? 'team' : 'person'} you picked.</div>
-        <div id="dlg-lines">${lines.map((x, i) => `<div class="row dlg-lrow"><input class="inp dlg-line" maxlength="250" value="${esc(x)}" aria-label="Task ${i + 1}" placeholder="e.g. Finish Cyber Awareness CBT" />${lines.length > 1 ? `<button type="button" class="btn sm" data-act="dlgLineX" data-i="${i}" aria-label="Remove task ${i + 1}">Remove</button>` : ''}</div>`).join('')}</div>
+        <div class="muted" style="font-size:12.5px">Each line is its own task for every ${who === 'teams' ? 'team' : 'person'} you picked. Leave it blank to send "${esc(t.Title)}"${who === 'teams' ? ' with the team name added' : ''}.</div>
+        <div id="dlg-lines">${lines.map((x, i) => `<div class="row dlg-lrow"><input class="inp dlg-line" maxlength="250" value="${esc(x)}" aria-label="Task ${i + 1}" placeholder="${i ? 'Another task' : `${esc(t.Title)} (leave blank to send this)`}" />${lines.length > 1 ? `<button type="button" class="btn sm" data-act="dlgLineX" data-i="${i}" aria-label="Remove task ${i + 1}">Remove</button>` : ''}</div>`).join('')}</div>
         <button type="button" class="btn sm" data-act="dlgLine">+ Add another task</button></div>` : ''}
       <div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">${who === 'pass' ? 2 : 3}</span> When</div><div class="fg">
         <div class="f"><label for="dlg-due">Due back to you</label><input id="dlg-due" type="date" class="inp" value="${esc(due)}" ${due ? `max="${esc(due)}"` : ''} /></div>
         <div class="f"><label for="dlg-note">Note to them (optional)</label><input id="dlg-note" class="inp" maxlength="500" placeholder="Intent, what good looks like, who to call" /></div></div></div>
+      ${who !== 'pass' ? `<details class="dlg-save"${S.modal.tplName ? ' open' : ''}><summary>Save this hand-down for next time</summary><div class="fg"><div class="f"><label for="dlg-tpl">Name</label><input id="dlg-tpl" class="inp" maxlength="80" placeholder="e.g. Monthly CBT push" value="${esc(S.modal.tplName || '')}" /></div>
+        <div class="f"><label for="dlg-every">Repeat</label><select id="dlg-every" class="sel">${HAND_EVERY.map(([k, l]) => `<option value="${k}" ${(S.modal.tplEvery || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+        <div class="muted" style="font-size:12px">With a repeat, it shows on your dashboard when it is due again, and one press sends it to the same teams or people.</div></details>` : ''}
       <div class="row"><button type="button" class="btn pri" id="dlg-go" data-id="${t.Id}">Hand it out</button><span class="muted">Your task stays on your dashboard and shows their progress. Different pieces for different people? Use Advanced.</span></div>`;
     const advanced = `
       <div class="muted">Build exactly what goes to whom. Add rows with the buttons, then change any title, person, points, priority, due date or note.</div>
@@ -82,7 +94,7 @@
       <div class="f"><label for="dla-note">Note added to every task (optional)</label><input id="dla-note" class="inp" maxlength="500" /></div>
       <label class="row" style="font-size:13px"><input type="checkbox" id="dla-pass" /> Hand my task over too: if there is exactly one row, give that person my task instead of making a copy</label>
       <div class="row"><button type="button" class="btn pri" id="dla-go" data-id="${t.Id}">Hand it out</button><span class="muted" id="dla-count"></span></div>`;
-    return `<div class="veil" id="ech-veil"><div class="modal wide" role="dialog" aria-label="Delegate">
+    return `<div class="veil" id="ech-veil"><div class="modal wide" role="dialog" aria-label="Hand out">
       <div class="ch"><h3>Hand out: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="row">${chipFor(Object.assign({ _type: 'task', id: t.Id }, t))}${fromOf(t) ? `<span class="muted">From ${esc(fromOf(t))}</span>` : ''}</div>
       ${!tier.length ? '<div class="focus">You have nobody under you yet. Set yourself as a team lead in the Work center.</div>' : ''}
@@ -386,7 +398,7 @@
     const tools = o.edit ? `<div class="wtools">
         <button type="button" class="wt" data-bmove="up" data-id="${b.Id}" aria-label="Move earlier" title="Move earlier">←</button><button type="button" class="wt" data-bmove="down" data-id="${b.Id}" aria-label="Move later" title="Move later">→</button>
         <button type="button" class="wt" data-bsize="${b.Id}" title="Change size">${{ third: 'S', half: 'M', full: 'L' }[b.Width] || 'M'}</button>
-        <button type="button" class="wt ${yes(b.Pinned) ? 'on' : ''}" data-bpin="${b.Id}" aria-pressed="${yes(b.Pinned)}" title="${yes(b.Pinned) ? 'Showing on everyone\'s queue' : 'Show on everyone\'s queue'}">Queue</button>
+        <button type="button" class="wt ${yes(b.Pinned) ? 'on' : ''}" data-bpin="${b.Id}" aria-pressed="${yes(b.Pinned)}" title="${yes(b.Pinned) ? 'Showing on everyone\'s dashboard' : 'Show on everyone\'s dashboard'}">Dashboard</button>
         <button type="button" class="wt" data-act="blkEdit" data-id="${b.Id}">Edit</button><button type="button" class="wt" data-bdel="${b.Id}" aria-label="Remove widget" title="Remove">✕</button></div>` : '';
     const lts = b.Kind === 'html' ? [] : wTasks(d), lwc = lts.length || num(d.checklistId) ? wCount(d) : null, lt = lts.length === 1 && !lwc.push ? lts[0] : null;
     if (lwc && !lt && b.Kind !== 'objective') inner += lwc.push ? `<div class="wlinkf"><div class="muted">${b.Kind === 'reward' && d.auto !== false ? 'Counted automatically' : 'Follows'}</div>${famList(lwc)}</div>` : `<div class="wlinkf"><div class="muted">Follows ${lts.length} tasks</div>${folList(lts)}</div>`;
@@ -394,9 +406,9 @@
       inner += `<div class="wlinkf"><span class="chip">${esc(lt.Status)}</span>${r ? ` <span class="chip t-grn">${r.pct}%</span>` : ''} <span>${esc(lt.Title)}</span>${last ? `<div class="muted">Latest: ${esc(last.AuthorName || '')}, ${esc(String(last.Title === COMMENT ? last.Note : last.Title).slice(0, 80))}</div>` : ''}</div>`; }
     const roots = o.edit ? [] : wRoots(b);
     if (side && roots.length) { const mine = S.tasks.filter(x => num(x.OwnerMemberId) === num(S.me.Id) && isOpen(x.Status) && roots.includes(rootId(x))).length;
-      if (mine) inner += `<div class="wmine">${mine} of your open tasks count toward this</div>`; }
+      if (mine) inner += `<div class="wmine">${mine} of your open tasks ${mine === 1 ? 'counts' : 'count'} toward this</div>`; }
     return `<section class="wdg w-${esc(b.Width || 'half')} wc-${esc(b.Color || 'none')} k-${esc(b.Kind)}${lt && !o.edit ? ' wlinked' : ''}" data-blk="${b.Id}"${roots.length ? ` data-rel="${roots.join(' ')}"` : ''}${lt && !o.edit ? ` data-wtask="${lt.Id}" title="Open ${esc(lt.Title)}" tabindex="0" role="link"` : ''}>
-      <header><span class="wk">${esc(kind)}${!o.edit && !side && yes(b.Pinned) ? ' · on queue' : ''}${side && o.unit ? ' · ' + esc(o.unit) : ''}</span>${tools}</header>
+      <header><span class="wk">${esc(kind)}${!o.edit && !side && yes(b.Pinned) ? ' · on dashboard' : ''}${side && o.unit ? ' · ' + esc(o.unit) : ''}</span>${tools}</header>
       <h4 class="wt-title">${esc(ttl)}</h4><div class="wb">${inner}</div></section>`;
   };
   // Units whose widgets show on my queue: my team and every team above it.
@@ -424,10 +436,10 @@
   };
   const sideCard = (u, can) => {
     const list = sideList(u.Id, true), ids = queueUnits(u.Id);
-    return `<div class="card"><div class="ch"><div><h3>Beside the queue for ${esc(u.Title)}</h3><div class="muted">${can ? 'Pick what your people see next to their tasks and in what order. Widgets from teams above you can be hidden unless that team locked them on.' : 'What people on this team see next to their tasks, top to bottom.'}</div></div></div>
+    return `<div class="card"><div class="ch"><div><h3>Beside the dashboard for ${esc(u.Title)}</h3><div class="muted">${can ? 'Pick what your people see next to their tasks and in what order. Widgets from teams above you can be hidden unless that team locked them on.' : 'What people on this team see next to their tasks, top to bottom.'}</div></div></div>
       ${list.length ? `<div class="sidelist">${list.map((b, i) => { const d = bodyOf(b), above = num(b.UnitId) !== num(u.Id), locked = above && d.must, hiddenHere = b._hid;
         return `<div class="sq-row ${hiddenHere ? 'off' : ''}"><span class="sl-n">${hiddenHere ? '-' : i + 1}</span><div class="grow"><b>${esc(d.title || WNAME[b.Kind] || 'Widget')}</b> <span class="muted">${esc(WNAME[b.Kind] || '')} from ${above ? esc(unitTitle(b.UnitId)) : 'this team'}${locked ? ', locked on' : ''}${hiddenHere ? ', hidden' : ''}</span></div>
-        ${can ? `<button type="button" class="wt" data-sq="up" data-u="${u.Id}" data-id="${b.Id}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="wt" data-sq="down" data-u="${u.Id}" data-id="${b.Id}" aria-label="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button>${above && !locked ? `<button type="button" class="btn sm" data-sqhide="${b.Id}" data-u="${u.Id}">${hiddenHere ? 'Show' : 'Hide'}</button>` : ''}` : ''}</div>`; }).join('')}</div>` : '<div class="muted">Nothing is set to show beside the queue yet.</div>'}
+        ${can ? `<button type="button" class="wt" data-sq="up" data-u="${u.Id}" data-id="${b.Id}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="wt" data-sq="down" data-u="${u.Id}" data-id="${b.Id}" aria-label="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button>${above && !locked ? `<button type="button" class="btn sm" data-sqhide="${b.Id}" data-u="${u.Id}">${hiddenHere ? 'Show' : 'Hide'}</button>` : ''}` : ''}</div>`; }).join('')}</div>` : '<div class="muted">Nothing is set to show beside the dashboard yet.</div>'}
     </div>`;
   };
   const teamSide = () => {
@@ -482,7 +494,7 @@
     if (!S.dashUnit || !units.some(u => num(u.Id) === num(S.dashUnit))) S.dashUnit = num((leadUnitsOf(S.me, S.hat).map(id => units.find(u => num(u.Id) === id)).find(Boolean) || units[0]).Id);
     const u = units.find(x => num(x.Id) === num(S.dashUnit)), can = canEditDash(u.Id), edit = S.dashEdit && can;
     const blocks = (S.dash || []).filter(b => num(b.UnitId) === num(u.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || num(a.Id) - num(b.Id));
-    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My dashboard.' : 'Your team sees this. Widgets marked "on queue" also show next to their queue.') : 'From your leads'}</div></div>
+    return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. "Queue" puts a widget on everyone\'s My dashboard.' : 'Your team sees this. Widgets marked "on dashboard" also show beside their dashboard list.') : 'From your leads'}</div></div>
         <div class="row">${units.length > 1 ? `<select id="tm-unit" class="sel" style="width:auto" aria-label="Which team board">${units.map(x => `<option value="${x.Id}" ${num(x.Id) === num(u.Id) ? 'selected' : ''}>${esc(x.Title)}</option>`).join('')}</select>` : ''}
         ${can ? `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Team settings</button><button type="button" class="btn ${edit ? 'pri' : ''}" id="tm-edit">${edit ? 'Done editing' : 'Edit board'}</button>` : ''}</div></div>
       <div class="wgrid ${edit ? 'editing' : ''}">${blocks.map(b => widgetHtml(b, { edit })).join('')}${edit ? '<button type="button" class="wadd" data-act="wgal"><b>+</b><span>Add a widget</span></button>' : ''}
@@ -522,7 +534,7 @@
       ${dated ? `<div class="f"><label for="bk-due">${kind === 'deadline' ? 'Date' : 'Deadline (optional)'}</label><input id="bk-due" type="date" class="inp" value="${esc(due0)}" /></div>` : ''}
       <div class="f"><label>Size</label><div class="seg" role="group" aria-label="Size">${WSIZES.map(([k, l]) => `<button type="button" data-bksz="${k}" aria-selected="${w0 === k}">${l}</button>`).join('')}</div><input type="hidden" id="bk-w" value="${esc(w0)}" /></div>
       <div class="f"><label>Color</label><div class="sws">${COLORS.map(c => `<button type="button" class="sw ${c0 === c ? 'on' : ''}" data-bkc="${c}" style="--c:${COLOR_HEX[c]}" title="${c || 'Plain'}" aria-label="${c || 'Plain'}"></button>`).join('')}</div><input type="hidden" id="bk-c" value="${esc(c0)}" /></div>
-      <label class="qsw"><input type="checkbox" id="bk-must" ${d.must ? 'checked' : ''} /><span><b>Teams below can't hide it</b><span class="muted">For must-see items like safety notices. Otherwise each team's leads choose what shows on their people's queue.</span></span></label>
+      <label class="qsw"><input type="checkbox" id="bk-must" ${d.must ? 'checked' : ''} /><span><b>Teams below can't hide it</b><span class="muted">For must-see items like safety notices. Otherwise each team's leads choose what shows on their people's dashboard.</span></span></label>
       <label class="qsw"><input type="checkbox" id="bk-pin" ${pin0 ? 'checked' : ''} /><span><b>Show on My dashboard</b><span class="muted">Everyone on the team sees it beside their tasks, under "From your team".</span></span></label>
       <div class="row"><button type="button" class="btn pri" id="bk-save" data-id="${b ? b.Id : ''}" data-kind="${esc(kind)}">${b ? 'Save' : 'Add to the board'}</button>${b ? '' : '<button type="button" class="btn" data-act="wgal">Back</button>'}</div>
       </div><div class="bk-side"><div class="wg-sub">Preview</div><div id="bk-prev"></div></div></div>

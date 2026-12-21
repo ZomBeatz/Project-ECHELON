@@ -40,7 +40,8 @@ module.exports = async (h) => {
   await pg.fill('#md-cmt', 'Cable ordered, arrives Tuesday'); await pg.click('#md-cmt-go'); await idle();
   ok(upd(kid.Id).some(u => u.Title === 'Comment' && /Cable ordered/.test(u.Note)), 'task: anyone can add a comment');
   await pg.click(`.modal > .muted [data-act=openModal][data-id="${par.Id}"]`); await pg.waitForFunction(() => /Parent P/.test(document.querySelector('.modal h3').textContent));
-  ok(/Cable ordered/.test(await pg.textContent('.trail')) && /Whole effort/.test(await pg.textContent('.modal')), 'task: the parent shows the whole effort timeline, including comments on subtasks');
+  await pg.click('[data-tl=whole]'); await pg.waitForTimeout(150);
+  ok(/Cable ordered/.test(await pg.textContent('.trail')) && /Whole effort/.test(await pg.textContent('.modal')), 'task: Whole effort shows comments on subtasks too');
   await pg.click('[data-tl=one]'); await pg.waitForTimeout(150);
   ok(!/Cable ordered/.test(await pg.textContent('.modal')), 'task: This task narrows the timeline');
   await pg.click('#md-close');

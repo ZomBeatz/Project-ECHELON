@@ -161,6 +161,12 @@
     if (hexOk(col.navy)) st.setProperty('--navy', col.navy);
     root.classList.toggle('navink', hexOk(col.navInk)); root.classList.toggle('linkc', hexOk(col.link));
     if (hexOk(col.panel) || hexOk(col.ink)) { st.setProperty('--accT', `color-mix(in srgb, var(--acc) 16%, var(--panel))`); }
+    // Chip text on the accent tint must stay readable (4.5:1) on any look: work out the real colors and pick the first that passes.
+    if (hex) { const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, hx = (c) => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+      const mix = (a, b, w) => { const x = rgb(a), y = rgb(b); return hx(x.map((v, i) => v * w + y[i] * (1 - w))); }, con = (a, b) => { const p1 = lum(a) + .05, p2 = lum(b) + .05; return Math.max(p1, p2) / Math.min(p1, p2); };
+      const dk = root.classList.contains('dark'), panel = hexOk(col.panel) ? col.panel : dk ? '#171e28' : '#ffffff', tint = mix(hex, panel, hexOk(col.panel) || hexOk(col.ink) ? .16 : dk ? .30 : .14);
+      const ink = [dk ? mix(hex, '#ffffff', .45) : mix(hex, '#000000', .75), mix(hex, '#ffffff', .25), mix(hex, '#000000', .5), '#ffffff', '#111827'].find(c => con(c, tint) >= 4.5) || (con('#ffffff', tint) > con('#111827', tint) ? '#ffffff' : '#111827');
+      st.setProperty('--accT', tint); st.setProperty('--accInk', ink); }
     // Cards
     const cd = p.card || {}, stc = Object.keys(cd).length > 0;
     root.classList.toggle('stc', stc);
@@ -226,7 +232,7 @@
     if (tab === 'css') return `<div class="muted">Write your own CSS for your screen only, like decorating your own page. Start selectors with <code>#ech</code>, for example <code>#ech .card { border: 2px dashed hotpink }</code>. Pictures need https:// or an upload. No @import or scripts. The classification banner always stays visible.</div>
       <textarea class="inp code" id="lk-css" spellcheck="false" placeholder="#ech h2 { text-transform: uppercase; }&#10;#ech .card:hover { transform: rotate(-.4deg); }&#10;#ech .qbanner { border: 3px double var(--acc); }">${esc(p.css || '')}</textarea>
       <div class="row"><button type="button" class="btn" id="lk-css-try">Try it</button><span class="muted" style="font-size:12px">${String(p.css || '').length.toLocaleString()} of 20,000 characters</span></div>
-      <details><summary class="muted">Handy class names</summary><div class="muted" style="font-size:12px">.e-top (top bar), .e-nav (tabs), main (page), .card, .tile, .qbanner (your banner), .qb-title, .ql li (queue items), .next (top task), .chip, .btn, .wdg (widgets), .gpost (group posts), .modal. Colors: var(--acc), var(--ink), var(--panel), var(--bg), var(--line).</div></details>`;
+      <details><summary class="muted">Handy class names</summary><div class="muted" style="font-size:12px">.e-top (top bar), .e-nav (tabs), main (page), .card, .tile, .qbanner (your banner), .qb-title, .ql li (dashboard items), .next (top task), .chip, .btn, .wdg (widgets), .gpost (group posts), .modal. Colors: var(--acc), var(--ink), var(--panel), var(--bg), var(--line).</div></details>`;
     if (tab === 'share') return `<div class="muted">Your look as a code you can send to someone, or paste one you got. Greeting and motto are not included.</div>
       <textarea class="inp code" id="lk-code" readonly style="min-height:90px">${esc(themeCode(p))}</textarea>
       <div class="row"><button type="button" class="btn" id="lk-copy">Copy my code</button></div>

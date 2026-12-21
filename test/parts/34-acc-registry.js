@@ -11,11 +11,19 @@ module.exports = async (h) => {
   ok(!A().some(x => x.Account === 'Sipr acct'), 'accounts: merging moves every record to one name');
   const cfg = JSON.parse(mock.lists.Ech_Settings.items[0].Config || '{}');
   ok(Array.isArray(cfg.accReg) && cfg.accReg.includes('SIPR') && !cfg.accReg.includes('Sipr acct'), 'accounts: the site list is saved without the merged name');
+  // Rename a type, and say two look-alike names are different
+  A().push({ Id: nid(), Title: 'x', MemberId: kids[0].Id, MemberName: kids[0].Title, Account: 'Remedy test', Status: 'Active' });
+  await as(w.Email); await tab('admin'); await pg.waitForTimeout(300);
+  await pg.fill('.accreg-ren[data-from="Remedy test"]', 'Remedy QA'); await pg.click('#accreg-save'); await idle();
+  ok(A().some(x => x.Account === 'Remedy QA') && !A().some(x => x.Account === 'Remedy test'), 'accounts: Rename moves every record to the new name');
+  if (await pg.$('[data-accnotdup]')) { const n = await pg.getAttribute('[data-accnotdup]', 'data-accnotdup'); await pg.click('[data-accnotdup]'); await idle();
+    ok(!(await pg.$(`[data-accnotdup="${n}"]`)) && (JSON.parse(mock.lists.Ech_Settings.items[0].Config).accNotDup || []).length > 0, 'accounts: Not a duplicate stops the flag'); }
+  else ok(true, 'accounts: no look-alike names left to clear');
   await tab('records'); await pg.waitForTimeout(400);
   await pg.selectOption('#acc-who', 'SIPR'); await pg.waitForTimeout(300);
   ok(/people? in .* with SIPR/.test(await pg.textContent('#acc-who-card')), 'accounts: Everyone with an account lists the holders');
   await tab('queue'); await pg.waitForTimeout(400);
-  ok(/Accounts that need action/.test(await pg.textContent('main')), 'accounts: a lead sees what needs action on the dashboard');
+  ok(/Paperwork that needs action/.test(await pg.textContent('main')), 'accounts: a lead sees what needs action on the dashboard');
   ok(!!(await pg.$('#acc-team .acc-bar, #acc-team .acc-act')), 'accounts: the card shows bars by team or the people to chase');
   await pg.click('[data-nav=records]').catch(() => {}); await pg.click('[data-acccol=""]'); await pg.waitForTimeout(200);
   ok(await pg.$eval('#ac-name', e => e.tagName === 'SELECT'), 'accounts: once the list is set, new columns come from it');

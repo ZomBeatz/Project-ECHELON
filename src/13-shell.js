@@ -9,7 +9,7 @@
   const initials = (name) => String(name || '').replace(/^(Brig Gen|Maj Gen|Lt Gen|Lt Col|2d Lt|1st Lt|CMSgt|SMSgt|MSgt|TSgt|SSgt|SrA|A1C|Amn|AB|Capt|Maj|Col|Gen|CIV|CTR)\s+/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
   const workerView = () => !!S.me && !S.me._boot && !isLead() && !acctTaker() && !adminView() && !canOrg() && !testOn();
   // Pages a worker opens from their menu instead of the top bar.
-  const menuViews = () => workerView() ? [['team', 'My team'], ...(navFor().some(([k]) => k === 'groups') ? [] : [['groups', 'Groups']])] : [];
+  const menuViews = () => workerView() ? [['team', 'My team'], ...(navFor().some(([k]) => k === 'groups') || !featOn('groups') ? [] : [['groups', 'Groups']])] : [];
   const navFor = () => {
     const nn = S.view === 'queue' ? 0 : newsItems().length, n = [['queue', nn ? `My dashboard <span class="nbadge nb-calm" title="New for you">${nn}</span>` : 'My dashboard']];
     // Workers (nobody under them, no roll call to take, no admin or setup work) get only what they need to get working.
@@ -17,11 +17,11 @@
     const worker = workerView();
     if (isLead()) n.push(['status', 'Team']); else if (!worker) n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
-    { const r = grpRequests().length; if (!worker || r || myGroups().length) n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
-    if (isLead() || acctTaker()) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
+    { const r = grpRequests().length; if (featOn('groups') && (!worker || r || myGroups().length)) n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
+    if ((isLead() || acctTaker()) && featOn('acct')) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
     if (fbOn() || isAdmin()) { const k = fbNew(); n.push(['feedback', k ? `Feedback <span class="nbadge">${k}</span>` : 'Feedback']); }
-    if (setupSubs().length) n.push(['setup', 'Setup' + accBadge()]); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
+    if (setupSubs().length) n.push(['setup', 'Admin' + accBadge()]); else if (canOrg()) n.push(['org', 'Work center']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
     return n;
   };
 
@@ -31,7 +31,7 @@
     const nav = navFor();
     const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
     if (!subOk && !nav.some(([k]) => k === S.view) && !menuViews().some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
-    const body = S.q.trim() ? renderSearch() : { records: renderRecords, feedback: renderFeedback, groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
+    const body = S.q.trim() ? renderSearch() : { snapshot: renderSnapshot, records: renderRecords, feedback: renderFeedback, groups: renderGroups, schedule: renderSchedule, acct: renderAcct, admin: renderAdmin, queue: renderQueue, delegate: renderDelegate, team: renderTeam, overview: renderOverview, workload: renderWorkload, war: renderWar, new: renderNew, board: renderBoard, coverage: renderCoverage, manpower: renderManpower, org: renderOrg, log: renderLog }[S.view]();
     const hats = myAssignments();
     const hatSel = hats.length > 1 ? `<select id="ech-hat" class="e-hat" aria-label="Switch hat"><option value="all" ${S.hat==='all'?'selected':''}>All hats (${hats.length})</option>${hats.map(a => `<option value="${a.PositionId}" ${String(S.hat)===String(a.PositionId)?'selected':''}>${esc(a.PositionName)}</option>`).join('')}</select>` : '';
     const testing = testOn();
@@ -69,10 +69,34 @@
       ${renderModal()}`;
     wireEvents();
     fitWidgets(); pickSearch(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });
-    a11yAfter(pre);
+    a11yAfter(pre); fitNav();
     // On a phone the tab rows scroll: keep the open tab in view.
     [['.statseg', '[aria-selected="true"]'], ['.e-nav', '[aria-current="page"]']].forEach(([r, c]) => { const sg = root.querySelector(r), on = sg && sg.querySelector(c); if (on && sg.scrollWidth > sg.clientWidth) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); });
   };
+
+  /* Tabs that do not fit (a phone, or Echelon in a SharePoint page on a laptop) go into a More menu at the end, so none hide off the side.
+     The open tab always stays in the bar. */
+  const fitBar = (bar, cur, cls) => { if (!bar) return; bar.classList.remove('fit'); if (bar.scrollWidth <= bar.clientWidth + 1) return;
+    bar.classList.add('fit'); const more = document.createElement('details'); more.className = 'mnu nav-more ' + (cls || '');
+    more.innerHTML = '<summary aria-label="More pages">More</summary><div class="mnu-p" role="menu"></div>'; bar.appendChild(more); const panel = more.querySelector('.mnu-p');
+    for (let g = 0; g < 30 && bar.scrollWidth > bar.clientWidth + 1; g++) { const v = [...bar.querySelectorAll(':scope > button')].reverse().find(b => !b.matches(cur)); if (!v) break; v.classList.add('btn', 'sm'); panel.prepend(v); }
+    if (!panel.children.length) more.remove(); };
+  const fitNav = () => { fitBar(root.querySelector('.e-nav'), '[aria-current]'); fitBar(root.querySelector('.statseg'), '[aria-selected="true"]', 'seg-more'); };
+  /* While dragging (people in Work center, board widgets), the page scrolls when the pointer nears the top or bottom edge,
+     because many browsers ignore the mouse wheel during a drag. Works for the window and for SharePoint's own scrolling box. */
+  const scrollerOf = (el) => { for (let n = el; n && n !== document.body; n = n.parentElement) { const cs = getComputedStyle(n); if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 2) return n; } return document.scrollingElement || document.documentElement; };
+  let dragScr = null;
+  document.addEventListener('dragover', (e) => { if (!root.contains(e.target)) return; const sc = scrollerOf(e.target), r = sc === document.scrollingElement || sc === document.documentElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), edge = 70;
+    const v = e.clientY < r.top + edge ? -Math.ceil((r.top + edge - e.clientY) / 4) : e.clientY > r.bottom - edge ? Math.ceil((e.clientY - (r.bottom - edge)) / 4) : 0;
+    dragScr = v ? { sc, v } : null; if (v && !scrollerOf.raf) { const step = () => { if (!dragScr) { scrollerOf.raf = 0; return; } dragScr.sc.scrollTop += dragScr.v; scrollerOf.raf = requestAnimationFrame(step); }; scrollerOf.raf = requestAnimationFrame(step); } }, true);
+  ['dragend', 'drop'].forEach(k => document.addEventListener(k, () => { dragScr = null; }, true));
+  let navW = 0; window.addEventListener('resize', () => { clearTimeout(fitNav.t); fitNav.t = setTimeout(() => { const w = root.clientWidth; if (w !== navW && root.querySelector('.e-nav')) { navW = w; render(); } }, 250); });
+
+  // A missing or wrong field: the message sits under the box, the box is marked invalid and gets focus. Typing clears it.
+  const fieldErr = (id, msg) => { const el = $(id); if (!el) return toast(msg); let er = $(id + '-err');
+    if (!er) { er = document.createElement('div'); er.id = id + '-err'; er.className = 'ferr'; er.setAttribute('role', 'alert'); el.insertAdjacentElement('afterend', er); }
+    er.textContent = msg; el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', er.id); el.focus();
+    el.addEventListener('input', () => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); er.remove(); }, { once: true }); };
 
   /* ===== Writes & Events ===== */
   // Timeline entries: a failure no longer vanishes; it says so, and the change itself stays saved.
@@ -306,7 +330,7 @@
     const note = $('md-note').value.trim();
     const want = { Title: $('md-title').value.trim(), Details: $('md-det').value, Status: $('md-stat').value, Lane: $('md-lane').value, Priority: $('md-prio').value, Effort: num($('md-eff').value) || 2, DueDate: $('md-due').value, IsCUI: !!$('md-cui').checked };
     if ($('md-pin')) want.IsPinned = !!$('md-pin').checked;
-    if (!want.Title) return toast('Enter a title');
+    if (!want.Title) return fieldErr('md-title', 'Enter a title');
     if ((want.Status === 'Blocked' || want.Status === 'Cancelled') && want.Status !== t.Status && !note) return toast(`Enter a note saying why it is ${want.Status.toLowerCase()}`);
     if (want.Status === 'Blocked' && t.Status === 'Blocked' && !note && !blockNote(t)) return toast('Say what it is waiting on in the update note');
     const par = num(t.ParentTaskId) ? taskById(t.ParentTaskId) : null;

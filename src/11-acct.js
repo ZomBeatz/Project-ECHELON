@@ -48,7 +48,7 @@
     const isOut = (r) => !!r.st && !['Present', 'Late', 'Not here'].includes(r.st);
     const row = (m) => { const r = d.rows[num(m.Id)] || {}, mid = num(m.Id), out = isOut(r), showOut = out || r.outOpen, trip = /^(TDY|Deployed)$/i.test(r.st || '') && !r.hint && !r.auto;
         return `<div class="acr ${r.st === 'Late' ? 'late' : ''} ${!r.st ? 'unm' : ''}" data-acq="${esc(`${m.Title} ${m.TeamName || ''}`.toLowerCase())}" ${fq && roster.length > 8 && !`${m.Title} ${m.TeamName || ''}`.toLowerCase().includes(fq) ? 'hidden' : ''}><div class="grow"><b>${esc(m.Title)}</b> <span class="muted">${esc(m.TeamName || '')}</span>${r.auto ? ' <span class="muted" style="font-size:12px">(from their schedule)</span>' : ''}${r.hint ? ` <span class="chip">${esc(awayLabel(r.hint))}</span>` : ''}${r.saved ? `<div class="muted" style="font-size:12px">Reported by ${esc(r.saved.TakenBy || '')}</div>` : ''}</div>
-          <div class="seg">${['Present', 'Late', 'Out', 'Not here'].map(st => `<button type="button" data-acst="${mid}" data-st="${st}" aria-selected="${st === 'Out' ? !!showOut : r.st === st}">${st}</button>`).join('')}</div>
+          <div class="seg">${['Present', 'Late', 'Out', 'Not here'].map(st => `<button type="button" data-acst="${mid}" data-st="${st}" aria-selected="${st === 'Out' ? !!showOut : r.st === st}" title="${({ Present: 'Here on time', Late: 'Here, but late', Out: 'Away and you know why (leave, appointment, TDY...)', 'Not here': 'Missing: not here and no known reason' })[st]}">${st}</button>`).join('')}</div>
           ${showOut ? `<select class="sel ac-out ${out ? 'on' : ''}" data-mid="${mid}" aria-label="Out for">${out ? '' : '<option value="">Why?</option>'}${(out && !outs.includes(r.st) ? [r.st] : []).concat(outs).map(k => `<option ${r.st === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>` : ''}
           ${trip ? `<button type="button" class="lnk" data-act="awayNew" data-id="${mid}" title="Put the trip on the calendar so they are left off roll call until they are back">Add the trip to the calendar</button>` : ''}
           ${r.st === 'Late' ? `<input type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" class="inp ac-time" data-mid="${mid}" value="${esc(r.time || '')}" aria-label="Arrived at" title="Arrived at" />${r.saved && r.saved.Status === 'Late' ? '' : sendSel(mid, r.send || c.lateTo)}` : ''}
@@ -57,7 +57,7 @@
         </div>`; };
     const early = roster.filter(m => { const r = d.rows[num(m.Id)] || {}; return r.auto && isOut(r); }), main = roster.filter(m => !early.includes(m));
     const ord = main.filter(m => !(d.rows[num(m.Id)] || {}).st).concat(main.filter(m => (d.rows[num(m.Id)] || {}).st));
-    return `<div class="row ac-sum"><span class="chip">${roster.length} assigned</span><span class="chip t-grn">${s.Present} present</span>${s.Late ? `<span class="chip t-amb">${s.Late} late</span>` : ''}${Object.entries(s.out).map(([k, v]) => `<span class="chip t-blue">${v} ${esc(k)}</span>`).join('')}${s['Not here'] ? `<span class="chip t-red">${s['Not here']} not here</span>` : ''}${s.none ? `<span class="chip">${s.none} not marked</span>` : ''}
+    return `<div class="muted ac-hint" style="font-size:12px">Out: away and you know why. Not here: missing, no known reason.</div><div class="row ac-sum"><span class="chip">${roster.length} assigned</span><span class="chip t-grn">${s.Present} present</span>${s.Late ? `<span class="chip t-amb">${s.Late} late</span>` : ''}${Object.entries(s.out).map(([k, v]) => `<span class="chip t-blue">${v} ${esc(k)}</span>`).join('')}${s['Not here'] ? `<span class="chip t-red">${s['Not here']} not here</span>` : ''}${s.none ? `<span class="chip">${s.none} not marked</span>` : ''}
         <span class="grow"></span><button type="button" class="btn sm" id="ac-allp" ${s.none ? '' : 'disabled'}>Everyone not marked is present</button></div>
       ${roster.length > 8 ? `<div class="row"><input type="search" id="ac-find" class="inp" style="max-width:320px" placeholder="Find a name or team" aria-label="Find a person on the roll call" value="${esc(S.acFind || '')}" /><span class="muted" id="ac-findn" style="font-size:12.5px"></span></div>` : ''}
       <div class="acl">${ord.map(row).join('') || (early.length ? '' : '<div class="muted">Nobody is on this team yet.</div>')}</div>
@@ -236,12 +236,12 @@
     const open = openOwned(m), back = open.filter(t => num(t.DelegatedById) && num(t.DelegatedById) !== num(m.Id)).length;
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Move to another team">
       <div class="ch"><h3>Move ${esc(m.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
-      <div class="muted">From <b>${esc(m.TeamName || 'no team')}</b>. Their log and finished work stay with them. Whoever delegated work to them keeps the credit for leading it.</div>
+      <div class="muted">From <b>${esc(m.TeamName || 'no team')}</b>. Their log and finished work stay with them. Whoever handed work to them keeps the credit for leading it.</div>
       <div class="f"><label for="mv-unit">To</label><select id="mv-unit" class="sel">${targets.map(u => `<option value="${u.Id}">${esc(u.Title)}</option>`).join('')}</select></div>
       ${leads.length ? `<label class="row" style="font-size:13px"><input type="checkbox" id="mv-endlead" checked /> End their lead position on ${leads.map(p => esc(unitTitle(p.UnitId))).join(', ')} (pick a new lead in the org chart)</label>` : ''}
       <div><b>Their ${open.length} open task${open.length === 1 ? '' : 's'}</b></div>
       <label class="row" style="font-size:13px"><input type="radio" name="mv-tasks" value="keep" checked /> They keep them</label>
-      <label class="row" style="font-size:13px"><input type="radio" name="mv-tasks" value="back" /> Give them back to whoever delegated them, or to the old team's lead${back ? ` (${back} were delegated)` : ''}</label>
+      <label class="row" style="font-size:13px"><input type="radio" name="mv-tasks" value="back" /> Give them back to whoever handed them out, or to the old team's lead${back ? ` (${back} were handed out)` : ''}</label>
       <div><button type="button" class="btn pri" id="mv-go" data-id="${m.Id}" ${targets.length ? '' : 'disabled'}>Move</button></div>
     </div></div>`;
   };

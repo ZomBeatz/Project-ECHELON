@@ -66,7 +66,7 @@ module.exports = async (h) => {
   if (await pg.$('#tm-unit')) await pg.selectOption('#tm-unit', String(units.ta.Id)).catch(() => {});
   await pg.waitForTimeout(200);
   const hb = await pg.$(`[data-sqhide="${topW.Id}"]`);
-  ok(!!hb && /Beside the queue/.test(await pg.textContent('main')), 'team: leads see what shows beside their team\'s queue');
+  ok(!!hb && /Beside the dashboard/.test(await pg.textContent('main')), 'team: leads see what shows beside their team\'s queue');
   if (hb) { await hb.click(); await idle(); const ta = mock.lists.Ech_Units.items.find(u => u.Id === units.ta.Id); ok((JSON.parse(ta.Settings || '{}').qHide || []).includes(topW.Id), 'team: a lead can hide a widget from above for their team');
     const ash = mock.lists.Ech_Members.items.find(m => m.UnitId === units.ta.Id && m.Id !== taLead.Id && !m.DepartedOn); await as(ash.Email); await pg.click('[data-nav=queue]');
     ok(!(await pg.$(`.qside [data-blk="${topW.Id}"], aside [data-blk="${topW.Id}"]`)), 'team: hidden widgets leave that team\'s queue'); }

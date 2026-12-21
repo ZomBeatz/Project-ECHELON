@@ -14,7 +14,7 @@ module.exports = async (h) => {
   const teamRows = await pg.$$eval('.dlg-t', x => x.length);
   ok(teamRows === 4 && /SrA Brandt \(supervisor\)/.test(await pg.textContent('.modal')), 'simple: Teams, each going to its supervisor');
   await pg.fill('#dlg-note', 'Binders first'); await pg.click('#dlg-go'); await pg.waitForTimeout(1200);
-  ok(kidsOf(insp).length === 4 && kidsOf(insp).every(k => k.DelegatedById === people.morgan.Id && /Binders first/.test(k.Details)) && kidsOf(insp).some(k => k.OwnerMemberId === people.brandt.Id && k.Title === 'Prep inspection' && k.TeamName === 'Team C'), 'simple: teams get their tasks, with my note, tracked as delegated by me');
+  ok(kidsOf(insp).length === 4 && kidsOf(insp).every(k => k.DelegatedById === people.morgan.Id && /Binders first/.test(k.Details)) && kidsOf(insp).some(k => k.OwnerMemberId === people.brandt.Id && k.Title === 'Prep inspection: Team C'), 'simple: teams get their tasks, with my note, tracked as delegated by me');
   ok(!/Prep inspection/.test(await pg.$eval('main', e => (e.querySelector('.needs') || {}).textContent || '')), 'once handed out it leaves Needs you');
   await pg.click('[data-dview=tasks]');
   ok(/Prep inspection[\s\S]*0\/4 done/.test(await pg.textContent('main')) && await pg.$$eval('.tcard:has-text("Prep inspection") .apill', x => x.length) === 4, 'By task: the handed-out task with a pill for each team lead');
@@ -67,7 +67,7 @@ module.exports = async (h) => {
   // Priorities
   await pg.click(`[data-act=prioFor][data-id="${people.brandt.Id}"] >> nth=0`);
   const smithTasks = T().filter(t => t.OwnerMemberId === people.brandt.Id && t.Status !== 'Done' && t.Status !== 'Cancelled' && t.Kind !== 'Personal' && !t.AssignedSeatId);
-  const p1 = smithTasks.find(t => t.Title === 'Prep inspection'), p2 = smithTasks.find(t => t.Title === 'Pass me down');
+  const p1 = smithTasks.find(t => t.Title === 'Prep inspection: Team C'), p2 = smithTasks.find(t => t.Title === 'Pass me down');
   await pg.click(`[data-pmove=in][data-id="${p2.Id}"]`); await pg.click(`[data-pmove=in][data-id="${p1.Id}"]`); await pg.click(`[data-pmove=up][data-id="${p1.Id}"]`);
   await pg.click('#pr-save'); await pg.waitForTimeout(900);
   ok(p1.PriorityRank === 1 && p2.PriorityRank === 2 && /SSgt Morgan/.test(p1.RankedBy), 'Priorities: put tasks in order and save');

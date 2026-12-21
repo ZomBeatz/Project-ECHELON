@@ -58,7 +58,8 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const wide = async () => { if (await pg.$('[data-depth=all][aria-selected=false]')) { await pg.click('[data-depth=all]'); S_wide = true; } };
   // Leads reach Tasks and People through the Team tab; members have a plain Team tab.
   // Workers open My team and Groups from their round menu.
-  const tab = async (k) => { if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && (await pg.$(`.umenu [data-nav=${k}]`))) { await pg.click('.umenu > summary'); await pg.click(`.umenu [data-nav=${k}]`); return; }
+  const tab = async (k) => { if (await pg.$(`.nav-more [data-nav=${k}]`)) { await pg.click('.nav-more > summary'); await pg.click(`.nav-more [data-nav=${k}]`); return; }
+    if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && (await pg.$(`.umenu [data-nav=${k}]`))) { await pg.click('.umenu > summary'); await pg.click(`.umenu [data-nav=${k}]`); return; }
     if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && !(await pg.$(`.statseg [data-nav=${k}]`))) await pg.click(['org', 'admin'].includes(k) ? '[data-nav=setup]' : '[data-nav=status]'); await pg.click(`.e-nav [data-nav=${k}], .statseg [data-nav=${k}]`); };
   // Hand out, Break down and Later sit in a More menu on the queue.
   // Task details open as a read view; Edit shows the form.

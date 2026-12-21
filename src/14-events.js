@@ -3,17 +3,32 @@
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
     if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
-    root.querySelectorAll('[data-recsc]').forEach(b => b.onclick = () => { S.recScope = num(b.dataset.recsc); S.recTab = 'accounts'; S.view = 'records'; S.modal = null; render(); });
-    root.querySelectorAll('[data-accnudge]').forEach(b => b.onclick = () => run(async () => { const m = memById(b.dataset.accnudge); if (!m || !canRec(m)) return toast('Only their supervisors can nudge them');
-      const x = accChase([m]).them[0]; if (!x) return toast('Nothing owed');
+    root.querySelectorAll('[data-recsc]').forEach(b => b.onclick = () => { S.recScope = num(b.dataset.recsc); if (S.view !== 'snapshot') { S.recTab = 'accounts'; S.view = 'records'; } S.modal = null; render(); });
+    root.querySelectorAll('details.acc-more').forEach(d => { d.ontoggle = () => { S.accChaseOpen = d.open; }; });
+    // Nudge: one task on the person's dashboard listing everything they owe.
+    const nudge = async (m) => { const x = accChase([m]).them[0]; if (!x) return false;
       const list = x.owe.map(o => `- ${o.a}: ${o.why}`).join('\n');
-      const t = await spCreate(L.tasks, Object.assign({ Title: (NUDGE + x.owe.map(o => o.a).join(', ')).slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: x.owe.some(o => o.k === 'over') ? 'High' : 'Normal', Status: 'Open', DueDate: dueDefault(3),
+      const t = await spCreate(L.tasks, Object.assign({ Title: (NUDGE + x.owe.map(o => o.a).join(', ')).slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: x.owe.some(o => o.k === 'over') || x.old >= 14 ? 'High' : 'Normal', Status: 'Open', DueDate: dueDefault(3),
         OwnerMemberId: num(m.Id), OwnerName: m.Title, UnitId: num(m.UnitId), TeamName: m.TeamName || '', AssignedSeatId: 0, Effort: 1, CompletedAt: '',
-        Details: `${S.me.Title} asked you to take care of these accounts:\n${list}\n\nUpdate each one on My log (Where is it at? or I logged in), then mark this done.` }, dlgCols()));
-      if (t && t.Id) await logUpdate(t.Id, 'Created', `${asWho()} nudged ${m.Title} about account paperwork`);
-      await loadAll(); toast(`Nudged ${m.Title}`); }, b));
+        Details: `${S.me.Title} asked you to take care of these:\n${list}\n\nAccounts: update them on My log (Where is it at? or Logged in today). Checklists and tasks: finish them as usual. Then mark this done.` }, dlgCols()));
+      if (t && t.Id) await logUpdate(t.Id, 'Created', `${asWho()} nudged ${m.Title} about paperwork`); return true; };
+    root.querySelectorAll('[data-accnudge]').forEach(b => b.onclick = () => run(async () => { const m = memById(b.dataset.accnudge); if (!m || !canRec(m)) return toast('Only their supervisors can nudge them');
+      if (!(await nudge(m))) return toast('Nothing owed'); await loadAll(); toast(`Nudged ${m.Title}`); }, b));
+    root.querySelectorAll('[data-accnudgeall]').forEach(b => b.onclick = () => run(async () => { const ids = String(b.dataset.ids).split(',').map(num).filter(Boolean), ms = ids.map(memById).filter(m => m && canRec(m));
+      if (!ms.length || !confirm(`Put a paperwork task on the dashboard of ${ms.length} people (${ms.map(m => m.Title).join(', ')})?`)) return;
+      let n = 0; for (const m of ms) { b.textContent = `Nudging ${n + 1}/${ms.length}...`; if (await nudge(m)) n++; } await loadAll(); toast(`Nudged ${n} people`); }, b));
+    root.querySelectorAll('[data-offcall]').forEach(b => b.onclick = () => { S.modal = { type: 'offCall', office: b.dataset.offcall }; render(); });
+    on('oc-go', async () => { const o = S.modal.office, all = Object.assign({}, orgCfg().offCalls || {});
+      all[o] = { on: $('oc-on').value || todayStr(), note: $('oc-note').value.trim().slice(0, 300), next: $('oc-next').value || '', by: S.me.Title };
+      await saveOrgCfg({ offCalls: all }); S.modal = null; await loadAll(); toast(`Call to ${o} saved`); });
+    on('oc-clear', async () => { const o = S.modal.office, all = Object.assign({}, orgCfg().offCalls || {}); delete all[o]; await saveOrgCfg({ offCalls: all }); S.modal = null; await loadAll(); toast('Cleared'); });
+    on('snap-print', () => snapPrint());
+    root.querySelectorAll('[data-accnotdup]').forEach(b => b.onclick = () => run(async () => { const n = b.dataset.accnotdup, names = accAllNames(), ok2 = new Set(orgCfg().accNotDup || []);
+      names.filter(x => x !== n && (accNorm(x) === accNorm(n) || accNorm(x).startsWith(accNorm(n)) || accNorm(n).startsWith(accNorm(x)))).forEach(x => ok2.add([x, n].sort().join('|')));
+      await saveOrgCfg({ accNotDup: [...ok2].slice(-200) }); render(); toast(`${n} is no longer flagged`); }, b));
     on('accreg-save', async () => { if (!isAdmin()) return toast('Only Echelon admins keep this list');
-      const into = [...root.querySelectorAll('.accreg-into')].map(x => [x.dataset.from, x.value]).filter(([f, t]) => t && t !== f);
+      const ren = [...root.querySelectorAll('.accreg-ren')].map(x => [x.dataset.from, x.value.trim().slice(0, 40)]).filter(([f, t]) => t && t !== f);
+      const into = ren.concat([...root.querySelectorAll('.accreg-into')].map(x => [x.dataset.from, x.value]).filter(([f, t]) => t && t !== f && !ren.some(([r]) => r === f)));
       const add = $('accreg-new').value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean);
       let reg = [...root.querySelectorAll('.accreg-on:checked')].map(x => x.value).concat(add).concat(into.map(([, t]) => t));
       reg = [...new Set(reg.filter(x => !into.some(([f]) => f === x)))].sort((a, b) => a.localeCompare(b));
@@ -168,7 +183,10 @@
     if ($('ech-theme')) $('ech-theme').onclick = () => { ui.dark = !ui.dark; saveUi(); render(); };
     if ($('ech-full')) $('ech-full').onclick = () => { ui.full = !ui.full; saveUi(); render(); };
     const srch = $('ech-srch');
-    if (srch) srch.onkeydown = (e) => { if (e.key === 'Enter') { S.q = srch.value; render(); } };
+    // Results show as you type (after 2 letters), and Enter still works.
+    const srchGo = () => { const v = srch.value, pos = srch.selectionStart; if (v.trim() === S.q.trim()) return; S.q = v; render(); const n = $('ech-srch'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } };
+    if (srch) { srch.onkeydown = (e) => { if (e.key === 'Enter') { clearTimeout(srchGo.t); srchGo(); } };
+      srch.oninput = () => { clearTimeout(srchGo.t); const v = srch.value.trim(); if (v.length === 1) return; srchGo.t = setTimeout(srchGo, 350); }; }
     const srchClr = $('srch-clr');
     if (srchClr) srchClr.onclick = () => { S.q = ''; render(); };
     const hatEl = $('ech-hat');
@@ -327,7 +345,7 @@
     root.querySelectorAll('[data-ntkind]').forEach(b => b.onclick = () => { const t = ($('nt-title') || {}).value || ''; S.newKind = b.dataset.ntkind; render(); const f = $(S.newKind === 'List' ? 'nc-title' : 'nt-title'); if (f) { if (t && S.newKind !== 'List') f.value = t; f.focus(); } });
 
     on('nt-save', async () => {
-      const title = $('nt-title').value.trim(); if (!title) return toast('Enter a title');
+      const title = $('nt-title').value.trim(); if (!title) return fieldErr('nt-title', 'Enter a title');
       const kind = $('nt-kind').value, seatId = (kind === 'Mass' || kind === 'RFI') ? 0 : num($('nt-seat')?.value); // a hidden seat box never routes a team send
       const base = {
         Title: title, Kind: kind, Lane: $('nt-lane').value, Priority: $('nt-prio').value, Status: 'Open',
@@ -567,7 +585,7 @@
     });
     on('at-seat-go', async () => {
       const title = $('at-seat').value.trim(), uid = num(S.modal.id), holder = num($('at-holder').value), lead = false;
-      if (!title) return toast('Enter a title');
+      if (!title) return fieldErr('at-seat', 'Enter a title');
       const np = await spCreate(L.positions, { Title: title, UnitId: uid, SeatType: lead ? 'Lead' : 'Duty', IsLead: lead });
       if (np && np.Id && holder) await setPrimary(num(np.Id), holder, title, uid);
       S.modal = null; await loadAll(); toast(`Added seat ${title}`);
@@ -744,7 +762,7 @@
     // Test mode: remove a task (and its subtasks) to the recycle bin. Two clicks so it can't happen by accident.
     on('md-recall', async (btn) => {
       const t = taskById(btn.dataset.id); if (!t) return; const from = t.OwnerName || 'them';
-      if (!confirm(`Take "${t.Title}" back from ${from}? It goes on your own queue.`)) return;
+      if (!confirm(`Take "${t.Title}" back from ${from}? It goes on your own dashboard.`)) return;
       await spUpdate(L.tasks, t.Id, { OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, AssignedSeatId: 0, TeamName: S.me.TeamName || t.TeamName });
       await logUpdate(t.Id, 'Taken back', `${asWho()} took it back from ${from}`);
       S.modal = null; await loadAll(); toast(`Took it back from ${from}`);
@@ -918,6 +936,10 @@
       if (root.querySelector('.ts-wd')) { const wd = vals('ts-wd').map(Number).sort(), up = parentOf(uid) ? workDaysOf(parentOf(uid)) : WD_DEF;
         if (!wd.length) return toast('Pick at least one work day'); if (wd.join() === up.slice().sort().join()) delete next.workDays; else next.workDays = wd; }
       if ($('ts-extra')) { const ex = [...new Set(($('ts-extra').value.match(/\d{4}-\d{2}-\d{2}/g) || []).filter(d => d >= shiftDay(todayStr(), -30)))].sort().slice(0, 60); if (ex.length) next.extraDays = ex; else delete next.extraDays; }
+      if ($('ts-off')) { const od = ($('ts-off').value.split('\n').map(l => { const m = l.match(/(\d{4}-\d{2}-\d{2})\s*(.*)/); return m ? { d: m[1], n: m[2].trim().slice(0, 40) } : null; }).filter(x => x && x.d >= shiftDay(todayStr(), -30))).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 60); if (od.length) next.offDays = od; else delete next.offDays; }
+      if ($('ts-fedhol')) { const up = parentOf(uid) ? cfgUp(parentOf(uid), 'fedHol') !== false : true; if ($('ts-fedhol').checked === up) delete next.fedHol; else next.fedHol = $('ts-fedhol').checked; }
+      if (root.querySelector('.ts-feat')) { const off = FEATS.map(([k]) => k).filter(k => !root.querySelector(`.ts-feat[value="${k}"]`).checked), up = parentOf(uid) ? featOff(parentOf(uid)) : [];
+        if (off.slice().sort().join() === up.slice().sort().join()) delete next.featOff; else next.featOff = off; }
       if ($('ts-accts')) { const at = [...new Set($('ts-accts').value.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 20); if (at.length) next.accounts = at; else delete next.accounts; }
       const na = $('ts-notify') ? $('ts-notify').value : '', up = parentOf(uid) ? notifyAt(parentOf(uid)) : '';
       if (na && up && na > up) return toast(`The alert can't be later than ${unitTitle(parentOf(uid))}'s (${time12(up)}). Pick ${time12(up)} or earlier.`);
@@ -1058,9 +1080,9 @@
     on('bg-go', async () => { if (!$('bg-what').value.trim()) return toast('Say what happened'); mailto(`Echelon ${ECH_VERSION}: ${$('bg-kind').value}`, `${$('bg-what').value.trim()}\n\nSteps:\n${$('bg-steps').value.trim() || '(none)'}\n\nVersion: ${ECH_VERSION}\nPage: ${S.view}\nBrowser: ${navigator.userAgent}`); S.modal = null; render(); });
     on('rg-go', async () => { mailto(`Echelon setup registered: ${$('rg-org').value.trim() || 'unit not given'}`, `Unit or office: ${$('rg-org').value.trim()}\nPoint of contact: ${$('rg-poc').value.trim()}\n${$('rg-note').value.trim()}\n\n${statsText()}`); S.modal = null; render(); });
     /* ----- Moving work up in someone's queue ----- */
-    const toTop = async (t, why) => { await spUpdate(L.tasks, t.Id, { PriorityRank: 1, RankedBy: asWho() }); await logUpdate(t.Id, 'Priority', `Moved to the top of ${t.OwnerName}'s queue by ${asWho()}${why ? ` (${why})` : ''}`); };
-    root.querySelectorAll('[data-bumpgo]').forEach(b => b.onclick = () => run(async () => { const t = taskById(b.dataset.bumpgo); await toTop(t); await loadAll(); toast(`Top of ${t.OwnerName}'s queue`); }, b));
-    root.querySelectorAll('[data-bumpask]').forEach(b => b.onclick = () => run(async () => { const t = taskById(b.dataset.bumpask), sup = supOf(ownerMember(t)); const why = window.prompt(`Ask ${sup ? sup.Title : 'their supervisor'} to move this to the top of ${t.OwnerName}'s queue. Why? (optional)`, ''); if (why === null) return;
+    const toTop = async (t, why) => { await spUpdate(L.tasks, t.Id, { PriorityRank: 1, RankedBy: asWho() }); await logUpdate(t.Id, 'Priority', `Moved to the top of ${t.OwnerName}'s list by ${asWho()}${why ? ` (${why})` : ''}`); };
+    root.querySelectorAll('[data-bumpgo]').forEach(b => b.onclick = () => run(async () => { const t = taskById(b.dataset.bumpgo); await toTop(t); await loadAll(); toast(`Top of ${t.OwnerName}'s list`); }, b));
+    root.querySelectorAll('[data-bumpask]').forEach(b => b.onclick = () => run(async () => { const t = taskById(b.dataset.bumpask), sup = supOf(ownerMember(t)); const why = window.prompt(`Ask ${sup ? sup.Title : 'their supervisor'} to move this to the top of ${t.OwnerName}'s list. Why? (optional)`, ''); if (why === null) return;
       await logUpdate(t.Id, BUMP, why.trim()); await loadAll(); toast(`Asked ${sup ? sup.Title : 'their supervisor'}`); }, b));
     root.querySelectorAll('[data-bump]').forEach(b => b.onclick = () => run(async () => { const t = taskById(b.dataset.id), u = bumpOpen(t);
       if (b.dataset.bump === 'yes') { await toTop(t, `asked by ${u ? u.AuthorName : 'a lead'}`); await logUpdate(t.Id, 'Move up agreed', `by ${asWho()}`); toast('Moved to the top'); }
@@ -1138,14 +1160,19 @@
     }, b));
     root.querySelectorAll('[data-bpin]').forEach(b => b.onclick = () => run(async () => {
       const w = (S.dash || []).find(x => num(x.Id) === num(b.dataset.bpin)); if (!w) return;
-      const v = !yes(w.Pinned); await spUpdate(L.dash, w.Id, { Pinned: v }); w.Pinned = v; render(); toast(v ? 'Now on everyone\'s queue' : 'Taken off the queue');
+      const v = !yes(w.Pinned); await spUpdate(L.dash, w.Id, { Pinned: v }); w.Pinned = v; render(); toast(v ? 'Now on everyone\'s dashboard' : 'Taken off the dashboard');
     }, b));
     /* ----- Calendar ----- */
     root.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => {
-      const k = b.dataset.cal, step = (S.calView || (window.innerWidth < 600 ? 'day' : 'week')) === 'day' ? 1 : 7; // same default view as the page
-      S.calDay = k === 'today' ? null : shiftDay(S.calDay || ((S.calView || 'week') === 'week' ? calToday() : todayStr()), k === 'prev' ? -step : step); render();
+      const k = b.dataset.cal, nw = (root.clientWidth || window.innerWidth) < 640, cv = nw && S.calView === 'week' ? 'day' : S.calView || (nw ? 'day' : 'week'), step = cv === 'day' ? 1 : 7; // same default view as the page
+      S.calDay = k === 'today' ? null : shiftDay(S.calDay || (cv === 'week' ? calToday() : todayStr()), k === 'prev' ? -step : step); render();
     });
     root.querySelectorAll('[data-calview]').forEach(b => b.onclick = () => { S.calView = b.dataset.calview; render(); });
+    // Phones: swipe left or right on the calendar to go to the next or previous day (or week).
+    if (S.view === 'schedule' && $('ech-main')) { const mn = $('ech-main'); let sx = null, sy = 0;
+      mn.ontouchstart = (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; };
+      mn.ontouchend = (e) => { if (sx === null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+        if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && !e.target.closest('input,textarea,select,.modal')) { const b = root.querySelector(`[data-cal="${dx < 0 ? 'next' : 'prev'}"]`); if (b && !b.disabled) b.click(); } }; }
     root.querySelectorAll('[data-calteam]').forEach(b => b.onclick = () => { S.calTeam = b.dataset.calteam === '1'; render(); });
     root.querySelectorAll('[data-qday]').forEach(b => b.onclick = () => { const n = num(b.dataset.qday); S.qDay = n ? shiftDay(S.qDay || todayStr(), n) : todayStr(); render(); });
     root.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', id: num(b.dataset.ev), occ: b.dataset.evday || '' }; render(); });
@@ -1195,6 +1222,29 @@
     /* ----- Delegation ----- */
     const memById = (id) => S.members.find(x => num(x.Id) === num(id));
     const dueOk = (p, due) => !(p.DueDate && due && due > String(p.DueDate).slice(0, 10));
+    // Sending a hand out: each line to each team supervisor or person, under parent task p.
+    const handSend = async (p, o) => { const jobs = o.to.flatMap((m, i) => o.lines.map(title => ({ m, title: !o.typed && o.ch === 'teams' ? `${title}: ${o.tt[i]}`.slice(0, 250) : title }))); let n = 0;
+      for (const j of jobs) { if (o.btn) o.btn.textContent = `Sending ${++n}/${jobs.length}...`; await makeChild(p, { m: j.m, title: j.title, due: o.due, details: withNote(p, o.note) }); }
+      await logUpdate(p.Id, 'Delegated', `${asWho()} handed out ${o.lines.length === 1 ? `"${o.lines[0]}"` : `${o.lines.length} tasks`} to ${o.ch === 'teams' ? 'the supervisors of ' + o.to.length + ' teams' : o.to.length + ' people'}: ${[...new Set(o.to.map(m => m.Title))].join(', ')}`);
+      return `Sent ${jobs.length} task${jobs.length === 1 ? '' : 's'} to ${o.to.length} ${o.ch === 'teams' ? (o.to.length === 1 ? 'team' : 'teams') : (o.to.length === 1 ? 'person' : 'people')}`; };
+    const handTplSave = async (t) => { const uid = num(S.me.UnitId), c = unitCfg(uid), l = (c.handTpl || []).filter(x => !(x.name === t.name && num(x.by) === num(S.me.Id)));
+      l.push(Object.assign({ id: Date.now().toString(36), by: num(S.me.Id) }, t)); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { handTpl: l.slice(-40) })) }); };
+    // A saved hand-down that is due again: make my own task for it, then hand it out the same way.
+    const handRun = async (t, btn) => { const uid = num(S.me.UnitId), due = dueDefault(num(t.dueIn) || 7);
+      const p = await spCreate(L.tasks, Object.assign({ Title: t.name.slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: 'Normal', Status: 'Open', DueDate: due, OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, UnitId: uid, TeamName: S.me.TeamName || '', AssignedSeatId: 0, Effort: 1, CompletedAt: '', Details: t.note || '' }));
+      let to = [], tt = []; const lines = t.lines && t.lines.length ? t.lines : [t.name];
+      if (t.ch === 'teams') { (t.teams || []).forEach(id => { const ppl = S.members.filter(x => subtreeIds(id).includes(num(x.UnitId))).sort(byRank), m = unitLead(id) || ppl[0]; if (m) { to.push(m); tt.push(unitTitle(id)); } }); }
+      else if (t.ch === 'all') to = everyoneBelow(); else to = (t.people || []).map(memById).filter(Boolean);
+      if (!to.length) return toast('Nobody to send it to any more. Open the task and hand it out yourself.');
+      return handSend(p, { ch: t.ch === 'all' ? 'each' : t.ch, lines, typed: !!(t.lines && t.lines.length), to, tt, due: prevWorkDay(uid, due), note: t.note || '', btn }); };
+    root.querySelectorAll('[data-handrun]').forEach(b => b.onclick = () => run(async () => { const c = unitCfg(S.me.UnitId), l = (c.handTpl || []).slice(), t = l.find(x => x.id === b.dataset.handrun); if (!t) return;
+      const skip = b.dataset.skip === '1', msg = skip ? 'Skipped this time' : await handRun(t, b); if (!msg) return;
+      t.next = handNext(t.next && t.next > todayStr() ? t.next : todayStr(), t.every); t.last = todayStr();
+      await spUpdate(L.units, num(S.me.UnitId), { Settings: JSON.stringify(Object.assign({}, unitCfg(S.me.UnitId), { handTpl: l })) }); await loadAll(); toast(`${t.name}: ${msg}`); }, b));
+    root.querySelectorAll('[data-handdel]').forEach(b => b.onclick = () => run(async () => { const c = unitCfg(S.me.UnitId), l = (c.handTpl || []).filter(x => x.id !== b.dataset.handdel); if (!confirm('Delete this saved hand-down?')) return;
+      await spUpdate(L.units, num(S.me.UnitId), { Settings: JSON.stringify(Object.assign({}, c, { handTpl: l })) }); await loadAll(); toast('Deleted'); }, b));
+    const dlgTpl = $('dlg-use'); if (dlgTpl) dlgTpl.onchange = () => { const t = handTpls().find(x => x.id === dlgTpl.value); if (!t) return; S.modal.lines = t.lines && t.lines.length ? t.lines.slice() : [''];
+      S.modal.choice = t.ch === 'all' ? 'all' : t.ch; S.modal.tplTeams = t.teams || null; S.modal.tplPeople = t.people || null; S.modal.tplName = t.name; S.modal.tplEvery = t.every || ''; render(); };
     on('dlg-go', async (btn) => {
       const p = taskById(btn.dataset.id); if (!p) return;
       let ch = S.modal.choice || (teamsUnder().length ? 'teams' : 'each'); if (ch === 'steps') ch = 'teams'; if (ch === 'all') ch = 'each';
@@ -1205,16 +1255,17 @@
         const m = memById($('dlg-who').value); if (!m) return toast('Pick someone');
         await passDown(p, m, note, due); S.modal = null; await loadAll(); return toast(`Passed to ${m.Title}`);
       }
-      const lines = [...root.querySelectorAll('.dlg-line')].map(x => x.value.trim().slice(0, 250)).filter(Boolean);
-      if (!lines.length) return toast('Write at least one task');
-      let to = [];
+      const typed = [...root.querySelectorAll('.dlg-line')].map(x => x.value.trim().slice(0, 250)).filter(Boolean), lines = typed.length ? typed : [p.Title];
+      let to = [], tt = [];
       if (ch === 'each') { to = $('dlg-deep') && $('dlg-deep').checked ? everyoneBelow() : [...root.querySelectorAll('.dlg-p:checked')].map(i => memById(i.value)).filter(Boolean); if (!to.length) return toast('Pick at least one person'); }
       else { const rows = [...root.querySelectorAll('.dlg-t')].filter(r => r.querySelector('.dlg-tk').checked); if (!rows.length) return toast('Pick at least one team');
-        to = rows.map(r => memById(r.querySelector('.dlg-tw').value)); if (to.some(m => !m)) return toast('A team you picked has nobody to send it to'); }
-      const jobs = to.flatMap(m => lines.map(title => ({ m, title }))); let n = 0;
-      for (const j of jobs) { btn.textContent = `Sending ${++n}/${jobs.length}...`; await makeChild(p, { m: j.m, title: j.title, due, details: withNote(p, note) }); }
-      await logUpdate(p.Id, 'Delegated', `${asWho()} handed out ${lines.length === 1 ? `"${lines[0]}"` : `${lines.length} tasks`} to ${ch === 'teams' ? 'the supervisors of ' + to.length + ' teams' : to.length + ' people'}: ${[...new Set(to.map(m => m.Title))].join(', ')}`);
-      msg = `Sent ${jobs.length} task${jobs.length === 1 ? '' : 's'} to ${to.length} ${ch === 'teams' ? (to.length === 1 ? 'team' : 'teams') : (to.length === 1 ? 'person' : 'people')}`;
+        to = rows.map(r => memById(r.querySelector('.dlg-tw').value)); if (to.some(m => !m)) return toast('A team you picked has nobody to send it to');
+        tt = rows.map(r => r.querySelector('b').textContent); }
+      msg = await handSend(p, { ch, lines, typed: typed.length > 0, to, tt, due, note, btn });
+      // Saved for next time (and maybe on a repeat): kept in this lead's unit settings.
+      const tn = ($('dlg-tpl') || {}).value; if (tn && tn.trim()) { const ev = ($('dlg-every') || {}).value || '';
+        const tids = ch === 'teams' ? [...root.querySelectorAll('.dlg-t')].filter(r => r.querySelector('.dlg-tk').checked).map(r => num(r.dataset.uid)) : [];
+        await handTplSave({ name: tn.trim().slice(0, 80), lines: typed, ch: ch === 'each' && $('dlg-deep') && $('dlg-deep').checked ? 'all' : ch, teams: tids, people: ch === 'each' ? to.map(m => num(m.Id)) : [], every: ev, next: ev ? handNext(todayStr(), ev) : '', dueIn: Math.max(1, daysTo(due) || 7), note }); msg += `. Saved as "${tn.trim()}"`; }
       S.modal = null; await loadAll(); toast(msg);
     });
     const dlaCount = () => { const c = $('dla-count'); if (c) { const n = root.querySelectorAll('.dla-row').length; c.textContent = `${n} task${n === 1 ? '' : 's'} will be created`; } };
@@ -1245,7 +1296,7 @@
       }
       let n = 0;
       for (const r of rows) { btn.textContent = `Creating ${++n}/${rows.length}...`; await makeChild(p, { m: r.m, title: r.title, eff: r.eff, prio: r.prio, due: r.due, details: withNote(p, [note, r.rn].filter(Boolean).join('\n')) }); }
-      await logUpdate(p.Id, 'Delegated', `${asWho()} delegated ${rows.length}: ${rows.map(r => `"${r.title}" to ${r.m.Title}`).join('; ')}`);
+      await logUpdate(p.Id, 'Delegated', `${asWho()} handed out ${rows.length}: ${rows.map(r => `"${r.title}" to ${r.m.Title}`).join('; ')}`);
       S.modal = null; await loadAll(); toast(`Delegated ${rows.length} task${rows.length > 1 ? 's' : ''}`);
     });
 

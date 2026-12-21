@@ -220,11 +220,14 @@ function seedDemo(mock) {
     // SIPR needs a login every 30 days: some recent, one due soon, one overdue. Some are still waiting on an office or on the person.
     AC('SIPR', i % 3 === 0 ? 'Waiting on SM' : i % 5 === 2 ? 'Waiting on me' : 'Active', '', i % 3 === 0 ? '' : day([-3, -26, -9, -34, -14][i % 5]));
     if (i % 2 === 0) AC('Admin (elevated)', i % 4 === 0 ? 'Active' : 'Waiting on WCO', i % 4 === 0 ? day(90) : '', i % 4 === 0 ? day(-20) : '');
+    // Upgrade training for the newer Airmen: 5-levels in progress, one check over 30 days old.
+    if (/^(Amn|A1C)\b/.test(m.Title) && i % 2 === 0) P('Ech_Training', { Title: `${m.Title}: 5-level`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Level: '5-level', Status: 'In training', StartDate: day(-60 - i * 9),
+      CDCDone: (i % 4) + 1, CDCTotal: 4, TasksDone: 10 + i * 3, TasksTotal: 60, CheckedOn: day(i % 6 === 0 ? -41 : -6 - (i % 9)), Note: i % 6 === 0 ? 'Behind on volume 3. Study time set for Tuesdays.' : '', UpdatedBy: p.morgan.Title });
     P('Ech_PerfFeedback', { Title: `${m.Title}: Initial`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Kind: 'Initial', DoneOn: day(-150 - i * 7), RecordedBy: p.morgan.Title });
     if (i % 2) P('Ech_PerfFeedback', { Title: `${m.Title}: Midterm`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Kind: 'Midterm', DoneOn: day(-20 - i), RecordedBy: p.morgan.Title });
   });
   [['Unit Deployment Manager', -200, 160, true], ['Safety Rep', -90, 20, true], ['Fitness Program Manager', -30, 335, false], ['Key Control Custodian', -400, -3, true]].forEach(([d, s0, e0, l], i) => { const m = Object.values(p)[i + 1]; if (m) P('Ech_Duties', { Title: `${m.Title}: ${d}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Duty: d, StartDate: day(s0), EndDate: day(e0), Letter: l, UpdatedBy: p.morgan.Title }); });
-  P('Ech_Feedback', { Title: 'Show the queue as a list', Kind: 'Feature', Details: 'A plain list view of my queue would be easier to print.', FromName: p.ashby.Title, FromEmail: p.ashby.Email, Status: 'New' });
+  P('Ech_Feedback', { Title: 'Show my dashboard as a list', Kind: 'Feature', Details: 'A plain list view of my queue would be easier to print.', FromName: p.ashby.Title, FromEmail: p.ashby.Email, Status: 'New' });
   P('Ech_Feedback', { Title: 'Calendar date was off by a day', Kind: 'Bug', Details: 'Leave I added for Friday showed on Thursday once.', FromName: p.brandt.Title, FromEmail: p.brandt.Email, Status: 'Done', Reply: 'Fixed in the last update. Thanks for the steps.', RepliedBy: p.morgan.Title });
   P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15, Config: JSON.stringify({ feedback: 'https://github.com/ZomBeatz/Project-ECHELON/issues' }) });
   units.wc.Settings = JSON.stringify({ recapDay: 5, acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' },
@@ -255,7 +258,7 @@ function seedDemo(mock) {
   B({ Title: 'Objective', Kind: 'objective', SortOrder: 3, Color: 'blue', Pinned: true, DueDate: day(10), Width: 'third', Body: { title: 'Pass UEI', text: 'Zero repeat findings.', taskId: uei.Id } });
   B({ Title: 'Reward', Kind: 'reward', SortOrder: 4, Color: 'amber', Width: 'third', Pinned: true, Body: { title: 'Team down day', text: 'A down day for the whole work center.', criteria: 'Everyone checks off all three annual CBTs', auto: true, taskIds: [], goal: 1, progress: 0, checklistId: cl.Id } });
   B({ Title: 'Links', Kind: 'links', SortOrder: 5, Body: { title: 'Useful links', links: [{ label: 'Leave request', url: 'https://example.mil/leave' }, { label: 'Training tracker', url: 'https://example.mil/training' }] } });
-  B({ Title: 'Bring', Kind: 'list', SortOrder: 6, Body: { title: 'Before the holiday block', items: [{ t: 'Turn in leave forms', done: true }, { t: 'Clear your queue', done: false }, { t: 'Sign the SOP', done: false }] } });
+  B({ Title: 'Bring', Kind: 'list', SortOrder: 6, Body: { title: 'Before the holiday block', items: [{ t: 'Turn in leave forms', done: true }, { t: 'Clear your list', done: false }, { t: 'Sign the SOP', done: false }] } });
   B({ Title: 'Team A news', Kind: 'note', UnitId: units.ta.Id, SortOrder: 1, Color: 'green', Pinned: true, UpdatedBy: p.calloway.Title, Body: { title: 'Help desk this week', text: '**Ticket goal:** under 15 open by Friday.\n- New laptops arrive Wednesday\n- SrA Lindqvist has the on-call phone' } });
   const wd = (n) => { let k = 0, d = 0; const step = n < 0 ? -1 : 1; while (k < Math.abs(n) || [0, 6].includes(new Date(Date.now() + d * 864e5).getDay())) { d += step; if (![0, 6].includes(new Date(Date.now() + d * 864e5).getDay())) k++; } return d; };
   const AP = (m, d, t1, t2, note, kind) => A(m, { Kind: kind || 'Appointment', StartDate: day(wd(d)), StartTime: t1, EndTime: t2, Note: note || '' });
@@ -438,12 +441,12 @@ function seedDemo(mock) {
   T(p.diaz, { Title: 'Clean up the flight SharePoint site', Lane: 'Admin', DueDate: day(10), Effort: 3, Status: 'In Progress' });
   // ----- Team boards for every work center and team -----
   const BB = (u, who, o) => P('Ech_DashBlocks', Object.assign({ UnitId: u.Id, Width: 'third', Color: '', Pinned: false, DueDate: '', UpdatedBy: who.Title, SortOrder: 1 }, o, { Body: JSON.stringify(o.Body) }));
-  BB(flt, p.hollis, { Title: 'Flight news', Kind: 'note', Width: 'half', Color: 'navy', Pinned: true, Body: { title: 'From the Flight Commander', text: '**Two big efforts this month:** the fiber backbone and cyber inspection readiness.\n- Holiday block starts the 23rd. Get leave in now.\n- Five Airmen are inbound. Sponsors, reach out this week.' } });
+  BB(flt, p.hollis, { Title: 'Flight news', Kind: 'note', Width: 'half', Color: 'navy', Pinned: true, Body: { title: 'From the Flight Commander', text: '**Two big efforts this month:** the fiber backbone and cyber inspection readiness.\n- Holiday block starts ' + new Date(day(12) + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + '. Get leave in now.\n- Five Airmen are inbound. Sponsors, reach out this week.' } });
   BB(flt, p.hollis, { Title: 'Ready for inbound', Kind: 'objective', Color: 'green', Pinned: true, DueDate: day(28), SortOrder: 1, Body: { title: 'Ready for our five inbound Airmen', text: 'Sponsors set, CBTs current, a training plan for their first 90 days.', taskIds: [spn.Id, c1.Id, trn.Id], taskId: spn.Id } });
   // Team focus: set by the team lead, shown to the team and everyone under it.
   setS(cr, { focus: { lane: 'Training', note: 'Every CBT current before the inspection', until: day(21), by: 'TSgt Tolliver', at: new Date().toISOString() } });
   setS(inf, { focus: { lane: 'Equipment', note: 'Fiber cutover prep: labels, spares, rollback plan', until: day(30), by: 'TSgt Abernathy', at: new Date().toISOString() } });
-  BB(flt, p.kessler, { Title: 'Holiday block', Kind: 'deadline', Color: 'red', Pinned: true, DueDate: day(12), SortOrder: 2, Body: { title: 'Holiday block starts', text: 'Turn in leave and clear your queue.' } });
+  BB(flt, p.kessler, { Title: 'Holiday block', Kind: 'deadline', Color: 'red', Pinned: true, DueDate: day(12), SortOrder: 2, Body: { title: 'Holiday block starts', text: 'Turn in leave and clear your list.' } });
   BB(flt, p.kessler, { Title: 'Links', Kind: 'links', SortOrder: 3, Body: { title: 'Flight links', links: [{ label: 'Leave request', url: 'https://example.mil/leave' }, { label: 'Sponsor checklist', url: 'https://example.mil/sponsor' }, { label: 'Awards guide', url: 'https://example.mil/awards' }] } });
   BB(inf, p.abernathy, { Title: 'Fiber goal', Kind: 'objective', Width: 'half', Color: 'blue', Pinned: true, DueDate: day(34), Body: { title: 'Fiber backbone upgrade', text: 'Every building on the 10G ring before the end of the quarter.', taskId: fib.Id } });
   BB(inf, p.abernathy, { Title: 'Cutover', Kind: 'deadline', Color: 'amber', Pinned: true, DueDate: day(30), SortOrder: 2, Body: { title: 'Core cutover weekend', text: 'All hands Saturday 0600.' } });
@@ -490,10 +493,68 @@ function seedDemo(mock) {
     });
   }
   mock.lists.Ech_Members.items.forEach((m, i) => { m.LastSeen = i % 7 === 6 ? day(-20) : day(-(i % 4)); });
+  // ----- The whole squadron (about 200 people): Commander Support Staff, Operations Flight (above), Plans and Resources, Mission Systems -----
+  {
+    const SUR = ['Ainsley', 'Barlow', 'Bexley', 'Calder', 'Carrow', 'Dempsey', 'Draper', 'Ellery', 'Emberly', 'Farrow', 'Fenwick', 'Garner', 'Gilmore', 'Halden', 'Harlow', 'Hensley', 'Ibarra', 'Jessop', 'Keane', 'Kirby', 'Lachlan', 'Larkin', 'Lowell', 'Maddox', 'Marlow', 'Merritt', 'Nolan', 'Norris', 'Orwin', 'Paxton', 'Penrose', 'Quentin', 'Ramsey', 'Redding', 'Rhodes', 'Sawyer', 'Sexton', 'Sterling', 'Tanner', 'Thorne', 'Tilden', 'Underhill', 'Vaughn', 'Voss', 'Walcott', 'Warrick', 'Weston', 'Winslow', 'Yardley', 'Zimmer',
+      'Ashford', 'Blythe', 'Brennan', 'Carver', 'Colby', 'Crane', 'Dorsey', 'Easton', 'Fairley', 'Fielding', 'Gaines', 'Greer', 'Hadley', 'Hollins', 'Huxley', 'Irwin', 'Jarvis', 'Kendall', 'Langford', 'Linden', 'Mallory', 'Mercer2', 'Mosley', 'Newell', 'Oakley', 'Pierson', 'Prentice', 'Quinlan', 'Raleigh', 'Royce', 'Sheldon', 'Stratton', 'Talbot', 'Thatcher', 'Tremont', 'Vance2', 'Wakefield', 'Whitaker', 'Wilder', 'Wolcott',
+      'Abbott', 'Bancroft', 'Beckett', 'Bramley', 'Caldwell', 'Chandler', 'Conley', 'Darby', 'Delaney', 'Eckert', 'Ellison', 'Fairfax', 'Foley', 'Galvin', 'Gentry2', 'Grady', 'Hampton', 'Hargreave', 'Holt', 'Inman', 'Kearney', 'Kingsley', 'Landry', 'Lockwood', 'Lyle', 'Malone', 'Marsh', 'Monroe', 'Nesbitt', 'Ogden', 'Parrish', 'Pruett', 'Rainer', 'Rowland', 'Salter', 'Shepard', 'Somers', 'Stanton', 'Tate', 'Tolbert', 'Upshaw', 'Vail', 'Waller', 'Wendell', 'Wyatt', 'Yeager',
+      'Alder', 'Ames', 'Benning', 'Birchall', 'Burke', 'Cass', 'Coburn', 'Dale', 'Dunbar', 'Elwood', 'Finley', 'Ford', 'Gale', 'Hale', 'Hart', 'Hayes', 'Hoyt', 'Kerr', 'Lane', 'Lowe', 'Mace', 'Mann', 'Nash2', 'Neal', 'Page', 'Pratt', 'Reed', 'Rice', 'Sloan', 'Stone', 'Tull', 'Webb', 'Wells', 'Wynn', 'York', 'Zane'];
+    let si = 0; const nm = () => { const used = new Set(mock.lists.Ech_Members.items.map(m => String(m.Email).split('@')[0])); for (;;) { const l = SUR[si++ % SUR.length]; if (/\d$/.test(l)) continue; const k = l.toLowerCase(); if (!p[k] && !used.has(k)) return [l, k]; } };
+    const RK = ['Amn', 'A1C', 'A1C', 'A1C', 'SrA', 'SrA', 'SrA', 'SrA', 'SSgt', 'SSgt'];
+    const crew = (n, rk) => Array.from({ length: n }, (_, i) => { const [l] = nm(); return [rk ? rk[i % rk.length] : RK[Math.floor(rnd() * RK.length)], l]; });
+    const ld = (r) => { const [l] = nm(); return [r, l]; };
+    const sq = P('Ech_Units', { Title: 'Demo Communications Squadron', SortOrder: -1 }); flt.ParentUnitId = sq.Id; units.sq = sq;
+    const scc = P('Ech_Positions', { Title: 'Squadron Commander', UnitId: sq.Id, SeatType: 'Lead', IsLead: true }), sel = P('Ech_Positions', { Title: 'Senior Enlisted Leader', UnitId: sq.Id, SeatType: 'Lead', IsLead: true });
+    p.radcliffe = NM('Lt Col Radcliffe', 'radcliffe', sq, 'Commander'); p.okonkwo = NM('CMSgt Okonkwo', 'okonkwo', sq, 'Senior Enlisted Leader'); SA(scc, p.radcliffe); SA(sel, p.okonkwo); LEADS[sq.Id] = p.radcliffe;
+    team('Commander Support Staff', sq, 'Superintendent', ['MSgt', 'Delacroix'], crew(6, ['TSgt', 'SSgt', 'SrA', 'SrA', 'A1C', 'CIV']));
+    // Operations Flight: add RF Transmissions and the Comm Focal Point, and fill out Client Systems
+    const rf = team('RF Transmissions', inf, 'Supervisor', ld('SSgt'), crew(7)); team('Radio shop', rf, 'Lead', ld('SrA'), crew(4), 'TeamLead');
+    team('Comm Focal Point', flt, 'NCOIC', ld('TSgt'), crew(7));
+    team('Team D', units.wc, 'Supervisor', ld('SSgt'), crew(6)); team('Team E', units.wc, 'Supervisor', ld('SSgt'), crew(6));
+    // Plans and Resources Flight
+    const scx = P('Ech_Units', { Title: 'Plans and Resources Flight', ParentUnitId: sq.Id, SortOrder: 1 });
+    const xfc = P('Ech_Positions', { Title: 'Flight Commander, Plans and Resources', UnitId: scx.Id, SeatType: 'Lead', IsLead: true }), xch = P('Ech_Positions', { Title: 'Flight Chief, Plans and Resources', UnitId: scx.Id, SeatType: 'Lead', IsLead: true });
+    p.ferreira = NM('1st Lt Ferreira', 'ferreira', scx, 'Flight Commander'); p.lindgren = NM('SMSgt Lindgren', 'lindgren', scx, 'Flight Chief'); SA(xfc, p.ferreira); SA(xch, p.lindgren); LEADS[scx.Id] = p.ferreira;
+    team('Knowledge Operations', scx, 'NCOIC', ld('TSgt'), crew(6));
+    const cy = team('Cybersecurity', scx, 'NCOIC', ld('TSgt'), crew(3)); team('COMSEC', cy, 'Supervisor', ld('SSgt'), crew(4)); team('Wireless and EMSEC', cy, 'Supervisor', ld('SSgt'), crew(3));
+    team('Plans and Programs', scx, 'NCOIC', ld('MSgt'), crew(5, ['TSgt', 'SSgt', 'SrA', 'CIV', 'CTR']));
+    team('Resources', scx, 'NCOIC', ld('TSgt'), crew(6, ['SSgt', 'SrA', 'A1C', 'CIV']));
+    // Mission Systems Flight
+    const scm = P('Ech_Units', { Title: 'Mission Systems Flight', ParentUnitId: sq.Id, SortOrder: 2 });
+    const mfc = P('Ech_Positions', { Title: 'Flight Commander, Mission Systems', UnitId: scm.Id, SeatType: 'Lead', IsLead: true }), mch = P('Ech_Positions', { Title: 'Flight Chief, Mission Systems', UnitId: scm.Id, SeatType: 'Lead', IsLead: true });
+    p.castellano = NM('Capt Castellano', 'castellano', scm, 'Flight Commander'); p.brightwater = NM('MSgt Brightwater', 'brightwater', scm, 'Flight Chief'); SA(mfc, p.castellano); SA(mch, p.brightwater); LEADS[scm.Id] = p.castellano;
+    const eit = team('Enterprise IT', scm, 'NCOIC', ld('TSgt'), crew(2)); ['Service Desk', 'Systems Administration', 'Field Services'].forEach(t => team(t, eit, 'Supervisor', ld('SSgt'), crew(8)));
+    const cdo = team('Cyber Defense Operations', scm, 'NCOIC', ld('TSgt'), crew(2)); ['Network Defense', 'Vulnerability Management'].forEach(t => team(t, cdo, 'Supervisor', ld('SSgt'), crew(8)));
+    team('Mission Assurance', scm, 'NCOIC', ld('MSgt'), crew(9));
+    // Day-to-day data for everyone added here: tasks, accounts, feedback, training, roll call, a squadron CBT checklist.
+    const known = new Set(Object.values(p).filter(Boolean).map(m => m.Id)), fresh = mock.lists.Ech_Members.items.filter(m => m.Id > 0 && !m.DepartedOn && ![units.wc.Id, units.ta.Id, units.tb.Id, tc.Id, cc.Id].includes(m.UnitId));
+    const newOnes = Object.values(p).filter(m => m && [sq, scx, scm].some(u => subtreeIdsSeed(u.Id).includes(m.UnitId)) || (m && ['RF Transmissions', 'Radio shop', 'Comm Focal Point', 'Team D', 'Team E'].includes(m.TeamName)));
+    function subtreeIdsSeed(id) { const U = mock.lists.Ech_Units.items, out = [id]; for (let i = 0; i < out.length; i++) U.filter(u => u.ParentUnitId === out[i]).forEach(u => out.push(u.Id)); return out; }
+    const SQPOOL = [['Close out trouble tickets', 'Mission'], ['Patch the Tuesday servers', 'Mission'], ['Update the SOP', 'Admin'], ['Inventory crypto keys', 'Security'], ['Re-image returned laptops', 'Equipment'], ['Turn in old radios', 'Equipment'], ['Review the account audit list', 'Admin'], ['Shadow the section chief', 'Training'], ['Write the after-action report', 'Admin'], ['Run the weekly scan', 'Security'], ['Order spare SFPs', 'Equipment'], ['Brief the commander', 'Readiness']];
+    const SQST = ['Open', 'Open', 'In Progress', 'In Progress', 'Done', 'Done', 'Blocked', 'Open'];
+    newOnes.forEach((m, i) => {
+      for (let k = 0; k < 1 + (i % 3); k++) { const [title, lane] = SQPOOL[(i * 3 + k) % SQPOOL.length], st = SQST[(i + k) % SQST.length], due = (i + k) % 11 === 0 ? -2 : 1 + ((i * 7 + k * 3) % 14);
+        T(m, { Title: title, Lane: lane, DueDate: day(st === 'Done' ? Math.min(due, 0) : due), Status: st, Effort: [1, 2, 3, 5][(i + k) % 4], CompletedAt: st === 'Done' ? stamp(-((i + k) % 6)) : '', DelegatedById: (leadOf(m) || p.morgan).Id, DelegatedByName: (leadOf(m) || p.morgan).Title }); }
+      const AC = (a, st, ll) => { const it = P('Ech_Accounts', { Title: `${m.Title}: ${a}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Account: a, Status: st, Expires: '', Note: '', UpdatedBy: 'Records', LastLogin: ll || '' }); if (st !== 'Active') it.Modified = stamp(-[3, 9, 17, 25, 6, 12, 2][i % 7]); };
+      AC('NIPR', i % 23 === 5 ? 'Waiting on me' : 'Active'); AC('SIPR', i % 6 === 0 ? 'Waiting on SM' : i % 9 === 4 ? 'Waiting on me' : 'Active', i % 6 === 0 ? '' : day(-[2, 31, 12, 26, 8, 19][i % 6]));
+      if (i % 3 === 0) P('Ech_PerfFeedback', { Title: `${m.Title}: Initial`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Kind: 'Initial', DoneOn: day(-30 - (i % 200)), RecordedBy: 'Records' });
+      if (!m.ArrivalDate) m.ArrivalDate = day(-40 - (i * 13) % 700);
+      if (/^(Amn|A1C)\b/.test(m.Title)) P('Ech_Training', { Title: `${m.Title}: 5-level`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Level: '5-level', Status: 'In training', StartDate: day(-45 - (i % 9) * 20), CDCDone: i % 5, CDCTotal: 4, TasksDone: (i * 7) % 60, TasksTotal: 60, CheckedOn: day(i % 5 === 0 ? -45 : -(i % 25)), Note: '', UpdatedBy: 'Records' });
+      m.LastSeen = day(-(i % 5));
+    });
+    const scl = P('Ech_Checklists', { Title: 'Squadron annual training', UnitId: sq.Id, Lane: 'Training', DueDate: day(10), Audience: 'All', Active: true });
+    ['Cyber Awareness', 'Records Management', 'Antiterrorism Level 1'].forEach((t, j) => { const it = P('Ech_ChecklistItems', { Title: t, ChecklistId: scl.Id, SortOrder: j });
+      newOnes.forEach((m, i) => P('Ech_ChecklistMarks', { Title: `${t} - ${m.Title}`, ChecklistId: scl.Id, ChecklistTitle: scl.Title, ItemId: it.Id, ItemName: t, MemberId: m.Id, MemberName: m.Title, TeamName: m.TeamName, UnitId: m.UnitId, Status: (i + j) % 4 === 0 ? 'Open' : 'Done' })); });
+  }
   // The demo team works Monday to Friday: nothing is due on a weekend (it moves to the Friday before).
   const wkday = (v) => { const t = String(v || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return v; const d = new Date(t + 'T00:00:00'), w = d.getDay(); if (w !== 0 && w !== 6) return v;
     d.setDate(d.getDate() - (w === 6 ? 1 : 2)); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` + String(v).slice(10); };
-  Object.values(mock.lists).forEach(l => (l.items || []).forEach(it => { if (it.DueDate) it.DueDate = wkday(it.DueDate); }));
+  // ... and nothing on a federal holiday either (it moves to the work day before).
+  const HOL = (() => { const out = new Set(), f = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; const y0 = new Date().getFullYear();
+    for (const y of [y0, y0 + 1]) { const obs = (m, d) => { const x = new Date(y, m - 1, d), w = x.getDay(); if (w === 6) x.setDate(d - 1); if (w === 0) x.setDate(d + 1); return f(x); }, nth = (m, wd, n) => { const x = new Date(y, m - 1, 1); x.setDate(1 + ((wd - x.getDay() + 7) % 7) + (n - 1) * 7); return f(x); }, last = (m) => { const x = new Date(y, m, 0); x.setDate(x.getDate() - ((x.getDay() - 1 + 7) % 7)); return f(x); };
+      [obs(1, 1), nth(1, 1, 3), nth(2, 1, 3), last(5), obs(6, 19), obs(7, 4), nth(9, 1, 1), nth(10, 1, 2), obs(11, 11), nth(11, 4, 4), obs(12, 25)].forEach(d => out.add(d)); } return out; })();
+  const offDay = (v) => { let t = wkday(v); for (let g = 0; g < 7 && HOL.has(String(t).slice(0, 10)); g++) { const d = new Date(String(t).slice(0, 10) + 'T00:00:00'); d.setDate(d.getDate() - 1); t = wkday(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` + String(v).slice(10)); } return t; };
+  Object.values(mock.lists).forEach(l => (l.items || []).forEach(it => { if (it.DueDate) it.DueDate = offDay(it.DueDate); }));
   return r;
 }
 
