@@ -3,6 +3,14 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.65 (2026-12-22)
+- Test feature: roster files through GenAI.mil. With the GenAI.mil relay on, Admin > Ask AI through GenAI.mil has a second switch, Turn roster files on (marked Test, off by default). Update from a roster (Team > People > Records or Manpower) then has Send to GenAI.mil: a lead attaches a CSV, Excel (.xlsx) or text file, or pastes the product's text, and GenAI.mil's answer drops into the same preview as a pasted answer.
+  - Columns whose heading looks medical (profile, medical, IMR, PHA, dental, immunization, duty limitation and the like) are cut out in code before anything is sent, and the lead is told which. GenAI.mil is approved for CUI and PII, not PHI, and the screen says so.
+  - See exactly what will be sent shows the whole prompt and the file's text first. Only the lead's own people are named, and Echelon sends none of its own records.
+  - Anyone outside the lead's team and the teams under it is skipped, with who can update them, whatever GenAI.mil returns. Nothing saves until the lead ticks and presses Save, and Undo works for 24 hours.
+  - Excel is read in the browser, every sheet, with no add-on. Excel dates come through as serial numbers and the prompt tells GenAI.mil how to read them. For a PDF, copy its text into the box.
+  - The flow gives Roster requests 8000 output tokens (docs/genai-relay.md has the expression). A roster send counts as one Ask AI question.
+
 ## v0.0.64 (2026-12-22)
 - Ask AI through GenAI.mil. GenAI.mil refuses calls from a web page, so an admin can now turn on a unit relay (Admin > Ask AI through GenAI.mil). With it on, Ask AI saves each question, with the same summary people can preview, in the new Ech_AIRequests list, and a Power Automate flow that holds the GenAI.mil key sends it and writes the answer back. Echelon checks every 3 seconds and waits up to 3 minutes. Nobody types a key into Echelon, and the key is never in a list or the code.
   - Each person only reads the questions they asked (the list checker and Who can open Echelon set that). CUI tasks still stay out unless ticked.
