@@ -75,7 +75,9 @@
   const perfLate = (m) => { if (!recOn('perf') || perfSkipped(m)) return null; const h = perfOf(m.Id), arr = String(m.ArrivalDate || '').slice(0, 10), last = h[0], ns = perfNewSup(m);
     if (ns) { const d = ns.from ? daysTo(addDaysTo(ns.from, 60)) : null; return d !== null && d < 0 ? { d: -d, why: 'initial feedback with their new supervisor overdue' } : null; }
     const due = !h.some(x => x.Kind === 'Initial') && arr ? addDaysTo(arr, 60) : last && last.DoneOn ? addDaysTo(String(last.DoneOn).slice(0, 10), 180) : null; const d = due ? daysTo(due) : null;
-    return d !== null && d < 0 ? { d: -d, why: !h.some(x => x.Kind === 'Initial') && arr ? 'initial feedback overdue' : 'feedback session overdue' } : null; };
+    // Long past due with nothing on record usually means it was never entered, so say that and when they arrived.
+    const mo = (x) => parseDay(x).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+    return d !== null && d < 0 ? { d: -d, why: !h.some(x => x.Kind === 'Initial') && arr ? (!h.length && -d > 60 ? `no feedback on record (arrived ${mo(arr)}), initial overdue` : 'initial feedback overdue') : 'feedback session overdue' } : null; };
   /* Everything paperwork-like that is late, sorted by who has to act:
      them   = the person (accounts, checklist boxes past due, overdue Admin tasks, no WAR input by Thursday)
      sup    = their supervisor (feedback sessions, upgrade training checks, accounts waiting on a supervisor)
@@ -188,7 +190,7 @@
     S.recSc = sc; const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training' }[tab];
     const ids = new Set(subtreeIds(sc)), ppl = S.members.filter(m => ids.has(num(m.UnitId)) && (canRec(m) || num(m.Id) === num(S.me.Id))).sort(byRank);
     const head = `<div class="ch"><div><h2 style="font-size:21px">Records</h2><div class="muted">Accounts, feedback sessions, additional duties and upgrade training for the people under you. Only supervisors over a person and admins change them; people see their own on My log.</div></div>
-      <div class="row">${nameSortSel()}<select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
+      <div class="row">${tuButton()}${nameSortSel()}<select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
       <div class="seg rec-seg">${[['accounts', 'Accounts'], ['perf', 'Feedback'], ['duties', 'Additional duties'], ['training', 'Training']].map(([k, l]) => `<button type="button" data-rtab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div></div></div>`;
     if (!recOn(need)) return head + `<div class="card"><div class="focus" style="font-size:13px">The ${esc(L[need])} list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div>`;
     if (!ppl.length) return head + '<div class="card muted">Nobody here.</div>';
@@ -209,12 +211,13 @@
           <div class="tscroll"><table class="tt"><thead><tr><th>Person</th><th>Team</th><th>Status</th><th>Last login</th></tr></thead><tbody>${holders.map(({ m, r }) => `<tr><td>${esc(m.Title)}</td><td>${esc(unitTitle(m.UnitId))}</td><td>${accChip(r)}</td><td>${r.LastLogin ? fmtDay(String(r.LastLogin).slice(0, 10)) : '<span class="muted">-</span>'}${accLoginChip(m.UnitId, who, r) ? ' ' + accLoginChip(m.UnitId, who, r) : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`
           : '<div class="muted" style="font-size:13px">See everyone here who holds one account (for example SIPR), across every team under you.</div>'}</div>`;
       const chase = accChaseHtml(ppl.filter(m => num(m.Id) !== num(S.me.Id)));
-      const chartCard = chart.length > 1 || chase ? `<div class="card" id="acc-chart-card"><div class="ch"><h3>Who to follow up with</h3><span class="muted">${tot ? `${tot} ${tot === 1 ? 'item needs' : 'items need'} action` : 'Nothing needs action'}</span></div>${chart.length > 1 ? accChart(chart) : ''}${chase}</div>` : '';
-      return head + chartCard + whoCard + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
+      // Who to follow up with folds into one line above the table; it opens on a press and stays open while you work.
+      const chartCard = chart.length > 1 || chase ? `<details class="card fold" id="acc-chart-card"${S.recChase ? ' open' : ''}><summary class="ch"><h3>Who to follow up with</h3>${(() => { const cc = tot ? null : accChase(ppl.filter(m => num(m.Id) !== num(S.me.Id)), true), k = tot || (cc ? cc.them.length + Object.keys(cc.office).length + cc.sups.length : 0); return `<span class="chip ${k ? 't-amb' : 't-grn'}">${k ? `${k} to chase` : 'Nothing to chase'}</span>`; })()}</summary>${chart.length > 1 ? accChart(chart) : ''}${chase}</details>` : '';
+      return head + chartCard + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
         ${cols ? `<div class="row"><button type="button" class="btn sm pri" data-acccol="">+ Column</button><button type="button" class="btn sm" id="acc-waitbtn" title="The offices an account can be waiting on">Waiting on list</button></div>` : ''}</div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(th).join('')}<th></th></tr></thead><tbody>
         ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td${tint(a, 7)}>${cell(m, a)}</td>`).join('')}<td>${canRecOwn(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
-        </tbody></table></div></div>`;
+        </tbody></table></div></div>` + whoCard;
     }
     if (tab === 'perf') {
       const skip = perfSkipOf(sc), shown = ppl.filter(m => !perfSkipped(m)), out = ppl.length - shown.length, sk = ['Civilian', 'Contractor'];

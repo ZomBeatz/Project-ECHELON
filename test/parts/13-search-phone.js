@@ -19,7 +19,7 @@ module.exports = async (h) => {
   const wide = () => pg.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
   ok(!(await wide()), 'phone: My queue fits the screen');
   ok(await pg.$eval('.e-me', e => { const a = e.getBoundingClientRect(), s = document.querySelector('#ech-srch').getBoundingClientRect(); return Math.abs(a.top - s.top) < 12; }), 'phone: search, New and your menu share one row');
-  await pg.click('[data-nav=status]'); await pg.click('.statseg [data-nav=manpower]').catch(() => {});
+  await tab('manpower').catch(() => {});
   ok(!(await wide()), 'phone: Team pages fit the screen; the sub-tabs scroll on their own');
   ok(await pg.$eval('.statseg [aria-selected="true"]', e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }).catch(() => false), 'phone: the open sub-tab is scrolled into view');
   ok(!!(await pg.$('.nav-more [data-nav=acct]')), 'phone: tabs that do not fit go into More');

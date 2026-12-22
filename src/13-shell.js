@@ -15,7 +15,7 @@
     // Workers (nobody under them, no roll call to take, no admin or setup work) get only what they need to get working.
     // Their team page and Groups move to their menu; Groups stays on top while they are in a group or have an invite.
     const worker = workerView();
-    if (isLead()) n.push(['status', 'Team']); else if (!worker) n.push(['team', 'Team']);
+    if (teamPanel()) n.push(['status', 'Team']); else if (!worker) n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; if (featOn('groups') && (!worker || r || myGroups().length)) n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
     if ((isLead() || acctTaker()) && featOn('acct')) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge" title="Not accounted for yet: not marked, or marked Not here">${a}</span>` : 'Accountability']); }

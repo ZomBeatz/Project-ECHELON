@@ -25,7 +25,7 @@ module.exports = async (h) => {
   await tab('queue'); await pg.waitForTimeout(400);
   ok(/Paperwork that needs action/.test(await pg.textContent('main')), 'accounts: a lead sees what needs action on the dashboard');
   ok(!!(await pg.$('#acc-team .acc-bar, #acc-team .acc-act')), 'accounts: the card shows bars by team or the people to chase');
-  await pg.click('[data-nav=records]').catch(() => {}); await pg.click('[data-acccol=""]'); await pg.waitForTimeout(200);
+  await tab('records').catch(() => {}); await pg.click('[data-acccol=""]'); await pg.waitForTimeout(200);
   ok(await pg.$eval('#ac-name', e => e.tagName === 'SELECT'), 'accounts: once the list is set, new columns come from it');
   await pg.click('#md-close').catch(() => pg.keyboard.press('Escape'));
   // Hand out: pick teams, write several tasks, each team's supervisor gets each one.

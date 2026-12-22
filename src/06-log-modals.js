@@ -82,6 +82,7 @@
     if (S.modal.type === 'outlook') return renderOutlook();
     if (S.modal.type === 'kudos') return renderKudos();
     if (S.modal.type === 'tset') return renderTset();
+    if (S.modal.type === 'teamupd') return renderTeamUpd();
     if (S.modal.type === 'grp') return renderGrpModal();
     if (S.modal.type === 'move') return renderMove();
     if (S.modal.type === 'prof') return renderProfile();

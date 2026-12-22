@@ -21,6 +21,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/10-calendar.js` | Calendar (Ech_Absences) |
 | `src/11-acct.js` | Accountability, Manpower, moving people |
 | `src/11-records.js` | Team > Records: accounts (`accOf`, `accTypes`), feedback session dates (`perfOf`), additional duties (`dutiesOf`), `myRecordsCard` on My log |
+| `src/11-teamupd.js` | Update from a roster: a lead's GenAI prompt for their own people (`tuPrompt`), the preview of changes (`tuPlan`), saving with fresh reads (`tuSave`) and Undo for 24 hours (`tuUndo`) |
 | `src/11-recall.js` | Recall and alerts (Ech_Recalls, Ech_RecallReplies): the red bar (`rcBar`), the board, starting one, `rcPoll` (every minute and when the tab comes back) |
 | `src/12-groups.js` | Groups, posts, replies, Take it on |
 | `src/12-checkin.js` | Workload check-in, a test feature an admin turns on (Ech_CheckIns): the weekly Good, Busy or Too much card (`ckCard`), what Echelon counts (`ckPlate`), each person's usual week (`ckUsual`), the lead's view (`ckLeadCard`, `ckLeadLine`) and the Admin switch (`ckAdmCard`) |

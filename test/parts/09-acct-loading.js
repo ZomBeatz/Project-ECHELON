@@ -26,7 +26,7 @@ module.exports = async (h) => {
   const MEMS = mock.lists.Ech_Members.items, leaver = MEMS.find(m => m.Id === people.fairbanks.Id);
   leaver.DEROS = day(30);
   MEMS.push({ Id: MEMS.reduce((n, m) => Math.max(n, m.Id), 0) + 1, Title: 'Amn Newbie', Email: 'newbie@us.af.mil', UnitId: units.ta.Id, TeamName: 'Team A', RoleLevel: 'Member', ArrivalDate: day(25) });
-  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=manpower]');
+  await as(people.morgan.Email); await tab('manpower');
   const mpt = await pg.textContent('main');
   ok(/Headcount by month/.test(mpt) && /Leaving in the next year[\s\S]*Fairbanks/.test(mpt) && /Inbound \(1\)[\s\S]*Amn Newbie/.test(mpt), 'manpower: history, DEROS and inbound people');
   await pg.click('[data-nav=acct]'); await pg.click('[data-actab=take]');

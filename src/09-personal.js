@@ -110,6 +110,9 @@
     if (!n) { n = document.createElement('div'); n.className = 'wd-note muted'; n.style.fontSize = '12px'; el.insertAdjacentElement('afterend', n); }
     const p = prevWorkDay(uid, d); const hol = holidayOf(uid, d); n.innerHTML = `${esc(DAYS[parseDay(d).getDay()])}${hol ? ` (${esc(hol)})` : ''} is a day off for ${esc(unitTitle(uid) || 'your team')}. Keep it if you are working that day. <button type="button" class="lnk wd-move">Move to ${esc(fmtDay(p))}</button>`;
     n.querySelector('.wd-move').onclick = () => { el.value = p; el.dispatchEvent(new Event('change', { bubbles: true })); dueNote(el, uid); }; };
+  // Team settings opens on one part at a time; the tabs switch parts without losing what you typed.
+  const TS_PANES = [['ts-h-days', 'Work days'], ['ts-h-leave', 'Leave rules'], ['ts-h-areas', 'Areas'], ['ts-h-accts', 'Accounts'], ['ts-h-roll', 'Roll call'], ['ts-h-cal', 'Calendars'], ['ts-h-alert', 'Alerts']];
+  const tsPane = () => TS_PANES.some(([k]) => k === S.tsPane) ? S.tsPane : 'ts-h-days';
   const renderTset = () => {
     const uid = num(S.modal.id), c = unitCfg(uid), a = c.acct || {}, col = hasCol(S.units, 'Settings');
     const inherit = cfgUp(parentOf(uid), 'recapDay'), inhName = inherit === undefined ? 'Friday' : Number(inherit) < 0 ? 'Off' : DAYS[Number(inherit)];
@@ -117,7 +120,8 @@
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Team settings">
       <div class="ch"><h3>Team settings: ${esc(unitTitle(uid))}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       ${col ? '' : '<div class="focus" style="font-size:13px">The Settings column is missing from Ech_Units. A site owner can add it from Admin, then the list checker.</div>'}
-      <nav class="ts-jump" aria-label="Jump to a part of Team settings">${[['ts-h-days', 'Work days'], ['ts-h-leave', 'Leave rules'], ['ts-h-areas', 'Areas'], ['ts-h-accts', 'Accounts'], ['ts-h-roll', 'Roll call'], ['ts-h-cal', 'Calendars'], ['ts-h-alert', 'Alerts']].map(([k, l]) => `<button type="button" class="btn sm" data-tsjump="${k}">${l}</button>`).join('')}</nav>
+      <nav class="ts-jump seg" role="tablist" aria-label="Parts of Team settings">${TS_PANES.map(([k, l]) => `<button type="button" role="tab" data-tsjump="${k}" data-tspane="${k}" aria-selected="${tsPane() === k}">${l}</button>`).join('')}</nav>
+      <section class="ts-pane" data-pane="ts-h-days" ${tsPane() === 'ts-h-days' ? '' : 'hidden'}>
       <h4>Weekly wins recap</h4>
       <div class="muted">On this day everyone on this team (and teams under it) sees a short recap of their week on their dashboard, with a nudge to add impacts to what they finished.</div>
       <div class="f"><label for="ts-recap">Recap day</label><select id="ts-recap" class="sel"><option value="" ${rv === '' ? 'selected' : ''}>Same as the team above (${esc(inhName)})</option>${DAYS.map((d, i) => `<option value="${i}" ${rv === String(i) ? 'selected' : ''}>${d}</option>`).join('')}<option value="-1" ${rv === '-1' ? 'selected' : ''}>Off</option></select></div>
@@ -130,17 +134,17 @@
       <div class="row ts-addday"><input type="date" class="inp" id="ts-off-d" style="width:auto" aria-label="Pick a day off" /><input id="ts-off-n" class="inp" maxlength="40" placeholder="Name (optional)" style="width:180px" aria-label="Name of the day off" /><button type="button" class="btn sm" data-tsadd="ts-off">Add day off</button></div>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ts-fedhol" ${cfgUp(uid, 'fedHol') !== false ? 'checked' : ''} /> Federal holidays are days off (New Year's Day, Memorial Day, Thanksgiving and the rest)</label>
       ${(() => { const lv = c.leave || {}, dn = [...new Set((S.duties || []).map(x => String(x.Duty || '').trim()).filter(Boolean))].sort();
-        return `<h4 id="ts-h-leave">Leave rules</h4>
+        return `</section><section class="ts-pane" data-pane="ts-h-leave" ${tsPane() === 'ts-h-leave' ? '' : 'hidden'}><h4 id="ts-h-leave">Leave rules</h4>
       <div class="muted">Checked on this team's work days, counting this team and the teams under it together. Anyone saving leave, TDY or another full day out that breaks a rule gets a warning first, and leads see the short days on the Calendar.</div>
       <div class="row" style="flex-wrap:wrap"><label for="ts-lv-min" style="font-size:13px">Keep at least</label><input id="ts-lv-min" class="inp" type="number" min="0" max="99" style="width:72px" value="${num(lv.min) || ''}" placeholder="0" /><span style="font-size:13px">people at work each work day (empty or 0 is no limit)</span></div>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ts-lv-lead" ${lv.lead ? 'checked' : ''} /> One of them must be a supervisor or team lead</label>
       <div class="f"><label for="ts-lv-duties">Additional duties that need someone at work, one per line. Add a comma and a number to keep more than one, like Facility Manager Bldg 600, 1</label><textarea id="ts-lv-duties" style="height:${(lv.duties || []).length > 1 ? 70 : 48}px" placeholder="Facility Manager Bldg 600, 1">${esc((lv.duties || []).map(x => `${x.d}, ${num(x.keep) || 1}`).join('\n'))}</textarea>${dn.length ? `<div class="muted" style="font-size:12px">Duties on the roster: ${esc(dn.slice(0, 12).join(', '))}${dn.length > 12 ? '...' : ''}. The name has to match.</div>` : ''}</div>`; })()}
-      <h4 id="ts-h-areas">Areas</h4>
+      </section><section class="ts-pane" data-pane="ts-h-areas" ${tsPane() === 'ts-h-areas' ? '' : 'hidden'}><h4 id="ts-h-areas">Areas</h4>
       <div class="muted">Turn off what this team does not use, so new people see less. Teams under this one follow unless they set their own. Admins still see everything.</div>
       <div class="row" style="flex-wrap:wrap;gap:6px 14px" role="group" aria-label="Areas">${FEATS.map(([k, l]) => `<label class="row" style="gap:4px;font-size:13px"><input type="checkbox" class="ts-feat" value="${k}" ${featOff(uid).includes(k) ? '' : 'checked'} /> ${esc(l)}</label>`).join('')}</div>
-      <h4 id="ts-h-accts">Accounts to track</h4>
-      <div class="f"><label for="ts-accts">Account types for this team and the teams under it (Team > Records)</label><input id="ts-accts" class="inp" value="${esc((Array.isArray(c.accounts) ? c.accounts : []).join(', '))}" placeholder="Same as the team above (${esc(accTypes(parentOf(uid) || uid).join(', '))})" /></div>
-      <h4 id="ts-h-roll">Roll call (accountability)</h4>
+      </section><section class="ts-pane" data-pane="ts-h-accts" ${tsPane() === 'ts-h-accts' ? '' : 'hidden'}><h4 id="ts-h-accts">Accounts to track</h4>
+      <div class="f"><label for="ts-accts">Account types for this team and the teams under it (Team > People > Records)</label><input id="ts-accts" class="inp" value="${esc((Array.isArray(c.accounts) ? c.accounts : []).join(', '))}" placeholder="Same as the team above (${esc(accTypes(parentOf(uid) || uid).join(', '))})" /></div>
+      </section><section class="ts-pane" data-pane="ts-h-roll" ${tsPane() === 'ts-h-roll' ? '' : 'hidden'}><h4 id="ts-h-roll">Roll call (accountability)</h4>
       <label class="row" style="font-size:13px"><input type="checkbox" id="ts-acct" ${a.on ? 'checked' : ''} /> Take accountability at this level. It covers this team and every team under it. The lead of this team, or anyone above, can take it.</label>
       ${parentOf(uid) ? (isAdmin() || leadsAcct(parentOf(uid)) ? `<div class="row"><button type="button" class="btn sm" id="ts-up" data-id="${uid}">Move roll call up to ${esc(unitTitle(parentOf(uid)))}</button><span class="muted">Turns it off here and on for ${esc(unitTitle(parentOf(uid)))} with these settings${leadsAcct(parentOf(uid)) && !isAdmin() ? '' : ', with you as someone who can take it'}.</span></div>` : `<div class="muted" style="font-size:12px">Taking it for a higher level? Ask ${esc(((takerOf(parentOf(uid)) || {}).Title) || 'its lead')} or a site owner to turn it on for ${esc(unitTitle(parentOf(uid)))} and add you under Others who can take roll call here.</div>`) : ''}
       <div class="row"><label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="time" ${a.mode !== 'day' ? 'checked' : ''} /> At a set time</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" id="ts-time" class="inp" value="${esc(a.time || '07:30')}" aria-label="Accountability time" style="width:120px" />
@@ -157,17 +161,18 @@
         ${types.length ? `<div class="f"><label>Don't account for</label><div class="row">${types.map(t => `<label class="row" style="font-size:13px"><input type="checkbox" class="ts-skipt" value="${esc(t)}" ${st.includes(t) ? 'checked' : ''} /> ${esc(t)} (${ppl.filter(m => typeOf(m) === t).length})</label>`).join('')}</div></div>` : ''}
         <details${sk.length ? ' open' : ''}><summary>Leave out people (${sk.length})</summary><div class="muted" style="font-size:12.5px">They stay on the team but are not on the roll call. For example a civilian who works another schedule.</div>${box('ts-skip', ppl, sk)}</details>
         <details${tk.length ? ' open' : ''}><summary>Others who can take roll call here (${tk.length})</summary><div class="muted" style="font-size:12.5px">The lead of this team and anyone above can always take it. Pick anyone else who should, from any team.</div>${box('ts-taker', all, tk)}</details>`; })()}
-      <h4 id="ts-h-cal">Linked calendars</h4>
+      </section><section class="ts-pane" data-pane="ts-h-cal" ${tsPane() === 'ts-h-cal' ? '' : 'hidden'}><h4 id="ts-h-cal">Linked calendars</h4>
       <div class="muted" style="font-size:13px">Link an org box calendar (or any shared calendar) and its appointments show on the calendar of the person each one is for, for this team and the teams under it. Echelon matches people by attendee email, or by a last name only one person here has. They also count in roll call.</div>
       <div class="muted" style="font-size:12.5px">The link must give an .ics calendar. Easiest: save the org box calendar as an .ics file into a library on this site (Outlook: open the org box calendar, File, Save Calendar), and paste that file's address. Save over the same file to update it. A published calendar link (Outlook on the web: Settings, Calendar, Shared calendars, Publish) also works if your network allows it.</div>
       ${(c.cal || []).concat([{}]).map((x, i) => `<div class="fg ts-cal"><div class="f"><label for="ts-caln-${i}">Name</label><input id="ts-caln-${i}" class="inp ts-caln" maxlength="60" value="${esc(x.name || '')}" placeholder="e.g. Org box appointments" /></div>
         <div class="f" style="grid-column:span 2"><label for="ts-calu-${i}">Link (.ics)</label><input id="ts-calu-${i}" class="inp ts-calu" value="${esc(x.url || '')}" placeholder="https://.../Shared Documents/orgbox.ics" /></div>
         <label class="row" style="font-size:13px"><input type="checkbox" class="ts-calt" ${x.titles ? 'checked' : ''} /> Show titles</label></div>`).join('')}
       <div class="row"><button type="button" class="btn sm" id="ts-caltest" data-id="${uid}">Check the links</button><span class="muted" id="ts-calres" style="font-size:13px"></span></div>
-      <h4 id="ts-h-alert">Alert me if someone is not accounted for</h4>
+      </section><section class="ts-pane" data-pane="ts-h-alert" ${tsPane() === 'ts-h-alert' ? '' : 'hidden'}><h4 id="ts-h-alert">Alert me if someone is not accounted for</h4>
       ${(() => { const up = parentOf(uid) ? notifyAt(parentOf(uid)) : ''; return `<div class="muted">If anyone on this team or the teams under it still has no roll call entry (or is marked Not here) at this time, the lead of this team sees an alert on their dashboard. Each level can pick its own time, but it can't be later than the level above${up ? ` (${esc(unitTitle(parentOf(uid)))}: ${esc(time12(up))})` : ''}, so the people closest to the Airman hear first.</div>
       <div class="row"><input type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" id="ts-notify" class="inp" value="${esc(c.notifyAt || '')}" ${up ? `max="${esc(up)}"` : ''} style="width:140px" aria-label="Alert time" /><span class="muted">${c.notifyAt ? '' : `Blank: ${up ? `same as the level above (${esc(time12(up))})` : 'no alert'}`}</span></div>`; })()}
-      <div><button type="button" class="btn pri" id="ts-save" data-id="${uid}" ${col ? '' : 'disabled'}>Save settings</button></div>
+      </section>
+      <div class="ts-foot"><button type="button" class="btn pri" id="ts-save" data-id="${uid}" ${col ? '' : 'disabled'}>Save settings</button><span class="muted" style="font-size:12.5px">Saves every part, not just this one.</span></div>
     </div></div>`;
   };
 
@@ -246,7 +251,7 @@
   const warList = (from, to, ids) => S.tasks.filter(t => onWar(t) && t.Status === 'Done' && ids.has(num(t.OwnerMemberId)) && warDay(t) >= from && warDay(t) <= to)
     .sort((a, b) => WAR_LVL.indexOf(b.Importance) - WAR_LVL.indexOf(a.Importance) || String(a.OwnerName).localeCompare(String(b.OwnerName)));
   const warRange = () => { const mon = S.warWeek || mondayOf(todayStr()); return [mon, shiftDay(mon, 6)]; };
-  const warPeople = () => { const ids = new Set([num(S.me.Id)]); (isLead() ? everyoneBelow() : []).forEach(m => ids.add(num(m.Id))); return ids; };
+  const warPeople = () => { const ids = new Set([num(S.me.Id)]); (isLead() ? everyoneBelow() : adminView() ? S.members : []).forEach(m => ids.add(num(m.Id))); return ids; };
   const warLvlChip = (l) => l ? `<span class="chip lvl-${esc(l)}">${esc(l)}</span>` : '';
   /* Leads: who has put nothing on the WAR this week, and with teams under teams, what percent of each team has. */
   const warInputCard = (team, list, sc) => {
@@ -264,7 +269,7 @@
         <div class="row"><button type="button" class="btn sm" id="war-nudge" title="Copies their names and a short note you can paste into Teams or email">Copy a reminder</button></div>` : '<div class="muted">Everyone has put something on the WAR this week.</div>'}</div>`; };
   const from0 = () => warRange()[0];
   const renderWar = () => {
-    const wpAll = warPeople(), scopes = isLead() ? scopeOpts() : [], sc = scopes.some(x => num(x.u.Id) === num(S.warScope)) ? num(S.warScope) : 0;
+    const wpAll = warPeople(), scopes = isLead() || adminView() ? scopeOpts() : [], sc = scopes.some(x => num(x.u.Id) === num(S.warScope)) ? num(S.warScope) : 0;
     const [from, to] = warRange(), team = sc ? new Set(S.members.filter(m => subtreeIds(sc).includes(num(m.UnitId)) && wpAll.has(num(m.Id))).map(m => num(m.Id))) : wpAll;
     const list = warList(from, to, team), teams = scopes.map(x => x.u);
     const wp = warPeople(), missing = S.tasks.filter(t => t.Status === 'Done' && !onWar(t) && wp.has(num(t.OwnerMemberId)) && warDay(t) >= from && warDay(t) <= to).length;
@@ -292,11 +297,33 @@
       <div class="row"><button type="button" class="btn pri" id="wr-save" data-id="${t.Id}">Save</button></div></div></div>`;
   };
 
-  // The Team tab: one place for leads, with these pages along the top. Members just get the People page.
-  const statusSubs = () => { const need = { team: 'goals', war: 'war', coverage: 'coverage', manpower: 'coverage', records: 'records' };
-    return isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Team board'], ['workload', 'Workload'], ['war', 'WAR'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower'], ['records', 'Records'], ['snapshot', 'Snapshot']].filter(([k]) => !need[k] || featOn(need[k])) : []; };
+  // The Team tab: one place for leads, with six pages along the top. Tasks and People each hold a few pages of their own,
+  // shown in a second, smaller bar. Snapshot opens from Overview's Print snapshot button.
+  const TEAM_NEED = { team: 'goals', war: 'war', coverage: 'coverage', manpower: 'coverage', records: 'records' };
+  // The team picked on one People page, Snapshot or WAR stays picked on the others. WAR's "everyone in my area" (0) is its own.
+  const teamScopeSet = (id, war) => { if (war) { S.warScope = id; if (id) S.recScope = S.mpScope = id; return; } S.recScope = S.mpScope = S.warScope = id; };
+  const teamPanel = () => !!S.me && (isLead() || adminView());
+  const teamTabs = () => { if (!teamPanel()) return []; const ok = (k) => !TEAM_NEED[k] || featOn(TEAM_NEED[k]), lead = isLead();
+    const t = [
+      ...(lead ? [['overview', 'Overview', [['overview', 'Overview'], ['snapshot', 'Snapshot', true]]],
+        ['tasks', 'Tasks', [['delegate', 'Your people'], ['board', 'All open tasks']]],
+        ['workload', 'Workload']] : [['snapshot', 'Snapshot']]),
+      ['people', 'People', [['records', 'Records'], ['manpower', 'Manpower'], ['coverage', 'Coverage']]],
+      ['team', 'Board'], ['war', 'WAR']];
+    return t.map(([k, l, kids]) => kids ? [k, l, kids.filter(([x]) => ok(x))] : [k, l]).filter(([k, , kids]) => kids ? kids.length : ok(k)); };
+  // Every view the Team tab holds, flat (the shell uses it to know the Team tab is open).
+  const statusSubs = () => teamTabs().flatMap(([k, l, kids]) => kids ? kids.map(([x, y]) => [x, y]) : [[k, l]]);
+  const tabOfView = (v) => teamTabs().find(([k, , kids]) => kids ? kids.some(([x]) => x === v) : k === v);
   // Team pages share one bar; Team settings sits at its end so a lead finds it from any Team page.
   const tsetUnit = () => { if (!isLead()) return 0; const id = leadUnitsOf(S.me, S.hat)[0]; return id && canEditDash(id) ? num(id) : 0; };
-  const statusSeg = (g) => { const seg = `<div class="seg statseg">${(tabGroups()[g || 'status'] || []).map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`, u = (g || 'status') === 'status' ? tsetUnit() : 0;
-    return u ? `<div class="statbar">${seg}<button type="button" class="btn sm" id="seg-tset" data-act="tset" data-id="${u}" title="Work days, days off, roll call, accounts and areas for ${esc(unitTitle(u))}">Team settings</button></div>` : seg; };
+  const statusSeg = (g) => {
+    if ((g || 'status') !== 'status') return `<div class="seg statseg">${(tabGroups()[g] || []).map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`;
+    const cur = tabOfView(S.view), mem = lastSub();
+    const top = `<div class="seg statseg" role="tablist" aria-label="Team pages">${teamTabs().map(([k, l, kids]) => { const on = cur && cur[0] === k, vis = kids ? kids.filter(x => !x[2]) : null;
+      const go = kids ? (on ? S.view : (vis.some(([x]) => x === mem['sub:' + k]) ? mem['sub:' + k] : vis[0][0])) : k;
+      return `<button type="button" role="tab" data-nav="${go}" data-tab="${k}"${kids ? ` data-kids="${kids.map(([x]) => x).join(' ')}"` : ''} aria-selected="${!!on}">${l}</button>`; }).join('')}</div>`;
+    const vis = cur && cur[2] ? cur[2].filter(x => !x[2]) : [];
+    const sub = vis.length > 1 && !(cur[2].find(([x]) => x === S.view) || [])[2] ? `<div class="seg subseg" role="tablist" aria-label="${esc(cur[1])} pages">${vis.map(([k, l]) => `<button type="button" role="tab" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>` : '';
+    const u = tsetUnit();
+    return `<div class="statbar">${top}${u ? `<button type="button" class="btn sm" id="seg-tset" data-act="tset" data-id="${u}" title="Work days, days off, roll call, accounts and areas for ${esc(unitTitle(u))}">Team settings</button>` : ''}</div>${sub}`; };
 

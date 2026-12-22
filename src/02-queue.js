@@ -303,13 +303,13 @@
           <div class="f"><label for="nt-parent">Part of a bigger task</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
           <div class="f" id="nt-seat-wrap"${show(!multi)}><label for="nt-seat">Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
           <div class="row" style="margin-top:6px">${isNCOIC() ? `<label class="row" style="font-size:13px;" title="Marks it as a commander or NCOIC priority, so it sorts higher everywhere"><input type="checkbox" id="nt-cc" /> CC / NCOIC priority</label>` : ''}
-          <label class="row" style="font-size:13px;" title="Shows it on the leaders' Status board"><input type="checkbox" id="nt-pin" /> Pin to Status Board</label></div></details>
+          <label class="row" style="font-size:13px;" title="Shows it on the leaders' Team Overview"><input type="checkbox" id="nt-pin" /> Pin to the Team Overview</label></div></details>
         <div class="row"><button type="button" id="nt-save" class="btn pri">${k0 === 'RFI' ? 'Send question' : multi ? 'Send to the team' : 'Create'}</button><span class="muted" id="nt-prog"></span></div>
       </div>
 
       <div class="card" id="nc-card"${show(list)}>
         <h3>New checklist for a group</h3>
-        <div class="muted">Everyone selected gets each item on their dashboard. Track progress on the Status board.</div>
+        <div class="muted">Everyone selected gets each item on their dashboard. Track progress on Team > Tasks > All open tasks.</div>
         <div class="f"><label for="nc-title">Checklist title</label><input id="nc-title" class="inp" maxlength="250" placeholder="e.g. Annual CBTs" /></div>
         <div class="fg">
           <div class="f"><label for="nc-team">Send to</label><select id="nc-team" class="sel">${teamOptions()}</select></div>

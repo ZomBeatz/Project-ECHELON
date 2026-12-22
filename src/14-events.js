@@ -1,10 +1,12 @@
   const wireEvents = () => {
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; { const tt = g === 'status' && tabOfView(S.view); if (tt && tt[2]) lastSub()['sub:' + tt[0]] = S.view; } S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
-    if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
+    if ($('rec-scope')) $('rec-scope').onchange = () => { teamScopeSet(num($('rec-scope').value)); render(); };
     if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
     root.querySelectorAll('[data-recsc]').forEach(b => b.onclick = () => { S.recScope = num(b.dataset.recsc); if (S.view !== 'snapshot') { S.recTab = 'accounts'; S.view = 'records'; } S.modal = null; render(); });
     root.querySelectorAll('details.acc-more').forEach(d => { d.ontoggle = () => { S.accChaseOpen = d.open; }; });
+    { const d = $('acc-chart-card'); if (d) d.ontoggle = () => { S.recChase = d.open; }; }
+    root.querySelectorAll('details.wi-new').forEach(d => { d.ontoggle = () => { S.wiOpen = d.open; }; });
     // Nudge: one task on the person's dashboard listing everything they owe.
     const nudge = async (m) => { const x = accChase([m]).them[0]; if (!x) return false;
       const list = x.owe.map(o => `- ${o.a}: ${o.why}`).join('\n');
@@ -277,6 +279,7 @@
       if (act === 'acctPrint') { S.modal = { type: 'acctPrint', uid: id, day: S.acctDay || todayStr() }; render(); return; }
       if (act === 'awayNew') { S.modal = { type: 'away', mid: id || num(S.me.Id) }; render(); return; }
       if (act === 'tset') { S.modal = { type: 'tset', id }; render(); return; }
+      if (act === 'tuOpen') { S.tu = { uid: S.recScope || S.mpScope || 0 }; S.modal = { type: 'teamupd' }; render(); return; }
       if (act === 'moveP') { S.modal = { type: 'move', id }; render(); return; }
       if (act === 'gotoBoard') { S.view = 'board'; S.boardKey = b.dataset.key; render(); return; }
       if (act === 'orgTab') { S.orgTab = b.dataset.tab; S.orgEdit = false; render(); return; }
@@ -335,8 +338,12 @@
         } else if (act === 'restore') {
           await spUpdate(L.members, id, { DepartedOn: '' }); const rm = S.allMembers.find(x => num(x.Id) === id); if (rm) await accessAdd(rm.Email); S.acc = null; await loadAll(); toast('Back on the roster');
         } else if (act === 'endCover') {
+          // A Primary seat never ends with one press: ask first, then offer Undo.
+          const a = S.assignments.find(x => num(x.Id) === id), prim = a && a.AssignType === 'Primary';
+          if (prim && !confirm(`Take ${a.MemberName} out of ${a.PositionName}? The seat is empty until someone else holds it, and work sent to the seat waits there.`)) return;
+          const was = a ? (a.EndDate || '') : '';
           await spUpdate(L.assignments, id, { EndDate: addDays(-1) });
-          toast('Coverage ended'); await loadAll();
+          await loadAll(); toast(prim ? `${a.MemberName} is out of ${a.PositionName}` : 'Coverage ended', async () => { await spUpdate(L.assignments, id, { EndDate: was }); await loadAll(); toast('Put back'); });
         } else if (act === 'cycleRag') {
           const w = S.watch.find(x => num(x.Id) === id), ord = ['Green', 'Amber', 'Red'];
           const nxt = ord[(ord.indexOf(w.Severity) + 1) % 3];
@@ -364,7 +371,7 @@
       S.modal = null; await loadAll(); toast('Saved');
     });
     root.querySelectorAll('[data-war]').forEach(b => b.onclick = () => { const n = num(b.dataset.war); S.warWeek = n ? shiftDay(warRange()[0], n * 7) : mondayOf(todayStr()); render(); });
-    if ($('war-scope')) $('war-scope').onchange = () => { S.warScope = num($('war-scope').value); render(); };
+    if ($('war-scope')) $('war-scope').onchange = () => { teamScopeSet(num($('war-scope').value), true); render(); };
     root.querySelectorAll('[data-warsc]').forEach(b => b.onclick = () => { S.warScope = num(b.dataset.warsc); render(); });
     on('war-nudge', async () => { const names = [...root.querySelectorAll('#war-input .chip')].map(c => c.textContent.replace(' (away)', '')).join(', ');
       const txt = `WAR reminder: please add your inputs for the week of ${fmtDay(warRange()[0])} in Echelon (My log, or when you finish a task). Still missing: ${names}`;
@@ -474,16 +481,17 @@
       toast('Watch item added'); await loadAll();
     });
 
-    on('ho-go', async () => {
-      const p = S.positions.find(x => num(x.Id) === num($('ho-pos').value)), m = S.members.find(x => num(x.Id) === num($('ho-mem').value));
-      await spCreate(L.assignments, { Title: `${p.Title} Acting`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: 'Acting', EndDate: $('ho-end').value });
-      await coverDone(p, m); toast(`Handed off to ${m.Title}`); await loadAll();
-    });
-
+    // Cover a seat: the button stays off until someone is picked, then names who and which seat.
+    const cvLabel = () => { const b = $('cv-add'); if (!b) return; const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
+      b.disabled = !p || !m; b.textContent = !p || !m ? 'Pick who acts first' : typ === 'Primary' ? `Make ${m.Title} the holder of ${p.Title}` : `${typ === 'Acting' ? 'Cover' : 'Temp fill'} ${p.Title} with ${m.Title}`; };
+    if ($('cv-mem')) { $('cv-mem').onchange = cvLabel; $('cv-type').onchange = cvLabel; $('cv-pos').onchange = () => { S.covPre = { pos: num($('cv-pos').value), end: $('cv-end').value }; render(); }; cvLabel(); }
+    root.querySelectorAll('[data-covit]').forEach(b => b.onclick = () => { S.covPre = { pos: num(b.dataset.covit), end: b.dataset.end }; render(); const f = $('cov-form'); if (f) { f.scrollIntoView({ block: 'center' }); const m = $('cv-mem'); if (m) m.focus(); } });
     on('cv-add', async () => {
       const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
+      if (!p || !m) return toast('Pick who acts first');
+      if (typ === 'Primary' && !confirm(`Make ${m.Title} the holder of ${p.Title}? Work sent to this seat goes to them from now on.`)) return;
       await spCreate(L.assignments, { Title: `${p.Title} ${typ}`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: typ, EndDate: typ === 'Primary' ? '' : $('cv-end').value });
-      if (typ !== 'Primary') await coverDone(p, m); toast('Coverage added'); await loadAll();
+      if (typ !== 'Primary') await coverDone(p, m); S.covPre = null; toast(typ === 'Primary' ? `${m.Title} now holds ${p.Title}` : `${m.Title} covers ${p.Title} until ${fmtDay($('cv-end').value)}`); await loadAll();
     });
 
     on('nm-add', async () => {
@@ -651,6 +659,19 @@
       S.modal = null; await loadAll(); toast(`${title} saved`);
     });
     // Import roster
+    // Update from a roster (Team > People)
+    if ($('tu-unit')) $('tu-unit').onchange = () => { S.tu = { uid: num($('tu-unit').value), what: S.tu && S.tu.what }; render(); };
+    root.querySelectorAll('.tu-what').forEach(c => c.onchange = () => { const w = tuWhat(); w[c.value] = c.checked; S.tu.what = w; S.tu.json = ($('tu-json') || {}).value || ''; S.tu.plan = null; render(); });
+    if ($('tu-copy')) $('tu-copy').onclick = async () => { const txt = tuPrompt(S.tu.uid, tuWhat());
+      try { await navigator.clipboard.writeText(txt); toast('Prompt copied. Paste it into GenAI.mil with your product.'); }
+      catch (e) { const d = root.querySelector('#tu-prompt'); d.closest('details').open = true; d.select(); toast('Press Ctrl+C to copy the selected prompt'); } };
+    on('tu-read', () => { const txt = $('tu-json').value; S.tu.json = txt; if (!jsonBlocks(txt).length) return toast("Paste GenAI's JSON answer first");
+      S.tu.plan = tuPlan(S.tu.uid, txt, tuWhat()); render(); const t = root.querySelector('.tu-t, .tu .focus'); if (t) t.scrollIntoView({ block: 'nearest' }); });
+    on('tu-clear', () => { S.tu = { uid: S.tu.uid, what: S.tu.what }; render(); });
+    root.querySelectorAll('[data-tuo]').forEach(c => c.onchange = () => { const r = S.tu.plan.rows[num(c.dataset.tuo)]; if (r) r.tick = c.checked; S.tu.json = $('tu-json').value; render(); });
+    if ($('tu-all')) $('tu-all').onchange = () => { S.tu.plan.rows.forEach(r => { r.tick = $('tu-all').checked; }); render(); };
+    on('tu-save', async (btn) => { btn.disabled = true; await tuSave(btn); });
+    on('tu-undo', async () => { if (confirm('Put back every change from your last roster update?')) await tuUndo(); });
     if ($('imp-copy')) $('imp-copy').onclick = async () => {
       try { await navigator.clipboard.writeText(importPrompt()); toast('Prompt copied. Paste it into GenAI.mil with your roster.'); }
       catch (e) { const d = root.querySelector('#imp-prompt'); d.closest('details').open = true; d.select(); toast('Press Ctrl+C to copy the selected prompt'); }
@@ -945,7 +966,7 @@
     if ($('lg-week')) $('lg-week').onclick = () => { S.logWeek = !S.logWeek; render(); };
     /* ----- Team settings ----- */
     root.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { const el = $(b.dataset.jump); if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); const f = el.querySelector('button, a, input, select'); if (f) f.focus({ preventScroll: true }); } });
-    root.querySelectorAll('[data-tsjump]').forEach(b => b.onclick = () => { const h = $(b.dataset.tsjump); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    root.querySelectorAll('[data-tspane]').forEach(b => b.onclick = () => { S.tsPane = b.dataset.tspane; root.querySelectorAll('.ts-pane').forEach(p => { p.hidden = p.dataset.pane !== S.tsPane; }); root.querySelectorAll('[data-tspane]').forEach(x => x.setAttribute('aria-selected', String(x === b))); });
     // Date pickers add a line to the box under them; the box is what gets saved.
     root.querySelectorAll('[data-tsadd]').forEach(b => b.onclick = () => { const k = b.dataset.tsadd, box = $(k), d = $(k + '-d'), n = $(k + '-n');
       if (!box || !d || !d.value) { if (d) d.focus(); return; } const line = `${d.value}${n && n.value.trim() ? ' ' + n.value.trim() : ''}`;
@@ -1053,7 +1074,7 @@
     /* ----- Accountability ----- */
     const acRow = (mid) => S.acctD && (S.acctD.rows[num(mid)] = S.acctD.rows[num(mid)] || {});
     if ($('ac-unit')) $('ac-unit').onchange = () => { const v = $('ac-unit').value; S.acctUnit = v === 'all' ? 'all' : num(v); render(); };
-    if ($('mp-scope')) $('mp-scope').onchange = () => { S.mpScope = num($('mp-scope').value); render(); };
+    if ($('mp-scope')) $('mp-scope').onchange = () => { teamScopeSet(num($('mp-scope').value)); render(); };
     if ($('ac-scope')) $('ac-scope').onchange = () => { S.acctScope = num($('ac-scope').value); render(); };
     root.querySelectorAll('[data-acpick]').forEach(b => b.onclick = () => { S.acctUnit = num(b.dataset.acpick); render(); });
     if ($('ac-day')) $('ac-day').onchange = () => { S.acctDay = $('ac-day').value || todayStr(); render(); };
@@ -1136,6 +1157,8 @@
     root.querySelectorAll('[data-prow]').forEach(b => b.onclick = () => tog(S.prowOpen, num(b.dataset.prow)));
     root.querySelectorAll('[data-tgrp]').forEach(b => b.onclick = () => tog(S.collapsed, 'tt' + num(b.dataset.tgrp)));
     root.querySelectorAll('[data-tcard]').forEach(b => b.onclick = () => tog(S.tcardOpen, num(b.dataset.tcard)));
+    if ($('pr-q')) $('pr-q').oninput = () => { S.prQ = $('pr-q').value; clearTimeout(S.prqT); S.prqT = setTimeout(() => { render(); const el = $('pr-q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); };
+    on('pr-all', () => { S.prAll = true; render(); });
     if ($('dl-q')) $('dl-q').oninput = () => { S.dlgQ = $('dl-q').value; clearTimeout(S.dlqT); S.dlqT = setTimeout(() => { render(); const el = $('dl-q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); };
     root.querySelectorAll('[data-give]').forEach(b => b.onclick = () => run(async () => {
       const mid = b.dataset.give, m = S.members.find(x => num(x.Id) === num(mid)), get = (c) => root.querySelector(`.${c}[data-mid="${mid}"]`);

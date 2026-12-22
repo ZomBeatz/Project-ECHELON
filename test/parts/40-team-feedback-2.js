@@ -46,7 +46,7 @@ module.exports = async (h) => {
   const ash = M().find(m => m.Id === people.ashby.Id), bra = M().find(m => m.Id === people.brandt.Id), cal = M().find(m => m.Id === people.calloway.Id);
   M().forEach(m => { if (!('PositionNum' in m)) m.PositionNum = ''; });
   ash.PositionNum = '0012345'; bra.PositionNum = '0012345'; cal.PositionNum = '0099887';
-  await as(me); await pg.click('[data-nav=status]'); await pg.click('[data-nav=manpower]'); await pg.waitForSelector('#mp-pos');
+  await as(me); await tab('manpower'); await pg.waitForSelector('#mp-pos');
   const mp = await pg.textContent('#mp-pos');
   ok(/1 shared/.test(mp) && /On the same position:\s*0012345 \([^)]*(Ashby[^)]*Brandt|Brandt[^)]*Ashby)/.test(mp) && /0099887/.test(mp) && /no position number/.test(mp), 'position numbers: Manpower lists positions, two people on one, and who has none');
   await pg.$eval(`#mp-pos [data-act="person"][data-id="${cal.Id}"]`, b => b.click()).catch(() => {}); await pg.waitForTimeout(400);
@@ -66,7 +66,7 @@ module.exports = async (h) => {
   ok(byLast.length > 2 && byLast.every((n, i) => i === 0 || lastOf(byLast[i - 1]).localeCompare(lastOf(n)) <= 0), 'sort names: Last name sorts Records by last name alone ' + JSON.stringify(byLast.slice(0, 5)));
   const mine = M().find(m => m.Email === me), pf = JSON.parse(mine.Prefs || '{}');
   ok(pf.nameSort === 'last', 'sort names: the pick is saved for that person');
-  await pg.click('[data-nav=status]'); await pg.click('[data-nav=manpower]'); await pg.waitForSelector('[data-namesort]');
+  await tab('manpower'); await pg.waitForSelector('[data-namesort]');
   ok((await pg.$eval('[data-namesort]', s => s.value)) === 'last', 'sort names: Manpower uses the same pick');
   await pg.selectOption('[data-namesort]', 'team'); await idle();
   await tab('records'); const byTeamOrder = await order();

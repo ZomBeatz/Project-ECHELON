@@ -3,6 +3,22 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.63 (2026-12-22)
+- Team tab, reworked after a review of every Team page.
+  - Six pages instead of ten: Overview, Tasks, Workload, People, Board and WAR. Tasks holds Your people and All open tasks; People holds Records, Manpower and Coverage, in a small second bar. Snapshot opens from Print snapshot on Overview. Status board is gone: its open-task table (bulk edit) and checklists are Tasks > All open tasks, and pinned tasks and watch items (with Add) are on Overview.
+  - Team rows follow one rule: a row counts its team and the teams under it that have no row of their own, and says so ("incl. Cable crew"). On Tasks, a team that only shows its lead at My level says "showing 1 of 6 people". Checklist rows by team say "N of M people finished" beside the percent of items.
+  - The team picked on Records, Manpower, Snapshot or WAR stays picked on the others.
+- Coverage reads the Calendar. Seats whose holder is out (a full day of leave, TDY, pass, quarters or training) in the next 14 days with nobody acting are listed, with Cover it, and counted on Overview.
+- Coverage no longer changes a seat in one press. Cover a seat starts with nobody picked, suggests people from that seat's team first with their week, and its button names who and which seat. Taking someone out of a Primary seat asks first and gives Undo. Hand off my seat is folded into Cover a seat.
+- My team (airmen): Out today is only for a full day away. A part-day appointment shows its hours, and Busy shows nothing. The widget order list shows only to people who can edit the board.
+- Task order lists 12 tasks with a find box and Show all when there are more than 25. The task picker on Shop priorities shows a task sent to several people once.
+- Team settings opens on one part at a time, in tabs, with Save in sight on every tab.
+- Workload and every Who does it list give one word per person: the check-in's Busy or Too much when it says so, otherwise the points band.
+- Records: Who to follow up with folds into one line above the table. A feedback warning long past due with nothing on record says "no feedback on record (arrived Aug 2025)".
+- Admins with admin tools on get the Team tab (Snapshot, People, Board and WAR) for any team.
+- Phones: Overview's team table stacks one card per team, and record chips wrap above Nudge.
+- New: Update from a roster (Team > People > Records or Manpower). A lead copies a prompt that names only their own people, pastes GenAI's answer, and checks each change beside what Echelon has. Changes that would go backwards, and names GenAI was unsure of, start unticked. Nothing is added, moved, cleared or deleted, people outside the lead's area are skipped with who can update them, each save reads the item fresh, and Undo puts the whole batch back for 24 hours.
+
 ## v0.0.62 (2026-12-22)
 - Quick start on a first login, in place of the old tips, right under Do this next. People who hand out work get the lead version (own work, work that came down, + New, checking on people, time off, and for anyone with leads under them, seeing every team). Everyone else gets the worker version (next task, Up next, Calendar, keeping a record, the weekly check-in when it is on). One step at a time, with Back, Show me, Show me this again later and Skip. It names their supervisor. Help (Start the quick start again) and the round menu (Quick start) open it again. The weekly check-in card waits until it is done.
 - Leads: a "Your people at a glance" strip above Up next: waiting on you to hand out, overdue with your people, have too much.

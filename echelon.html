@@ -516,6 +516,23 @@
 #ech .lstrip .tiles{margin:4px 0 0}#ech .lstrip h3{margin:0}
 #ech .chip-from{background:var(--accT);color:var(--accInk)}
 #ech .hp-how dt{font-weight:600}
+/* Team tab: Tasks and People open a smaller second bar under the main one */
+#ech .subseg{align-self:flex-start;margin:-2px 0 4px;max-width:100%;overflow-x:auto;scrollbar-width:none;background:none;border:0;gap:4px}
+#ech .subseg button{padding:5px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13px}
+#ech .subseg button[aria-selected="true"]{border-color:var(--acc)}
+#ech .t-red-txt{color:var(--bad,#b42318);font-weight:600}
+/* Phones: Overview's team table stacks one card per team, and a record chip wraps above its Nudge button */
+@media (max-width:600px){#ech .ov-teams thead{display:none}#ech .ov-teams,#ech .ov-teams tbody,#ech .ov-teams tr,#ech .ov-teams td{display:block;width:100%}
+  #ech .ov-teams tr{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}#ech .ov-teams td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0!important}
+  #ech .ov-teams td[data-l]::before{content:attr(data-l);color:var(--sub);font-size:12.5px}#ech .ov-teams td .bar{flex:1;max-width:60%}
+  #ech .acc-cr{flex-wrap:wrap}}
+#ech .acc-cr .grow{min-width:0}#ech .acc-cr .chip{white-space:normal;max-width:100%}
+#ech details.fold>summary{cursor:pointer;list-style:none;margin:0}#ech details.fold>summary::-webkit-details-marker{display:none}#ech details.fold>summary h3::before{content:'\25B8  ';color:var(--sub)}#ech details.fold[open]>summary h3::before{content:'\25BE  '}#ech details.fold[open]>summary{margin-bottom:8px}
+#ech details.wi-new{margin-top:8px}#ech details.wi-new>summary{list-style:none;display:inline-block}#ech details.wi-new>summary::-webkit-details-marker{display:none}
+#ech .ts-jump.seg{flex-wrap:wrap;margin:6px 0 4px}#ech .ts-pane{min-height:200px}
+#ech .ts-foot{position:sticky;bottom:-1px;background:var(--panel);padding:10px 0 4px;display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);margin-top:10px}
+#ech .ts-jump.seg button{padding:6px 11px}
+#ech .modal.tu{max-width:980px;width:min(980px,96vw)}#ech .tu-t tr.off td{opacity:.65}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -733,7 +750,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.62'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.63'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -985,7 +1002,9 @@
   };
   // With the workload check-in on, a person the check-in calls Busy or Too much says so here too, so points and the check-in never give two answers.
   const ckWord = (m) => { if (!m || !ckOn()) return ''; const f = ckStand(m).flag; return f === 'Busy' || f === 'Too much' ? f : ''; };
-  const loadLabel = (wl, id) => { const p = wl.people.find(x => num(x.m.Id) === num(id)); if (!p) return ''; const w = ckWord(p.m); return ` (${p.band.label}, ${p.util}%${w ? `, check-in: ${w}` : ''})`; };
+  // One word per person everywhere: the check-in's Busy or Too much when it says so, otherwise the points band.
+  const verdictOf = (p) => { const w = ckWord(p.m); return w ? { label: w, cls: w === 'Too much' ? 't-red' : 't-amb', color: w === 'Too much' ? '#dc2626' : '#d97706', ck: true } : p.band; };
+  const loadLabel = (wl, id) => { const p = wl.people.find(x => num(x.m.Id) === num(id)); if (!p) return ''; const v = verdictOf(p); return ` (${v.label}, ${p.util}%)`; };
   const bar = (u, color) => `<div class="bar"><i style="width:${Math.min(100, u)}%;background:${color}"></i></div>`;
 
   // Personal requirements: training, CBTs, PME, PT. Each person has to do their own, so they are never moved to someone else
@@ -1451,13 +1470,13 @@
           <div class="f"><label for="nt-parent">Part of a bigger task</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
           <div class="f" id="nt-seat-wrap"${show(!multi)}><label for="nt-seat">Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
           <div class="row" style="margin-top:6px">${isNCOIC() ? `<label class="row" style="font-size:13px;" title="Marks it as a commander or NCOIC priority, so it sorts higher everywhere"><input type="checkbox" id="nt-cc" /> CC / NCOIC priority</label>` : ''}
-          <label class="row" style="font-size:13px;" title="Shows it on the leaders' Status board"><input type="checkbox" id="nt-pin" /> Pin to Status Board</label></div></details>
+          <label class="row" style="font-size:13px;" title="Shows it on the leaders' Team Overview"><input type="checkbox" id="nt-pin" /> Pin to the Team Overview</label></div></details>
         <div class="row"><button type="button" id="nt-save" class="btn pri">${k0 === 'RFI' ? 'Send question' : multi ? 'Send to the team' : 'Create'}</button><span class="muted" id="nt-prog"></span></div>
       </div>
 
       <div class="card" id="nc-card"${show(list)}>
         <h3>New checklist for a group</h3>
-        <div class="muted">Everyone selected gets each item on their dashboard. Track progress on the Status board.</div>
+        <div class="muted">Everyone selected gets each item on their dashboard. Track progress on Team > Tasks > All open tasks.</div>
         <div class="f"><label for="nc-title">Checklist title</label><input id="nc-title" class="inp" maxlength="250" placeholder="e.g. Annual CBTs" /></div>
         <div class="fg">
           <div class="f"><label for="nc-team">Send to</label><select id="nc-team" class="sel">${teamOptions()}</select></div>
@@ -1513,7 +1532,7 @@
     const fin = (r) => r.total > 0 && r.done === r.total, cl = tr.kind === 'Checklist';
     const st = (r) => fin(r) ? ['Done', 't-grn'] : r.blocked ? ['Blocked', 't-red'] : (r.done || r.busy) ? [cl ? `${r.done} of ${r.total}` : 'In progress', 't-amb'] : ['Not started', 't-red'];
     const person = (r) => { const [l, c] = st(r); return `<li><span>${esc(r.name)}</span><span class="chip ${c}">${esc(l)}</span></li>`; };
-    const line = (name, p, pd, pn) => `<span class="pb-n">${esc(name)}</span><span class="bar"><i style="width:${p}%;${p < 50 ? 'background:#b45309' : ''}"></i></span><b>${p}%</b><span class="muted">${pd} of ${pn} done</span>`;
+    const line = (name, p, pd, pn) => `<span class="pb-n">${esc(name)}</span><span class="bar"><i style="width:${p}%;${p < 50 ? 'background:#b45309' : ''}"></i></span><b>${p}%</b><span class="muted">${cl ? `${pd} of ${pn} people finished` : `${pd} of ${pn} done`}</span>`;
     const node = (u, depth) => {
       const mine = (has.get(u) || []).slice().sort((a, b) => (fin(a) - fin(b)) || a.name.localeCompare(b.name)), ks = kids(u).map(k => node(k, depth + 1));
       const done = mine.reduce((s, r) => s + r.done, 0) + ks.reduce((s, k) => s + k.done, 0), total = mine.reduce((s, r) => s + r.total, 0) + ks.reduce((s, k) => s + k.total, 0);
@@ -1524,7 +1543,7 @@
     const tops = roots.sort((a, b) => byTitle(S.units.find(x => num(x.Id) === a) || {}, S.units.find(x => num(x.Id) === b) || {})).map(u => node(u, 0)), loose = has.get(0) || [];
     const waiting = tr.ts ? tr.ts.filter(t => isOpen(t.Status)) : [];
     return `<div class="pbox"><div class="ch"><h4 style="margin:0">By team</h4>${waiting.length ? `<button type="button" class="btn sm" data-act="remind" data-key="${esc(tr.key)}" ${(S.reminded || {})[tr.key] ? 'disabled' : ''}>${(S.reminded || {})[tr.key] ? 'Reminder sent' : `Remind the ${waiting.length} not done`}</button>` : ''}</div>
-      <div class="muted" style="font-size:12.5px">${cl ? 'Percent is items done. ' : ''}Open a team to see the teams under it and who is and isn't done.</div>
+      <div class="muted" style="font-size:12.5px">${cl ? 'The percent counts items checked off; the count beside it is people who finished every item. ' : ''}Open a team to see the teams under it and who is and isn't done.</div>
       ${tops.map(t => t.html).join('')}${loose.length ? `<details class="pb"><summary>${line('No team', pct(loose.reduce((s, r) => s + r.done, 0), loose.reduce((s, r) => s + r.total, 0)), loose.filter(fin).length, loose.length)}</summary><div class="pb-in"><ul class="pb-ppl">${loose.map(person).join('')}</ul></div></details>` : ''}</div>`;
   };
   // Remind: a note on each open copy of a team task, so it shows in New for you on their dashboard.
@@ -1593,8 +1612,6 @@
 
   const renderBoard = () => {
     const lv = levelSet();
-    const pinned = S.tasks.filter(t => t.IsPinned && isOpen(t.Status) && atLevel(t, lv)).slice(0, 5);
-    const due72 = S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && atLevel(t, lv) && daysLeft(t.DueDate) !== null && daysLeft(t.DueDate) <= 3).sort((a, b) => daysLeft(a.DueDate) - daysLeft(b.DueDate));
     const trs = trackers();
     const cur = trs.find(t => t.key === S.boardKey) || trs[0];
     const cards = trs.length ? `<div class="gl">${trs.map(t => { const p = pct(t.done, t.total); return `<button type="button" class="gcard" data-act="board" data-key="${esc(t.key)}" aria-current="${t === cur}"><div class="ch"><span class="t">${esc(t.title)}</span><b>${p}%</b></div><div class="muted">${esc(t.kind)}${t.due ? ', due ' + esc(fmtDay(t.due)) : ''} (${t.done}/${t.total})</div><div class="bar" style="flex:none"><i style="width:${p}%"></i></div></button>`; }).join('')}</div>` : `<div class="muted">No active trackers yet.</div>`;
@@ -1623,40 +1640,15 @@
       <input id="bk-note" class="inp" maxlength="250" placeholder="Note (needed to cancel)" />
       <button type="button" id="bk-apply" class="btn sm pri">Apply to selected</button></div>`;
 
-    // Workload summary (full view on the Workload tab)
-    const capRows = wlB.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} <span class="chip ${T.band.cls}">${T.band.label}</span>${overChip(T)}</span></div>`).join('');
-
-    // Watch items (RAG)
-    const watchLive = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()));
-    const watchRows = watchLive.map(w => `<tr>
-      <td><span class="rag rag-${esc(w.Severity)}"></span> ${esc(w.Severity)}</td>
-      <td><button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button>${w.ChainOnly ? ' <span class="chip">Chain only</span>' : ''}<div class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} in trail` : ''}</div></td>
-      <td>${esc(w.OwnerName || '')}</td>
-      <td><button type="button" class="btn sm" data-act="cycleRag" data-id="${w.Id}">Cycle RAG</button> <button type="button" class="btn sm" data-act="closeRag" data-id="${w.Id}">Close</button></td>
-    </tr>`).join('') || `<tr><td colspan="4" class="muted">No active watch items.</td></tr>`;
-
     return `
-      ${depthSeg() ? `<div class="ch"><div class="muted">${lv ? 'Showing you, your team and the leads right under you, plus work you handed out.' : 'Showing every team under you.'}</div>${depthSeg()}</div>` : ''}
-      ${pinned.length ? `<div class="card"><h4>Pinned (${pinned.length}/5)</h4><div class="row">${pinned.map(p => `<button type="button" class="btn sm" data-act="openModal" data-id="${p.Id}">${esc(p.Title)}</button>`).join('')}</div></div>` : ''}
-      ${due72.length ? `<div class="card"><h4>Due in the next 72 hours or overdue (${due72.length})</h4><div class="scroll"><table><thead><tr><th>Title</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>${due72.slice(0, 8).map(t => `<tr><td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button></td><td>${esc(t.OwnerName)}</td><td>${esc(fmtDay(t.DueDate))}</td><td>${esc(t.Status)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      <div class="ch"><div><h2 style="font-size:21px">All open tasks</h2><div class="muted">Checklists, team tasks and questions first, then every open task, so you can change several at once. ${lv ? 'You, your team and the leads right under you, plus work you handed out.' : 'Every team under you.'}</div></div>${depthSeg()}</div>
       ${cards}${detail}
       <div class="card">
         <div class="ch"><h3>Open tasks (${open.length})</h3><select id="sb-lane" class="sel" style="width:auto;">${['All', ...LANES].map(l => `<option ${S.boardLane === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         ${bulk}
         <div class="scroll"><table><thead><tr><th><input type="checkbox" id="bk-all" aria-label="Select all" /></th><th>Title</th><th>Owner / Seat</th><th>Lane</th><th>Points</th><th>Status</th><th>Due</th></tr></thead><tbody>${taskRows}</tbody></table></div>
       </div>
-      <div class="cols">
-        <div class="card"><div class="ch"><h3>Workload</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Per person</button></div>${capRows}<div class="muted">${esc(WINDOWS[S.wlWin])}. Select tasks above to move several at once.</div></div>
-        <div class="card">
-          <h3>Watch items (RAG)</h3>
-          <div class="scroll"><table><thead><tr><th>State</th><th>Item</th><th>Owner</th><th></th></tr></thead><tbody>${watchRows}</tbody></table></div>
-          <div class="fg">
-            <input id="wi-title" class="inp" placeholder="New watch item..." />
-            <select id="wi-sev" class="sel"><option>Amber</option><option>Red</option><option>Green</option></select>
-          </div>
-          <div class="row"><input id="wi-note" class="inp grow" placeholder="Short status note..." /><label style="font-size:12px;"><input type="checkbox" id="wi-chain" /> Chain only</label><button type="button" id="wi-add" class="btn pri sm">Add</button></div>
-        </div>
-      </div>`;
+`;
   };
 
   /* ===== Overview (leaders: everything at a glance) ===== */
@@ -1700,7 +1692,7 @@
     const at = String(full).indexOf('@'), key = at < 0 ? full : full.slice(0, at), team = at < 0 ? null : full.slice(at + 1);
     const sub = /^sub:\d+$/.test(key) ? taskById(key.slice(4)) : null;
     let x = sub ? childrenOf(sub.Id) : sets[key]; if (!x) return '';
-    if (team !== null) x = x.filter(t => (t.TeamName || 'Unassigned') === team);
+    if (team !== null) { const nm = (S._roll || {})[team] || new Set([team]); x = x.filter(t => nm.has(t.TeamName || 'Unassigned')); }
     const title = (sub ? `Parts of ${sub.Title}` : DRILL[key]) + (team !== null ? ` in ${team}` : '');
     let body = '';
     if (key === 'vacant') body = x.length ? `<div class="row">${x.map(p => `<span class="chip">${esc(p.Title)} <span class="muted">${esc(unitTitle(p.UnitId))}</span></span>`).join('')}</div>` : '<div class="muted">Every seat is filled.</div>';
@@ -1713,6 +1705,13 @@
   // "Everyone below" (or someone who leads nothing): the whole area, as before.
   const levelSet = () => isLead() && !deep() && everyoneBelow().length > nextTier().length ? new Set(careBelow().concat([S.me]).map(m => num(m.Id))) : null;
   const atLevel = (t, lv) => !lv ? inScope(t.TeamName) : lv.has(num(doerOf(t))) || num(t.DelegatedById) === num(S.me.Id);
+  // Each team without a row goes to its nearest team above that has one, so nothing is counted twice.
+  const rollTeams = (shown, all) => { const have = new Set(shown.map(T => T.team)), home = {}; S._roll = {};
+    all.filter(x => !have.has(x.team)).forEach(x => { let u = S.units.find(y => String(y.Title) === x.team), g = 0;
+      while (u && g++ < 40) { const p = parentOf(u.Id); u = p ? S.units.find(y => num(y.Id) === num(p)) : null; if (u && have.has(String(u.Title))) { home[x.team] = String(u.Title); break; } } });
+    return shown.map(T => { const add = all.filter(x => home[x.team] === T.team), R = Object.assign({}, T, { names: new Set([T.team, ...add.map(x => x.team)]), incl: add.map(x => x.team) });
+      add.forEach(x => { R.people += x.people; R.pts += x.pts; R.cap += x.cap; R.over += x.over; });
+      if (add.length) { R.util = pct(R.pts, R.cap); R.band = bandOf(R.util); } S._roll[T.team] = R.names; return R; }); };
   const renderOverview = () => {
     const lv = levelSet(), wl0 = workload();
     const wl = lv ? Object.assign({}, wl0, { people: wl0.people.filter(p => lv.has(num(p.m.Id))), teams: wl0.teams.filter(T => [...lv].some(id => ((S.members.find(m => num(m.Id) === id) || {}).TeamName || 'Unassigned') === T.team)) }) : wl0;
@@ -1725,20 +1724,23 @@
     const live = activeAssignments();
     const seats = S.positions.filter(p => inScope(unitTitle(p.UnitId)));
     const vacant = seats.filter(p => !live.some(a => num(a.PositionId) === num(p.Id)));
+    const covOut = seatsOut().filter(o => !o.cover);
     const ending = live.filter(a => a.AssignType !== 'Primary' && a.EndDate && daysLeft(a.EndDate) <= 3 && inScope(unitTitle(a.UnitId)));
     const over = lv ? overBelow(wl0) : wl.people.filter(p => p.util > 110), room = wl.people.filter(p => p.util < 50);
     const tile = (n, label, cls, key) => `<button type="button" class="tile ${n && cls ? cls : ''} ${S.drill === key ? 'is-sel' : ''}" data-drill="${S.drill === key ? '' : key}" aria-pressed="${S.drill === key}" title="Show these"><b>${n}</b><span>${label}</span></button>`;
     // Team rows always count the whole team, so Open and Overdue match the Load column beside them, on either level.
     const openAll = lv ? S.tasks.filter(t => t.Kind !== 'Personal' && inScope(t.TeamName) && isOpen(t.Status)) : open;
     const lateAll = lv ? openAll.filter(late) : overdue, blkAll = lv ? openAll.filter(t => t.Status === 'Blocked') : blocked;
-    const teamRows = wl.teams.map(T => {
-      const ot = openAll.filter(t => (t.TeamName || 'Unassigned') === T.team);
+    // One rule for team rows on every page: a row counts its team and the teams under it that have no row of their own here.
+    const rows = rollTeams(wl.teams, wl0.teams);
+    const teamRows = rows.map(T => {
+      const ot = openAll.filter(t => T.names.has(t.TeamName || 'Unassigned'));
       const K = (k) => lv ? k + 'all' : k;
       const cnt = (n, k0, cls) => { const k = K(k0); return n ? `<button type="button" class="chip ${cls}" data-drill="${S.drill === `${k}@${T.team}` ? '' : esc(`${k}@${T.team}`)}" aria-pressed="${S.drill === `${k}@${T.team}`}" title="Show these">${n}</button>` : '0'; };
-      return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} ${T.people === 1 ? 'person' : 'people'}</div></td><td>${cnt(ot.length, 'open', '')}</td>
-        <td>${cnt(ot.filter(late).length, 'overdue', 't-red')}</td>
-        <td>${cnt(ot.filter(t => t.Status === 'Blocked').length, 'blocked', 't-red')}</td>
-        <td style="min-width:140px">${bar(T.util, T.band.color)}</td><td>${T.pts}/${T.cap} points</td><td><span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span>${overChip(T)}</td></tr>`;
+      return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} ${T.people === 1 ? 'person' : 'people'}${T.incl.length ? `, incl. ${esc(T.incl.join(', '))}` : ''}</div></td><td data-l="Open">${cnt(ot.length, 'open', '')}</td>
+        <td data-l="Overdue">${cnt(ot.filter(late).length, 'overdue', 't-red')}</td>
+        <td data-l="Blocked">${cnt(ot.filter(t => t.Status === 'Blocked').length, 'blocked', 't-red')}</td>
+        <td data-l="Load" style="min-width:140px">${bar(T.util, T.band.color)}</td><td data-l="Points">${T.pts}/${T.cap} points</td><td data-l="Band"><span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span>${overChip(T)}</td></tr>`;
     }).join('') || '<tr><td colspan="7" class="muted">No teams in scope.</td></tr>';
 
     const intents = open.filter(t => t.Kind === 'Intent' || childrenOf(t.Id).length).sort((a, b) => String(a.DueDate || '9').localeCompare(String(b.DueDate || '9')));
@@ -1760,19 +1762,20 @@
     const rag = (s) => watchLive.filter(w => w.Severity === s).length;
     const ragBtn = (s, cls) => `<button type="button" class="chip ${cls}" data-wfil="${s}" aria-pressed="${S.watchFil === s}" title="${S.watchFil === s ? 'Show all' : `Show only ${s}`}">${s} ${rag(s)}</button>`;
     const watchShown = watchLive.filter(w => !S.watchFil || w.Severity === S.watchFil);
+    const pinned = S.tasks.filter(t => t.IsPinned && isOpen(t.Status) && atLevel(t, lv)).slice(0, 5);
 
     return `
-      <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}</div></div>
+      <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}<button type="button" class="btn" data-nav="snapshot" title="One page for a staff meeting, ready to print">Print snapshot</button></div></div>
       ${focusHtml() || (focusTargets().length ? '<div class="row"><button type="button" class="btn sm" data-act="focusEd">Set a focus</button><span class="muted" style="font-size:12.5px">Tell your people what to put first for a while. Tasks in that lane move up on their dashboards.</span></div>' : '')}
       <div class="tiles">
         ${tile(open.length, 'Open tasks', '', 'open')}${tile(overdue.length, 'Overdue', 'bad', 'overdue')}${tile(blocked.length, 'Blocked', 'bad', 'blocked')}
         ${tile(due3.length, 'Due in 3 days', 'warn', 'due3')}${tile(doneWk.length, 'Done last 7 days', '', 'done')}
-        ${tile(over.length, lv ? 'People overloaded (everyone under you)' : 'People overloaded', 'bad', 'over')}${tile(room.length, 'People with room', '', 'room')}${tile(vacant.length, 'Vacant seats', 'warn', 'vacant')}
+        ${tile(over.length, lv ? 'People overloaded (everyone under you)' : 'People overloaded', 'bad', 'over')}${tile(room.length, 'People with room', '', 'room')}${tile(vacant.length, 'Vacant seats', 'warn', 'vacant')}${covOut.length ? `<button type="button" class="tile warn" data-act="goto" data-view="coverage" id="ov-covout" title="Open Coverage"><b>${covOut.length}</b><span>Seat holder out, nobody acting</span></button>` : ''}
       </div>
       ${lv && (lateAll.length > overdue.length || blkAll.length > blocked.length) ? `<div class="focus lv-all" id="ov-all-line"><span>These numbers are for your level. Every team under you has <b>${lateAll.length} overdue</b> and <b>${blkAll.length} blocked</b>, out of ${openAll.length} open.</span><button type="button" class="btn sm" data-depth="all">See every team</button></div>` : ''}
       ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant, openall: openAll, overdueall: lateAll, blockedall: blkAll }) : ''}
       <div class="card"><div class="ch"><h3>Teams</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Open workload</button></div>
-        <div class="scroll"><table><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div>
+        <div class="scroll"><table class="ov-teams"><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div>
         <div class="muted">Load counts effort points on open tasks (${esc(WINDOWS[S.wlWin].toLowerCase())}) against weekly capacity.</div></div>
       <div class="cols">
         <div class="stk">
@@ -1782,12 +1785,18 @@
         <div class="stk">
           <div class="card"><h3>Checklists, team tasks, questions</h3>${trHtml}</div>
           <div class="card"><h3>Due in 3 days (${due3.length})</h3>${due3.slice(0, 8).map(t => `<div class="ch"><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button><span class="muted">${ownerOf(t)}, ${esc(fmtDay(t.DueDate))}</span></div>`).join('') || '<div class="muted">Nothing due in the next 3 days.</div>'}</div>
-          <div class="card"><h3>Coverage</h3>
-            ${vacant.length ? `<div><strong>Vacant:</strong> ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : '<div class="muted">Every seat is filled.</div>'}
+          <div class="card"><div class="ch"><h3>Coverage</h3><button type="button" class="btn sm" data-act="goto" data-view="coverage">Open coverage</button></div>
+            ${vacant.length ? `<div><strong>Vacant:</strong> ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}
+            ${covOut.map(o => `<div><strong>${esc(o.p.Title)}:</strong> ${esc(o.a.MemberName)} out ${esc(fmtDay(startOf(o.x)))}${endOf(o.x) !== startOf(o.x) ? ' to ' + esc(fmtDay(endOf(o.x))) : ''}, <span class="t-red-txt">nobody acting</span></div>`).join('')}
+            ${!vacant.length && !covOut.length ? '<div class="muted">Every seat is filled, and no seat holder is out in the next 14 days without someone acting.</div>' : ''}
             ${ending.map(a => `<div class="muted">${esc(a.MemberName)} covering ${esc(a.PositionName)} ends ${esc(fmtDay(a.EndDate))}</div>`).join('')}
           </div>
-          <div class="card"><h3>Watch items</h3><div class="row">${ragBtn('Red', 't-red')}${ragBtn('Amber', 't-amb')}${ragBtn('Green', 't-grn')}</div>
-            ${S.watchFil && !watchShown.length ? `<div class="muted">No ${esc(S.watchFil)} watch items.</div>` : ''}${watchShown.slice().sort((a, b) => ['Red', 'Amber', 'Green'].indexOf(a.Severity) - ['Red', 'Amber', 'Green'].indexOf(b.Severity)).map(w => `<div><span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button> <span class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} comment${watchTrail(w.Id).length === 1 ? '' : 's'}` : ''}</span></div>`).join('')}</div>
+          ${pinned.length ? `<div class="card"><h3>Pinned (${pinned.length}/5)</h3><div class="row">${pinned.map(p => `<button type="button" class="btn sm" data-act="openModal" data-id="${p.Id}">${esc(p.Title)}</button>`).join('')}</div></div>` : ''}
+          <div class="card" id="ov-watch"><h3>Watch items</h3><div class="row">${ragBtn('Red', 't-red')}${ragBtn('Amber', 't-amb')}${ragBtn('Green', 't-grn')}</div>
+            ${S.watchFil && !watchShown.length ? `<div class="muted">No ${esc(S.watchFil)} watch items.</div>` : ''}${watchShown.slice().sort((a, b) => ['Red', 'Amber', 'Green'].indexOf(a.Severity) - ['Red', 'Amber', 'Green'].indexOf(b.Severity)).map(w => `<div><span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button> <span class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} comment${watchTrail(w.Id).length === 1 ? '' : 's'}` : ''}</span></div>`).join('')}
+            <details class="wi-new"${S.wiOpen ? ' open' : ''}><summary class="btn sm">Add a watch item</summary>
+              <div class="fg"><input id="wi-title" class="inp" placeholder="New watch item..." aria-label="New watch item" /><select id="wi-sev" class="sel" aria-label="State"><option>Amber</option><option>Red</option><option>Green</option></select></div>
+              <div class="row"><input id="wi-note" class="inp grow" placeholder="Short status note..." aria-label="Status note" /><label style="font-size:12px;"><input type="checkbox" id="wi-chain" /> Chain only</label><button type="button" id="wi-add" class="btn pri sm">Add</button></div></details></div>
         </div>
       </div>`;
   };
@@ -1799,7 +1808,7 @@
     const ppl = wl.people.slice().sort((a, b) => b.util - a.util || String(a.m.Title).localeCompare(b.m.Title));
     const sugg = suggestMoves(wl);
     const moveOpts = (exceptId) => wl.people.filter(p => num(p.m.Id) !== num(exceptId)).sort((a, b) => a.util - b.util)
-      .map(p => `<option value="${p.m.Id}">${esc(p.m.Title)} (${p.band.label}, ${p.util}%)</option>`).join('');
+      .map(p => `<option value="${p.m.Id}">${esc(p.m.Title)}${esc(loadLabel({ people: [p] }, p.m.Id))}</option>`).join('');
     const rows = ppl.map(p => {
       const id = num(p.m.Id), openRow = S.wlOpen === id;
       const drill = openRow ? `<tr><td colspan="6" style="background:var(--soft)">${p.tasks.map(t => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)">
@@ -1808,7 +1817,7 @@
         </div>`).join('') || '<span class="muted">No open work in this window.</span>'}</td></tr>` : '';
       return `<tr><td><button type="button" class="lnk" data-act="wlOpen" data-id="${id}" aria-expanded="${openRow}">${esc(p.m.Title)}</button><div class="muted">${esc(p.m.TeamName || '')}</div></td>
         <td style="min-width:160px">${bar(p.util, p.band.color)}</td><td>${p.pts}/${p.cap} points</td>
-        <td><span class="chip ${p.band.cls}">${p.band.label} ${p.util}%</span></td><td>${p.tasks.length} ${p.tasks.length === 1 ? "task" : "tasks"}</td>
+        <td>${(() => { const v = verdictOf(p); return `<span class="chip ${v.cls}"${v.ck ? ` title="From the workload check-in. Points say ${esc(p.band.label)} ${p.util}%."` : ''}>${esc(v.label)}${v.ck ? '' : ' ' + p.util + '%'}</span>`; })()}</td><td>${p.tasks.length} ${p.tasks.length === 1 ? "task" : "tasks"}</td>
         <td><button type="button" class="btn sm" data-act="wlOpen" data-id="${id}">${openRow ? 'Hide' : 'Show'} tasks</button></td></tr>${drill}`;
     }).join('') || '<tr><td colspan="6" class="muted">No people in scope.</td></tr>';
 
@@ -1823,54 +1832,66 @@
       ${wl.orphanSeat.length ? `<div class="focus">Seat tasks with no one in the seat: ${wl.orphanSeat.map(t => `<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> (${esc(seatTitle(t.AssignedSeatId))})`).join(', ')}. Fill the seat on the People and teams tab.</div>` : ''}
       ${ckLeadCard(ppl.map(p => p.m).filter(m => num(m.Id) !== num(S.me.Id)))}
       <div class="card"><h3>People (${ppl.length})</h3>
-        <div class="scroll"><table><thead><tr><th>Person</th><th>Load</th><th>Points</th><th>Band</th><th>Open</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-        <div class="muted">Bands: Available under 50%, Loaded 50 to 85%, Full 85 to 110%, Overloaded over 110%. Capacity is weekly points per person (default ${defaultCap()}${adminView() ? ', change it on the People and teams tab' : ''}).</div>
+        <div class="scroll"><table><thead><tr><th>Person</th><th>Load</th><th>Points</th><th>Doing</th><th>Open</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="muted">Doing shows the check-in's Busy or Too much when the person or their week says so; otherwise the points band. Bands: Available under 50%, Loaded 50 to 85%, Full 85 to 110%, Overloaded over 110%. Capacity is weekly points per person (default ${defaultCap()}${adminView() ? ', change it on the People and teams tab' : ''}).</div>
       </div>`;
   };
 
   /* ===== Coverage ===== */
+  /* Seats whose holder is out (leave, TDY, pass, quarters, training: a full day on the Calendar) in the next 14 days,
+     with nobody acting or filling in for that stretch. Overview counts them and Coverage lists them with Cover it. */
+  const covSeats = () => S.positions.filter(p => adminView() || inScope(unitTitle(p.UnitId)));
+  const seatsOut = (days) => { const live = activeAssignments(), last = addDays(days || 14), out = [];
+    covSeats().forEach(p => { live.filter(a => num(a.PositionId) === num(p.Id) && a.AssignType === 'Primary').forEach(a => {
+      S.absences.filter(x => num(x.MemberId) === num(a.MemberId) && fullDay(x) && endOf(x) >= todayStr() && startOf(x) <= last).sort(byStart).forEach(x => {
+        const cover = live.find(c => num(c.PositionId) === num(p.Id) && c.AssignType !== 'Primary' && num(c.MemberId) !== num(a.MemberId) && (!c.EndDate || String(c.EndDate).slice(0, 10) >= endOf(x)));
+        out.push({ p, a, x, cover }); }); }); });
+    return out; };
   const renderCoverage = () => {
-    const live = activeAssignments().filter(a => inScope(unitTitle(a.UnitId)) || num(a.MemberId) === num(S.me.Id));
+    const live = activeAssignments().filter(a => adminView() || inScope(unitTitle(a.UnitId)) || num(a.MemberId) === num(S.me.Id));
     const myPrimary = myAssignments().filter(a => a.AssignType === 'Primary');
+    const outs = seatsOut(), pre = S.covPre || {};
+    const outRows = outs.map(o => `<tr><td><strong>${esc(o.p.Title)}</strong></td><td>${esc(o.a.MemberName)}</td><td>${esc(o.x.Kind)}, ${esc(fmtDay(startOf(o.x)))}${endOf(o.x) !== startOf(o.x) ? ' to ' + esc(fmtDay(endOf(o.x))) : ''}</td>
+      <td>${o.cover ? `<span class="chip t-grn">${esc(o.cover.MemberName)}</span>` : '<span class="chip t-red">Nobody</span>'}</td>
+      <td>${o.cover ? '' : `<button type="button" class="btn sm pri" data-covit="${o.p.Id}" data-end="${esc(endOf(o.x))}">Cover it</button>`}</td></tr>`).join('');
     const rows = live.map(a => `<tr>
       <td><strong>${esc(a.PositionName)}</strong></td><td>${esc(a.MemberName)}</td>
       <td><span class="chip ${a.AssignType === 'Primary' ? 't-blue' : 't-amb'}">${esc(a.AssignType)}</span></td>
       <td>${a.EndDate ? esc(fmtDay(a.EndDate)) : 'Indefinite'}</td>
-      <td>${a.AssignType !== 'Primary' || isNCOIC() ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">End</button>` : ''}</td>
+      <td>${a.AssignType !== 'Primary' ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">End</button>` : isNCOIC() || adminView() ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}" data-primary="1" title="Ask before taking ${esc(a.MemberName)} out of this seat">Take out of seat</button>` : ''}</td>
     </tr>`).join('') || `<tr><td colspan="5" class="muted">No seats assigned yet.</td></tr>`;
-    const seats = S.positions.filter(p => inScope(unitTitle(p.UnitId)));
+    const seats = covSeats();
     const vacant = seats.filter(p => !live.some(a => num(a.PositionId) === num(p.Id)));
-    const posOpts = seats.map(p => `<option value="${p.Id}">${esc(p.Title)}</option>`).join('');
-    const memOpts = S.members.slice().sort((a, b) => a.Title.localeCompare(b.Title)).map(m => `<option value="${m.Id}">${esc(m.Title)}</option>`).join('');
-
-    return `<div class="cols">
-      <div class="stk">
-        ${myPrimary.length ? `<div class="card">
-          <h3>Hand off my seat (Leave / TDY)</h3>
+    const pos0 = num(pre.pos) || num((myPrimary[0] || {}).PositionId) || num((seats[0] || {}).Id);
+    const posOpts = seats.map(p => `<option value="${p.Id}" ${num(p.Id) === pos0 ? 'selected' : ''}>${esc(p.Title)}</option>`).join('');
+    // Nobody is picked until the lead picks someone. People in the seat's team and the teams under it come first, with their week.
+    const seat = seats.find(p => num(p.Id) === pos0), near = seat ? new Set(subtreeIds(seat.UnitId)) : new Set(), wl = workload(), end = pre.end || addDays(7);
+    const holderIds = new Set(live.filter(a => num(a.PositionId) === pos0 && a.AssignType === 'Primary').map(a => num(a.MemberId)));
+    const hereTill = (m) => { for (let d = 0; d <= Math.min(30, Math.max(0, daysTo(end))); d++) { const x = awayFull(m.Id, addDays(d)); if (x) return ` (out ${fmtDay(startOf(x))})`; } return ''; };
+    const opt = (m) => `<option value="${m.Id}">${esc(m.Title)}${esc(hereTill(m) || loadLabel(wl, m.Id))}</option>`;
+    const mine = S.members.filter(m => near.has(num(m.UnitId)) && !holderIds.has(num(m.Id))).sort(byRank);
+    const rest = S.members.filter(m => !near.has(num(m.UnitId)) && inScope(m.TeamName) && !holderIds.has(num(m.Id))).sort(byRank);
+    const others = S.members.filter(m => !near.has(num(m.UnitId)) && !inScope(m.TeamName)).sort(byRank);
+    const memOpts = `<option value="">Pick who acts...</option>${mine.length ? `<optgroup label="${esc(seat ? unitTitle(seat.UnitId) : 'This team')} and the teams under it">${mine.map(opt).join('')}</optgroup>` : ''}${rest.length ? `<optgroup label="Elsewhere in your area">${rest.map(opt).join('')}</optgroup>` : ''}${others.length ? `<optgroup label="Everyone else">${others.map(m => `<option value="${m.Id}">${esc(m.Title)}</option>`).join('')}</optgroup>` : ''}`;
+    return `<div class="stk cov">
+        <div class="ch"><div><h2 style="font-size:21px">Coverage</h2><div class="muted">Who holds each seat, and who acts while the holder is out. Echelon reads the Calendar for the next 14 days.</div></div></div>
+        <div class="card" id="cov-out"><h3>Seats with the holder out (${outs.length})</h3>
+          ${outs.length ? `<div class="scroll"><table><thead><tr><th>Seat</th><th>Holder</th><th>Out</th><th>Acting</th><th></th></tr></thead><tbody>${outRows}</tbody></table></div>` : '<div class="muted">No seat holder is out in the next 14 days.</div>'}
+          ${vacant.length ? `<div class="focus" style="font-size:13px">Vacant: ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}</div>
+        <div class="card" id="cov-form"><h3>Cover a seat</h3>
           <div class="fg">
-            <div class="f"><label>My seat</label><select id="ho-pos" class="sel">${myPrimary.map(a => `<option value="${a.PositionId}">${esc(a.PositionName)}</option>`).join('')}</select></div>
-            <div class="f"><label>Acting member</label><select id="ho-mem" class="sel">${memOpts}</select></div>
-            <div class="f"><label>Until</label><input id="ho-end" type="date" class="inp" value="${addDays(7)}" /></div>
+            <div class="f"><label for="cv-pos">Seat</label><select id="cv-pos" class="sel">${posOpts}</select></div>
+            <div class="f"><label for="cv-mem">Who acts</label><select id="cv-mem" class="sel">${memOpts}</select></div>
+            <div class="f"><label for="cv-type">Type</label><select id="cv-type" class="sel"><option>Acting</option><option>Temp Fill</option>${isNCOIC() || adminView() ? '<option value="Primary">Primary (new holder)</option>' : ''}</select></div>
+            <div class="f"><label for="cv-end">Until</label><input id="cv-end" type="date" class="inp" value="${esc(end)}" /></div>
           </div>
-          <div><button type="button" id="ho-go" class="btn pri">Hand off seat</button></div>
-        </div>` : ''}
-        <div class="card">
-          <h3>Seat coverage</h3>
-          ${vacant.length ? `<div class="focus" style="font-size:13px">Vacant: ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}
-          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Ends</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-          <h4>Assign coverage</h4>
-          <div class="fg">
-            <div class="f"><label>Seat</label><select id="cv-pos" class="sel">${posOpts}</select></div>
-            <div class="f"><label>Member</label><select id="cv-mem" class="sel">${memOpts}</select></div>
-            <div class="f"><label>Type</label><select id="cv-type" class="sel"><option>Acting</option><option>Temp Fill</option>${isNCOIC() ? '<option>Primary</option>' : ''}</select></div>
-            <div class="f"><label>Ends</label><input id="cv-end" type="date" class="inp" value="${addDays(7)}" /></div>
-          </div>
-          <div><button type="button" id="cv-add" class="btn pri">Add coverage</button></div>
+          <div class="row"><button type="button" id="cv-add" class="btn pri" disabled>Pick who acts first</button><span class="muted" style="font-size:12.5px">The button names who and which seat before you press it.</span></div>
         </div>
-      </div>
+        <div class="card"><h3>Who holds each seat</h3>
+          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Ends</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        </div>
     </div>`;
   };
-
 
   // ----- Every saved change: SharePoint's own version history for a task -----
   // Shows who saved what and when, including edits made straight in the list, outside Echelon.
@@ -3273,6 +3294,7 @@ OUTPUT: only the JSON below`); };
     if (S.modal.type === 'outlook') return renderOutlook();
     if (S.modal.type === 'kudos') return renderKudos();
     if (S.modal.type === 'tset') return renderTset();
+    if (S.modal.type === 'teamupd') return renderTeamUpd();
     if (S.modal.type === 'grp') return renderGrpModal();
     if (S.modal.type === 'move') return renderMove();
     if (S.modal.type === 'prof') return renderProfile();
@@ -3586,7 +3608,7 @@ OUTPUT: only the JSON below`); };
     return `<div class="card pboard">
       <div class="phead"><span>Person</span><span>To do</span><span>Doing</span><span>Done this week</span></div>
       ${groups.map(g => { const shut = S.collapsed.has('tt' + g.uid), all = g.ppl.flatMap(workOf).filter(t => isOpen(t.Status));
-        return `<div class="tgroup" style="--d:${g.depth}"><button type="button" class="thead" data-tgrp="${g.uid}" aria-expanded="${!shut}"><span class="car">${shut ? '▸' : '▾'}</span><b>${esc(unitTitle(g.uid))}</b><span class="muted">${g.lead ? 'Lead: ' + esc(g.lead.Title) + ' · ' : ''}${g.ppl.length} ${g.ppl.length === 1 ? 'person' : 'people'}</span><span class="grow"></span>${countTxt(counts(all))}</button>
+        return `<div class="tgroup" style="--d:${g.depth}"><button type="button" class="thead" data-tgrp="${g.uid}" aria-expanded="${!shut}"><span class="car">${shut ? '▸' : '▾'}</span><b>${esc(unitTitle(g.uid))}</b><span class="muted">${g.lead ? 'Lead: ' + esc(g.lead.Title) + ' · ' : ''}${(() => { const tot = S.members.filter(x => subtreeIds(g.uid).includes(num(x.UnitId))).length; return tot > g.ppl.length ? `showing ${g.ppl.length} of ${tot} people${deep() ? '' : ' (Everyone below shows the rest)'}` : `${g.ppl.length} ${g.ppl.length === 1 ? 'person' : 'people'}`; })()}</span><span class="grow"></span>${countTxt(counts(all))}</button>
         ${shut ? '' : g.ppl.map(m => `<div class="pind" style="--i:${g.lead && num(g.lead.Id) === num(m.Id) ? 0 : 1}">${personRow(m, wl, q)}</div>`).join('')}</div>`; }).join('') || '<div class="muted" style="padding:10px">No one matches.</div>'}
       ${legend()}</div>`;
   };
@@ -3660,7 +3682,9 @@ OUTPUT: only the JSON below`); };
     return `<div class="focus fstrip sprio"><details><summary><b>Shop priorities:</b> <span class="fsm">${l.slice(0, 3).map(p => esc(p.t)).join('; ')}${l.length > 3 ? ` and ${l.length - 3} more` : ''}</span></summary><div class="fcs-b">${l.map((p, i) => `<div class="fc1"><strong>${i + 1}. ${esc(p.t)}</strong><span class="muted">${esc(p.who)}</span>${p.why ? `<span>${esc(p.why)}</span>` : ''}${p.until ? `<span class="chip">Until ${esc(fmtDay(p.until))}</span>` : ''}${(p.tasks || []).map(id => taskById(id) ? `<button type="button" class="lnk" data-act="openModal" data-id="${id}">${esc(taskById(id).Title)}</button>` : '').join(' ')}</div>`).join('')}</div></details></div>`; };
   const shopPrioCard = () => { const tg = focusTargets(); if (!tg.length) return '';
     const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : wcPrios(), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
-    const tOpts = (p) => open.filter(t => !(p.tasks || []).includes(num(t.Id))).map(t => `<option value="${t.Id}">${esc(String(t.Title).slice(0, 70))} (${esc(t.OwnerName || '')})</option>`).join('');
+    // One row per task that went to several people (all copies of one send share a family), with how many it went to.
+    const fams = []; { const seen = new Map(); open.forEach(t => { const k = famKey(t); if (seen.has(k)) { seen.get(k).n++; return; } const r = { t, n: 1 }; seen.set(k, r); fams.push(r); }); }
+    const tOpts = (p) => fams.filter(r => !(p.tasks || []).includes(num(r.t.Id))).map(r => `<option value="${r.t.Id}">${esc(String(r.t.Title).slice(0, 70))} (${r.n > 1 ? `${r.n} people` : esc(r.t.OwnerName || r.t.TeamName || '')})</option>`).join('');
     return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My dashboard. Link tasks to one and those tasks and their subtasks move up.</span></div>
         <select id="sp-for" class="sel" style="width:auto" aria-label="Priorities for">${tg.map(x => `<option value="${x.uid}" ${x.uid === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
       ${raw.length ? `<ol class="plist">${raw.map((p, i) => `<li><span class="num">${i + 1}</span><span class="grow"><b>${esc(p.t)}</b>${p.why ? ` <span class="muted">${esc(p.why)}</span>` : ''}${p.until ? ` <span class="chip">${String(p.until).slice(0, 10) < todayStr() ? 'Ended' : 'Until'} ${esc(fmtDay(p.until))}</span>` : ''}
@@ -3689,8 +3713,9 @@ OUTPUT: only the JSON below`); };
         <ol class="plist">${pick.map((t, i) => `<li><span class="num">${i + 1}</span><span class="grow"><b>${esc(t.Title)}</b> <span class="muted">${esc(t.OwnerName)}</span> ${dueChip(t)}</span>
           <button type="button" class="btn sm" data-pmove="up" data-id="${t.Id}" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-pmove="down" data-id="${t.Id}" aria-label="Move down" ${i < pick.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="btn sm" data-pmove="out" data-id="${t.Id}" aria-label="Remove from priorities">✕</button></li>`).join('') || '<li class="muted">No priorities set. Add tasks from the list below.</li>'}</ol>
         <div class="row"><button type="button" class="btn pri" id="pr-save" ${col && S.prioOrder.dirty ? '' : 'disabled'}>Save priorities</button>${S.prioOrder.dirty ? '<span class="muted">Not saved yet</span>' : ''}</div>
-        <h4>Everything else (${rest.length})</h4>
-        ${rest.map(t => `<div class="irow2"><span class="grow">${esc(t.Title)} <span class="muted">${esc(t.OwnerName)}</span> ${dueChip(t)}</span><button type="button" class="btn sm" data-pmove="in" data-id="${t.Id}">+ Priority</button></div>`).join('') || '<div class="muted">Nothing else open.</div>'}
+        <div class="ch"><h4>Everything else (${rest.length})</h4>${rest.length > 12 ? `<input id="pr-q" class="inp" style="width:240px" placeholder="Find a task or person" aria-label="Find a task to add" value="${esc(S.prQ || '')}" />` : ''}</div>
+        ${(() => { const q = String(S.prQ || '').trim().toLowerCase(), hit = q ? rest.filter(t => (String(t.Title) + ' ' + String(t.OwnerName || '')).toLowerCase().includes(q)) : rest, cut = !q && !S.prAll && hit.length > 25 ? 12 : hit.length;
+          return hit.slice(0, cut).map(t => `<div class="irow2"><span class="grow">${esc(t.Title)} <span class="muted">${esc(t.OwnerName)}</span> ${dueChip(t)}</span><button type="button" class="btn sm" data-pmove="in" data-id="${t.Id}">+ Priority</button></div>`).join('') + (cut < hit.length ? `<div class="row"><span class="muted">Showing ${cut} of ${hit.length}, overdue and soonest first. Type above to find one.</span><button type="button" class="btn sm" id="pr-all">Show all ${hit.length}</button></div>` : '') || `<div class="muted">${q ? 'No open task matches.' : 'Nothing else open.'}</div>`; })()}
       </div>`;
   };
 
@@ -3806,8 +3831,10 @@ OUTPUT: only the JSON below`); };
   // Members only see that someone is out, never the reason (Quarters is medical).
   const teamPeopleCard = () => {
     const uid = num(S.me.UnitId), lead = unitLead(uid), mates = S.members.filter(m => num(m.UnitId) === uid).sort(byRank), week = [0, 1, 2, 3, 4, 5, 6].map(addDays);
-    const row = (m) => { const now = absOn(m.Id, todayStr())[0], soon = !now && week.map(d => absOn(m.Id, d)[0]).find(Boolean);
-      return `<div class="ch tp-row"><span><button type="button" class="lnk" data-act="prof" data-id="${m.Id}">${esc(m.Title)}</button>${num(m.Id) === num(S.me.Id) ? ' <span class="muted">(you)</span>' : ''}${lead && num(lead.Id) === num(m.Id) ? ' <span class="chip">Lead</span>' : ''}</span>${now ? '<span class="chip t-amb">Out today</span>' : soon ? `<span class="chip">Out from ${esc(fmtDay(startOf(soon)))}</span>` : '<span class="muted" style="font-size:12px">Here this week</span>'}</div>`; };
+    // Only a full day away (leave, TDY, pass, quarters, training) is "out". A part-day appointment shows its hours; Busy shows nothing.
+    const part = (a) => a && !fullDay(a) && a.Kind !== 'Busy' && a.StartTime ? a : null;
+    const row = (m) => { const now = awayFull(m.Id, todayStr()), bit = !now && absOn(m.Id, todayStr()).map(part).find(Boolean), soon = !now && week.slice(1).map(d => awayFull(m.Id, d)).find(Boolean);
+      return `<div class="ch tp-row"><span><button type="button" class="lnk" data-act="prof" data-id="${m.Id}">${esc(m.Title)}</button>${num(m.Id) === num(S.me.Id) ? ' <span class="muted">(you)</span>' : ''}${lead && num(lead.Id) === num(m.Id) ? ' <span class="chip">Lead</span>' : ''}</span>${now ? '<span class="chip t-amb">Out today</span>' : bit ? `<span class="chip">Away ${esc(bit.StartTime)}${bit.EndTime ? ' to ' + esc(bit.EndTime) : ''}</span>` : soon ? `<span class="chip">Out from ${esc(fmtDay(startOf(soon)))}</span>` : '<span class="muted" style="font-size:12px">Here this week</span>'}</div>`; };
     return `<div class="card"><div class="ch"><h3>Your team: ${esc(unitTitle(uid))}</h3>${lead && !mates.some(m => num(m.Id) === num(lead.Id)) ? `<span class="muted">Lead: <button type="button" class="lnk" data-act="prof" data-id="${lead.Id}">${esc(lead.Title)}</button></span>` : ''}</div>
       ${mates.map(row).join('') || '<div class="muted">Nobody else on this team yet.</div>'}<div class="muted" style="font-size:12px">Who is out comes from the Calendar. Click a name for their details.</div></div>`;
   };
@@ -3873,9 +3900,9 @@ OUTPUT: only the JSON below`); };
     const blocks = (S.dash || []).filter(b => num(b.UnitId) === num(u.Id)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || num(a.Id) - num(b.Id));
     return `${!isLead() ? teamPeopleCard() : ''}<div class="ch"><div><h2 style="font-size:21px">${esc(u.Title)} board</h2><div class="muted">${can ? (edit ? 'Arrange, resize and edit widgets. Dashboard puts a widget on everyone\'s My dashboard.' : 'Your team sees this. Widgets marked "on dashboard" also show beside their dashboard list.') : 'From your leads'}</div></div>
         <div class="row">${units.length > 1 ? `<select id="tm-unit" class="sel" style="width:auto" aria-label="Which team board">${units.map(x => `<option value="${x.Id}" ${num(x.Id) === num(u.Id) ? 'selected' : ''}>${esc(x.Title)}</option>`).join('')}</select>` : ''}
-        ${can ? `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Team settings</button><button type="button" class="btn ${edit ? 'pri' : ''}" id="tm-edit">${edit ? 'Done editing' : 'Edit board'}</button>` : ''}</div></div>
+        ${can ? `${num(tsetUnit()) === num(u.Id) && S.view === 'team' && teamPanel() ? '' : `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Team settings</button>`}<button type="button" class="btn ${edit ? 'pri' : ''}" id="tm-edit">${edit ? 'Done editing' : 'Edit board'}</button>` : ''}</div></div>
       <div class="wgrid ${edit ? 'editing' : ''}">${blocks.map(b => widgetHtml(b, { edit })).join('')}${edit ? '<button type="button" class="wadd" data-act="wgal"><b>+</b><span>Add a widget</span></button>' : ''}
-        ${!blocks.length && !edit ? (can ? `<div class="wdg empty w-full"><div class="muted">Nothing here yet. Press Edit board to add news, checklists, links, pictures, goals, countdowns or rewards.</div></div>` : '<div class="muted w-full" style="font-size:13px">Nothing on this board yet.</div>') : ''}</div>      ${sideCard(u, can)}`;
+        ${!blocks.length && !edit ? (can ? `<div class="wdg empty w-full"><div class="muted">Nothing here yet. Press Edit board to add news, checklists, links, pictures, goals, countdowns or rewards.</div></div>` : '<div class="muted w-full" style="font-size:13px">Nothing on this board yet.</div>') : ''}</div>      ${can ? sideCard(u, can) : ''}`;
   };
 
   const renderBlkModal = () => {
@@ -4326,6 +4353,9 @@ OUTPUT: only the JSON below`); };
     if (!n) { n = document.createElement('div'); n.className = 'wd-note muted'; n.style.fontSize = '12px'; el.insertAdjacentElement('afterend', n); }
     const p = prevWorkDay(uid, d); const hol = holidayOf(uid, d); n.innerHTML = `${esc(DAYS[parseDay(d).getDay()])}${hol ? ` (${esc(hol)})` : ''} is a day off for ${esc(unitTitle(uid) || 'your team')}. Keep it if you are working that day. <button type="button" class="lnk wd-move">Move to ${esc(fmtDay(p))}</button>`;
     n.querySelector('.wd-move').onclick = () => { el.value = p; el.dispatchEvent(new Event('change', { bubbles: true })); dueNote(el, uid); }; };
+  // Team settings opens on one part at a time; the tabs switch parts without losing what you typed.
+  const TS_PANES = [['ts-h-days', 'Work days'], ['ts-h-leave', 'Leave rules'], ['ts-h-areas', 'Areas'], ['ts-h-accts', 'Accounts'], ['ts-h-roll', 'Roll call'], ['ts-h-cal', 'Calendars'], ['ts-h-alert', 'Alerts']];
+  const tsPane = () => TS_PANES.some(([k]) => k === S.tsPane) ? S.tsPane : 'ts-h-days';
   const renderTset = () => {
     const uid = num(S.modal.id), c = unitCfg(uid), a = c.acct || {}, col = hasCol(S.units, 'Settings');
     const inherit = cfgUp(parentOf(uid), 'recapDay'), inhName = inherit === undefined ? 'Friday' : Number(inherit) < 0 ? 'Off' : DAYS[Number(inherit)];
@@ -4333,7 +4363,8 @@ OUTPUT: only the JSON below`); };
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Team settings">
       <div class="ch"><h3>Team settings: ${esc(unitTitle(uid))}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       ${col ? '' : '<div class="focus" style="font-size:13px">The Settings column is missing from Ech_Units. A site owner can add it from Admin, then the list checker.</div>'}
-      <nav class="ts-jump" aria-label="Jump to a part of Team settings">${[['ts-h-days', 'Work days'], ['ts-h-leave', 'Leave rules'], ['ts-h-areas', 'Areas'], ['ts-h-accts', 'Accounts'], ['ts-h-roll', 'Roll call'], ['ts-h-cal', 'Calendars'], ['ts-h-alert', 'Alerts']].map(([k, l]) => `<button type="button" class="btn sm" data-tsjump="${k}">${l}</button>`).join('')}</nav>
+      <nav class="ts-jump seg" role="tablist" aria-label="Parts of Team settings">${TS_PANES.map(([k, l]) => `<button type="button" role="tab" data-tsjump="${k}" data-tspane="${k}" aria-selected="${tsPane() === k}">${l}</button>`).join('')}</nav>
+      <section class="ts-pane" data-pane="ts-h-days" ${tsPane() === 'ts-h-days' ? '' : 'hidden'}>
       <h4>Weekly wins recap</h4>
       <div class="muted">On this day everyone on this team (and teams under it) sees a short recap of their week on their dashboard, with a nudge to add impacts to what they finished.</div>
       <div class="f"><label for="ts-recap">Recap day</label><select id="ts-recap" class="sel"><option value="" ${rv === '' ? 'selected' : ''}>Same as the team above (${esc(inhName)})</option>${DAYS.map((d, i) => `<option value="${i}" ${rv === String(i) ? 'selected' : ''}>${d}</option>`).join('')}<option value="-1" ${rv === '-1' ? 'selected' : ''}>Off</option></select></div>
@@ -4346,17 +4377,17 @@ OUTPUT: only the JSON below`); };
       <div class="row ts-addday"><input type="date" class="inp" id="ts-off-d" style="width:auto" aria-label="Pick a day off" /><input id="ts-off-n" class="inp" maxlength="40" placeholder="Name (optional)" style="width:180px" aria-label="Name of the day off" /><button type="button" class="btn sm" data-tsadd="ts-off">Add day off</button></div>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ts-fedhol" ${cfgUp(uid, 'fedHol') !== false ? 'checked' : ''} /> Federal holidays are days off (New Year's Day, Memorial Day, Thanksgiving and the rest)</label>
       ${(() => { const lv = c.leave || {}, dn = [...new Set((S.duties || []).map(x => String(x.Duty || '').trim()).filter(Boolean))].sort();
-        return `<h4 id="ts-h-leave">Leave rules</h4>
+        return `</section><section class="ts-pane" data-pane="ts-h-leave" ${tsPane() === 'ts-h-leave' ? '' : 'hidden'}><h4 id="ts-h-leave">Leave rules</h4>
       <div class="muted">Checked on this team's work days, counting this team and the teams under it together. Anyone saving leave, TDY or another full day out that breaks a rule gets a warning first, and leads see the short days on the Calendar.</div>
       <div class="row" style="flex-wrap:wrap"><label for="ts-lv-min" style="font-size:13px">Keep at least</label><input id="ts-lv-min" class="inp" type="number" min="0" max="99" style="width:72px" value="${num(lv.min) || ''}" placeholder="0" /><span style="font-size:13px">people at work each work day (empty or 0 is no limit)</span></div>
       <label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="ts-lv-lead" ${lv.lead ? 'checked' : ''} /> One of them must be a supervisor or team lead</label>
       <div class="f"><label for="ts-lv-duties">Additional duties that need someone at work, one per line. Add a comma and a number to keep more than one, like Facility Manager Bldg 600, 1</label><textarea id="ts-lv-duties" style="height:${(lv.duties || []).length > 1 ? 70 : 48}px" placeholder="Facility Manager Bldg 600, 1">${esc((lv.duties || []).map(x => `${x.d}, ${num(x.keep) || 1}`).join('\n'))}</textarea>${dn.length ? `<div class="muted" style="font-size:12px">Duties on the roster: ${esc(dn.slice(0, 12).join(', '))}${dn.length > 12 ? '...' : ''}. The name has to match.</div>` : ''}</div>`; })()}
-      <h4 id="ts-h-areas">Areas</h4>
+      </section><section class="ts-pane" data-pane="ts-h-areas" ${tsPane() === 'ts-h-areas' ? '' : 'hidden'}><h4 id="ts-h-areas">Areas</h4>
       <div class="muted">Turn off what this team does not use, so new people see less. Teams under this one follow unless they set their own. Admins still see everything.</div>
       <div class="row" style="flex-wrap:wrap;gap:6px 14px" role="group" aria-label="Areas">${FEATS.map(([k, l]) => `<label class="row" style="gap:4px;font-size:13px"><input type="checkbox" class="ts-feat" value="${k}" ${featOff(uid).includes(k) ? '' : 'checked'} /> ${esc(l)}</label>`).join('')}</div>
-      <h4 id="ts-h-accts">Accounts to track</h4>
-      <div class="f"><label for="ts-accts">Account types for this team and the teams under it (Team > Records)</label><input id="ts-accts" class="inp" value="${esc((Array.isArray(c.accounts) ? c.accounts : []).join(', '))}" placeholder="Same as the team above (${esc(accTypes(parentOf(uid) || uid).join(', '))})" /></div>
-      <h4 id="ts-h-roll">Roll call (accountability)</h4>
+      </section><section class="ts-pane" data-pane="ts-h-accts" ${tsPane() === 'ts-h-accts' ? '' : 'hidden'}><h4 id="ts-h-accts">Accounts to track</h4>
+      <div class="f"><label for="ts-accts">Account types for this team and the teams under it (Team > People > Records)</label><input id="ts-accts" class="inp" value="${esc((Array.isArray(c.accounts) ? c.accounts : []).join(', '))}" placeholder="Same as the team above (${esc(accTypes(parentOf(uid) || uid).join(', '))})" /></div>
+      </section><section class="ts-pane" data-pane="ts-h-roll" ${tsPane() === 'ts-h-roll' ? '' : 'hidden'}><h4 id="ts-h-roll">Roll call (accountability)</h4>
       <label class="row" style="font-size:13px"><input type="checkbox" id="ts-acct" ${a.on ? 'checked' : ''} /> Take accountability at this level. It covers this team and every team under it. The lead of this team, or anyone above, can take it.</label>
       ${parentOf(uid) ? (isAdmin() || leadsAcct(parentOf(uid)) ? `<div class="row"><button type="button" class="btn sm" id="ts-up" data-id="${uid}">Move roll call up to ${esc(unitTitle(parentOf(uid)))}</button><span class="muted">Turns it off here and on for ${esc(unitTitle(parentOf(uid)))} with these settings${leadsAcct(parentOf(uid)) && !isAdmin() ? '' : ', with you as someone who can take it'}.</span></div>` : `<div class="muted" style="font-size:12px">Taking it for a higher level? Ask ${esc(((takerOf(parentOf(uid)) || {}).Title) || 'its lead')} or a site owner to turn it on for ${esc(unitTitle(parentOf(uid)))} and add you under Others who can take roll call here.</div>`) : ''}
       <div class="row"><label class="row" style="font-size:13px"><input type="radio" name="ts-mode" value="time" ${a.mode !== 'day' ? 'checked' : ''} /> At a set time</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" id="ts-time" class="inp" value="${esc(a.time || '07:30')}" aria-label="Accountability time" style="width:120px" />
@@ -4373,17 +4404,18 @@ OUTPUT: only the JSON below`); };
         ${types.length ? `<div class="f"><label>Don't account for</label><div class="row">${types.map(t => `<label class="row" style="font-size:13px"><input type="checkbox" class="ts-skipt" value="${esc(t)}" ${st.includes(t) ? 'checked' : ''} /> ${esc(t)} (${ppl.filter(m => typeOf(m) === t).length})</label>`).join('')}</div></div>` : ''}
         <details${sk.length ? ' open' : ''}><summary>Leave out people (${sk.length})</summary><div class="muted" style="font-size:12.5px">They stay on the team but are not on the roll call. For example a civilian who works another schedule.</div>${box('ts-skip', ppl, sk)}</details>
         <details${tk.length ? ' open' : ''}><summary>Others who can take roll call here (${tk.length})</summary><div class="muted" style="font-size:12.5px">The lead of this team and anyone above can always take it. Pick anyone else who should, from any team.</div>${box('ts-taker', all, tk)}</details>`; })()}
-      <h4 id="ts-h-cal">Linked calendars</h4>
+      </section><section class="ts-pane" data-pane="ts-h-cal" ${tsPane() === 'ts-h-cal' ? '' : 'hidden'}><h4 id="ts-h-cal">Linked calendars</h4>
       <div class="muted" style="font-size:13px">Link an org box calendar (or any shared calendar) and its appointments show on the calendar of the person each one is for, for this team and the teams under it. Echelon matches people by attendee email, or by a last name only one person here has. They also count in roll call.</div>
       <div class="muted" style="font-size:12.5px">The link must give an .ics calendar. Easiest: save the org box calendar as an .ics file into a library on this site (Outlook: open the org box calendar, File, Save Calendar), and paste that file's address. Save over the same file to update it. A published calendar link (Outlook on the web: Settings, Calendar, Shared calendars, Publish) also works if your network allows it.</div>
       ${(c.cal || []).concat([{}]).map((x, i) => `<div class="fg ts-cal"><div class="f"><label for="ts-caln-${i}">Name</label><input id="ts-caln-${i}" class="inp ts-caln" maxlength="60" value="${esc(x.name || '')}" placeholder="e.g. Org box appointments" /></div>
         <div class="f" style="grid-column:span 2"><label for="ts-calu-${i}">Link (.ics)</label><input id="ts-calu-${i}" class="inp ts-calu" value="${esc(x.url || '')}" placeholder="https://.../Shared Documents/orgbox.ics" /></div>
         <label class="row" style="font-size:13px"><input type="checkbox" class="ts-calt" ${x.titles ? 'checked' : ''} /> Show titles</label></div>`).join('')}
       <div class="row"><button type="button" class="btn sm" id="ts-caltest" data-id="${uid}">Check the links</button><span class="muted" id="ts-calres" style="font-size:13px"></span></div>
-      <h4 id="ts-h-alert">Alert me if someone is not accounted for</h4>
+      </section><section class="ts-pane" data-pane="ts-h-alert" ${tsPane() === 'ts-h-alert' ? '' : 'hidden'}><h4 id="ts-h-alert">Alert me if someone is not accounted for</h4>
       ${(() => { const up = parentOf(uid) ? notifyAt(parentOf(uid)) : ''; return `<div class="muted">If anyone on this team or the teams under it still has no roll call entry (or is marked Not here) at this time, the lead of this team sees an alert on their dashboard. Each level can pick its own time, but it can't be later than the level above${up ? ` (${esc(unitTitle(parentOf(uid)))}: ${esc(time12(up))})` : ''}, so the people closest to the Airman hear first.</div>
       <div class="row"><input type="text" inputmode="numeric" maxlength="5" placeholder="HHMM" data-t24="1" id="ts-notify" class="inp" value="${esc(c.notifyAt || '')}" ${up ? `max="${esc(up)}"` : ''} style="width:140px" aria-label="Alert time" /><span class="muted">${c.notifyAt ? '' : `Blank: ${up ? `same as the level above (${esc(time12(up))})` : 'no alert'}`}</span></div>`; })()}
-      <div><button type="button" class="btn pri" id="ts-save" data-id="${uid}" ${col ? '' : 'disabled'}>Save settings</button></div>
+      </section>
+      <div class="ts-foot"><button type="button" class="btn pri" id="ts-save" data-id="${uid}" ${col ? '' : 'disabled'}>Save settings</button><span class="muted" style="font-size:12.5px">Saves every part, not just this one.</span></div>
     </div></div>`;
   };
 
@@ -4462,7 +4494,7 @@ OUTPUT: only the JSON below`); };
   const warList = (from, to, ids) => S.tasks.filter(t => onWar(t) && t.Status === 'Done' && ids.has(num(t.OwnerMemberId)) && warDay(t) >= from && warDay(t) <= to)
     .sort((a, b) => WAR_LVL.indexOf(b.Importance) - WAR_LVL.indexOf(a.Importance) || String(a.OwnerName).localeCompare(String(b.OwnerName)));
   const warRange = () => { const mon = S.warWeek || mondayOf(todayStr()); return [mon, shiftDay(mon, 6)]; };
-  const warPeople = () => { const ids = new Set([num(S.me.Id)]); (isLead() ? everyoneBelow() : []).forEach(m => ids.add(num(m.Id))); return ids; };
+  const warPeople = () => { const ids = new Set([num(S.me.Id)]); (isLead() ? everyoneBelow() : adminView() ? S.members : []).forEach(m => ids.add(num(m.Id))); return ids; };
   const warLvlChip = (l) => l ? `<span class="chip lvl-${esc(l)}">${esc(l)}</span>` : '';
   /* Leads: who has put nothing on the WAR this week, and with teams under teams, what percent of each team has. */
   const warInputCard = (team, list, sc) => {
@@ -4480,7 +4512,7 @@ OUTPUT: only the JSON below`); };
         <div class="row"><button type="button" class="btn sm" id="war-nudge" title="Copies their names and a short note you can paste into Teams or email">Copy a reminder</button></div>` : '<div class="muted">Everyone has put something on the WAR this week.</div>'}</div>`; };
   const from0 = () => warRange()[0];
   const renderWar = () => {
-    const wpAll = warPeople(), scopes = isLead() ? scopeOpts() : [], sc = scopes.some(x => num(x.u.Id) === num(S.warScope)) ? num(S.warScope) : 0;
+    const wpAll = warPeople(), scopes = isLead() || adminView() ? scopeOpts() : [], sc = scopes.some(x => num(x.u.Id) === num(S.warScope)) ? num(S.warScope) : 0;
     const [from, to] = warRange(), team = sc ? new Set(S.members.filter(m => subtreeIds(sc).includes(num(m.UnitId)) && wpAll.has(num(m.Id))).map(m => num(m.Id))) : wpAll;
     const list = warList(from, to, team), teams = scopes.map(x => x.u);
     const wp = warPeople(), missing = S.tasks.filter(t => t.Status === 'Done' && !onWar(t) && wp.has(num(t.OwnerMemberId)) && warDay(t) >= from && warDay(t) <= to).length;
@@ -4508,13 +4540,35 @@ OUTPUT: only the JSON below`); };
       <div class="row"><button type="button" class="btn pri" id="wr-save" data-id="${t.Id}">Save</button></div></div></div>`;
   };
 
-  // The Team tab: one place for leads, with these pages along the top. Members just get the People page.
-  const statusSubs = () => { const need = { team: 'goals', war: 'war', coverage: 'coverage', manpower: 'coverage', records: 'records' };
-    return isLead() ? [['overview', 'Overview'], ['delegate', 'Tasks'], ['team', 'Team board'], ['workload', 'Workload'], ['war', 'WAR'], ['board', 'Status board'], ['coverage', 'Coverage'], ['manpower', 'Manpower'], ['records', 'Records'], ['snapshot', 'Snapshot']].filter(([k]) => !need[k] || featOn(need[k])) : []; };
+  // The Team tab: one place for leads, with six pages along the top. Tasks and People each hold a few pages of their own,
+  // shown in a second, smaller bar. Snapshot opens from Overview's Print snapshot button.
+  const TEAM_NEED = { team: 'goals', war: 'war', coverage: 'coverage', manpower: 'coverage', records: 'records' };
+  // The team picked on one People page, Snapshot or WAR stays picked on the others. WAR's "everyone in my area" (0) is its own.
+  const teamScopeSet = (id, war) => { if (war) { S.warScope = id; if (id) S.recScope = S.mpScope = id; return; } S.recScope = S.mpScope = S.warScope = id; };
+  const teamPanel = () => !!S.me && (isLead() || adminView());
+  const teamTabs = () => { if (!teamPanel()) return []; const ok = (k) => !TEAM_NEED[k] || featOn(TEAM_NEED[k]), lead = isLead();
+    const t = [
+      ...(lead ? [['overview', 'Overview', [['overview', 'Overview'], ['snapshot', 'Snapshot', true]]],
+        ['tasks', 'Tasks', [['delegate', 'Your people'], ['board', 'All open tasks']]],
+        ['workload', 'Workload']] : [['snapshot', 'Snapshot']]),
+      ['people', 'People', [['records', 'Records'], ['manpower', 'Manpower'], ['coverage', 'Coverage']]],
+      ['team', 'Board'], ['war', 'WAR']];
+    return t.map(([k, l, kids]) => kids ? [k, l, kids.filter(([x]) => ok(x))] : [k, l]).filter(([k, , kids]) => kids ? kids.length : ok(k)); };
+  // Every view the Team tab holds, flat (the shell uses it to know the Team tab is open).
+  const statusSubs = () => teamTabs().flatMap(([k, l, kids]) => kids ? kids.map(([x, y]) => [x, y]) : [[k, l]]);
+  const tabOfView = (v) => teamTabs().find(([k, , kids]) => kids ? kids.some(([x]) => x === v) : k === v);
   // Team pages share one bar; Team settings sits at its end so a lead finds it from any Team page.
   const tsetUnit = () => { if (!isLead()) return 0; const id = leadUnitsOf(S.me, S.hat)[0]; return id && canEditDash(id) ? num(id) : 0; };
-  const statusSeg = (g) => { const seg = `<div class="seg statseg">${(tabGroups()[g || 'status'] || []).map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`, u = (g || 'status') === 'status' ? tsetUnit() : 0;
-    return u ? `<div class="statbar">${seg}<button type="button" class="btn sm" id="seg-tset" data-act="tset" data-id="${u}" title="Work days, days off, roll call, accounts and areas for ${esc(unitTitle(u))}">Team settings</button></div>` : seg; };
+  const statusSeg = (g) => {
+    if ((g || 'status') !== 'status') return `<div class="seg statseg">${(tabGroups()[g] || []).map(([k, l]) => `<button type="button" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>`;
+    const cur = tabOfView(S.view), mem = lastSub();
+    const top = `<div class="seg statseg" role="tablist" aria-label="Team pages">${teamTabs().map(([k, l, kids]) => { const on = cur && cur[0] === k, vis = kids ? kids.filter(x => !x[2]) : null;
+      const go = kids ? (on ? S.view : (vis.some(([x]) => x === mem['sub:' + k]) ? mem['sub:' + k] : vis[0][0])) : k;
+      return `<button type="button" role="tab" data-nav="${go}" data-tab="${k}"${kids ? ` data-kids="${kids.map(([x]) => x).join(' ')}"` : ''} aria-selected="${!!on}">${l}</button>`; }).join('')}</div>`;
+    const vis = cur && cur[2] ? cur[2].filter(x => !x[2]) : [];
+    const sub = vis.length > 1 && !(cur[2].find(([x]) => x === S.view) || [])[2] ? `<div class="seg subseg" role="tablist" aria-label="${esc(cur[1])} pages">${vis.map(([k, l]) => `<button type="button" role="tab" data-nav="${k}" aria-selected="${S.view === k}">${l}</button>`).join('')}</div>` : '';
+    const u = tsetUnit();
+    return `<div class="statbar">${top}${u ? `<button type="button" class="btn sm" id="seg-tset" data-act="tset" data-id="${u}" title="Work days, days off, roll call, accounts and areas for ${esc(unitTitle(u))}">Team settings</button>` : ''}</div>${sub}`; };
 
   /* ===================== Schedule: leave, quarters, appointments ===================== */
   const AWAY = ['Leave', 'Pass', 'TDY', 'Quarters', 'Appointment', 'Training', 'Other'];
@@ -5133,7 +5187,7 @@ OUTPUT: only the JSON below`); };
       const n0 = c(0), out90 = w.filter(m => leaving.includes(m) && String(m.DEROS).slice(0, 10) <= in90).length, in90n = w.filter(m => coming.includes(m) && arrOf(m) <= in90).length;
       const dv = (n) => n === n0 ? `${n}` : `${n} <span class="${n < n0 ? 'dn' : 'up'}">${n < n0 ? '' : '+'}${n - n0}</span>`;
       return `<tr><td><b>${esc(g.title)}</b></td><td>${n0}</td><td>${dv(c(90))}</td><td>${dv(c(182))}</td><td>${dv(c(365))}</td><td class="${out90 ? 'bad' : ''}">${out90 || '-'}</td><td>${in90n || '-'}</td></tr>`; };
-    return `<div class="ch"><div><h2 style="font-size:21px">Manpower</h2><div class="muted">Who was here, who is here and who is coming and going. Built from arrival dates, DEROS and departures on each person.</div></div>
+    return `<div class="ch"><div><h2 style="font-size:21px">Manpower</h2><div class="muted">Who was here, who is here and who is coming and going. Built from arrival dates, DEROS and departures on each person.</div></div>${tuButton() ? `<div class="row">${tuButton()}</div>` : ''}
         <div class="row">${nameSortSel()}<select id="mp-scope" class="sel" style="width:auto" aria-label="Team">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select></div></div>
       <div class="tiles"><div class="tile"><b>${now.length}</b><span>Here now</span></div><div class="tile"><b>${at(-12)}</b><span>A year ago</span></div><div class="tile ${at(6) < now.length * 0.85 ? 'bad' : ''}"><b>${at(6)}</b><span>In 6 months</span></div><div class="tile ${at(12) < now.length * 0.85 ? 'bad' : ''}"><b>${at(12)}</b><span>In 12 months</span></div><div class="tile"><b>${leaving.filter(m => String(m.DEROS).slice(0, 10) <= in90).length} / ${coming.filter(m => arrOf(m) <= in90).length}</b><span>Leaving / arriving, 90 days</span></div></div>
       <div class="card"><div class="ch"><h3>Headcount by month</h3><span class="muted">Past is solid, future is from DEROS and known arrivals. Stacked by team.</span></div>
@@ -5439,7 +5493,9 @@ OUTPUT: only the JSON below`); };
   const perfLate = (m) => { if (!recOn('perf') || perfSkipped(m)) return null; const h = perfOf(m.Id), arr = String(m.ArrivalDate || '').slice(0, 10), last = h[0], ns = perfNewSup(m);
     if (ns) { const d = ns.from ? daysTo(addDaysTo(ns.from, 60)) : null; return d !== null && d < 0 ? { d: -d, why: 'initial feedback with their new supervisor overdue' } : null; }
     const due = !h.some(x => x.Kind === 'Initial') && arr ? addDaysTo(arr, 60) : last && last.DoneOn ? addDaysTo(String(last.DoneOn).slice(0, 10), 180) : null; const d = due ? daysTo(due) : null;
-    return d !== null && d < 0 ? { d: -d, why: !h.some(x => x.Kind === 'Initial') && arr ? 'initial feedback overdue' : 'feedback session overdue' } : null; };
+    // Long past due with nothing on record usually means it was never entered, so say that and when they arrived.
+    const mo = (x) => parseDay(x).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+    return d !== null && d < 0 ? { d: -d, why: !h.some(x => x.Kind === 'Initial') && arr ? (!h.length && -d > 60 ? `no feedback on record (arrived ${mo(arr)}), initial overdue` : 'initial feedback overdue') : 'feedback session overdue' } : null; };
   /* Everything paperwork-like that is late, sorted by who has to act:
      them   = the person (accounts, checklist boxes past due, overdue Admin tasks, no WAR input by Thursday)
      sup    = their supervisor (feedback sessions, upgrade training checks, accounts waiting on a supervisor)
@@ -5552,7 +5608,7 @@ OUTPUT: only the JSON below`); };
     S.recSc = sc; const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training' }[tab];
     const ids = new Set(subtreeIds(sc)), ppl = S.members.filter(m => ids.has(num(m.UnitId)) && (canRec(m) || num(m.Id) === num(S.me.Id))).sort(byRank);
     const head = `<div class="ch"><div><h2 style="font-size:21px">Records</h2><div class="muted">Accounts, feedback sessions, additional duties and upgrade training for the people under you. Only supervisors over a person and admins change them; people see their own on My log.</div></div>
-      <div class="row">${nameSortSel()}<select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
+      <div class="row">${tuButton()}${nameSortSel()}<select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
       <div class="seg rec-seg">${[['accounts', 'Accounts'], ['perf', 'Feedback'], ['duties', 'Additional duties'], ['training', 'Training']].map(([k, l]) => `<button type="button" data-rtab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div></div></div>`;
     if (!recOn(need)) return head + `<div class="card"><div class="focus" style="font-size:13px">The ${esc(L[need])} list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div>`;
     if (!ppl.length) return head + '<div class="card muted">Nobody here.</div>';
@@ -5573,12 +5629,13 @@ OUTPUT: only the JSON below`); };
           <div class="tscroll"><table class="tt"><thead><tr><th>Person</th><th>Team</th><th>Status</th><th>Last login</th></tr></thead><tbody>${holders.map(({ m, r }) => `<tr><td>${esc(m.Title)}</td><td>${esc(unitTitle(m.UnitId))}</td><td>${accChip(r)}</td><td>${r.LastLogin ? fmtDay(String(r.LastLogin).slice(0, 10)) : '<span class="muted">-</span>'}${accLoginChip(m.UnitId, who, r) ? ' ' + accLoginChip(m.UnitId, who, r) : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`
           : '<div class="muted" style="font-size:13px">See everyone here who holds one account (for example SIPR), across every team under you.</div>'}</div>`;
       const chase = accChaseHtml(ppl.filter(m => num(m.Id) !== num(S.me.Id)));
-      const chartCard = chart.length > 1 || chase ? `<div class="card" id="acc-chart-card"><div class="ch"><h3>Who to follow up with</h3><span class="muted">${tot ? `${tot} ${tot === 1 ? 'item needs' : 'items need'} action` : 'Nothing needs action'}</span></div>${chart.length > 1 ? accChart(chart) : ''}${chase}</div>` : '';
-      return head + chartCard + whoCard + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
+      // Who to follow up with folds into one line above the table; it opens on a press and stays open while you work.
+      const chartCard = chart.length > 1 || chase ? `<details class="card fold" id="acc-chart-card"${S.recChase ? ' open' : ''}><summary class="ch"><h3>Who to follow up with</h3>${(() => { const cc = tot ? null : accChase(ppl.filter(m => num(m.Id) !== num(S.me.Id)), true), k = tot || (cc ? cc.them.length + Object.keys(cc.office).length + cc.sups.length : 0); return `<span class="chip ${k ? 't-amb' : 't-grn'}">${k ? `${k} to chase` : 'Nothing to chase'}</span>`; })()}</summary>${chart.length > 1 ? accChart(chart) : ''}${chase}</details>` : '';
+      return head + chartCard + `<div class="card"><div class="ch"><h3>Accounts</h3><span class="muted">${bad ? `<span class="chip t-amb">${bad} need attention</span> ` : ''}Click a cell to change it. + on a row tracks another account just for that person.${cols ? ' The arrows on a header move the column; Edit sets its color.' : ''}</span>
         ${cols ? `<div class="row"><button type="button" class="btn sm pri" data-acccol="">+ Column</button><button type="button" class="btn sm" id="acc-waitbtn" title="The offices an account can be waiting on">Waiting on list</button></div>` : ''}</div>
         <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${types.map(th).join('')}<th></th></tr></thead><tbody>
         ${ppl.map(m => `<tr>${nm(m)}${types.map(a => `<td${tint(a, 7)}>${cell(m, a)}</td>`).join('')}<td>${canRecOwn(m) ? `<button type="button" class="btn sm" data-recacc="${m.Id}" data-acc="" aria-label="Track another account for ${esc(m.Title)}">+</button>` : ''}</td></tr>`).join('')}
-        </tbody></table></div></div>`;
+        </tbody></table></div></div>` + whoCard;
     }
     if (tab === 'perf') {
       const skip = perfSkipOf(sc), shown = ppl.filter(m => !perfSkipped(m)), out = ppl.length - shown.length, sk = ['Civilian', 'Contractor'];
@@ -5719,6 +5776,141 @@ OUTPUT: only the JSON below`); };
       <table><thead><tr><th>Team</th><th>People</th><th>Accounts current</th><th>Checklists done</th><th>Feedback current</th><th>Training checks</th><th>Roll call today</th><th>Overdue tasks</th><th>Paperwork to chase</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td>${esc(r.u.Title)}</td><td>${r.n}</td><td>${pv(r.acc)}</td><td>${pv(r.cl)}</td><td>${pv(r.fb)}</td><td>${pv(r.tr)}</td><td>${snapRc(r.rc).replace(/<[^>]+>/g, '')}</td><td>${r.late}</td><td>${r.paper}</td></tr>`).join('')}</tbody></table>
       <div class="ban" style="margin-top:14px">${ban}</div></body></html>`); };
+  /* ===================== Update my team's info (Team > People > Records or Manpower) =====================
+     A lead refreshes dates and records for the people under them from a roster or tracker, through GenAI.
+     The prompt names only the people in the lead's area, so GenAI drops everyone else. It does not send Echelon's own values:
+     GenAI only reads the product, and Echelon compares. Nothing is added, moved, cleared or deleted, and nothing saves until the
+     lead ticks the changes and presses Save. Each save reads the item fresh first, and Undo puts the whole batch back for 24 hours. */
+  const TU_KINDS = [['info', 'Personnel dates and codes'], ['accounts', 'Accounts'], ['duties', 'Additional duties'], ['feedback', 'Feedback dates'], ['training', 'Upgrade training']];
+  const TU_UNDO = 'ech-tu-undo';
+  const tuCanRun = () => teamPanel() && scopeOpts().length > 0;
+  const tuPool = (uid) => { const ids = new Set(subtreeIds(uid)); return S.members.filter(m => ids.has(num(m.UnitId)) && canRec(m)).sort(byRank); };
+  const tuWhat = () => Object.assign({ info: true, accounts: true, duties: true, feedback: true, training: true }, (S.tu && S.tu.what) || {});
+  const tuKindOn = (k) => k === 'info' ? true : recOn({ accounts: 'accts', duties: 'duties', feedback: 'perf', training: 'training' }[k]);
+  const tuPrompt = (uid, what) => {
+    const B = IMPORT_PROMPT_BASE, cut = (a, b) => B.slice(B.indexOf(a), B.indexOf(b)).trim();
+    const kinds = TU_KINDS.filter(([k]) => what[k] && tuKindOn(k)), names = tuPool(uid).map(m => `- ${m.Title}`).join('\n');
+    let info = cut('PERSONNEL INFO', 'RECORDS ('); if (!canOrg()) info = info.split('\n').filter(l => !/"position"/.test(l)).join('\n');
+    const rec = cut('RECORDS (', 'OUTPUT:').split('\n').filter(l => !/^- "(duties|accounts|feedback|training|other)"/.test(l) || what[{ duties: 'duties', accounts: 'accounts', feedback: 'feedback', training: 'training', other: '' }[(l.match(/^- "(\w+)"/) || [])[1]]]).join('\n');
+    return `You are helping keep ECHELON, a tasking app for a US Air Force unit, up to date for one team: ${unitTitle(uid)} and the teams under it. I will give you a personnel product (an alpha roster, an account list, a training tracker, a feedback tracker or any other list of people). Turn what it shows about the people below into JSON. Never add people or details that are not in the product.
+
+ONLY THESE PEOPLE (rank and last name as Echelon has them). Leave out everyone else in the product, even if they look related:
+${names || '- (nobody)'}
+
+ONLY FILL THESE PARTS: ${kinds.map(([, l]) => l.toLowerCase()).join(', ')}. Leave out the rest even if the product shows it.
+
+${cut('PRIVACY RULES', 'TWO SHAPES')}
+
+${what.info ? info + '\n\n' : ''}${kinds.some(([k]) => k !== 'info') ? rec + '\n\n' : ''}NAMES: write each name as "<Rank> <First> <Last>" when the product shows a first name, otherwise as it shows. If you are not sure a person in the product is one of the people above, add "check": true to them.
+
+OUTPUT: only this JSON, no other text.
+{ "echelon": 1, "scope": "${unitTitle(uid).replace(/"/g, '')}", "people": [ { "name": "SSgt Jane Doe", "deros": "2028-06-01", "accounts": [ { "account": "SIPR", "status": "Active", "lastLogin": "2026-12-18" } ] } ] }
+
+Here is the product:
+`; };
+  // Every person in the answer, from a "people" list or from the "teams" shape the full import uses.
+  const tuPeople = (text) => { const out = [];
+    const walk = (t) => { if (!t || typeof t !== 'object') return; (Array.isArray(t.people) ? t.people : []).forEach(p => out.push(p));
+      (Array.isArray(t.seats) ? t.seats : []).forEach(s => { if (s && s.holder) out.push(s.holder); }); (Array.isArray(t.teams) ? t.teams : []).forEach(walk); };
+    jsonBlocks(text).forEach(b => { try { walk(JSON.parse(b)); } catch (e) { /* not JSON: skipped */ } }); return out; };
+  // Match a name to one person: same last name, then same rank when that is not enough. Two or none matching = not sure.
+  const tuMatch = (name, pool) => { const ln = lastName(name).toLowerCase(), rk = rankOf(name); if (!ln) return null;
+    let hit = pool.filter(m => lastName(m.Title).toLowerCase() === ln); if (hit.length > 1 && rk) hit = hit.filter(m => rankOf(m.Title) === rk);
+    if (hit.length > 1) { const full = String(name).toLowerCase().replace(/\s+/g, ' ').trim(); const ex = hit.filter(m => full.endsWith(String(m.Title).toLowerCase().replace(/^\S+\s+/, ''))); if (ex.length === 1) hit = ex; }
+    return hit.length === 1 ? hit[0] : null; };
+  const tuDay = (v) => String(v || '').slice(0, 10);
+  const tuFmt = (v) => /^\d{4}-\d{2}-\d{2}$/.test(tuDay(v)) ? parseDay(tuDay(v)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : String(v || '');
+  const tuAccTxt = (a) => !a ? 'none' : [a.Status || 'No status', a.Expires ? `ends ${tuFmt(a.Expires)}` : '', a.LastLogin ? `logged in ${tuFmt(a.LastLogin)}` : ''].filter(Boolean).join(', ');
+  const tuDutyTxt = (d) => !d ? 'none' : [d.Duty, d.StartDate ? `since ${tuFmt(d.StartDate)}` : '', d.EndDate ? `until ${tuFmt(d.EndDate)}` : '', yes(d.Letter) ? 'letter on file' : ''].filter(Boolean).join(', ');
+  const tuTrTxt = (t) => !t ? 'none' : [t.Level, t.Status, num(t.CDCTotal) ? `CDCs ${num(t.CDCDone)} of ${num(t.CDCTotal)}` : '', num(t.TasksTotal) ? `tasks ${num(t.TasksDone)} of ${num(t.TasksTotal)}` : '', t.CheckedOn ? `checked ${tuFmt(t.CheckedOn)}` : ''].filter(Boolean).join(', ');
+  // The changes one answer would make: one row per changed value or record, each with Echelon's value and the product's.
+  const tuPlan = (uid, text, what) => {
+    const pool = tuPool(uid), poolIds = new Set(pool.map(m => num(m.Id))), rows = [], skipped = [], seen = new Map();
+    tuPeople(text).forEach(p => { const name = impTxt(impKey(p, 'name', 'fullname'), 80); if (!name) return;
+      const m = tuMatch(name, pool);
+      if (!m) { const any = tuMatch(name, S.members); skipped.push({ name, why: any && num(any.Id) === num(S.me.Id) ? 'that is you; your own records are on My log' : any && !poolIds.has(num(any.Id)) ? `not in ${unitTitle(uid)}${unitLead(any.UnitId) ? `; ${unitLead(any.UnitId).Title} can update them` : ''}` : 'not found, or more than one person has that name' }); return; }
+      const prev = seen.get(num(m.Id)); const info = impInfo(p), rec = impRec(p), unsure = !!impYes(impKey(p, 'check'));
+      if (prev) { Object.assign(prev.info, info); impRecMerge(prev.rec, rec); prev.unsure = prev.unsure || unsure; } else seen.set(num(m.Id), { m, info, rec, unsure }); });
+    const add = (o) => rows.push(Object.assign({ i: rows.length, tick: true, note: '' }, o));
+    seen.forEach(({ m, info, rec, unsure }) => { const base = { m, unsure };
+      const flag = (o) => { if (unsure) { o.tick = false; o.note = 'GenAI was not sure of this name'; } return o; };
+      if (what.info) Object.keys(info).forEach(c => { if (c === 'PositionNum' && !canOrg()) return; if (!hasCol(S.allMembers, c) && S.allMembers.length) return;
+        const was = (PFIELDS.find(f => f[0] === c) || [])[2] === 'd' ? tuDay(m[c]) : String(m[c] == null ? '' : m[c]).trim();
+        if (was === info[c]) return; add(flag(Object.assign({}, base, { kind: 'info', col: c, label: pfLabel(c), now: was ? ((PFIELDS.find(f => f[0] === c) || [])[2] === 'd' ? tuFmt(was) : was) : 'none', next: (PFIELDS.find(f => f[0] === c) || [])[2] === 'd' ? tuFmt(info[c]) : info[c], val: info[c], was }))); });
+      if (what.accounts && tuKindOn('accounts')) [...new Map(rec.accounts.map(a => [a.Account.toLowerCase(), a])).values()].forEach(a => {
+        const cur = (S.accts || []).filter(x => num(x.MemberId) === num(m.Id) && String(x.Account || '').toLowerCase() === a.Account.toLowerCase()).sort((x, y) => num(y.Id) - num(x.Id))[0];
+        const want = Object.assign({}, a); delete want.Account; if (!hasCol(S.accts || [], 'LastLogin') && (S.accts || []).length) delete want.LastLogin;
+        const ch = cur ? impChanged(cur, want) : want; if (!Object.keys(ch).length) return;
+        const o = flag(Object.assign({}, base, { kind: 'accounts', label: a.Account, now: tuAccTxt(cur), next: tuAccTxt(Object.assign({}, cur || {}, want)), cur, want, list: L.accts, ch }));
+        // A last login older than the one Echelon has goes backwards: unticked unless the lead ticks it.
+        if (cur && ch.LastLogin && cur.LastLogin && tuDay(ch.LastLogin) < tuDay(cur.LastLogin) && Object.keys(ch).length === 1) { o.tick = false; o.note = o.note || 'Older than what Echelon has'; }
+        add(o); });
+      if (what.duties && tuKindOn('duties')) [...new Map(rec.duties.map(d => [d.Duty.toLowerCase(), d])).values()].forEach(d => {
+        const cur = dutiesOf(m.Id).find(x => String(x.Duty || '').toLowerCase() === d.Duty.toLowerCase()), want = Object.assign({}, d); delete want.Duty;
+        const ch = cur ? impChanged(cur, want) : d; if (!Object.keys(ch).length) return;
+        add(flag(Object.assign({}, base, { kind: 'duties', label: cur ? `Duty: ${d.Duty}` : 'Additional duty', now: tuDutyTxt(cur), next: tuDutyTxt(Object.assign({}, cur || {}, d)), cur, want: cur ? want : d, list: L.duties, ch }))); });
+      if (what.feedback && tuKindOn('feedback')) rec.feedback.filter((f, i, l) => l.findIndex(x => x.Kind === f.Kind && x.DoneOn === f.DoneOn) === i).forEach(f => {
+        const h = perfOf(m.Id); if (h.some(x => x.Kind === f.Kind && tuDay(x.DoneOn) === f.DoneOn)) return;
+        const same = h.filter(x => x.Kind === f.Kind).map(x => tuDay(x.DoneOn)).sort().pop();
+        const o = flag(Object.assign({}, base, { kind: 'feedback', label: `${f.Kind} feedback`, now: same ? tuFmt(same) : 'none', next: tuFmt(f.DoneOn), want: f, list: L.perf }));
+        if (same && f.DoneOn < same) { o.tick = false; o.note = o.note || 'Older than what Echelon has'; } else if (same) o.note = o.note || `Adds a second ${f.Kind.toLowerCase()}`; add(o); });
+      if (what.training && tuKindOn('training')) [...new Map(rec.training.map(t => [t.Level, t])).values()].forEach(t => {
+        const cur = (S.training || []).filter(x => num(x.MemberId) === num(m.Id) && x.Level === t.Level).sort((x, y) => num(y.Id) - num(x.Id))[0];
+        const ch = cur ? impChanged(cur, t) : t; if (cur) delete ch.Level; if (!Object.keys(ch).length) return;
+        const o = flag(Object.assign({}, base, { kind: 'training', label: `${t.Level} training`, now: tuTrTxt(cur), next: tuTrTxt(Object.assign({}, cur || {}, t)), cur, want: t, list: L.training, ch }));
+        if (cur && ch.CheckedOn && cur.CheckedOn && tuDay(ch.CheckedOn) < tuDay(cur.CheckedOn)) { o.tick = false; o.note = o.note || 'Older than what Echelon has'; } add(o); });
+    });
+    return { rows, skipped }; };
+  // Save the ticked rows. Each write reads the item fresh; each one is recorded so Undo can put it back.
+  const tuSave = async (btn) => { const T = S.tu; if (!T || !T.plan) return; const go = T.plan.rows.filter(r => r.tick && canRec(r.m)); if (!go.length) return toast('Tick at least one change');
+    const undo = [], who = `${asWho()} (from a roster)`; let n = 0;
+    const byM = new Map(); go.filter(r => r.kind === 'info').forEach(r => { const k = num(r.m.Id); if (!byM.has(k)) byM.set(k, { m: r.m, patch: {}, was: {} }); byM.get(k).patch[r.col] = r.val; byM.get(k).was[r.col] = r.was; });
+    try {
+      for (const { m, patch, was } of byM.values()) { if (btn) btn.textContent = `Saving ${++n} of ${go.length}...`; await saveMember(m.Id, patch); undo.push({ t: 'member', id: num(m.Id), was }); n += Object.keys(patch).length - 1; }
+      for (const r of go.filter(x => x.kind !== 'info')) { if (btn) btn.textContent = `Saving ${++n} of ${go.length}...`;
+        const base = { Title: `${r.m.Title}: ${r.label}`.slice(0, 250), MemberId: num(r.m.Id), MemberName: r.m.Title, UnitId: num(r.m.UnitId) };
+        if (r.kind === 'feedback') { const it = await spCreate(r.list, Object.assign(base, r.want, { RecordedBy: who })); if (it && it.Id) undo.push({ t: 'new', list: r.list, id: it.Id }); continue; }
+        if (!r.cur) { const extra = r.kind === 'accounts' ? { Account: r.label, Status: '', Expires: '', Note: '' } : r.kind === 'training' ? { Status: 'In training', CheckedOn: todayStr() } : { StartDate: '', EndDate: '', Letter: false };
+          const it = await spCreate(r.list, Object.assign(base, extra, r.want, { UpdatedBy: who })); if (it && it.Id) undo.push({ t: 'new', list: r.list, id: it.Id }); continue; }
+        let before = null;
+        await spSaveFresh(r.list, r.cur.Id, (item) => { const ch = impChanged(item, r.want); if (r.kind === 'training') delete ch.Level; if (r.kind === 'duties') delete ch.Duty; if (!Object.keys(ch).length) return null;
+          before = Object.fromEntries(Object.keys(ch).concat('UpdatedBy').map(k => [k, item[k] == null ? '' : item[k]])); return Object.assign(ch, { UpdatedBy: who }); });
+        if (before) undo.push({ t: 'upd', list: r.list, id: num(r.cur.Id), was: before }); }
+    } catch (e) { toast(`Saved ${undo.length} before an error: ${e.message}`); }
+    try { localStorage.setItem(TU_UNDO, JSON.stringify({ at: Date.now(), by: S.me.Title, n: go.length, ops: undo })); } catch (e) {}
+    S.tu = null; S.modal = null; await loadAll(); toast(`Saved ${go.length} change${go.length === 1 ? '' : 's'} from the roster`, () => tuUndo()); };
+  const tuUndoRec = () => { try { const u = JSON.parse(localStorage.getItem(TU_UNDO) || 'null'); return u && Date.now() - u.at < 864e5 && (u.ops || []).length ? u : null; } catch (e) { return null; } };
+  const tuUndo = async () => { const u = tuUndoRec(); if (!u) return toast('Nothing to undo');
+    for (const op of u.ops.slice().reverse()) { try {
+      if (op.t === 'member') await saveMember(op.id, op.was);
+      else if (op.t === 'new') await spRecycle(op.list, op.id, 'Undo');
+      else if (op.t === 'upd') await spSaveFresh(op.list, op.id, () => op.was); } catch (e) { /* keep going: put back what we can */ } }
+    try { localStorage.removeItem(TU_UNDO); } catch (e) {}
+    await loadAll(); toast(`Put back the ${u.n} change${u.n === 1 ? '' : 's'} from the roster`); };
+  const tuButton = () => tuCanRun() ? `<button type="button" class="btn" data-act="tuOpen" title="Update dates and records for your people from a roster or tracker, through GenAI">Update from a roster</button>${tuUndoRec() ? '<button type="button" class="btn sm" id="tu-undo" title="Put back the last update from a roster (for 24 hours)">Undo last roster update</button>' : ''}` : '';
+  const renderTeamUpd = () => {
+    const scopes = scopeOpts(), T = S.tu = S.tu || {}, uid = scopes.some(x => num(x.u.Id) === num(T.uid)) ? num(T.uid) : num((scopes.find(x => num(x.u.Id) === num(S.recScope)) || scopes[0] || { u: {} }).u.Id);
+    T.uid = uid; const what = tuWhat(), pool = tuPool(uid), P = T.plan;
+    const rows = P ? P.rows : [], ticked = rows.filter(r => r.tick).length;
+    return `<div class="veil" id="ech-veil"><div class="modal wide tu" role="dialog" aria-label="Update from a roster">
+      <div class="ch"><h3>Update ${esc(unitTitle(uid))}'s info from a roster</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted" style="font-size:13px">You can update the ${pool.length} ${pool.length === 1 ? 'person' : 'people'} in ${esc(unitTitle(uid))} and the teams under it. Nothing is added, moved, cleared or deleted, and nothing saves until you press Save.</div>
+      ${scopes.length > 1 ? `<div class="f"><label for="tu-unit">Team</label><select id="tu-unit" class="sel" style="width:auto">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === uid ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select></div>` : ''}
+      <h4>1. Pick what to update</h4>
+      <div class="row" style="flex-wrap:wrap;gap:6px 14px">${TU_KINDS.filter(([k]) => tuKindOn(k)).map(([k, l]) => `<label class="row" style="gap:5px;font-size:13px"><input type="checkbox" class="tu-what" value="${k}" ${what[k] ? 'checked' : ''} /> ${l}</label>`).join('')}</div>
+      <h4>2. Get the JSON from GenAI</h4>
+      <div class="row"><button type="button" class="btn pri" id="tu-copy">Copy the prompt</button><span class="muted" style="font-size:12.5px">Paste it into GenAI.mil with your product (an alpha roster, account list or training tracker). It names only your ${pool.length} people and asks for no phone numbers, addresses or other personal details.</span></div>
+      <details><summary>Show the prompt</summary><textarea id="tu-prompt" readonly style="height:200px;font-family:ui-monospace,monospace;font-size:12px">${esc(tuPrompt(uid, what))}</textarea></details>
+      <h4>3. Paste GenAI's answer</h4>
+      <textarea id="tu-json" style="height:120px;font-family:ui-monospace,monospace;font-size:12px" placeholder='{ "echelon": 1, "people": [ ... ] }' aria-label="GenAI's JSON answer">${esc(T.json || '')}</textarea>
+      <div class="row"><button type="button" class="btn" id="tu-read">Preview changes</button>${P ? '<button type="button" class="btn sm" id="tu-clear">Start over</button>' : ''}</div>
+      ${P ? `<h4>4. Check the changes (${rows.length})</h4>
+        ${rows.length ? `<div class="scroll"><table class="tu-t"><thead><tr><th><input type="checkbox" id="tu-all" aria-label="Tick every change" ${ticked === rows.length ? 'checked' : ''} /></th><th>Person</th><th>What</th><th>Echelon now</th><th>From your product</th><th></th></tr></thead><tbody>
+          ${rows.map(r => `<tr class="${r.tick ? '' : 'off'}"><td><input type="checkbox" data-tuo="${r.i}" ${r.tick ? 'checked' : ''} aria-label="Save ${esc(r.label)} for ${esc(r.m.Title)}" /></td><td>${esc(r.m.Title)}</td><td>${esc(r.label)}</td><td class="muted">${esc(r.now)}</td><td><b>${esc(r.next)}</b></td><td>${r.note ? `<span class="chip t-amb">${esc(r.note)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+          : '<div class="muted">Nothing to change: Echelon already has everything this answer shows for your people.</div>'}
+        ${P.skipped.length ? `<div class="focus" style="font-size:13px"><b>Skipped ${P.skipped.length}:</b> ${P.skipped.slice(0, 12).map(x => `${esc(x.name)} (${esc(x.why)})`).join('; ')}${P.skipped.length > 12 ? ` and ${P.skipped.length - 12} more` : ''}</div>` : ''}
+        ${rows.length ? `<div class="row"><button type="button" class="btn pri" id="tu-save" ${ticked ? '' : 'disabled'}>Save ${ticked} change${ticked === 1 ? '' : 's'}</button><span class="muted" style="font-size:12.5px">Each saved record is marked as updated by you from a roster. Undo puts the whole batch back for 24 hours.</span></div>` : ''}` : ''}
+    </div></div>`; };
   /* ===================== Ask AI (browser-level link to your GenAI) =====================
      Each person connects their own GenAI: the address, model and key stay in THIS browser's
      localStorage, under their own sign-in. Nothing goes in a list, a backup or an export.
@@ -6205,8 +6397,8 @@ OUTPUT: only the JSON below`); };
   // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
   const HELP_PAGES = [
     ['My dashboard', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
-    ['Team', 'Leads see their teams here: Overview, Tasks, Team board, Workload, WAR, Status board, Coverage, Manpower, Records and Snapshot. Workers open My team from their round menu: their team, their lead and who is out.'],
-    ['Records', 'Under Team. Each person\'s accounts, feedback sessions, additional duties and upgrade training, and who still owes what.'],
+    ['Team', 'Leads see their teams here on six pages: Overview, Tasks (Your people and All open tasks), Workload, People (Records, Manpower and Coverage), Board and WAR. Print snapshot on Overview gives one page for a staff meeting. Workers open My team from their round menu: their team, their lead and who is out.'],
+    ['Records', 'Under Team > People. Each person\'s accounts, feedback sessions, additional duties and upgrade training, and who still owes what.'],
     ['Snapshot', 'Under Team. One page per team for a staff meeting: accounts, checklists, feedback, training, roll call and overdue work.'],
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task on your dashboard.'],
@@ -6230,7 +6422,7 @@ OUTPUT: only the JSON below`); };
     ['Checklist', 'Something everyone on a team has to do, like Annual CBTs. Each person ticks off their own items.'],
     ['Focus', 'A lane your lead moves up on everyone\'s dashboard until a set date, with a note saying why.'],
     ['Goal', 'Something a team is working toward. It follows several tasks and shows their combined progress.'],
-    ['Top priority', 'Work the commander or NCOIC marked as a top priority. It goes to the top of dashboards and the Status board.'],
+    ['Top priority', 'Work the commander or NCOIC marked as a top priority. It goes to the top of dashboards and of Team > Tasks > All open tasks.'],
     ['Watch item (RAG)', 'Something leaders keep an eye on, rated Red, Amber or Green.'],
     ['WAR', 'Weekly activity report: the wins and work each team sends up the chain.'],
     ['Kudos', 'A thank-you for a finished task. It shows in the person\'s dashboard and log.'],
@@ -6352,7 +6544,7 @@ OUTPUT: only the JSON below`); };
     // Workers (nobody under them, no roll call to take, no admin or setup work) get only what they need to get working.
     // Their team page and Groups move to their menu; Groups stays on top while they are in a group or have an invite.
     const worker = workerView();
-    if (isLead()) n.push(['status', 'Team']); else if (!worker) n.push(['team', 'Team']);
+    if (teamPanel()) n.push(['status', 'Team']); else if (!worker) n.push(['team', 'Team']);
     n.push(['schedule', 'Calendar']);
     { const r = grpRequests().length; if (featOn('groups') && (!worker || r || myGroups().length)) n.push(['groups', r ? `Groups <span class="nbadge">${r}</span>` : 'Groups']); }
     if ((isLead() || acctTaker()) && featOn('acct')) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge" title="Not accounted for yet: not marked, or marked Not here">${a}</span>` : 'Accountability']); }
@@ -6741,12 +6933,14 @@ OUTPUT: only the JSON below`); };
   };
 
   const wireEvents = () => {
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; S.q = ''; S.modal = null; render(); });
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; { const tt = g === 'status' && tabOfView(S.view); if (tt && tt[2]) lastSub()['sub:' + tt[0]] = S.view; } S.q = ''; S.modal = null; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
-    if ($('rec-scope')) $('rec-scope').onchange = () => { S.recScope = num($('rec-scope').value); render(); };
+    if ($('rec-scope')) $('rec-scope').onchange = () => { teamScopeSet(num($('rec-scope').value)); render(); };
     if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
     root.querySelectorAll('[data-recsc]').forEach(b => b.onclick = () => { S.recScope = num(b.dataset.recsc); if (S.view !== 'snapshot') { S.recTab = 'accounts'; S.view = 'records'; } S.modal = null; render(); });
     root.querySelectorAll('details.acc-more').forEach(d => { d.ontoggle = () => { S.accChaseOpen = d.open; }; });
+    { const d = $('acc-chart-card'); if (d) d.ontoggle = () => { S.recChase = d.open; }; }
+    root.querySelectorAll('details.wi-new').forEach(d => { d.ontoggle = () => { S.wiOpen = d.open; }; });
     // Nudge: one task on the person's dashboard listing everything they owe.
     const nudge = async (m) => { const x = accChase([m]).them[0]; if (!x) return false;
       const list = x.owe.map(o => `- ${o.a}: ${o.why}`).join('\n');
@@ -7019,6 +7213,7 @@ OUTPUT: only the JSON below`); };
       if (act === 'acctPrint') { S.modal = { type: 'acctPrint', uid: id, day: S.acctDay || todayStr() }; render(); return; }
       if (act === 'awayNew') { S.modal = { type: 'away', mid: id || num(S.me.Id) }; render(); return; }
       if (act === 'tset') { S.modal = { type: 'tset', id }; render(); return; }
+      if (act === 'tuOpen') { S.tu = { uid: S.recScope || S.mpScope || 0 }; S.modal = { type: 'teamupd' }; render(); return; }
       if (act === 'moveP') { S.modal = { type: 'move', id }; render(); return; }
       if (act === 'gotoBoard') { S.view = 'board'; S.boardKey = b.dataset.key; render(); return; }
       if (act === 'orgTab') { S.orgTab = b.dataset.tab; S.orgEdit = false; render(); return; }
@@ -7077,8 +7272,12 @@ OUTPUT: only the JSON below`); };
         } else if (act === 'restore') {
           await spUpdate(L.members, id, { DepartedOn: '' }); const rm = S.allMembers.find(x => num(x.Id) === id); if (rm) await accessAdd(rm.Email); S.acc = null; await loadAll(); toast('Back on the roster');
         } else if (act === 'endCover') {
+          // A Primary seat never ends with one press: ask first, then offer Undo.
+          const a = S.assignments.find(x => num(x.Id) === id), prim = a && a.AssignType === 'Primary';
+          if (prim && !confirm(`Take ${a.MemberName} out of ${a.PositionName}? The seat is empty until someone else holds it, and work sent to the seat waits there.`)) return;
+          const was = a ? (a.EndDate || '') : '';
           await spUpdate(L.assignments, id, { EndDate: addDays(-1) });
-          toast('Coverage ended'); await loadAll();
+          await loadAll(); toast(prim ? `${a.MemberName} is out of ${a.PositionName}` : 'Coverage ended', async () => { await spUpdate(L.assignments, id, { EndDate: was }); await loadAll(); toast('Put back'); });
         } else if (act === 'cycleRag') {
           const w = S.watch.find(x => num(x.Id) === id), ord = ['Green', 'Amber', 'Red'];
           const nxt = ord[(ord.indexOf(w.Severity) + 1) % 3];
@@ -7106,7 +7305,7 @@ OUTPUT: only the JSON below`); };
       S.modal = null; await loadAll(); toast('Saved');
     });
     root.querySelectorAll('[data-war]').forEach(b => b.onclick = () => { const n = num(b.dataset.war); S.warWeek = n ? shiftDay(warRange()[0], n * 7) : mondayOf(todayStr()); render(); });
-    if ($('war-scope')) $('war-scope').onchange = () => { S.warScope = num($('war-scope').value); render(); };
+    if ($('war-scope')) $('war-scope').onchange = () => { teamScopeSet(num($('war-scope').value), true); render(); };
     root.querySelectorAll('[data-warsc]').forEach(b => b.onclick = () => { S.warScope = num(b.dataset.warsc); render(); });
     on('war-nudge', async () => { const names = [...root.querySelectorAll('#war-input .chip')].map(c => c.textContent.replace(' (away)', '')).join(', ');
       const txt = `WAR reminder: please add your inputs for the week of ${fmtDay(warRange()[0])} in Echelon (My log, or when you finish a task). Still missing: ${names}`;
@@ -7216,16 +7415,17 @@ OUTPUT: only the JSON below`); };
       toast('Watch item added'); await loadAll();
     });
 
-    on('ho-go', async () => {
-      const p = S.positions.find(x => num(x.Id) === num($('ho-pos').value)), m = S.members.find(x => num(x.Id) === num($('ho-mem').value));
-      await spCreate(L.assignments, { Title: `${p.Title} Acting`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: 'Acting', EndDate: $('ho-end').value });
-      await coverDone(p, m); toast(`Handed off to ${m.Title}`); await loadAll();
-    });
-
+    // Cover a seat: the button stays off until someone is picked, then names who and which seat.
+    const cvLabel = () => { const b = $('cv-add'); if (!b) return; const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
+      b.disabled = !p || !m; b.textContent = !p || !m ? 'Pick who acts first' : typ === 'Primary' ? `Make ${m.Title} the holder of ${p.Title}` : `${typ === 'Acting' ? 'Cover' : 'Temp fill'} ${p.Title} with ${m.Title}`; };
+    if ($('cv-mem')) { $('cv-mem').onchange = cvLabel; $('cv-type').onchange = cvLabel; $('cv-pos').onchange = () => { S.covPre = { pos: num($('cv-pos').value), end: $('cv-end').value }; render(); }; cvLabel(); }
+    root.querySelectorAll('[data-covit]').forEach(b => b.onclick = () => { S.covPre = { pos: num(b.dataset.covit), end: b.dataset.end }; render(); const f = $('cov-form'); if (f) { f.scrollIntoView({ block: 'center' }); const m = $('cv-mem'); if (m) m.focus(); } });
     on('cv-add', async () => {
       const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
+      if (!p || !m) return toast('Pick who acts first');
+      if (typ === 'Primary' && !confirm(`Make ${m.Title} the holder of ${p.Title}? Work sent to this seat goes to them from now on.`)) return;
       await spCreate(L.assignments, { Title: `${p.Title} ${typ}`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: typ, EndDate: typ === 'Primary' ? '' : $('cv-end').value });
-      if (typ !== 'Primary') await coverDone(p, m); toast('Coverage added'); await loadAll();
+      if (typ !== 'Primary') await coverDone(p, m); S.covPre = null; toast(typ === 'Primary' ? `${m.Title} now holds ${p.Title}` : `${m.Title} covers ${p.Title} until ${fmtDay($('cv-end').value)}`); await loadAll();
     });
 
     on('nm-add', async () => {
@@ -7393,6 +7593,19 @@ OUTPUT: only the JSON below`); };
       S.modal = null; await loadAll(); toast(`${title} saved`);
     });
     // Import roster
+    // Update from a roster (Team > People)
+    if ($('tu-unit')) $('tu-unit').onchange = () => { S.tu = { uid: num($('tu-unit').value), what: S.tu && S.tu.what }; render(); };
+    root.querySelectorAll('.tu-what').forEach(c => c.onchange = () => { const w = tuWhat(); w[c.value] = c.checked; S.tu.what = w; S.tu.json = ($('tu-json') || {}).value || ''; S.tu.plan = null; render(); });
+    if ($('tu-copy')) $('tu-copy').onclick = async () => { const txt = tuPrompt(S.tu.uid, tuWhat());
+      try { await navigator.clipboard.writeText(txt); toast('Prompt copied. Paste it into GenAI.mil with your product.'); }
+      catch (e) { const d = root.querySelector('#tu-prompt'); d.closest('details').open = true; d.select(); toast('Press Ctrl+C to copy the selected prompt'); } };
+    on('tu-read', () => { const txt = $('tu-json').value; S.tu.json = txt; if (!jsonBlocks(txt).length) return toast("Paste GenAI's JSON answer first");
+      S.tu.plan = tuPlan(S.tu.uid, txt, tuWhat()); render(); const t = root.querySelector('.tu-t, .tu .focus'); if (t) t.scrollIntoView({ block: 'nearest' }); });
+    on('tu-clear', () => { S.tu = { uid: S.tu.uid, what: S.tu.what }; render(); });
+    root.querySelectorAll('[data-tuo]').forEach(c => c.onchange = () => { const r = S.tu.plan.rows[num(c.dataset.tuo)]; if (r) r.tick = c.checked; S.tu.json = $('tu-json').value; render(); });
+    if ($('tu-all')) $('tu-all').onchange = () => { S.tu.plan.rows.forEach(r => { r.tick = $('tu-all').checked; }); render(); };
+    on('tu-save', async (btn) => { btn.disabled = true; await tuSave(btn); });
+    on('tu-undo', async () => { if (confirm('Put back every change from your last roster update?')) await tuUndo(); });
     if ($('imp-copy')) $('imp-copy').onclick = async () => {
       try { await navigator.clipboard.writeText(importPrompt()); toast('Prompt copied. Paste it into GenAI.mil with your roster.'); }
       catch (e) { const d = root.querySelector('#imp-prompt'); d.closest('details').open = true; d.select(); toast('Press Ctrl+C to copy the selected prompt'); }
@@ -7687,7 +7900,7 @@ OUTPUT: only the JSON below`); };
     if ($('lg-week')) $('lg-week').onclick = () => { S.logWeek = !S.logWeek; render(); };
     /* ----- Team settings ----- */
     root.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { const el = $(b.dataset.jump); if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); const f = el.querySelector('button, a, input, select'); if (f) f.focus({ preventScroll: true }); } });
-    root.querySelectorAll('[data-tsjump]').forEach(b => b.onclick = () => { const h = $(b.dataset.tsjump); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    root.querySelectorAll('[data-tspane]').forEach(b => b.onclick = () => { S.tsPane = b.dataset.tspane; root.querySelectorAll('.ts-pane').forEach(p => { p.hidden = p.dataset.pane !== S.tsPane; }); root.querySelectorAll('[data-tspane]').forEach(x => x.setAttribute('aria-selected', String(x === b))); });
     // Date pickers add a line to the box under them; the box is what gets saved.
     root.querySelectorAll('[data-tsadd]').forEach(b => b.onclick = () => { const k = b.dataset.tsadd, box = $(k), d = $(k + '-d'), n = $(k + '-n');
       if (!box || !d || !d.value) { if (d) d.focus(); return; } const line = `${d.value}${n && n.value.trim() ? ' ' + n.value.trim() : ''}`;
@@ -7795,7 +8008,7 @@ OUTPUT: only the JSON below`); };
     /* ----- Accountability ----- */
     const acRow = (mid) => S.acctD && (S.acctD.rows[num(mid)] = S.acctD.rows[num(mid)] || {});
     if ($('ac-unit')) $('ac-unit').onchange = () => { const v = $('ac-unit').value; S.acctUnit = v === 'all' ? 'all' : num(v); render(); };
-    if ($('mp-scope')) $('mp-scope').onchange = () => { S.mpScope = num($('mp-scope').value); render(); };
+    if ($('mp-scope')) $('mp-scope').onchange = () => { teamScopeSet(num($('mp-scope').value)); render(); };
     if ($('ac-scope')) $('ac-scope').onchange = () => { S.acctScope = num($('ac-scope').value); render(); };
     root.querySelectorAll('[data-acpick]').forEach(b => b.onclick = () => { S.acctUnit = num(b.dataset.acpick); render(); });
     if ($('ac-day')) $('ac-day').onchange = () => { S.acctDay = $('ac-day').value || todayStr(); render(); };
@@ -7878,6 +8091,8 @@ OUTPUT: only the JSON below`); };
     root.querySelectorAll('[data-prow]').forEach(b => b.onclick = () => tog(S.prowOpen, num(b.dataset.prow)));
     root.querySelectorAll('[data-tgrp]').forEach(b => b.onclick = () => tog(S.collapsed, 'tt' + num(b.dataset.tgrp)));
     root.querySelectorAll('[data-tcard]').forEach(b => b.onclick = () => tog(S.tcardOpen, num(b.dataset.tcard)));
+    if ($('pr-q')) $('pr-q').oninput = () => { S.prQ = $('pr-q').value; clearTimeout(S.prqT); S.prqT = setTimeout(() => { render(); const el = $('pr-q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); };
+    on('pr-all', () => { S.prAll = true; render(); });
     if ($('dl-q')) $('dl-q').oninput = () => { S.dlgQ = $('dl-q').value; clearTimeout(S.dlqT); S.dlqT = setTimeout(() => { render(); const el = $('dl-q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); };
     root.querySelectorAll('[data-give]').forEach(b => b.onclick = () => run(async () => {
       const mid = b.dataset.give, m = S.members.find(x => num(x.Id) === num(mid)), get = (c) => root.querySelector(`.${c}[data-mid="${mid}"]`);

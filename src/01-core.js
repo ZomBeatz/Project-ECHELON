@@ -210,7 +210,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.62'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.63'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -462,7 +462,9 @@
   };
   // With the workload check-in on, a person the check-in calls Busy or Too much says so here too, so points and the check-in never give two answers.
   const ckWord = (m) => { if (!m || !ckOn()) return ''; const f = ckStand(m).flag; return f === 'Busy' || f === 'Too much' ? f : ''; };
-  const loadLabel = (wl, id) => { const p = wl.people.find(x => num(x.m.Id) === num(id)); if (!p) return ''; const w = ckWord(p.m); return ` (${p.band.label}, ${p.util}%${w ? `, check-in: ${w}` : ''})`; };
+  // One word per person everywhere: the check-in's Busy or Too much when it says so, otherwise the points band.
+  const verdictOf = (p) => { const w = ckWord(p.m); return w ? { label: w, cls: w === 'Too much' ? 't-red' : 't-amb', color: w === 'Too much' ? '#dc2626' : '#d97706', ck: true } : p.band; };
+  const loadLabel = (wl, id) => { const p = wl.people.find(x => num(x.m.Id) === num(id)); if (!p) return ''; const v = verdictOf(p); return ` (${v.label}, ${p.util}%)`; };
   const bar = (u, color) => `<div class="bar"><i style="width:${Math.min(100, u)}%;background:${color}"></i></div>`;
 
   // Personal requirements: training, CBTs, PME, PT. Each person has to do their own, so they are never moved to someone else
