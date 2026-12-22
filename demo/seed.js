@@ -29,7 +29,8 @@ const SCHEMA = {
   Ech_PerfFeedback: ['MemberId', 'MemberName', 'UnitId', 'Kind', 'DoneOn', 'RecordedBy', 'SupervisorId', 'SupervisorName'],
   Ech_Duties: ['MemberId', 'MemberName', 'UnitId', 'Duty', 'StartDate', 'EndDate', 'Letter', 'UpdatedBy'],
   Ech_Training: ['MemberId', 'MemberName', 'UnitId', 'Level', 'Status', 'StartDate', 'CDCDone', 'CDCTotal', 'TasksDone', 'TasksTotal', 'CheckedOn', 'Note', 'UpdatedBy'],
-  Ech_Feedback: ['Kind', 'Details', 'FromName', 'FromEmail', 'Status', 'Reply', 'RepliedBy']
+  Ech_Feedback: ['Kind', 'Details', 'FromName', 'FromEmail', 'Status', 'Reply', 'RepliedBy'],
+  Ech_Shared: ['Config']
 };
 
 const pad = (n) => String(n).padStart(2, '0');

@@ -14,7 +14,7 @@ module.exports = async (h) => {
   // Office call
   if (await pg.$('#acc-team [data-offcall]')) { await pg.click('#acc-team details.acc-more > summary').catch(() => {}); const o = await pg.getAttribute('#acc-team [data-offcall]', 'data-offcall'); await pg.click('#acc-team [data-offcall]');
     await pg.fill('#oc-note', 'Said Friday'); await pg.fill('#oc-next', day(-1)); await pg.click('#oc-go'); await idle();
-    const c = JSON.parse(LI('Ech_Settings')[0].Config || '{}').offCalls || {};
+    const c = JSON.parse((LI('Ech_Shared')[0] || {}).Config || '{}').offCalls || {}; // leads save calls in Ech_Shared, not the admin-only Ech_Settings
     ok(c[o] && c[o].note === 'Said Friday' && /Follow up due/.test(await pg.textContent('#acc-team')), 'paperwork: Log a call saves what the office said and flags the follow-up'); }
   else ok(true, 'paperwork: no office waits in this state');
   // Saved, repeating hand-down

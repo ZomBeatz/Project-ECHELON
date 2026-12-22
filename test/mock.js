@@ -45,7 +45,7 @@ module.exports = function makeMock(){
     if(!m) return null;
     return {col:m[1], val: m[2]!==undefined ? Number(m[2]) : m[3].replace(/''/g,"'")};
   }
-  return { lists, user, calls, gal, recycled, admins, groups, roles, page, handle(method,url,body,headers){
+  const mock_ = { lists, user, calls, gal, recycled, admins, groups, roles, page, enforce: false, handle(method,url,body,headers){
     const u = new URL(url); const p = decodeURIComponent(u.pathname.replace(/^.*\/_api\//,''));
     calls.push(method+' '+p+u.search);
     if(p==='contextinfo') return J(200,{FormDigestValue:'dig'});
@@ -115,6 +115,12 @@ module.exports = function makeMock(){
     if(fx) return J(200,{InternalName:fx[1],Indexed:(L.indexed||[]).includes(fx[1])});
     if(rest.startsWith('/fields/createfieldasxml')){ const x=JSON.parse(body).parameters.SchemaXml; const n=x.match(/ Name="([^"]+)"/)[1]; if(!L.fields.includes(n)) L.fields.push(n); return J(201,{}); }
     if(rest.startsWith('/fields')) return J(200,{value:L.fields.map(f=>({InternalName:f}))});
+    // Item versions (etags), like SharePoint: a save with IF-MATCH set to an older etag is refused with 412.
+    L.etag = L.etag || {}; const tagOf = (id)=>'"'+(L.etag[id]||1)+'"'; const bump = (id)=>{ L.etag[id]=(L.etag[id]||1)+1; };
+    // mock.enforce: item saves need a role that can edit items on a list with its own permissions (site owners always can), like SharePoint.
+    const me0 = String(user.Email).toLowerCase(), myGroups = Object.values(groups).filter(g=>g.users.includes(me0)).map(g=>g.Id);
+    const mayWrite = ()=> !mock_.enforce || !L.unique || admins.has(me0) || (L.ra||[]).some(a=>myGroups.includes(a.PrincipalId) && a.RoleDefinitionBindings.some(r=>[3,4,5,6].includes(r.RoleTypeKind)));
+    if(method==='POST' && /^\/items/.test(rest) && !mayWrite()) return J(403,{error:{message:{value:'Access denied. You do not have permission to perform this action or access this resource.'}}});
     const check = (b)=>{ for(const k in b){ if(k!=='__metadata' && !L.fields.includes(k)) return J(400,{error:{message:{value:`Column '${k}' does not exist. It may have been deleted by another user.`}}}); } return null; };
     // Like SharePoint: every column comes back, empty ones as null.
     const full = (it)=>{ const o={}; L.fields.forEach(f=>{ o[f]=null; }); return Object.assign(o,it); };
@@ -124,7 +130,7 @@ module.exports = function makeMock(){
     const vm = rest.match(/^\/items\((\d+)\)\/versions$/);
     if(vm) return J(200,{value:((L.versions||{})[vm[1]]||[]).map(full)});
     const im = rest.match(/^\/items\((\d+)\)$/);
-    if(im){ const it=L.items.find(i=>i.Id==im[1]); if(!it) return J(404,{}); if(method!=='POST') return J(200,full(it)); const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; Object.assign(it,b,{Modified:new Date().toISOString()}); ver(it); return {status:204,body:''}; }
+    if(im){ const it=L.items.find(i=>i.Id==im[1]); if(!it) return J(404,{}); if(method!=='POST') return J(200,/minimalmetadata|verbose/.test(headers.accept||'')?Object.assign({'odata.etag':tagOf(it.Id)},full(it)):full(it)); if(mock_.onUpdate) mock_.onUpdate(name, it, ()=>bump(it.Id)); const im2=headers['if-match']; if(im2 && im2!=='*' && im2!==tagOf(it.Id)) return J(412,{error:{message:{value:'The request ETag value does not match the object\'s ETag value.'}}}); const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; Object.assign(it,b,{Modified:new Date().toISOString()}); bump(it.Id); ver(it); return {status:204,body:''}; }
     if(rest.startsWith('/items') && method==='POST'){ const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; const id=L.items.reduce((a,i)=>Math.max(a,i.Id),0)+1; const it=Object.assign({},b,{Id:id,Created:new Date().toISOString(),Modified:new Date().toISOString()}); L.items.push(it); ver(it); return J(201,it); }
     if(rest.startsWith('/items')){
       // Like SharePoint Online: pages of at most 5000 in Id order, with odata.nextLink to the next page.
@@ -142,4 +148,5 @@ module.exports = function makeMock(){
     }
     return J(400,{e:rest});
   }};
+  return mock_;
 };

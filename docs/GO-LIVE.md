@@ -43,14 +43,31 @@ Check these on the DAF365 site during the pilot. They cannot be tested in the de
 | Who | Can | Cannot |
 | --- | --- | --- |
 | Site owners | Change the app code, Fix access, and change who is in Echelon Admins. They can always open Echelon, on the roster or not | The Admin tab, once the Echelon Admins group has someone in it (unless they are in it too) |
-| Echelon Admins | The Admin tab and admin tools, test mode if they also own the site, and adding or removing Echelon admins | |
-| Echelon Users | Open the Echelon page and load the app; add, edit and delete items in the Ech_ lists | Open the home page or any other page of the site, change pages, AppRegistry (the app code), or site settings |
+| Echelon Admins | The Admin tab and admin tools, test mode if they also own the site, adding or removing Echelon admins, and changing site settings (Ech_Settings) | |
+| Echelon Users | Open the Echelon page and load the app; add, edit and delete items in the Ech_ lists except Ech_Settings, which they can only read | Open the home page or any other page of the site, change pages, AppRegistry (the app code), or site settings (Ech_Settings) |
 | Site Members, Visitors and anyone else | Read the Ech_ lists, the app code and the Echelon page (Fix access leaves them Read there); whatever the site gives them elsewhere | Change anything Echelon runs on. Fix access and Set up access take those edit rights away |
 | Leads (in Echelon) | Hand out work, see their teams, set focus and goals, roll call | Anything outside the teams they lead |
 
-Echelon hides buttons people should not use, but SharePoint is what actually allows or blocks a change. Anyone in Echelon Users could open an Ech_ list directly and edit an item there. Version history records who did it, and task details show every saved change under **History: every saved change**, including edits made straight in the list. For most teams that is enough. If it is not, keep the pilot small and review History when something looks off.
+Echelon hides buttons people should not use, but SharePoint is what actually allows or blocks a change. Ech_Settings (who the admins are, where updates come from, site links) is locked to site owners and Echelon Admins by Fix access. Anyone in Echelon Users could still open another Ech_ list directly and edit an item there. Version history records who did it, and task details show every saved change under **History: every saved change**, including edits made straight in the list. For most teams that is enough. If it is not, keep the pilot small and review History when something looks off.
 
-## 5. When something breaks
+## 5. If SharePoint's script policy blocks the loader
+
+Microsoft is adding a Content Security Policy to SharePoint Online. Once a tenant enforces it, script typed into the Modern Script Editor web part (like `loader.html`) does not run, and Echelon shows nothing. Scripts kept in the site itself still run. `loader.js` is the same loader as a file:
+
+1. Upload `loader.js` (from the setup page downloads, or the repo) to a library on the Echelon site, for example Site Assets.
+2. Echelon Users need to read that file. Fix access closes the rest of the site to them, so on the file (or the library) choose Manage access and give Echelon Users Read.
+3. In the Script Editor web part, replace the loader with these two lines, using the file's own address:
+
+```html
+<div id="ech-mount" data-app="Echelon"></div>
+<script src="/sites/YourSite/SiteAssets/loader.js"></script>
+```
+
+4. Publish, then open the page as someone in Echelon Users to check it loads. `?app=` works the same as before.
+
+Test this on a copy of the page first. Ask your tenant admins whether the policy is enforced on your tenant; until it is, the pasted loader keeps working.
+
+## 6. When something breaks
 
 - Press F12, open Console, and copy any red lines. Send them with a screenshot of the page.
 - Paste the previous `echelon.html` back into AppRegistry to roll back. Lists are only ever added to, so an older version still works with newer lists.

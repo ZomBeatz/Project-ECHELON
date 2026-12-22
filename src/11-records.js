@@ -98,7 +98,7 @@
       it.filter(x => x.who === 'sup').forEach(x => { const sp = supOf(m), k = sp ? num(sp.Id) : 0; if (direct && sp && num(sp.Id) !== num(S.me.Id) && x.d < escDays(m.UnitId)) return; (sups[k] = sups[k] || { sp, items: [] }).items.push(x); }); });
     them.sort((p, q) => (q.owe.some(o => o.k === 'over') - p.owe.some(o => o.k === 'over')) || q.old - p.old || q.owe.length - p.owe.length);
     return { them, office, sups: Object.values(sups), you: [] }; };
-  const offCall = (o) => (orgCfg().offCalls || {})[o];
+  const offCall = (o) => wcOffCalls()[o];
   const renderOffCallModal = () => { const o = S.modal.office, cl = offCall(o) || {};
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Log a call to ${esc(o)}"><div class="ch"><h3>Call to ${esc(o)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="muted" style="font-size:13px">Write down what they said and when to check back, so nobody calls twice and nobody forgets. Everyone sees it on Waiting on an office.</div>

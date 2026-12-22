@@ -13,7 +13,7 @@
     units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
     tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
     marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
-    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training'
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training', shared: 'Ech_Shared'
   };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -56,6 +56,25 @@
   };
   const spCreate = (list, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items`, body, null, `Save to ${list}`);
   const spUpdate = (list, id, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${id})`, body, { 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }, `Update ${list}`);
+  /* Saves that rewrite a whole value (site settings JSON, a person's record) read the item fresh first and send its version tag (etag),
+     so two people saving close together never silently undo each other: SharePoint answers 412 and the save reads again and retries. */
+  const spItem = async (list, id) => {
+    const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})`, { headers: { Accept: 'application/json;odata=minimalmetadata' }, credentials: 'same-origin', cache: 'no-store' });
+    if (!r.ok) { const e = new Error(`Could not read ${list} (${r.status})`); e.status = r.status; throw e; }
+    const j = await r.json(); return { item: j, etag: j['odata.etag'] || (j.__metadata && j.__metadata.etag) || '*' };
+  };
+  const spUpdateAt = async (list, id, etag, body) => {
+    const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})`, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+      headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest(), 'IF-MATCH': etag || '*', 'X-HTTP-Method': 'MERGE' }) });
+    if (r.status === 412) return false;
+    if (!r.ok) throw new Error(`Update ${list} (${r.status})`);
+    return true;
+  };
+  // Read fresh, build the body from the fresh item, save with its etag; if someone saved in between, do it again (a few times at most).
+  const spSaveFresh = async (list, id, build) => {
+    for (let i = 0; i < 4; i++) { const { item, etag } = await spItem(list, id); const body = build(item); if (!body) return item; if (await spUpdateAt(list, id, etag, body)) return Object.assign({}, item, body); }
+    throw new Error(`Update ${list}: someone else kept saving it at the same time. Try again.`);
+  };
 
   /* Site access: everyone on the roster goes into the "Echelon Users" SharePoint group, which can open the Echelon page and the app
      and edit the Ech_ lists, and nothing else on the site. Admin > Who can open Echelon checks all of it and fixes what is missing, including what older versions left. */
@@ -181,7 +200,7 @@
   const S = {
     view: 'queue', user: null, me: null, hat: 'all', q: '',
     units: [], positions: [], members: [], assignments: [],
-    tasks: [], updates: [], checklists: [], items: [], marks: [], settings: null, watch: [],
+    tasks: [], updates: [], checklists: [], items: [], marks: [], settings: null, shared: null, watch: [],
     boardLane: 'All', boardKey: null, modal: null, busy: false, showDoneToday: false,
     logFrom: '', logTo: '', logCat: 'All',
     wlWin: 'week', wlOpen: 0, sel: new Set(),
@@ -191,7 +210,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.59'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.60'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -386,6 +405,16 @@
   // Settings for the whole site (Ech_Settings.Config, JSON): feedback link, GAL unit, access checks to ignore.
   const orgCfg = () => { try { return JSON.parse((S.settings && S.settings.Config) || '{}') || {}; } catch (e) { return {}; } };
   const orgCfgOk = () => !S.settings || hasCol([S.settings], 'Config');
+  /* Ech_Settings is for admins only (Fix access gives Echelon Users Read on it). What leads change for the whole work center lives in
+     Ech_Shared (one item, Config JSON) that everyone can save in: calls logged to offices, the work center focus and shop priorities.
+     Until something is saved there, the old values in Ech_Settings are shown. Nothing that decides who is an admin or where code
+     comes from is ever read from Ech_Shared. */
+  const SHARED_KEYS = ['offCalls', 'focus', 'prios'];
+  const sharedCfg = () => { let c = {}; try { c = JSON.parse((S.shared && S.shared.Config) || '{}') || {}; } catch (e) { c = {}; } const o = {}; SHARED_KEYS.forEach(k => { if (k in c) o[k] = c[k]; }); return o; };
+  const sharedOn = () => !S.missingLists.has(L.shared);
+  const wcOffCalls = () => { const c = sharedCfg(); return Object.assign({}, c.offCalls && typeof c.offCalls === 'object' ? c.offCalls : (orgCfg().offCalls || {})); };
+  const wcPrios = () => { const c = sharedCfg(); return (Array.isArray(c.prios) ? c.prios : (orgCfg().prios || [])).slice(); };
+  const wcFocus = () => { const c = sharedCfg(); if ('focus' in c) return c.focus || {}; const st = S.settings || {}; return { lane: st.FocusLane, note: st.FocusNote, until: st.FocusUntil }; };
   const galUnit = () => { let v = orgCfg().galUnit || ''; if (!v) try { v = localStorage.getItem('ech-galunit') || ''; } catch (e) {} return v; };
   const defaultCap = () => num(S.settings && S.settings.DefaultCapacity) || CAP_LIMIT;
   const capOf = (m) => num(m && m.Capacity) || defaultCap();
@@ -493,7 +522,7 @@
      modified since the last read and merge them in by Id. If SharePoint refuses the filter (a list over
      5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
   const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training'];
-  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training'];
+  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared'];
   const FULL_EVERY = 10 * 60000;
   const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
   // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock
@@ -562,7 +591,7 @@
       const was = opts.bg ? sig() : '';
       await syncLists(opts.full);
       const same = opts.bg && sig() === was;
-      S.settings = S.settings[0] || null;
+      S.settings = S.settings[0] || null; S.shared = (S.shared || [])[0] || null;
       // People marked departed stay in the list for history but drop out of the app.
       S.allMembers = S.members; S.members = S.allMembers.filter(m => !m.DepartedOn && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > todayStr()));
       calMerge(); // appointments from linked calendars (org box)

@@ -34,7 +34,8 @@ module.exports = async (h) => {
   await pg.click('#acc-fix'); await pg.waitForTimeout(2500); await pg.waitForSelector('#acc-re');
   const left = ech.map(k => [k, editors(mock.lists[k].ra, true)]).filter(([, w]) => w.length);
   ok(!left.length && ech.every(k => mock.lists[k].unique), 'lock down: after Fix access, only site owners and Echelon Users can change any Echelon list ' + JSON.stringify(left));
-  ok(ech.every(k => roleNames(mock.lists[k].ra, MEMBERS).join() === 'Read' && roleNames(mock.lists[k].ra, g.Id).includes('Contribute') && roleNames(mock.lists[k].ra, OWNERS).includes('Full Control') && roleNames(mock.lists[k].ra, VISITORS).join() === 'Read'), 'lock down: Members keep Read, Visitors are untouched, Echelon Users keep Contribute, owners keep Full Control');
+  const ADM = ['Ech_Settings']; // admin-only: Echelon Users can read it, not change it
+  ok(ech.every(k => roleNames(mock.lists[k].ra, MEMBERS).join() === 'Read' && (ADM.includes(k) ? roleNames(mock.lists[k].ra, g.Id).join() === 'Read' : roleNames(mock.lists[k].ra, g.Id).includes('Contribute')) && roleNames(mock.lists[k].ra, OWNERS).includes('Full Control') && roleNames(mock.lists[k].ra, VISITORS).join() === 'Read'), 'lock down: Members keep Read, Visitors are untouched, Echelon Users keep Contribute (Read on Ech_Settings), owners keep Full Control');
   ok(inh.unique && !editors(inh.ra, true).length && roleNames(inh.ra, g.Id).includes('Contribute'), 'lock down: a list that followed the site gets its own permissions without the copied Members Edit');
   ok(roleNames(mock.lists.Ech_Tasks.ra, 4242).join() === 'Read', 'lock down: someone given Contribute straight on a list keeps only Read');
   ok(!editors(mock.lists.AppRegistry.ra, false).length && roleNames(mock.lists.AppRegistry.ra, g.Id).join() === 'Read' && roleNames(mock.lists.AppRegistry.ra, MEMBERS).join() === 'Read', 'lock down: only site owners can change the app code');

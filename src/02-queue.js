@@ -1,13 +1,13 @@
   /* ===== Queue & Scoring ===== */
   /* ===== Focus: what to put first for a while =====
-     The whole work center can have one (Ech_Settings FocusLane/FocusNote/FocusUntil, set by the NCOIC or an admin),
+     The whole work center can have one (wcFocus: Ech_Shared, or the older Ech_Settings FocusLane/FocusNote/FocusUntil, set by the NCOIC or an admin),
      and so can any team (Ech_Units.Settings.focus, set by that team's leads or anyone above them).
      You see the work center focus and the focus of your team and every team above it.
      Tasks in a focus lane get a bump on your dashboard, and new tasks start in the nearest focus lane. */
   const liveFocus = (f) => !!(f && f.lane && (!f.until || String(f.until).slice(0, 10) >= todayStr()));
   const focusList = (uid) => {
     const out = [], st = S.settings || {};
-    if (liveFocus({ lane: st.FocusLane, until: st.FocusUntil })) out.push({ uid: 0, who: 'Work center', lane: st.FocusLane, note: st.FocusNote || '', until: st.FocusUntil || '', by: '' });
+    const wf = wcFocus(); if (liveFocus({ lane: wf.lane, until: wf.until })) out.push({ uid: 0, who: 'Work center', lane: wf.lane, note: wf.note || '', until: wf.until || '', by: '' });
     queueUnits(uid || S.me.UnitId).slice().reverse().forEach(id => { const f = unitCfg(id).focus; if (liveFocus(f)) out.push({ uid: id, who: unitTitle(id), lane: f.lane, note: f.note || '', until: f.until || '', by: f.by || '' }); });
     return out;
   };

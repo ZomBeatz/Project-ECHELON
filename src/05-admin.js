@@ -83,6 +83,10 @@
      Each of those has its own permissions, and SharePoint adds a hidden Limited Access role on the site so people can reach them.
      Older versions can leave gaps: Read on the whole site, lists added after the group was set up, people added before Echelon gave access, or by a lead who could not. */
   const ACC_PRIVATE = ['Ech_ProfileNotes', 'Ech_Feedback'];
+  /* Lists only admins change: Echelon Users can read them but not save in them. Ech_Settings holds who the admins are, where updates
+     come from and other site settings. Site owners and the Echelon Admins group (when it is set up) can change it. */
+  const ACC_ADMIN = ['Ech_Settings'];
+  const accAdminList = (t) => ACC_ADMIN.includes(t);
   const apiJ = async (path) => { try { const r = await fetch(`${siteUrl}/_api/${path}`, { headers: H, credentials: 'same-origin' }); return r.ok ? r.json() : null; } catch (e) { return null; } };
   const lc = (s) => String(s || '').toLowerCase().trim();
   const rolesOf = (ra, id) => { const a = ((ra && ra.value) || []).find(x => num(x.PrincipalId) === num(id)); return a ? [].concat(a.RoleDefinitionBindings || []) : []; };
@@ -92,7 +96,7 @@
   const canEditRole = (r) => [3, 4, 5, 6].includes(num(r.RoleTypeKind)) || (num((r.BasePermissions || {}).Low) & 4) !== 0;
   // Who else can change something Echelon runs on (a list, the app code, the page): anyone but the site owners group, people with Full Control,
   // and, on the lists only, Echelon Users. Breaking inheritance copies the site's roles, so the site Members group (Edit) usually lands here.
-  const looseOn = (ra, oid, keep) => ((ra && ra.value) || []).filter(a => num(a.PrincipalId) !== num(oid) && !(keep && num(a.PrincipalId) === num(keep)))
+  const looseOn = (ra, oid, keep) => ((ra && ra.value) || []).filter(a => num(a.PrincipalId) !== num(oid) && ![].concat(keep || []).some(k => k && num(a.PrincipalId) === num(k)))
     .map(a => ({ id: num(a.PrincipalId), name: (a.Member && a.Member.Title) || `Id ${a.PrincipalId}`, roles: realRoles(ra, a.PrincipalId) }))
     .filter(a => a.roles.some(canEditRole) && !a.roles.some(y => num(y.RoleTypeKind) === 5));
   /* Who else can read an Echelon list: anyone with a real role on it besides the site owners group, Full Control holders, Echelon Users
@@ -128,13 +132,17 @@
     const info = async (t, keepGroup = true) => {
       const q = `web/lists/getbytitle('${t}')`, l = await apiJ(`${q}?$select=HasUniqueRoleAssignments,ReadSecurity`); if (!l) return null;
       const ra = l.HasUniqueRoleAssignments ? await apiJ(`${q}/roleassignments?$expand=Member,RoleDefinitionBindings`) : web;
-      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [], loose: looseOn(ra, r.ownerId, keepGroup ? gid : 0).map(a => a.name), seen: keepGroup && l.HasUniqueRoleAssignments ? seenOn(ra, r.ownerId, gid).map(a => a.name) : [] };
+      const ag = num(S.agrp && S.agrp.exists && S.agrp.id), adm = accAdminList(t);
+      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [], agRoles: ag ? realRoles(ra, ag) : [],
+        loose: looseOn(ra, r.ownerId, keepGroup ? gid : 0).filter(a => !(adm && ag && a.id === ag)).map(a => a.name), seen: keepGroup && l.HasUniqueRoleAssignments ? seenOn(ra, r.ownerId, gid).map(a => a.name) : [] };
     };
     r.lists = [];
     r.unverified = [];
     await pool(Object.values(L).filter(t => !S.missingLists.has(t)), async (t) => { const x = await info(t); if (x) r.lists.push(x); else r.unverified.push(t); }, 4);
     // Each list needs its own permissions with the group on it. A list that follows the site would close with the site.
-    r.noEdit = r.lists.filter(x => !x.unique || !x.roles.some(canEditRole)).map(x => x.t).sort();
+    r.noEdit = r.lists.filter(x => !x.unique || (accAdminList(x.t) ? !x.roles.length : !x.roles.some(canEditRole))).map(x => x.t).sort();
+    // Admin-only lists: Echelon Users must not be able to save in them, and the Echelon Admins group (if set up) must.
+    r.lock = r.lists.filter(x => accAdminList(x.t) && x.unique && (x.roles.some(canEditRole) || (S.agrp && S.agrp.exists && !x.agRoles.some(canEditRole)))).map(x => x.t).sort();
     r.priv = r.lists.filter(x => ACC_PRIVATE.includes(x.t) && x.readSec !== 2).map(x => x.t);
     r.app = await info('AppRegistry', false); // the group only reads the app code
     r.appRead = !!r.app && r.app.unique && r.app.roles.length > 0; if (!r.app) r.appUnverified = true; // could not read it: say so, never count it as passing
@@ -161,7 +169,7 @@
       page: r.page && ig.has('page') ? Object.assign({}, r.page, { ok: true, unique: true }) : r.page,
       app: r.app && ig.has('app') ? Object.assign({}, r.app, { unique: true }) : r.app, appRead: r.appRead || ig.has('app'),
       lists: r.lists.filter(x => !ig.has('list:' + x.t)), noEdit: r.noEdit.filter(t => !ig.has('list:' + t)),
-      priv: r.priv.filter(t => !ig.has('priv:' + t)), missing: r.missing.filter(m => !ig.has(em(m))), loose: (r.loose || []).filter(x => !ig.has('loose:' + x.k)), seen: (r.seen || []).filter(x => !ig.has('seen:' + x.k))
+      priv: r.priv.filter(t => !ig.has('priv:' + t)), lock: (r.lock || []).filter(t => !ig.has('lock:' + t)), missing: r.missing.filter(m => !ig.has(em(m))), loose: (r.loose || []).filter(x => !ig.has('loose:' + x.k)), seen: (r.seen || []).filter(x => !ig.has('seen:' + x.k))
     });
   };
   const accIgnored = (r) => { const ig = accIgn(), out = [];
@@ -171,13 +179,14 @@
     if (!r.appRead && ig.has('app')) out.push(['app', 'Loading the app']);
     r.noEdit.filter(t => ig.has('list:' + t)).forEach(t => out.push(['list:' + t, `Saving in ${t}`]));
     r.priv.filter(t => ig.has('priv:' + t)).forEach(t => out.push(['priv:' + t, `${t} private`]));
+    (r.lock || []).filter(t => ig.has('lock:' + t)).forEach(t => out.push(['lock:' + t, `${t} only admins change`]));
     (r.loose || []).filter(x => ig.has('loose:' + x.k)).forEach(x => out.push(['loose:' + x.k, `Others can change ${x.what}`]));
     (r.seen || []).filter(x => ig.has('seen:' + x.k)).forEach(x => out.push(['seen:' + x.k, `Others can read ${x.what}`]));
     r.missing.filter(m => ig.has('person:' + String(m.Email || '').toLowerCase())).forEach(m => out.push(['person:' + String(m.Email || '').toLowerCase(), `${m.Title} getting in`]));
     return out; };
   // How many things are wrong, for the Admin badge.
   // No group yet counts as one problem: everything else follows from it.
-  const accIssues = (r0 = S.acc) => { const r = accEff(r0); return !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length + (r.loose || []).length; };
+  const accIssues = (r0 = S.acc) => { const r = accEff(r0); return !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + (r.lock || []).length + r.missing.length + (r.loose || []).length; };
   // Only the card and the badge are redrawn when the check finishes, so nothing typed elsewhere on Admin is lost.
   const accRun = async () => {
     S.acc = { loading: true }; try { S.acc = await accCheck(); } catch (e) { S.acc = { err: e.message }; }
@@ -233,7 +242,7 @@
       if (r.page) { step('Page...'); if (await grant(pagePath, read, !r.page.ok, 'Let the group open the page')) log.push('can open the page'); }
       if (r.app) { step('App code...'); if (await grant(appPath, read, !r.appRead, 'Let the group read AppRegistry')) log.push('can load the app'); }
       let more = 0;
-      for (const x of r.lists) { step(`${x.t}...`); if (await grant(lp(x.t), edit, r.noEdit.includes(x.t), `Let the group edit ${x.t}`)) more++; }
+      for (const x of r.lists) { step(`${x.t}...`); const adm = accAdminList(x.t); if (await grant(lp(x.t), adm ? read : edit, r.noEdit.includes(x.t), adm ? `Let the group read ${x.t}` : `Let the group edit ${x.t}`)) { if (!adm) more++; } }
       if (more) log.push(`can save in ${more} more list${more > 1 ? 's' : ''}`);
       // 4. Nobody else can change Echelon. Separating permissions copied the site's roles (usually the site Members group with Edit),
       // and older versions never took them off. Read each one fresh, so running it again cleans up whatever is left, then take away
@@ -251,9 +260,23 @@
         }
         tight++;
       };
+      // 5. Admin-only lists (Ech_Settings): the Echelon Admins group can save in them, Echelon Users can only read them.
+      const ag = num(S.agrp && S.agrp.exists && S.agrp.id); let locked = 0;
+      for (const x of r.lists.filter(l => accAdminList(l.t) && !ign.has('lock:' + l.t))) {
+        step(`${x.t}...`); const path = lp(x.t);
+        if (ag && !x.agRoles.some(canEditRole)) await write(`${siteUrl}/_api/${path}/roleassignments/addroleassignment(principalid=${ag},roledefid=${edit})`, {}, null, `Let ${ADMIN_GROUP} edit ${x.t}`);
+        const ra = await apiJ(`${path}/roleassignments?$expand=Member,RoleDefinitionBindings`); if (!ra) { skipped.push(x.t); continue; }
+        const mine = realRoles(ra, gid);
+        if (mine.some(canEditRole)) {
+          if (!mine.some(y => !canEditRole(y))) await write(`${siteUrl}/_api/${path}/roleassignments/addroleassignment(principalid=${gid},roledefid=${read})`, {}, null, `Let the group read ${x.t}`);
+          for (const y of mine.filter(canEditRole)) await write(`${siteUrl}/_api/${path}/roleassignments/removeroleassignment(principalid=${gid},roledefid=${num(y.Id)})`, {}, null, `Take ${y.Name || 'edit rights'} on ${x.t} away from ${ACCESS_GROUP}`);
+          locked++;
+        }
+      }
+      if (locked) log.push(`only admins can change ${ACC_ADMIN.join(', ')} now`);
       if (r.page) { step('Page...'); await lockDown(pagePath, 'the page', 0, 'page'); }
       if (r.app) { step('App code...'); await lockDown(appPath, 'AppRegistry', 0, 'AppRegistry'); }
-      for (const x of r.lists) { step(`${x.t}...`); await lockDown(lp(x.t), x.t, gid, x.t); }
+      for (const x of r.lists) { step(`${x.t}...`); await lockDown(lp(x.t), x.t, accAdminList(x.t) ? [gid, ag] : gid, x.t); }
       if (tight) log.push(`only site owners and ${ACCESS_GROUP} can change ${tight === 1 ? '1 more place' : tight + ' more places'} (${[...whoLost].slice(0, 3).join(', ')}${whoLost.size > 3 ? '...' : ''} can only read)`);
       if (skipped.length) log.push(`could not read the permissions on ${skipped.join(', ')}`);
       for (const t of r.priv) { await write(`${siteUrl}/_api/web/lists/getbytitle('${t}')`, { ReadSecurity: 2, WriteSecurity: 2 }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, `Make ${t} private`); log.push(`${t} private to whoever wrote each note`); }
@@ -322,6 +345,7 @@
         ${row('Load the app (AppRegistry)', r.appUnverified ? '<span class="chip t-amb">Could not check</span>' : r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
         ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '', r.siteOpen ? ['site'] : [])}
         ${row(`Save in the Echelon lists (${raw.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '', r.noEdit.map(t => 'list:' + t))}
+        ${(raw.lists || []).some(x => accAdminList(x.t)) ? row(`Only admins change site settings (${ACC_ADMIN.join(', ')})`, (r.lock || []).length ? bad('No') : ok('Yes'), (r.lock || []).length ? `${ACCESS_GROUP} can still save in ${names(r.lock, x => x)}${S.agrp && S.agrp.exists ? `, or ${ADMIN_GROUP} cannot` : ''}. Anyone on the roster could change who the admins are and where updates come from. Fix access leaves them Read.` : `${ACCESS_GROUP} can read it but not change it${S.agrp && S.agrp.exists ? `; ${ADMIN_GROUP} can` : ''}.`, (r.lock || []).map(t => 'lock:' + t)) : ''}
         ${row('Only site owners and the group can change Echelon', (r.loose || []).length ? bad(`Others can in ${r.loose.length}`) : ok('Yes'), (r.loose || []).length ? `${names(r.loose, x => `${x.what} (${x.who.join(', ')})`)}. Fix access takes their edit rights away; they can still read.` : '', (r.loose || []).map(x => 'loose:' + x.k))}
         ${row('Only Echelon people can read the lists', (r.seen || []).length ? `<span class="chip t-amb">Others can read ${r.seen.length}</span>` : ok('Yes'), (r.seen || []).length ? `${names(r.seen, x => `${x.what} (${x.who.join(', ')})`)}. Anyone with access to the site in these groups can read names, records and tasks. Hide the lists takes their access to the Echelon lists away.` : '', (r.seen || []).map(x => 'seen:' + x.k))}
         ${(raw.unverified || []).length ? row('Could not check', `<span class="chip t-amb">${raw.unverified.length}</span>`, `${names(raw.unverified, x => x)}. Echelon could not read their permissions, so it cannot say they are right. Try Check again; if it stays, look at them in SharePoint.`) : ''}
@@ -344,7 +368,12 @@
   /* Updates: only when asked, reads the public Echelon site's version.json and lists what changed since this version. No Echelon data is sent. */
   const UPD_DEF = 'https://zombeatz.github.io/Project-ECHELON/';
   // Admins can point updates through a web filter or proxy, like https://safe.menlosecurity.com/https://zombeatz.github.io/Project-ECHELON/
-  const updBase = () => { const v = String(orgCfg().updBase || '').trim(); return /^https:\/\/\S+$/i.test(v) ? v.replace(/\/*$/, '/') : UPD_DEF; };
+  /* The address is only used when it still leads to the Echelon site: the normal address, or a web filter's address with the Echelon site
+     at the end. Anything else (another site, quotes, spaces, markup) is ignored and the normal address is used. */
+  const updOk = (v) => { v = String(v || '').trim().replace(/\/*$/, '/'); if (!/^https:\/\/[^\s"'<>`\\]+$/i.test(v)) return ''; try { const u = new URL(v); if (u.protocol !== 'https:' || u.username || u.password) return ''; } catch (e) { return ''; }
+    return v.toLowerCase().endsWith(UPD_DEF.toLowerCase()) ? v : ''; };
+  const updBase = () => updOk(orgCfg().updBase) || UPD_DEF;
+  const updOff = () => !!String(orgCfg().updBase || '').trim() && !updOk(orgCfg().updBase); // a saved address that is not used
   const verNum = (v) => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
   const verNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   const updCheck = async () => {
@@ -356,7 +385,7 @@
   // Pulls the newest echelon.html (and the list checker) from the public site and saves it over the AppRegistry items.
   const updInstall = async () => {
     const u = S.upd, v = u.j.version; if (!S.admin) return toast('Only site owners can update Echelon');
-    if (!confirm(`Update Echelon for everyone on this site from ${ECH_VERSION} to ${v}? It takes effect the next time each person opens Echelon.`)) return;
+    if (!confirm(`Update Echelon for everyone on this site from ${ECH_VERSION} to ${v}? It takes effect the next time each person opens Echelon.${updBase() !== UPD_DEF ? `\n\nIt downloads through ${updBase()}` : ''}`)) return;
     const step = (t) => { u.installing = t; const b = $('upd-install'); if (b) { b.textContent = t; b.disabled = true; } };
     try {
       const get = async (f) => { const r = await fetch(updBase() + 'app/' + f + '?v=' + encodeURIComponent(v), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`Could not download ${f} (${r.status})`); return r.text(); };
@@ -402,7 +431,7 @@
   const updCard = () => {
     const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
     const body = u.busy ? '<div class="muted">Checking...</div>'
-      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${updBase()}" target="_blank" rel="noopener">${updBase()}</a></div>`
+      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${esc(updBase())}" target="_blank" rel="noopener">${esc(updBase())}</a></div>`
       : !j ? ''
       : !verNewer(j.version, ECH_VERSION) ? `<div class="chip c-green" id="upd-res">You have the newest version, ${esc(ECH_VERSION)}.</div>`
       : `<div class="focus" id="upd-res" style="font-size:13px"><b>${esc(j.version)} is out.</b> This site runs ${esc(ECH_VERSION)}, ${newer.length} update${newer.length === 1 ? '' : 's'} behind.</div>
@@ -410,12 +439,13 @@
         ${u.done ? `<div class="focus" id="upd-done" style="font-size:13px"><b>Updated to ${esc(j.version)}.</b> ${esc(u.done)}</div>
         <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}#autofix" id="upd-lists">Open the list checker (adds new lists and columns by itself)</a><button type="button" class="btn" id="upd-reload">Reload Echelon</button></div>`
         : `<div class="muted">Update now saves the new version into AppRegistry for everyone (SharePoint keeps the old one in the item's version history), then the list checker adds any new lists and columns. Or do it by hand from the setup page.</div>
-        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${updBase()}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
+        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${esc(updBase() + 'setup.html')}" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
     return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
       <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}
       ${updHand()}
       <details class="upd-base" ${orgCfg().updBase ? 'open' : ''}><summary>Update address${orgCfg().updBase ? ' (changed)' : ''}</summary>
-        <div class="muted" style="font-size:12px">If your network blocks the Echelon site, put the address your browser uses to reach it, for example through a web filter: https://safe.menlosecurity.com/${UPD_DEF}</div>
+        <div class="muted" style="font-size:12px">If your network blocks the Echelon site, put the address your browser uses to reach it, for example through a web filter: https://safe.menlosecurity.com/${UPD_DEF}. It has to end with ${UPD_DEF}.</div>
+        ${updOff() ? `<div class="focus" id="upd-off" style="font-size:13px">The saved address does not lead to the Echelon site, so it is not used. Updates come from ${UPD_DEF}.</div>` : ''}
         <div class="row"><input id="upd-base" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().updBase || '')}" placeholder="${UPD_DEF}" aria-label="Update address" /><button type="button" class="btn sm" id="upd-base-save">Save</button>${orgCfg().updBase ? '<button type="button" class="btn sm" id="upd-base-reset">Use the normal address</button>' : ''}</div></details></div>`;
   };
 
@@ -451,6 +481,7 @@
         <div class="card" id="recall-link"><h3>Official recall roster</h3><div class="muted">Keep personal phone numbers and home addresses in your unit's approved recall roster, not in Echelon: anyone on the roster can open the Ech_ lists in SharePoint, and Echelon's backups and exports copy them. Put its address here and Recall shows an Open official recall roster button.</div>
           <div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div></div>
         ${snowCard()}
+        ${aiAdmCard()}
         ${accRegCard()}
         ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         ${S.admin ? `        <div class="card"><h3>Test mode</h3>
@@ -479,6 +510,9 @@
     return `<div class="row md-read" style="font-size:13px"><span class="muted">ServiceNow:</span>${nums.map(n => `<a href="${esc(`${base}/text_search_exact_match.do?sysparm_search=${encodeURIComponent(n)}`)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join(' ')}</div>`; };
   const snowCard = () => `<div class="card" id="snow-card"><h3>ServiceNow ticket links</h3><div class="muted">Your ServiceNow address, for example https://yourinstance.servicenowservices.com. Ticket numbers (INC, RITM, REQ, SCTASK, TASK, CHG, PRB) in a task's title or details then open the ticket. Echelon does not read or change tickets: that would need your ServiceNow admins to allow this site.</div>
       ${orgCfgOk() ? `<div class="row"><input id="snow-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().snow || '')}" placeholder="https://..." aria-label="ServiceNow address" /><button type="button" class="btn sm" id="snow-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
+  // Ask AI: the one GenAI address people on this site may use. Empty lets each person pick their own, as before.
+  const aiAdmCard = () => `<div class="card" id="aiadm-card"><h3>Ask AI address</h3><div class="muted">The GenAI everyone on this site may use with Ask AI, for example your approved one. When set, Ask AI only sends to this address. Leave it empty to let each person type their own. Each person still uses their own key, kept in their browser.</div>
+      ${orgCfgOk() ? `<div class="row"><input id="aiadm-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().aiUrl || '')}" placeholder="https://your-genai/api/v1" aria-label="Ask AI address" /><button type="button" class="btn sm" id="aiadm-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
   // Who sees the Admin tab and admin tools. Leaving it empty keeps the old rule (every site owner).
   // Site owners can always change the Echelon Admins group; people in it can when the group lets members change it (Echelon sets that up).
   const agrpCanEdit = () => !!S.admin || !!(S.agrp && S.agrp.me && S.agrp.allowEdit);
@@ -502,6 +536,7 @@
     if (!orgCfgOk()) return `<div class="card" id="adm-card"><h3>Echelon admins</h3><div class="muted">Every site owner is an Echelon admin. To pick who is, add the Config column on Ech_Settings with the list checker first.</div>${mk}</div>`;
     return `<div class="card" id="adm-card"><h3>Echelon admins</h3>
       <div class="muted">${live.length ? 'Only these people see the Admin tab and the admin tools in their menu.' : l.length ? 'None of the admins below is on the roster any more, so every site owner is an admin until you add someone who is.' : 'Nobody is picked yet, so every site owner is an Echelon admin. Pick who should be, starting with yourself.'} This only changes Echelon: site owners still manage SharePoint itself.</div>
+      ${l.length ? `<div class="muted" id="adm-lock" style="font-size:12px">Site settings (${ACC_ADMIN.join(', ')}) can only be saved by site owners and the ${ADMIN_GROUP} group once Fix access has run. A picked admin who does not own the site needs to be in the ${ADMIN_GROUP} group to save them.</div>` : ''}
       ${mk}
       ${l.map(e => `<div class="row"><span class="grow"><b>${esc(who(e))}</b> <span class="muted">${esc(e)}</span></span><button type="button" class="lnk" data-admdel="${esc(e)}">Remove</button></div>`).join('')}
       ${l.length ? '' : '<div class="row"><button type="button" class="btn pri" id="adm-me">Make it just me</button></div>'}

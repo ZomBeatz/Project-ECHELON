@@ -529,7 +529,7 @@
     units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
     tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
     marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
-    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training'
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training', shared: 'Ech_Shared'
   };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -572,6 +572,25 @@
   };
   const spCreate = (list, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items`, body, null, `Save to ${list}`);
   const spUpdate = (list, id, body) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${id})`, body, { 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }, `Update ${list}`);
+  /* Saves that rewrite a whole value (site settings JSON, a person's record) read the item fresh first and send its version tag (etag),
+     so two people saving close together never silently undo each other: SharePoint answers 412 and the save reads again and retries. */
+  const spItem = async (list, id) => {
+    const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})`, { headers: { Accept: 'application/json;odata=minimalmetadata' }, credentials: 'same-origin', cache: 'no-store' });
+    if (!r.ok) { const e = new Error(`Could not read ${list} (${r.status})`); e.status = r.status; throw e; }
+    const j = await r.json(); return { item: j, etag: j['odata.etag'] || (j.__metadata && j.__metadata.etag) || '*' };
+  };
+  const spUpdateAt = async (list, id, etag, body) => {
+    const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})`, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+      headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest(), 'IF-MATCH': etag || '*', 'X-HTTP-Method': 'MERGE' }) });
+    if (r.status === 412) return false;
+    if (!r.ok) throw new Error(`Update ${list} (${r.status})`);
+    return true;
+  };
+  // Read fresh, build the body from the fresh item, save with its etag; if someone saved in between, do it again (a few times at most).
+  const spSaveFresh = async (list, id, build) => {
+    for (let i = 0; i < 4; i++) { const { item, etag } = await spItem(list, id); const body = build(item); if (!body) return item; if (await spUpdateAt(list, id, etag, body)) return Object.assign({}, item, body); }
+    throw new Error(`Update ${list}: someone else kept saving it at the same time. Try again.`);
+  };
 
   /* Site access: everyone on the roster goes into the "Echelon Users" SharePoint group, which can open the Echelon page and the app
      and edit the Ech_ lists, and nothing else on the site. Admin > Who can open Echelon checks all of it and fixes what is missing, including what older versions left. */
@@ -697,7 +716,7 @@
   const S = {
     view: 'queue', user: null, me: null, hat: 'all', q: '',
     units: [], positions: [], members: [], assignments: [],
-    tasks: [], updates: [], checklists: [], items: [], marks: [], settings: null, watch: [],
+    tasks: [], updates: [], checklists: [], items: [], marks: [], settings: null, shared: null, watch: [],
     boardLane: 'All', boardKey: null, modal: null, busy: false, showDoneToday: false,
     logFrom: '', logTo: '', logCat: 'All',
     wlWin: 'week', wlOpen: 0, sel: new Set(),
@@ -707,7 +726,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.59'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.60'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -902,6 +921,16 @@
   // Settings for the whole site (Ech_Settings.Config, JSON): feedback link, GAL unit, access checks to ignore.
   const orgCfg = () => { try { return JSON.parse((S.settings && S.settings.Config) || '{}') || {}; } catch (e) { return {}; } };
   const orgCfgOk = () => !S.settings || hasCol([S.settings], 'Config');
+  /* Ech_Settings is for admins only (Fix access gives Echelon Users Read on it). What leads change for the whole work center lives in
+     Ech_Shared (one item, Config JSON) that everyone can save in: calls logged to offices, the work center focus and shop priorities.
+     Until something is saved there, the old values in Ech_Settings are shown. Nothing that decides who is an admin or where code
+     comes from is ever read from Ech_Shared. */
+  const SHARED_KEYS = ['offCalls', 'focus', 'prios'];
+  const sharedCfg = () => { let c = {}; try { c = JSON.parse((S.shared && S.shared.Config) || '{}') || {}; } catch (e) { c = {}; } const o = {}; SHARED_KEYS.forEach(k => { if (k in c) o[k] = c[k]; }); return o; };
+  const sharedOn = () => !S.missingLists.has(L.shared);
+  const wcOffCalls = () => { const c = sharedCfg(); return Object.assign({}, c.offCalls && typeof c.offCalls === 'object' ? c.offCalls : (orgCfg().offCalls || {})); };
+  const wcPrios = () => { const c = sharedCfg(); return (Array.isArray(c.prios) ? c.prios : (orgCfg().prios || [])).slice(); };
+  const wcFocus = () => { const c = sharedCfg(); if ('focus' in c) return c.focus || {}; const st = S.settings || {}; return { lane: st.FocusLane, note: st.FocusNote, until: st.FocusUntil }; };
   const galUnit = () => { let v = orgCfg().galUnit || ''; if (!v) try { v = localStorage.getItem('ech-galunit') || ''; } catch (e) {} return v; };
   const defaultCap = () => num(S.settings && S.settings.DefaultCapacity) || CAP_LIMIT;
   const capOf = (m) => num(m && m.Capacity) || defaultCap();
@@ -1009,7 +1038,7 @@
      modified since the last read and merge them in by Id. If SharePoint refuses the filter (a list over
      5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
   const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training'];
-  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training'];
+  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared'];
   const FULL_EVERY = 10 * 60000;
   const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
   // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock
@@ -1078,7 +1107,7 @@
       const was = opts.bg ? sig() : '';
       await syncLists(opts.full);
       const same = opts.bg && sig() === was;
-      S.settings = S.settings[0] || null;
+      S.settings = S.settings[0] || null; S.shared = (S.shared || [])[0] || null;
       // People marked departed stay in the list for history but drop out of the app.
       S.allMembers = S.members; S.members = S.allMembers.filter(m => !m.DepartedOn && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > todayStr()));
       calMerge(); // appointments from linked calendars (org box)
@@ -1110,14 +1139,14 @@
 
   /* ===== Queue & Scoring ===== */
   /* ===== Focus: what to put first for a while =====
-     The whole work center can have one (Ech_Settings FocusLane/FocusNote/FocusUntil, set by the NCOIC or an admin),
+     The whole work center can have one (wcFocus: Ech_Shared, or the older Ech_Settings FocusLane/FocusNote/FocusUntil, set by the NCOIC or an admin),
      and so can any team (Ech_Units.Settings.focus, set by that team's leads or anyone above them).
      You see the work center focus and the focus of your team and every team above it.
      Tasks in a focus lane get a bump on your dashboard, and new tasks start in the nearest focus lane. */
   const liveFocus = (f) => !!(f && f.lane && (!f.until || String(f.until).slice(0, 10) >= todayStr()));
   const focusList = (uid) => {
     const out = [], st = S.settings || {};
-    if (liveFocus({ lane: st.FocusLane, until: st.FocusUntil })) out.push({ uid: 0, who: 'Work center', lane: st.FocusLane, note: st.FocusNote || '', until: st.FocusUntil || '', by: '' });
+    const wf = wcFocus(); if (liveFocus({ lane: wf.lane, until: wf.until })) out.push({ uid: 0, who: 'Work center', lane: wf.lane, note: wf.note || '', until: wf.until || '', by: '' });
     queueUnits(uid || S.me.UnitId).slice().reverse().forEach(id => { const f = unitCfg(id).focus; if (liveFocus(f)) out.push({ uid: id, who: unitTitle(id), lane: f.lane, note: f.note || '', until: f.until || '', by: f.by || '' }); });
     return out;
   };
@@ -2616,6 +2645,10 @@ OUTPUT: only the JSON below`); };
      Each of those has its own permissions, and SharePoint adds a hidden Limited Access role on the site so people can reach them.
      Older versions can leave gaps: Read on the whole site, lists added after the group was set up, people added before Echelon gave access, or by a lead who could not. */
   const ACC_PRIVATE = ['Ech_ProfileNotes', 'Ech_Feedback'];
+  /* Lists only admins change: Echelon Users can read them but not save in them. Ech_Settings holds who the admins are, where updates
+     come from and other site settings. Site owners and the Echelon Admins group (when it is set up) can change it. */
+  const ACC_ADMIN = ['Ech_Settings'];
+  const accAdminList = (t) => ACC_ADMIN.includes(t);
   const apiJ = async (path) => { try { const r = await fetch(`${siteUrl}/_api/${path}`, { headers: H, credentials: 'same-origin' }); return r.ok ? r.json() : null; } catch (e) { return null; } };
   const lc = (s) => String(s || '').toLowerCase().trim();
   const rolesOf = (ra, id) => { const a = ((ra && ra.value) || []).find(x => num(x.PrincipalId) === num(id)); return a ? [].concat(a.RoleDefinitionBindings || []) : []; };
@@ -2625,7 +2658,7 @@ OUTPUT: only the JSON below`); };
   const canEditRole = (r) => [3, 4, 5, 6].includes(num(r.RoleTypeKind)) || (num((r.BasePermissions || {}).Low) & 4) !== 0;
   // Who else can change something Echelon runs on (a list, the app code, the page): anyone but the site owners group, people with Full Control,
   // and, on the lists only, Echelon Users. Breaking inheritance copies the site's roles, so the site Members group (Edit) usually lands here.
-  const looseOn = (ra, oid, keep) => ((ra && ra.value) || []).filter(a => num(a.PrincipalId) !== num(oid) && !(keep && num(a.PrincipalId) === num(keep)))
+  const looseOn = (ra, oid, keep) => ((ra && ra.value) || []).filter(a => num(a.PrincipalId) !== num(oid) && ![].concat(keep || []).some(k => k && num(a.PrincipalId) === num(k)))
     .map(a => ({ id: num(a.PrincipalId), name: (a.Member && a.Member.Title) || `Id ${a.PrincipalId}`, roles: realRoles(ra, a.PrincipalId) }))
     .filter(a => a.roles.some(canEditRole) && !a.roles.some(y => num(y.RoleTypeKind) === 5));
   /* Who else can read an Echelon list: anyone with a real role on it besides the site owners group, Full Control holders, Echelon Users
@@ -2661,13 +2694,17 @@ OUTPUT: only the JSON below`); };
     const info = async (t, keepGroup = true) => {
       const q = `web/lists/getbytitle('${t}')`, l = await apiJ(`${q}?$select=HasUniqueRoleAssignments,ReadSecurity`); if (!l) return null;
       const ra = l.HasUniqueRoleAssignments ? await apiJ(`${q}/roleassignments?$expand=Member,RoleDefinitionBindings`) : web;
-      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [], loose: looseOn(ra, r.ownerId, keepGroup ? gid : 0).map(a => a.name), seen: keepGroup && l.HasUniqueRoleAssignments ? seenOn(ra, r.ownerId, gid).map(a => a.name) : [] };
+      const ag = num(S.agrp && S.agrp.exists && S.agrp.id), adm = accAdminList(t);
+      return { t, unique: !!l.HasUniqueRoleAssignments, readSec: num(l.ReadSecurity), roles: gid ? realRoles(ra, gid) : [], agRoles: ag ? realRoles(ra, ag) : [],
+        loose: looseOn(ra, r.ownerId, keepGroup ? gid : 0).filter(a => !(adm && ag && a.id === ag)).map(a => a.name), seen: keepGroup && l.HasUniqueRoleAssignments ? seenOn(ra, r.ownerId, gid).map(a => a.name) : [] };
     };
     r.lists = [];
     r.unverified = [];
     await pool(Object.values(L).filter(t => !S.missingLists.has(t)), async (t) => { const x = await info(t); if (x) r.lists.push(x); else r.unverified.push(t); }, 4);
     // Each list needs its own permissions with the group on it. A list that follows the site would close with the site.
-    r.noEdit = r.lists.filter(x => !x.unique || !x.roles.some(canEditRole)).map(x => x.t).sort();
+    r.noEdit = r.lists.filter(x => !x.unique || (accAdminList(x.t) ? !x.roles.length : !x.roles.some(canEditRole))).map(x => x.t).sort();
+    // Admin-only lists: Echelon Users must not be able to save in them, and the Echelon Admins group (if set up) must.
+    r.lock = r.lists.filter(x => accAdminList(x.t) && x.unique && (x.roles.some(canEditRole) || (S.agrp && S.agrp.exists && !x.agRoles.some(canEditRole)))).map(x => x.t).sort();
     r.priv = r.lists.filter(x => ACC_PRIVATE.includes(x.t) && x.readSec !== 2).map(x => x.t);
     r.app = await info('AppRegistry', false); // the group only reads the app code
     r.appRead = !!r.app && r.app.unique && r.app.roles.length > 0; if (!r.app) r.appUnverified = true; // could not read it: say so, never count it as passing
@@ -2694,7 +2731,7 @@ OUTPUT: only the JSON below`); };
       page: r.page && ig.has('page') ? Object.assign({}, r.page, { ok: true, unique: true }) : r.page,
       app: r.app && ig.has('app') ? Object.assign({}, r.app, { unique: true }) : r.app, appRead: r.appRead || ig.has('app'),
       lists: r.lists.filter(x => !ig.has('list:' + x.t)), noEdit: r.noEdit.filter(t => !ig.has('list:' + t)),
-      priv: r.priv.filter(t => !ig.has('priv:' + t)), missing: r.missing.filter(m => !ig.has(em(m))), loose: (r.loose || []).filter(x => !ig.has('loose:' + x.k)), seen: (r.seen || []).filter(x => !ig.has('seen:' + x.k))
+      priv: r.priv.filter(t => !ig.has('priv:' + t)), lock: (r.lock || []).filter(t => !ig.has('lock:' + t)), missing: r.missing.filter(m => !ig.has(em(m))), loose: (r.loose || []).filter(x => !ig.has('loose:' + x.k)), seen: (r.seen || []).filter(x => !ig.has('seen:' + x.k))
     });
   };
   const accIgnored = (r) => { const ig = accIgn(), out = [];
@@ -2704,13 +2741,14 @@ OUTPUT: only the JSON below`); };
     if (!r.appRead && ig.has('app')) out.push(['app', 'Loading the app']);
     r.noEdit.filter(t => ig.has('list:' + t)).forEach(t => out.push(['list:' + t, `Saving in ${t}`]));
     r.priv.filter(t => ig.has('priv:' + t)).forEach(t => out.push(['priv:' + t, `${t} private`]));
+    (r.lock || []).filter(t => ig.has('lock:' + t)).forEach(t => out.push(['lock:' + t, `${t} only admins change`]));
     (r.loose || []).filter(x => ig.has('loose:' + x.k)).forEach(x => out.push(['loose:' + x.k, `Others can change ${x.what}`]));
     (r.seen || []).filter(x => ig.has('seen:' + x.k)).forEach(x => out.push(['seen:' + x.k, `Others can read ${x.what}`]));
     r.missing.filter(m => ig.has('person:' + String(m.Email || '').toLowerCase())).forEach(m => out.push(['person:' + String(m.Email || '').toLowerCase(), `${m.Title} getting in`]));
     return out; };
   // How many things are wrong, for the Admin badge.
   // No group yet counts as one problem: everything else follows from it.
-  const accIssues = (r0 = S.acc) => { const r = accEff(r0); return !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + r.missing.length + (r.loose || []).length; };
+  const accIssues = (r0 = S.acc) => { const r = accEff(r0); return !r || r.loading || r.err ? 0 : !r.group ? 1 : (r.siteOpen ? 1 : 0) + (r.page && !r.page.ok ? 1 : 0) + (r.appRead ? 0 : 1) + r.noEdit.length + r.priv.length + (r.lock || []).length + r.missing.length + (r.loose || []).length; };
   // Only the card and the badge are redrawn when the check finishes, so nothing typed elsewhere on Admin is lost.
   const accRun = async () => {
     S.acc = { loading: true }; try { S.acc = await accCheck(); } catch (e) { S.acc = { err: e.message }; }
@@ -2766,7 +2804,7 @@ OUTPUT: only the JSON below`); };
       if (r.page) { step('Page...'); if (await grant(pagePath, read, !r.page.ok, 'Let the group open the page')) log.push('can open the page'); }
       if (r.app) { step('App code...'); if (await grant(appPath, read, !r.appRead, 'Let the group read AppRegistry')) log.push('can load the app'); }
       let more = 0;
-      for (const x of r.lists) { step(`${x.t}...`); if (await grant(lp(x.t), edit, r.noEdit.includes(x.t), `Let the group edit ${x.t}`)) more++; }
+      for (const x of r.lists) { step(`${x.t}...`); const adm = accAdminList(x.t); if (await grant(lp(x.t), adm ? read : edit, r.noEdit.includes(x.t), adm ? `Let the group read ${x.t}` : `Let the group edit ${x.t}`)) { if (!adm) more++; } }
       if (more) log.push(`can save in ${more} more list${more > 1 ? 's' : ''}`);
       // 4. Nobody else can change Echelon. Separating permissions copied the site's roles (usually the site Members group with Edit),
       // and older versions never took them off. Read each one fresh, so running it again cleans up whatever is left, then take away
@@ -2784,9 +2822,23 @@ OUTPUT: only the JSON below`); };
         }
         tight++;
       };
+      // 5. Admin-only lists (Ech_Settings): the Echelon Admins group can save in them, Echelon Users can only read them.
+      const ag = num(S.agrp && S.agrp.exists && S.agrp.id); let locked = 0;
+      for (const x of r.lists.filter(l => accAdminList(l.t) && !ign.has('lock:' + l.t))) {
+        step(`${x.t}...`); const path = lp(x.t);
+        if (ag && !x.agRoles.some(canEditRole)) await write(`${siteUrl}/_api/${path}/roleassignments/addroleassignment(principalid=${ag},roledefid=${edit})`, {}, null, `Let ${ADMIN_GROUP} edit ${x.t}`);
+        const ra = await apiJ(`${path}/roleassignments?$expand=Member,RoleDefinitionBindings`); if (!ra) { skipped.push(x.t); continue; }
+        const mine = realRoles(ra, gid);
+        if (mine.some(canEditRole)) {
+          if (!mine.some(y => !canEditRole(y))) await write(`${siteUrl}/_api/${path}/roleassignments/addroleassignment(principalid=${gid},roledefid=${read})`, {}, null, `Let the group read ${x.t}`);
+          for (const y of mine.filter(canEditRole)) await write(`${siteUrl}/_api/${path}/roleassignments/removeroleassignment(principalid=${gid},roledefid=${num(y.Id)})`, {}, null, `Take ${y.Name || 'edit rights'} on ${x.t} away from ${ACCESS_GROUP}`);
+          locked++;
+        }
+      }
+      if (locked) log.push(`only admins can change ${ACC_ADMIN.join(', ')} now`);
       if (r.page) { step('Page...'); await lockDown(pagePath, 'the page', 0, 'page'); }
       if (r.app) { step('App code...'); await lockDown(appPath, 'AppRegistry', 0, 'AppRegistry'); }
-      for (const x of r.lists) { step(`${x.t}...`); await lockDown(lp(x.t), x.t, gid, x.t); }
+      for (const x of r.lists) { step(`${x.t}...`); await lockDown(lp(x.t), x.t, accAdminList(x.t) ? [gid, ag] : gid, x.t); }
       if (tight) log.push(`only site owners and ${ACCESS_GROUP} can change ${tight === 1 ? '1 more place' : tight + ' more places'} (${[...whoLost].slice(0, 3).join(', ')}${whoLost.size > 3 ? '...' : ''} can only read)`);
       if (skipped.length) log.push(`could not read the permissions on ${skipped.join(', ')}`);
       for (const t of r.priv) { await write(`${siteUrl}/_api/web/lists/getbytitle('${t}')`, { ReadSecurity: 2, WriteSecurity: 2 }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, `Make ${t} private`); log.push(`${t} private to whoever wrote each note`); }
@@ -2855,6 +2907,7 @@ OUTPUT: only the JSON below`); };
         ${row('Load the app (AppRegistry)', r.appUnverified ? '<span class="chip t-amb">Could not check</span>' : r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
         ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '', r.siteOpen ? ['site'] : [])}
         ${row(`Save in the Echelon lists (${raw.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '', r.noEdit.map(t => 'list:' + t))}
+        ${(raw.lists || []).some(x => accAdminList(x.t)) ? row(`Only admins change site settings (${ACC_ADMIN.join(', ')})`, (r.lock || []).length ? bad('No') : ok('Yes'), (r.lock || []).length ? `${ACCESS_GROUP} can still save in ${names(r.lock, x => x)}${S.agrp && S.agrp.exists ? `, or ${ADMIN_GROUP} cannot` : ''}. Anyone on the roster could change who the admins are and where updates come from. Fix access leaves them Read.` : `${ACCESS_GROUP} can read it but not change it${S.agrp && S.agrp.exists ? `; ${ADMIN_GROUP} can` : ''}.`, (r.lock || []).map(t => 'lock:' + t)) : ''}
         ${row('Only site owners and the group can change Echelon', (r.loose || []).length ? bad(`Others can in ${r.loose.length}`) : ok('Yes'), (r.loose || []).length ? `${names(r.loose, x => `${x.what} (${x.who.join(', ')})`)}. Fix access takes their edit rights away; they can still read.` : '', (r.loose || []).map(x => 'loose:' + x.k))}
         ${row('Only Echelon people can read the lists', (r.seen || []).length ? `<span class="chip t-amb">Others can read ${r.seen.length}</span>` : ok('Yes'), (r.seen || []).length ? `${names(r.seen, x => `${x.what} (${x.who.join(', ')})`)}. Anyone with access to the site in these groups can read names, records and tasks. Hide the lists takes their access to the Echelon lists away.` : '', (r.seen || []).map(x => 'seen:' + x.k))}
         ${(raw.unverified || []).length ? row('Could not check', `<span class="chip t-amb">${raw.unverified.length}</span>`, `${names(raw.unverified, x => x)}. Echelon could not read their permissions, so it cannot say they are right. Try Check again; if it stays, look at them in SharePoint.`) : ''}
@@ -2877,7 +2930,12 @@ OUTPUT: only the JSON below`); };
   /* Updates: only when asked, reads the public Echelon site's version.json and lists what changed since this version. No Echelon data is sent. */
   const UPD_DEF = 'https://zombeatz.github.io/Project-ECHELON/';
   // Admins can point updates through a web filter or proxy, like https://safe.menlosecurity.com/https://zombeatz.github.io/Project-ECHELON/
-  const updBase = () => { const v = String(orgCfg().updBase || '').trim(); return /^https:\/\/\S+$/i.test(v) ? v.replace(/\/*$/, '/') : UPD_DEF; };
+  /* The address is only used when it still leads to the Echelon site: the normal address, or a web filter's address with the Echelon site
+     at the end. Anything else (another site, quotes, spaces, markup) is ignored and the normal address is used. */
+  const updOk = (v) => { v = String(v || '').trim().replace(/\/*$/, '/'); if (!/^https:\/\/[^\s"'<>`\\]+$/i.test(v)) return ''; try { const u = new URL(v); if (u.protocol !== 'https:' || u.username || u.password) return ''; } catch (e) { return ''; }
+    return v.toLowerCase().endsWith(UPD_DEF.toLowerCase()) ? v : ''; };
+  const updBase = () => updOk(orgCfg().updBase) || UPD_DEF;
+  const updOff = () => !!String(orgCfg().updBase || '').trim() && !updOk(orgCfg().updBase); // a saved address that is not used
   const verNum = (v) => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
   const verNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   const updCheck = async () => {
@@ -2889,7 +2947,7 @@ OUTPUT: only the JSON below`); };
   // Pulls the newest echelon.html (and the list checker) from the public site and saves it over the AppRegistry items.
   const updInstall = async () => {
     const u = S.upd, v = u.j.version; if (!S.admin) return toast('Only site owners can update Echelon');
-    if (!confirm(`Update Echelon for everyone on this site from ${ECH_VERSION} to ${v}? It takes effect the next time each person opens Echelon.`)) return;
+    if (!confirm(`Update Echelon for everyone on this site from ${ECH_VERSION} to ${v}? It takes effect the next time each person opens Echelon.${updBase() !== UPD_DEF ? `\n\nIt downloads through ${updBase()}` : ''}`)) return;
     const step = (t) => { u.installing = t; const b = $('upd-install'); if (b) { b.textContent = t; b.disabled = true; } };
     try {
       const get = async (f) => { const r = await fetch(updBase() + 'app/' + f + '?v=' + encodeURIComponent(v), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`Could not download ${f} (${r.status})`); return r.text(); };
@@ -2935,7 +2993,7 @@ OUTPUT: only the JSON below`); };
   const updCard = () => {
     const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
     const body = u.busy ? '<div class="muted">Checking...</div>'
-      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${updBase()}" target="_blank" rel="noopener">${updBase()}</a></div>`
+      : u.err ? `<div class="focus" style="font-size:13px">Could not reach the Echelon site from this network (${esc(u.err)}). You can look on another device: <a href="${esc(updBase())}" target="_blank" rel="noopener">${esc(updBase())}</a></div>`
       : !j ? ''
       : !verNewer(j.version, ECH_VERSION) ? `<div class="chip c-green" id="upd-res">You have the newest version, ${esc(ECH_VERSION)}.</div>`
       : `<div class="focus" id="upd-res" style="font-size:13px"><b>${esc(j.version)} is out.</b> This site runs ${esc(ECH_VERSION)}, ${newer.length} update${newer.length === 1 ? '' : 's'} behind.</div>
@@ -2943,12 +3001,13 @@ OUTPUT: only the JSON below`); };
         ${u.done ? `<div class="focus" id="upd-done" style="font-size:13px"><b>Updated to ${esc(j.version)}.</b> ${esc(u.done)}</div>
         <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}#autofix" id="upd-lists">Open the list checker (adds new lists and columns by itself)</a><button type="button" class="btn" id="upd-reload">Reload Echelon</button></div>`
         : `<div class="muted">Update now saves the new version into AppRegistry for everyone (SharePoint keeps the old one in the item's version history), then the list checker adds any new lists and columns. Or do it by hand from the setup page.</div>
-        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${updBase()}setup.html" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
+        <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${esc(updBase() + 'setup.html')}" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
     return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
       <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}
       ${updHand()}
       <details class="upd-base" ${orgCfg().updBase ? 'open' : ''}><summary>Update address${orgCfg().updBase ? ' (changed)' : ''}</summary>
-        <div class="muted" style="font-size:12px">If your network blocks the Echelon site, put the address your browser uses to reach it, for example through a web filter: https://safe.menlosecurity.com/${UPD_DEF}</div>
+        <div class="muted" style="font-size:12px">If your network blocks the Echelon site, put the address your browser uses to reach it, for example through a web filter: https://safe.menlosecurity.com/${UPD_DEF}. It has to end with ${UPD_DEF}.</div>
+        ${updOff() ? `<div class="focus" id="upd-off" style="font-size:13px">The saved address does not lead to the Echelon site, so it is not used. Updates come from ${UPD_DEF}.</div>` : ''}
         <div class="row"><input id="upd-base" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().updBase || '')}" placeholder="${UPD_DEF}" aria-label="Update address" /><button type="button" class="btn sm" id="upd-base-save">Save</button>${orgCfg().updBase ? '<button type="button" class="btn sm" id="upd-base-reset">Use the normal address</button>' : ''}</div></details></div>`;
   };
 
@@ -2984,6 +3043,7 @@ OUTPUT: only the JSON below`); };
         <div class="card" id="recall-link"><h3>Official recall roster</h3><div class="muted">Keep personal phone numbers and home addresses in your unit's approved recall roster, not in Echelon: anyone on the roster can open the Ech_ lists in SharePoint, and Echelon's backups and exports copy them. Put its address here and Recall shows an Open official recall roster button.</div>
           <div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div></div>
         ${snowCard()}
+        ${aiAdmCard()}
         ${accRegCard()}
         ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         ${S.admin ? `        <div class="card"><h3>Test mode</h3>
@@ -3012,6 +3072,9 @@ OUTPUT: only the JSON below`); };
     return `<div class="row md-read" style="font-size:13px"><span class="muted">ServiceNow:</span>${nums.map(n => `<a href="${esc(`${base}/text_search_exact_match.do?sysparm_search=${encodeURIComponent(n)}`)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join(' ')}</div>`; };
   const snowCard = () => `<div class="card" id="snow-card"><h3>ServiceNow ticket links</h3><div class="muted">Your ServiceNow address, for example https://yourinstance.servicenowservices.com. Ticket numbers (INC, RITM, REQ, SCTASK, TASK, CHG, PRB) in a task's title or details then open the ticket. Echelon does not read or change tickets: that would need your ServiceNow admins to allow this site.</div>
       ${orgCfgOk() ? `<div class="row"><input id="snow-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().snow || '')}" placeholder="https://..." aria-label="ServiceNow address" /><button type="button" class="btn sm" id="snow-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
+  // Ask AI: the one GenAI address people on this site may use. Empty lets each person pick their own, as before.
+  const aiAdmCard = () => `<div class="card" id="aiadm-card"><h3>Ask AI address</h3><div class="muted">The GenAI everyone on this site may use with Ask AI, for example your approved one. When set, Ask AI only sends to this address. Leave it empty to let each person type their own. Each person still uses their own key, kept in their browser.</div>
+      ${orgCfgOk() ? `<div class="row"><input id="aiadm-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().aiUrl || '')}" placeholder="https://your-genai/api/v1" aria-label="Ask AI address" /><button type="button" class="btn sm" id="aiadm-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
   // Who sees the Admin tab and admin tools. Leaving it empty keeps the old rule (every site owner).
   // Site owners can always change the Echelon Admins group; people in it can when the group lets members change it (Echelon sets that up).
   const agrpCanEdit = () => !!S.admin || !!(S.agrp && S.agrp.me && S.agrp.allowEdit);
@@ -3035,6 +3098,7 @@ OUTPUT: only the JSON below`); };
     if (!orgCfgOk()) return `<div class="card" id="adm-card"><h3>Echelon admins</h3><div class="muted">Every site owner is an Echelon admin. To pick who is, add the Config column on Ech_Settings with the list checker first.</div>${mk}</div>`;
     return `<div class="card" id="adm-card"><h3>Echelon admins</h3>
       <div class="muted">${live.length ? 'Only these people see the Admin tab and the admin tools in their menu.' : l.length ? 'None of the admins below is on the roster any more, so every site owner is an admin until you add someone who is.' : 'Nobody is picked yet, so every site owner is an Echelon admin. Pick who should be, starting with yourself.'} This only changes Echelon: site owners still manage SharePoint itself.</div>
+      ${l.length ? `<div class="muted" id="adm-lock" style="font-size:12px">Site settings (${ACC_ADMIN.join(', ')}) can only be saved by site owners and the ${ADMIN_GROUP} group once Fix access has run. A picked admin who does not own the site needs to be in the ${ADMIN_GROUP} group to save them.</div>` : ''}
       ${mk}
       ${l.map(e => `<div class="row"><span class="grow"><b>${esc(who(e))}</b> <span class="muted">${esc(e)}</span></span><button type="button" class="lnk" data-admdel="${esc(e)}">Remove</button></div>`).join('')}
       ${l.length ? '' : '<div class="row"><button type="button" class="btn pri" id="adm-me">Make it just me</button></div>'}
@@ -3547,17 +3611,17 @@ OUTPUT: only the JSON below`); };
   };
   /* Shop priorities: a few standing aims for a team or the whole work center, like "Lower the ticket queue".
      Kept in the team's Settings (or Ech_Settings Config for the work center). Each can be part of tasks: those tasks and their subtasks move up and get a chip. */
-  const shopPrios = (uid) => (uid ? (unitCfg(uid).prios || []) : (orgCfg().prios || [])).filter(p => p && p.t && (!p.until || String(p.until).slice(0, 10) >= todayStr()));
+  const shopPrios = (uid) => (uid ? (unitCfg(uid).prios || []) : wcPrios()).filter(p => p && p.t && (!p.until || String(p.until).slice(0, 10) >= todayStr()));
   const myPrios = () => [{ uid: 0, who: 'Work center' }].concat(queueUnits(S.me.UnitId).slice().reverse().map(id => ({ uid: num(id), who: unitTitle(id) }))).flatMap(x => shopPrios(x.uid).map(p => Object.assign({ who: x.who, uid: x.uid }, p)));
-  const prioTaskIds = () => { if (S._pti && S._pti.u === S.units && S._pti.s === S.settings && S._pti.t === S.tasks) return S._pti.v; const v = new Map();
+  const prioTaskIds = () => { if (S._pti && S._pti.u === S.units && S._pti.s === S.settings && S._pti.h === S.shared && S._pti.t === S.tasks) return S._pti.v; const v = new Map();
     const all = [{ uid: 0 }].concat(S.units.map(u => ({ uid: num(u.Id) }))).flatMap(x => shopPrios(x.uid));
     all.forEach(p => (p.tasks || []).forEach(id => { const walk = (tid, d) => { if (d > 6 || v.has(num(tid))) return; v.set(num(tid), p.t); childrenOf(tid).forEach(k => walk(k.Id, d + 1)); }; walk(id, 0); }));
-    S._pti = { u: S.units, s: S.settings, t: S.tasks, v }; return v; };
+    S._pti = { u: S.units, s: S.settings, h: S.shared, t: S.tasks, v }; return v; };
   const prioChip = (t) => { const p = t && prioTaskIds().get(num(t.Id || t.id)); return p ? `<span class="chip t-pri" title="Part of a shop priority">For: ${esc(p)}</span>` : ''; };
   const prioStrip = () => { const l = myPrios(); if (!l.length) return '';
     return `<div class="focus fstrip sprio"><details><summary><b>Shop priorities:</b> <span class="fsm">${l.slice(0, 3).map(p => esc(p.t)).join('; ')}${l.length > 3 ? ` and ${l.length - 3} more` : ''}</span></summary><div class="fcs-b">${l.map((p, i) => `<div class="fc1"><strong>${i + 1}. ${esc(p.t)}</strong><span class="muted">${esc(p.who)}</span>${p.why ? `<span>${esc(p.why)}</span>` : ''}${p.until ? `<span class="chip">Until ${esc(fmtDay(p.until))}</span>` : ''}${(p.tasks || []).map(id => taskById(id) ? `<button type="button" class="lnk" data-act="openModal" data-id="${id}">${esc(taskById(id).Title)}</button>` : '').join(' ')}</div>`).join('')}</div></details></div>`; };
   const shopPrioCard = () => { const tg = focusTargets(); if (!tg.length) return '';
-    const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : (orgCfg().prios || []), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
+    const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : wcPrios(), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
     const tOpts = (p) => open.filter(t => !(p.tasks || []).includes(num(t.Id))).map(t => `<option value="${t.Id}">${esc(String(t.Title).slice(0, 70))} (${esc(t.OwnerName || '')})</option>`).join('');
     return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My dashboard. Link tasks to one and those tasks and their subtasks move up.</span></div>
         <select id="sp-for" class="sel" style="width:auto" aria-label="Priorities for">${tg.map(x => `<option value="${x.uid}" ${x.uid === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
@@ -4137,12 +4201,12 @@ OUTPUT: only the JSON below`); };
   const nextMonday = () => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return localISO(d); };
   const renderFocusModal = () => {
     const tg = focusTargets(), uid = S.modal.uid !== undefined ? num(S.modal.uid) : (tg[0] || {}).uid || 0;
-    const st = S.settings || {}, cur = uid ? (unitCfg(uid).focus || {}) : { lane: st.FocusLane, note: st.FocusNote, until: st.FocusUntil };
+    const st = S.settings || {}, cur = uid ? (unitCfg(uid).focus || {}) : wcFocus();
     const live = liveFocus(cur), seeN = uid ? S.members.filter(m => queueUnits(m.UnitId).includes(uid)).length : S.members.length;
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Focus">
       <div class="ch"><h3>Focus</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="muted">A focus tells people what to put first for a while, like a CBT push before a holiday block. While it is on, tasks in that lane move up on their dashboards, new tasks start in that lane, and it shows at the top of their dashboard and on Overview.</div>
-      <div class="f"><label for="fc-for">Set it for</label><select id="fc-for" class="sel">${tg.map(x => `<option value="${x.uid}" ${x.uid === uid ? 'selected' : ''}>${esc(x.name)}${x.uid && liveFocus(unitCfg(x.uid).focus) ? ' (has one)' : ''}${!x.uid && liveFocus({ lane: st.FocusLane, until: st.FocusUntil }) ? ' (has one)' : ''}</option>`).join('')}</select>
+      <div class="f"><label for="fc-for">Set it for</label><select id="fc-for" class="sel">${tg.map(x => `<option value="${x.uid}" ${x.uid === uid ? 'selected' : ''}>${esc(x.name)}${x.uid && liveFocus(unitCfg(x.uid).focus) ? ' (has one)' : ''}${!x.uid && liveFocus(wcFocus()) ? ' (has one)' : ''}</option>`).join('')}</select>
         <span class="muted" style="font-size:12px">${seeN} ${seeN === 1 ? 'person sees' : 'people see'} this one${uid ? ': this team and every team under it' : ': everyone'}.${live ? '' : ' None set right now.'}</span></div>
       <div class="fg"><div class="f"><label for="fc-lane">Lane</label><select id="fc-lane" class="sel">${LANES.map(l => `<option ${(live ? cur.lane : 'Training') === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="f"><label for="fc-until">Until</label><input id="fc-until" type="date" class="inp" value="${esc(String((live && cur.until) || addDays(14)).slice(0, 10))}" min="${todayStr()}" /></div></div>
@@ -5347,7 +5411,7 @@ OUTPUT: only the JSON below`); };
       it.filter(x => x.who === 'sup').forEach(x => { const sp = supOf(m), k = sp ? num(sp.Id) : 0; if (direct && sp && num(sp.Id) !== num(S.me.Id) && x.d < escDays(m.UnitId)) return; (sups[k] = sups[k] || { sp, items: [] }).items.push(x); }); });
     them.sort((p, q) => (q.owe.some(o => o.k === 'over') - p.owe.some(o => o.k === 'over')) || q.old - p.old || q.owe.length - p.owe.length);
     return { them, office, sups: Object.values(sups), you: [] }; };
-  const offCall = (o) => (orgCfg().offCalls || {})[o];
+  const offCall = (o) => wcOffCalls()[o];
   const renderOffCallModal = () => { const o = S.modal.office, cl = offCall(o) || {};
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Log a call to ${esc(o)}"><div class="ch"><h3>Call to ${esc(o)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="muted" style="font-size:13px">Write down what they said and when to check back, so nobody calls twice and nobody forgets. Everyone sees it on Waiting on an office.</div>
@@ -5616,7 +5680,11 @@ OUTPUT: only the JSON below`); };
   const aiOn = () => { const c = aiCfg(); return !!(c && c.url && c.key); };
   // An address that already ends in /chat/completions is used as is; otherwise that path is added.
   const aiEndpoint = (url) => { const u = String(url || '').trim().replace(/\/+$/, ''); return /\/chat\/completions$/i.test(u) ? u : u + '/chat/completions'; };
-  const aiPick = () => Object.assign({ mine: true, gave: true, team: isLead(), roll: true, cal: true, cui: true }, S.aiPick || {});
+  // CUI tasks are left out unless the person ticks them for this conversation.
+  const aiPick = () => Object.assign({ mine: true, gave: true, team: isLead(), roll: true, cal: true, cui: false }, S.aiPick || {});
+  // Admins can set the one GenAI address everyone may use (Admin > Ask AI, kept in Ech_Settings, which only admins can change).
+  const aiFixed = () => { const u = String(orgCfg().aiUrl || '').trim(); return /^https:\/\/[^\s"'<>`\\]+$/i.test(u) ? u : ''; };
+  const aiAllowed = (url) => !aiFixed() || aiEndpoint(url).toLowerCase() === aiEndpoint(aiFixed()).toLowerCase();
 
   const aiTaskLine = (t, who) => {
     const d = daysLeft(t.DueDate);
@@ -5672,6 +5740,7 @@ OUTPUT: only the JSON below`); };
   };
   const aiAsk = async (q) => {
     const c = aiCfg(); if (!c) return;
+    if (!aiAllowed(c.url)) { S.aiErr = `Your Echelon admins only allow ${aiFixed()}. Open Settings to switch to it.`; render(); return; }
     const ctx = aiContext();
     const hist = (S.aiChat || []).slice(-6).flatMap(x => [{ role: 'user', content: x.q }, { role: 'assistant', content: x.a }]);
     const body = { model: c.model || 'default', messages: [{ role: 'system', content: AI_SYS + '\n\n' + ctx.text }, ...hist, { role: 'user', content: q }] };
@@ -5698,7 +5767,8 @@ OUTPUT: only the JSON below`); };
     if (!c || S.aiSetup) {
       const v = c || {};
       return head + `<div class="muted" style="font-size:13px">Connect your own GenAI. The address, model and key are kept only in this browser, under your sign-in. They are never saved to SharePoint, a backup or an export. Disconnect removes them. The AI can only answer; it cannot change anything.</div>
-        <div class="f"><label for="ai-url">GenAI address</label><input id="ai-url" class="inp" maxlength="300" placeholder="https://your-genai/api/v1" value="${esc(v.url || '')}" /></div>
+        <div class="f"><label for="ai-url">GenAI address</label><input id="ai-url" class="inp" maxlength="300" placeholder="https://your-genai/api/v1" value="${esc(aiFixed() || v.url || '')}" ${aiFixed() ? 'readonly aria-readonly="true"' : ''} /></div>
+        ${aiFixed() ? '<div class="muted" id="ai-fixed" style="font-size:12px">Your Echelon admins set this address. It is the only one Ask AI can use on this site.</div>' : ''}
         <div class="muted" style="font-size:12px">Echelon sends to the address plus /chat/completions (the common OpenAI style), unless the address already ends with it.</div>
         <div class="fg"><div class="f"><label for="ai-model">Model</label><input id="ai-model" class="inp" maxlength="120" placeholder="model name from your GenAI" value="${esc(v.model || '')}" /></div>
         <div class="f"><label for="ai-key">API key</label><input id="ai-key" class="inp" type="password" autocomplete="off" maxlength="500" placeholder="${v.key ? 'saved, leave blank to keep it' : 'paste your key'}" /></div></div>
@@ -5709,7 +5779,8 @@ OUTPUT: only the JSON below`); };
     const chat = (S.aiChat || []).map(x => `<div class="ai-q"><b>You:</b> ${esc(x.q)}</div><div class="ai-a">${esc(x.a).replace(/\n/g, '<br>')}</div>`).join('');
     return head + `<div class="muted" style="font-size:13px">Connected to ${esc(c.url)}${c.model ? ' (' + esc(c.model) + ')' : ''}. The AI only sees the summary below and can only answer.</div>
       <div class="row" style="flex-wrap:wrap">${box('mine', 'My tasks')}${box('gave', 'Tasks I handed out')}${isLead() ? box('team', 'My teams\' tasks') : ''}${box('roll', 'Roll call')}${box('cal', 'Calendar')}${box('cui', 'CUI tasks')}</div>
-      ${ctx.cui ? `<div class="muted" style="font-size:12px">${ctx.cui} CUI task${ctx.cui === 1 ? '' : 's'} included (titles only). Only use a GenAI that is approved for CUI.</div>` : ''}
+      ${ctx.cui ? `<div class="muted" style="font-size:12px">${ctx.cui} CUI task${ctx.cui === 1 ? '' : 's'} included (titles only). Only use a GenAI that is approved for CUI.</div>` : '<div class="muted" style="font-size:12px">CUI tasks are left out. Tick CUI tasks only if this GenAI is approved for CUI.</div>'}
+      ${!aiAllowed(c.url) ? `<div class="focus" id="ai-notok" style="font-size:13px">Your Echelon admins only allow ${esc(aiFixed())}. Open Settings to switch to it.</div>` : ''}
       <details class="ai-prev"><summary>See exactly what will be sent</summary><pre id="ai-ctx" style="white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px">${esc(AI_SYS + '\n\n' + ctx.text)}</pre></details>
       ${chat ? `<div class="ai-chat" aria-live="polite">${chat}</div>` : ''}
       ${S.aiErr ? `<div class="err" role="alert" id="ai-err" style="color:#b00020;font-size:13px;white-space:pre-wrap">${esc(S.aiErr)}</div>` : ''}
@@ -5724,7 +5795,7 @@ OUTPUT: only the JSON below`); };
     if (!S.modal || S.modal.type !== 'ai') return;
     const q = $('ai-q'); if (q) q.oninput = () => { S.aiQ = q.value; };
     if ($('ai-connect')) $('ai-connect').onclick = () => {
-      const old = aiCfg() || {}, url = $('ai-url').value.trim(), model = $('ai-model').value.trim(), key = $('ai-key').value.trim() || old.key || '';
+      const old = aiCfg() || {}, url = aiFixed() || $('ai-url').value.trim(), model = $('ai-model').value.trim(), key = $('ai-key').value.trim() || old.key || '';
       if (!/^https:\/\//i.test(url)) { toast('Enter the GenAI address, starting with https://'); return; }
       if (!key) { toast('Paste your API key'); return; }
       aiSave({ url, model, key }); S.aiSetup = false; toast('Connected. Kept only in this browser.'); render();
@@ -6342,14 +6413,28 @@ OUTPUT: only the JSON below`); };
     if (sel.id) { const l = root.querySelector(`label[for="${sel.id}"]`); if (l) { box.id = sel.id + '-cb'; l.htmlFor = box.id; } }
     wrap.style.width = sel.style.width || ''; sel.parentNode.insertBefore(wrap, sel); wrap.append(box, arrow, list, sel);
   });
+  // patch is an object of keys to set, or a function that gets the freshly read settings and returns that object.
+  const cfgMerge = (raw, patch) => { let cur = {}; try { cur = JSON.parse(raw || '{}') || {}; } catch (e) { cur = {}; } return JSON.stringify(Object.assign({}, cur, typeof patch === 'function' ? patch(cur) : patch)); };
+  // Ech_Settings is for admins only once Fix access has run, so someone else's save is refused by SharePoint (403).
+  const cfgErr = (e) => { if (/\(403\)/.test(String(e && e.message))) throw new Error('Only Echelon admins can change this. SharePoint refused the save'); throw e; };
   const saveOrgCfg = async (patch) => {
     if (!orgCfgOk()) throw new Error("Add the Config column on Ech_Settings first: open the list checker and press Add what's missing");
-    const body = { Config: JSON.stringify(Object.assign({}, orgCfg(), patch)) };
-    if (S.settings && S.settings.Id) await spUpdate(L.settings, S.settings.Id, body); else await spCreate(L.settings, Object.assign({ Title: 'Main' }, body));
-    if (S.settings) S.settings.Config = body.Config;
+    try {
+      if (S.settings && S.settings.Id) { const it = await spSaveFresh(L.settings, S.settings.Id, (cur) => ({ Config: cfgMerge(cur.Config, patch) })); S.settings.Config = it.Config; }
+      else { const body = { Config: cfgMerge('{}', patch) }; await spCreate(L.settings, Object.assign({ Title: 'Main' }, body)); }
+    } catch (e) { cfgErr(e); }
   };
-  const saveMember = async (id, patch) => {
-    const m = S.allMembers.find(x => num(x.Id) === num(id)); if (!m) return;
+  // Work center values leads change (Ech_Shared). Before the list checker adds Ech_Shared, they still go to Ech_Settings like before.
+  const saveShared = async (patch) => {
+    if (!sharedOn()) return saveOrgCfg(patch);
+    if (S.shared && S.shared.Id) { const it = await spSaveFresh(L.shared, S.shared.Id, (cur) => ({ Config: cfgMerge(cur.Config, patch) })); S.shared.Config = it.Config; }
+    else { const body = { Config: cfgMerge('{}', patch) }; const it = await spCreate(L.shared, Object.assign({ Title: 'Main' }, body)); S.shared = Object.assign({ Title: 'Main' }, body, it && it.Id ? { Id: it.Id } : {}); }
+  };
+  const saveMember = async (id, patch, tries = 0) => {
+    const m0 = S.allMembers.find(x => num(x.Id) === num(id)); if (!m0) return;
+    // The record as it is in SharePoint now, not the copy loaded minutes ago, so a change someone else just made is kept.
+    let fresh = null; try { fresh = await spItem(L.members, id); } catch (e) { fresh = null; }
+    const m = fresh ? Object.assign({}, m0, fresh.item) : m0;
     const v = Object.assign({ Title: m.Title, Email: m.Email, UnitId: m.UnitId, RoleLevel: m.RoleLevel, Capacity: m.Capacity }, patch);
     const title = String(v.Title || '').trim(), email = String(v.Email || '').trim().toLowerCase();
     // Someone incoming may have no email yet; someone who had one keeps needing one.
@@ -6361,7 +6446,9 @@ OUTPUT: only the JSON below`); };
     if (hasCol(S.allMembers, 'MemberType') && 'MemberType' in v) body.MemberType = v.MemberType || '';
     PFIELDS.forEach(([c]) => { if (hasCol(S.allMembers, c) && c in v) body[c] = v[c] || ''; });
     if (hasCol(S.allMembers, 'OtherInfo') && 'OtherInfo' in v) body.OtherInfo = v.OtherInfo || '';
-    await spUpdate(L.members, id, body);
+    // Only what changed is sent, with the version tag of the record just read. If it changed again in between, start over from the newest.
+    const send = {}; Object.keys(body).forEach(k => { const a = body[k], b = m[k]; if (!((a == null || a === '') && (b == null || b === '')) && String(a) !== String(b)) send[k] = a; });
+    if (Object.keys(send).length) { if (!fresh) await spUpdate(L.members, id, send); else if (!(await spUpdateAt(L.members, id, fresh.etag, send))) { if (tries > 3) throw new Error('Someone else kept saving this person at the same time. Try again.'); return saveMember(id, patch, tries + 1); } }
     const moved = body.TeamName !== m.TeamName, renamed = title !== m.Title;
     if (moved || renamed) {
       const mine = S.tasks.filter(t => num(t.OwnerMemberId) === num(id) && !num(t.AssignedSeatId) && (isOpen(t.Status) || renamed));
@@ -6522,10 +6609,11 @@ OUTPUT: only the JSON below`); };
       if (!ms.length || !confirm(`Put a paperwork task on the dashboard of ${ms.length} people (${ms.map(m => m.Title).join(', ')})?`)) return;
       let n = 0; for (const m of ms) { b.textContent = `Nudging ${n + 1}/${ms.length}...`; if (await nudge(m)) n++; } await loadAll(); toast(`Nudged ${n} people`); }, b));
     root.querySelectorAll('[data-offcall]').forEach(b => b.onclick = () => { S.modal = { type: 'offCall', office: b.dataset.offcall }; render(); });
-    on('oc-go', async () => { const o = S.modal.office, all = Object.assign({}, orgCfg().offCalls || {});
-      all[o] = { on: $('oc-on').value || todayStr(), note: $('oc-note').value.trim().slice(0, 300), next: $('oc-next').value || '', by: S.me.Title };
-      await saveOrgCfg({ offCalls: all }); S.modal = null; await loadAll(); toast(`Call to ${o} saved`); });
-    on('oc-clear', async () => { const o = S.modal.office, all = Object.assign({}, orgCfg().offCalls || {}); delete all[o]; await saveOrgCfg({ offCalls: all }); S.modal = null; await loadAll(); toast('Cleared'); });
+    // Saved in Ech_Shared, merged into what is there now, so two leads logging calls to different offices keep both.
+    const ocCur = (cur) => Object.assign({}, cur.offCalls && typeof cur.offCalls === 'object' ? cur.offCalls : (orgCfg().offCalls || {}));
+    on('oc-go', async () => { const o = S.modal.office, call = { on: $('oc-on').value || todayStr(), note: $('oc-note').value.trim().slice(0, 300), next: $('oc-next').value || '', by: S.me.Title };
+      await saveShared((cur) => { const all = ocCur(cur); all[o] = call; return { offCalls: all }; }); S.modal = null; await loadAll(); toast(`Call to ${o} saved`); });
+    on('oc-clear', async () => { const o = S.modal.office; await saveShared((cur) => { const all = ocCur(cur); delete all[o]; return { offCalls: all }; }); S.modal = null; await loadAll(); toast('Cleared'); });
     on('snap-print', () => snapPrint());
     root.querySelectorAll('[data-accnotdup]').forEach(b => b.onclick = () => run(async () => { const n = b.dataset.accnotdup, names = accAllNames(), ok2 = new Set(orgCfg().accNotDup || []);
       names.filter(x => x !== n && (accNorm(x) === accNorm(n) || accNorm(x).startsWith(accNorm(n)) || accNorm(n).startsWith(accNorm(x)))).forEach(x => ok2.add([x, n].sort().join('|')));
@@ -6595,7 +6683,7 @@ OUTPUT: only the JSON below`); };
       let color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
       if (color === 'own') { color = hexNorm($('ac-hex') && $('ac-hex').value); if (!color) return toast('Type a hex code like #1a2b3c, or pick a color'); }
       const set = Object.assign({}, c.accSet || {}, { [a]: Object.assign({ every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked, ends }, color ? { color } : {}) });
-      await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set, accOff: (c.accOff || []).filter(x => x !== a) }); if (accGone().has(a)) await saveOrgCfg({ accGone: [...accGone()].filter(x => x !== a) }); S.modal = null; await loadAll(); toast(`${a} saved`); });
+      await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set, accOff: (c.accOff || []).filter(x => x !== a) }); if (accGone().has(a) && isAdmin()) await saveOrgCfg((cur) => ({ accGone: (cur.accGone || []).filter(x => x !== a) })).catch(() => {}); S.modal = null; await loadAll(); toast(`${a} saved`); });
     // Typing a hex code or using the picker selects "your own color" and shows it in its swatch.
     const acOwn = (v) => { const c = hexNorm(v); const r = root.querySelector('[name=ac-color][value=own]'); if (!c || !r) return; r.checked = true; const sw = $('ac-own-sw'); if (sw) sw.style.background = c; if ($('ac-pick')) $('ac-pick').value = c; };
     if ($('ac-hex')) $('ac-hex').oninput = () => acOwn($('ac-hex').value);
@@ -7284,6 +7372,7 @@ OUTPUT: only the JSON below`); };
     const saveFocus = async (f) => {
       const uid = num($('fc-for').value);
       if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { focus: f })) }); }
+      else if (sharedOn()) await saveShared({ focus: f ? { lane: f.lane, note: f.note, until: f.until } : null });
       else { const payload = f ? { FocusLane: f.lane, FocusNote: f.note, FocusUntil: f.until } : { FocusLane: '', FocusNote: '', FocusUntil: null };
         if (S.settings?.Id) await spUpdate(L.settings, S.settings.Id, payload); else await spCreate(L.settings, Object.assign({ Title: 'Main' }, payload)); }
       S.modal = null; await loadAll(); toast(f ? 'Focus set' : 'Focus ended');
@@ -7474,11 +7563,13 @@ OUTPUT: only the JSON below`); };
     root.querySelectorAll('[data-awsnz]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awsnz)); if (!a) return;
       const base = endOf(a) < todayStr() ? todayStr() : endOf(a), to = shiftDay(base, num(b.dataset.days)); await spUpdate(L.absences, a.Id, { EndDate: to }); S.acctD = null; await loadAll(); toast(`Now back around ${fmtDay(to)}`); }, b));
     on('ech-admin', () => { ui.admin = ui.admin !== true; saveUi(); if (!ui.admin && ['admin', 'setup'].includes(S.view)) S.view = 'queue'; toast(ui.admin ? 'Admin tools on' : 'Admin tools hidden. You see the app like everyone else.'); render(); });
-    on('upd-base-save', async () => { const v = $('upd-base').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://');
+    on('upd-base-save', async () => { const v = $('upd-base').value.trim(); if (v && !updOk(v)) return toast(`Start the address with https:// and end it with ${UPD_DEF}`);
       await saveOrgCfg({ updBase: v === UPD_DEF ? '' : v }); S.upd = null; await loadAll(); toast(v ? 'Saved. Press Check for updates to try it.' : 'Back to the normal address'); });
     on('upd-base-reset', async () => { await saveOrgCfg({ updBase: '' }); S.upd = null; await loadAll(); toast('Back to the normal address'); });
     on('snow-save', async () => { const v = $('snow-url').value.trim().replace(/\/+$/, ''); if (v && !/^https:\/\/[^\s/?#]+$/i.test(v)) return toast('Use just the address, starting with https://, like https://yourinstance.servicenowservices.com');
       await saveOrgCfg({ snow: v }); render(); toast(v ? 'Saved. Ticket numbers in tasks now open in ServiceNow.' : 'ServiceNow links turned off'); });
+    on('aiadm-save', async () => { const v = $('aiadm-url').value.trim(); if (v && !/^https:\/\/[^\s"'<>`\\]+$/i.test(v)) return toast('Use an address that starts with https://');
+      await saveOrgCfg({ aiUrl: v.slice(0, 300) }); render(); toast(v ? 'Saved. Ask AI now only uses this address.' : 'Removed. Each person can use their own GenAI again.'); });
     on('rl-save', async () => { const v = $('rl-url').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://'); await saveOrgCfg({ recallUrl: v }); await loadAll(); toast(v ? 'Saved. Recall now links to it.' : 'Link removed'); });
     on('ts-up', async (btn) => {
       const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
@@ -7879,8 +7970,8 @@ OUTPUT: only the JSON below`); };
 
     /* ----- Priorities ----- */
     // Shop priorities
-    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { prios: list })) }); } else await saveOrgCfg({ prios: list }); S._pti = null; await loadAll(); };
-    const spCur = () => { const uid = num(($('sp-for') || {}).value); return { uid, list: (uid ? (unitCfg(uid).prios || []) : (orgCfg().prios || [])).slice() }; };
+    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { prios: list })) }); } else await saveShared({ prios: list }); S._pti = null; await loadAll(); };
+    const spCur = () => { const uid = num(($('sp-for') || {}).value); return { uid, list: (uid ? (unitCfg(uid).prios || []) : wcPrios()).slice() }; };
     if ($('sp-for')) $('sp-for').onchange = () => { S.spFor = num($('sp-for').value); render(); };
     on('sp-add', async () => { const t = $('sp-t').value.trim().slice(0, 120); if (!t) return toast('Name the priority'); const { uid, list } = spCur();
       const p = { id: Date.now().toString(36), t, why: $('sp-why').value.trim().slice(0, 200), until: $('sp-until').value || '', tasks: num($('sp-task').value) ? [num($('sp-task').value)] : [], by: S.me.Title, at: todayStr() };

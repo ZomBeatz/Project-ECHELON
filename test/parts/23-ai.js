@@ -14,8 +14,10 @@ module.exports = async (h) => {
   ok(ls.includes('k-123') && ls.includes('genai.example.com'), 'ai: the address and key are kept in this browser');
   ok(!JSON.stringify(mock.lists).includes('k-123') && !JSON.stringify(mock.lists).includes('genai.example.com'), 'ai: nothing about the AI link is saved to SharePoint');
   const prev = await pg.textContent('#ai-ctx');
-  ok(prev.includes('AI plain job') && prev.includes('AI secret job [CUI]'), 'ai: the preview shows what will be sent, CUI marked');
-  ok(await pg.isVisible('text=CUI task'), 'ai: a note says CUI tasks are included');
+  ok(prev.includes('AI plain job') && !prev.includes('AI secret job'), 'ai: the preview shows what will be sent, and CUI tasks are left out by default');
+  ok(/CUI tasks are left out/.test(await pg.textContent('.modal')), 'ai: a note says CUI tasks are left out');
+  await pg.check('[data-aipick=cui]'); await idle();
+  ok((await pg.textContent('#ai-ctx')).includes('AI secret job [CUI]') && await pg.isVisible('text=CUI task'), 'ai: ticking CUI tasks adds them, marked, with a note');
   await pg.uncheck('[data-aipick=cui]'); await idle();
   ok(!(await pg.textContent('#ai-ctx')).includes('AI secret job'), 'ai: unchecking CUI tasks leaves them out');
   await pg.fill('#ai-q', 'What is due this week?'); await pg.click('#ai-ask'); await pg.waitForTimeout(800);

@@ -57,7 +57,8 @@
     Ech_PerfFeedback: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Kind: 'T', DoneOn: 'T', RecordedBy: 'T', SupervisorId: 'N', SupervisorName: 'T' },
     Ech_Duties: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Duty: 'T', StartDate: 'T', EndDate: 'T', Letter: 'B', UpdatedBy: 'T' },
     Ech_Training: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Level: 'T', Status: 'T', StartDate: 'T', CDCDone: 'N', CDCTotal: 'N', TasksDone: 'N', TasksTotal: 'N', CheckedOn: 'T', Note: 'T', UpdatedBy: 'T' },
-    Ech_Feedback: { Kind: 'T', Details: 'M', FromName: 'T', FromEmail: 'T', Status: 'T', Reply: 'M', RepliedBy: 'T' }
+    Ech_Feedback: { Kind: 'T', Details: 'M', FromName: 'T', FromEmail: 'T', Status: 'T', Reply: 'M', RepliedBy: 'T' },
+    Ech_Shared: { Config: 'M' }
   };
   // Lists that grow every day. Echelon asks them only for what changed since the last read (Modified ge ...).
   // Past 5000 items SharePoint refuses that unless Modified is indexed, so the checker adds the index.
@@ -93,8 +94,10 @@
      and edit the Ech_ lists. It has no role on the site itself, so other pages stay closed to them. Each of those has its own
      permissions, and SharePoint adds a hidden Limited Access role on the site so people can reach them. Owners keep full control. */
   const GROUP = 'Echelon Users';
+  // Lists only admins change. Echelon Users get Read on them; site owners and the Echelon Admins group (when it is set up) can change them.
+  const ADMIN_LISTS = ['Ech_Settings'], AGROUP = 'Echelon Admins';
   const getJ = async (url) => { const r = await fetch(url, { headers: NOMETA, credentials: 'same-origin' }); return r.ok ? r.json() : null; };
-  const perm = { group: null, open: [], noEdit: [], appNoRead: false, pageNoRead: false, siteOpen: false, members: [], noVer: [], appEdit: [], owners: null, loose: [] };
+  const perm = { group: null, agrp: null, open: [], noEdit: [], appNoRead: false, pageNoRead: false, siteOpen: false, members: [], noVer: [], appEdit: [], owners: null, loose: [] };
   // This page, as a Site Pages item. The list checker runs on Echelon's own page (?app=Echelon-Lists).
   const PAGE = `${siteUrl}/_api/web/getfilebyserverrelativeurl('${decodeURIComponent(location.pathname).replace(/'/g, "''")}')/listitemallfields`;
   // Real roles only, not the hidden Limited Access that SharePoint adds by itself.
@@ -119,6 +122,7 @@
   };
   const checkPerms = async () => {
     perm.group = await getJ(`${siteUrl}/_api/web/sitegroups/getbyname('${GROUP}')`);
+    perm.agrp = await getJ(`${siteUrl}/_api/web/sitegroups/getbyname('${AGROUP}')`);
     perm.owners = await getJ(`${siteUrl}/_api/web/associatedownergroup?$select=Id,Title`);
     perm.loose = [];
     perm.open = []; perm.noEdit = []; perm.appNoRead = false; perm.pageNoRead = false; perm.siteOpen = false;
@@ -127,10 +131,14 @@
     const rolesOn = async (list) => realOf(await getJ(`${listUrl(list)}/roleassignments?$expand=Member,RoleDefinitionBindings`), gid);
     for (const list of Object.keys(SCHEMA)) {
       const l = await getJ(`${listUrl(list)}?$select=HasUniqueRoleAssignments`); if (!l) continue;
+      const adm = ADMIN_LISTS.includes(list), ag = perm.agrp && perm.agrp.Id;
       if (!l.HasUniqueRoleAssignments) perm.open.push(list);
-      else if (gid && !(await rolesOn(list)).some(canEditRole)) perm.noEdit.push(list);
-      const who = looseOn(await getJ(`${listUrl(list)}/roleassignments?$expand=Member,RoleDefinitionBindings`), gid);
+      else if (gid && (adm ? !(await rolesOn(list)).length : !(await rolesOn(list)).some(canEditRole))) perm.noEdit.push(list);
+      const ra = await getJ(`${listUrl(list)}/roleassignments?$expand=Member,RoleDefinitionBindings`);
+      // On admin-only lists the group itself counts as someone else who can change it; the Echelon Admins group needs to be able to.
+      const who = looseOn(ra, adm ? ag : gid);
       if (who.length) perm.loose.push(`${list} (${who.map(a => a.name).join(', ')})`);
+      if (adm && ag && l.HasUniqueRoleAssignments && !realOf(ra, ag).some(canEditRole)) perm.loose.push(`${list} (${AGROUP} cannot change it yet)`);
     }
     const app = await getJ(`${listUrl('AppRegistry')}?$select=HasUniqueRoleAssignments`);
     perm.appNoRead = !!(gid && app && (!app.HasUniqueRoleAssignments || !(await rolesOn('AppRegistry')).length));
@@ -201,8 +209,14 @@
       const grant = async (url, role, what) => { if (closing) await post(`${url}/roleassignments/getbyprincipalid(${gid})/deleteobject()`, {}, what).catch(() => {}); await post(`${url}/roleassignments/addroleassignment(principalid=${gid},roledefid=${role})`, {}, what); };
       if (pageOk) { await grant(PAGE, read, 'Let the group open the Echelon page'); log.push(`${GROUP}: Read on the Echelon page only`); }
       if (appOk) { await grant(listUrl('AppRegistry'), read, 'Let the group read AppRegistry'); log.push(`${GROUP}: Read on AppRegistry, so the app loads`); }
+      const ag = perm.agrp && perm.agrp.Id;
       for (const list of lists) {
         btn.textContent = `Setting ${list}...`;
+        if (ADMIN_LISTS.includes(list)) {
+          await grant(listUrl(list), read, `Give the group Read on ${list}`); log.push(`${GROUP}: Read on ${list} (only admins change it)`);
+          if (ag) { await post(`${listUrl(list)}/roleassignments/addroleassignment(principalid=${ag},roledefid=${edit})`, {}, `Give ${AGROUP} Contribute on ${list}`); log.push(`${AGROUP}: Contribute on ${list}`); }
+          continue;
+        }
         await grant(listUrl(list), edit, `Give the group Contribute on ${list}`);
         log.push(`${GROUP}: Contribute on ${list}`);
         if (PRIVATE.includes(list)) { await makePrivate(list); log.push(`${list}: each person only sees the items they wrote`); }
@@ -212,7 +226,7 @@
       const lock = async (url, what, keep) => { const who = await lockDown(url, what, keep, read); if (who.length) log.push(`${what}: ${who.join(', ')} can read it, not change it`); };
       if (pageOk) await lock(PAGE, 'the Echelon page', 0);
       if (appOk) await lock(listUrl('AppRegistry'), 'AppRegistry', 0);
-      for (const list of lists) await lock(listUrl(list), list, gid);
+      for (const list of lists) await lock(listUrl(list), list, ADMIN_LISTS.includes(list) ? ag : gid);
       log.push('Done. Next: move people out of the site Members group (see the list below), so Echelon Users is how they get in.');
     } catch (e) { console.error(e); log.push('STOPPED: ' + e.message); }
     await start(log.join('\n'));
