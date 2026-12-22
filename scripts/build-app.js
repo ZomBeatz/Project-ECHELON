@@ -16,4 +16,10 @@ fs.writeFileSync(path.join(R, 'loader.js'), `/* Echelon AppRegistry loader, as a
       <div id="ech-mount" data-app="Echelon"></div>
       <script src="/sites/YourSite/SiteAssets/loader.js"></script> */
 ${body}`);
-if (require.main === module) console.log('Built echelon.html from', js.length + 2, 'files,', Math.round(out.length / 1024), 'KB');
+// echelon.html is too big for one SharePoint item, so it ships in pieces (scripts/split-app.js). Check that it splits and joins back.
+const { split, join } = require('./split-app.js');
+const ver = (out.match(/ECH_VERSION = '(v[\d.]+)'/) || [])[1];
+if (!ver) throw new Error('echelon.html has no ECH_VERSION');
+const sp = split(out, ver);
+if (!join(sp.parts)) throw new Error('echelon.html does not join back from its pieces');
+if (require.main === module) console.log('Built echelon.html from', js.length + 2, 'files,', Math.round(out.length / 1024), 'KB, in', sp.total, 'pieces');

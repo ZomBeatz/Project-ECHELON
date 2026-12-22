@@ -43,6 +43,7 @@
   var filter = encodeURIComponent("Title eq '" + name.replace(/'/g, "''") + "'");
   get(api + '?$select=Id,Title,Payload&$filter=' + filter + '&$top=1').then(function (items) {
     if (!items.length || !items[0].Payload) return listApps('No AppRegistry item named <b>' + esc(name) + '</b>, or its Payload is empty.');
+    if (/^\s*<!--ech-part /.test(items[0].Payload)) return say('<b>' + esc(name) + '</b> is one piece of an app kept in pieces. Open the app itself (the item without -Part- in its name).');
     window.ECH_ITEM = { Id: items[0].Id, Title: items[0].Title }; // the app updates exactly this item
     var tpl = document.createElement('template');
     tpl.innerHTML = items[0].Payload;

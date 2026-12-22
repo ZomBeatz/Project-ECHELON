@@ -8,9 +8,9 @@ module.exports = async (h) => {
   const n0 = mock.calls.length; await as(people.morgan.Email, '?mode=edit');
   ok(!mock.calls.slice(n0).some(c => /AppRegistry/.test(c)), 'loader makes no AppRegistry call in edit mode');
   await as(people.morgan.Email, '?app=Nope');
-  ok(/No AppRegistry item named/.test(await pg.textContent('#ech-mount')) && await pg.$$eval('#ech-mount a', x => x.length) === Object.keys(registry).length, 'unknown ?app= lists the items');
+  ok(/No AppRegistry item named/.test(await pg.textContent('#ech-mount')) && await pg.$$eval('#ech-mount a', x => x.length) === registry.length, 'unknown ?app= lists the items');
   await as(people.morgan.Email, '?app=');
-  ok(await pg.$$eval('#ech-mount a', x => x.length) === Object.keys(registry).length, '?app= with no value lists the items');
+  ok(await pg.$$eval('#ech-mount a', x => x.length) === registry.length, '?app= with no value lists the items');
 
   await as(people.morgan.Email, '#app=Echelon-Lists');
   ok(!!(await pg.$('#echl')), '#app=Echelon-Lists works like ?app=');

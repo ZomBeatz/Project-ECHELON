@@ -45,7 +45,7 @@ module.exports = function makeMock(){
     if(!m) return null;
     return {col:m[1], val: m[2]!==undefined ? Number(m[2]) : m[3].replace(/''/g,"'")};
   }
-  const mock_ = { lists, user, calls, gal, recycled, admins, groups, roles, page, enforce: false, handle(method,url,body,headers){
+  const mock_ = { lists, user, calls, gal, recycled, admins, groups, roles, page, enforce: false, itemMax: 1048576, handle(method,url,body,headers){
     const u = new URL(url); const p = decodeURIComponent(u.pathname.replace(/^.*\/_api\//,''));
     calls.push(method+' '+p+u.search);
     if(p==='contextinfo') return J(200,{FormDigestValue:'dig'});
@@ -121,7 +121,9 @@ module.exports = function makeMock(){
     const me0 = String(user.Email).toLowerCase(), myGroups = Object.values(groups).filter(g=>g.users.includes(me0)).map(g=>g.Id);
     const mayWrite = ()=> !mock_.enforce || !L.unique || admins.has(me0) || (L.ra||[]).some(a=>myGroups.includes(a.PrincipalId) && a.RoleDefinitionBindings.some(r=>[3,4,5,6].includes(r.RoleTypeKind)));
     if(method==='POST' && /^\/items/.test(rest) && !mayWrite()) return J(403,{error:{message:{value:'Access denied. You do not have permission to perform this action or access this resource.'}}});
-    const check = (b)=>{ for(const k in b){ if(k!=='__metadata' && !L.fields.includes(k)) return J(400,{error:{message:{value:`Column '${k}' does not exist. It may have been deleted by another user.`}}}); } return null; };
+    const check = (b)=>{ for(const k in b){ if(k!=='__metadata' && !L.fields.includes(k)) return J(400,{error:{message:{value:`Column '${k}' does not exist. It may have been deleted by another user.`}}}); }
+      // Like SharePoint Online: one item holds about 1 MB. Echelon passed that in v0.0.63, so it is kept in pieces (scripts/split-app.js).
+      for(const k in b){ if(typeof b[k]==='string' && b[k].length>mock_.itemMax) return J(400,{error:{message:{value:'Item length is too long.'}}}); } return null; };
     // Like SharePoint: every column comes back, empty ones as null.
     const full = (it)=>{ const o={}; L.fields.forEach(f=>{ o[f]=null; }); return Object.assign(o,it); };
     const rc = rest.match(/^\/items\((\d+)\)\/recycle\(\)$/);
@@ -141,6 +143,7 @@ module.exports = function makeMock(){
         if(L.items.length>5000 && !(L.indexed||[]).includes('Modified')) return J(500,{error:{code:'-2147024860, Microsoft.SharePoint.SPQueryThrottledException',message:{value:'The attempted operation is prohibited because it exceeds the list view threshold.'}}});
         v=v.filter(i=>!i.Modified || i.Modified>=mod[1]);
       } else if(f) v=v.filter(i=>i[f.col]==f.val);
+      else { const sw=fs.match(/^startswith\((\w+),\s*'((?:[^']|'')*)'\)$/); if(sw){ const pre=sw[2].replace(/''/g,"'"); v=v.filter(i=>String(i[sw[1]]==null?'':i[sw[1]]).startsWith(pre)); } }
       const sk=(u.searchParams.get('$skiptoken')||'').match(/p_ID=(\d+)/); if(sk) v=v.filter(i=>i.Id>Number(sk[1]));
       const top=Math.min(5000,Number(u.searchParams.get('$top'))||100), page=v.slice(0,top), out={value:page.map(full)};
       if(v.length>top){ const nu=new URL(url); nu.searchParams.set('$skiptoken','Paged=TRUE&p_ID='+page[page.length-1].Id); out['odata.nextLink']=nu.toString(); }

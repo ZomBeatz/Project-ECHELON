@@ -25,14 +25,15 @@ table{border-collapse:collapse;font-size:14px}td,th{border:1px solid #e1e6ed;pad
 
 <section><h2>Get the code (this exact version)</h2>
 <p>These are the same files the demo is running right now. Open one, select all, copy.</p>
-<div class="dl"><a href="download/loader.html.txt" target="_blank">loader.html</a><a href="download/echelon.html.txt" target="_blank">echelon.html</a><a href="download/echelon-lists.html.txt" target="_blank">echelon-lists.html</a><a class="sec" href="https://github.com/ZomBeatz/Project-ECHELON">All code on GitHub</a></div></section>
+<div class="dl"><a href="download/loader.html.txt" target="_blank">loader.html</a><a href="download/echelon.html.txt" target="_blank">Echelon starter</a><a href="#pieces">Echelon pieces ({{PARTS}})</a><a href="download/echelon-lists.html.txt" target="_blank">echelon-lists.html</a><a class="sec" href="https://github.com/ZomBeatz/Project-ECHELON">All code on GitHub</a></div></section>
 
 <section><h2>Set it up</h2>
 <h3>1. Make the AppRegistry list</h3>
 <ol><li>On your site: <b>New, List, Blank list</b>. Name it exactly <code>AppRegistry</code>.</li>
 <li>Add a column: <b>Multiple lines of text</b>, named <code>Payload</code>. In its settings pick <b>Plain text</b> (not rich text).</li></ol>
-<h3>2. Add the two apps</h3>
-<table><tr><th>Title</th><th>Payload (paste the whole file)</th></tr><tr><td><code>Echelon</code></td><td>echelon.html</td></tr><tr><td><code>Echelon-Lists</code></td><td>echelon-lists.html</td></tr></table>
+<h3 id="pieces">2. Add the items</h3>
+<p>SharePoint holds only about 1 MB in one item, and Echelon is bigger than that, so it comes in pieces. The item named <code>Echelon</code> holds a small starter that joins the pieces. Make one item per row below (Title as shown) and paste the whole file into its Payload. Each piece says which piece it is, and if one is missing or not pasted whole, Echelon tells you which.</p>
+<table><tr><th>Title</th><th>Payload (paste the whole file)</th></tr><tr><td><code>Echelon</code></td><td><a href="download/echelon.html.txt">Echelon starter</a></td></tr>{{PIECES}}<tr><td><code>Echelon-Lists</code></td><td><a href="download/echelon-lists.html.txt">echelon-lists.html</a></td></tr></table>
 <h3>3. Make the page</h3>
 <ol><li><b>New, Page</b>. Name it Echelon. Pick a full-width section if you can.</li>
 <li>Add the <b>Modern Script Editor</b> web part, open <b>Edit markup</b>, paste all of <code>loader.html</code>, save, then <b>Publish</b>.</li>
@@ -50,10 +51,10 @@ table{border-collapse:collapse;font-size:14px}td,th{border:1px solid #e1e6ed;pad
 <li>Send people the page link. That's it.</li></ol></section>
 
 <section><h2>Updating to a new version</h2>
-<ol><li>Copy the new <code>echelon.html</code> (and <code>echelon-lists.html</code> if it changed) from this page.</li>
-<li>Paste it into the matching AppRegistry item's Payload and save. Refresh the page.</li>
+<ol><li>Easiest: in Echelon, <b>Admin, Updates, Check for updates, Update now</b>. It saves every piece for you.</li>
+<li>By hand: paste each <a href="#pieces">piece</a> into its Echelon-Part item (make any that are missing), and the starter into the Echelon item if it changed. Paste <code>echelon-lists.html</code> into Echelon-Lists if it changed. Refresh the page.</li>
 <li>If Admin warns about missing columns, open <code>?app=Echelon-Lists</code> and press Add what's missing.</li></ol>
-<p>To try a version first, make a new AppRegistry item such as <code>Echelon-Test</code> and open <code>?app=Echelon-Test</code>. Lists and columns are only ever added, never renamed or removed, so older versions keep working.</p></section>
+<p>To try a version first, make AppRegistry items such as <code>Echelon-Test</code> (the starter) and <code>Echelon-Test-Part-1</code> and on (the pieces), and open <code>?app=Echelon-Test</code>. Lists and columns are only ever added, never renamed or removed, so older versions keep working.</p></section>
 
 <section><h2>How it works, in short</h2>
 <ul><li><b>My dashboard</b>: your next task on top, then the rest. Next to it, your calendar for the day and what your leads pinned for your team.</li>

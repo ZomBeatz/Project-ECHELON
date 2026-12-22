@@ -22,14 +22,14 @@ The demo is a public website with made-up data. It cannot hold CUI: never type C
 You need to be a site owner, and your tenant needs the Modern Script Editor web part. The full guide with copy buttons is at https://zombeatz.github.io/Project-ECHELON/setup.html
 
 1. Make a list named `AppRegistry` with a **Multiple lines of text, Plain text** column named `Payload`.
-2. Add two items: Title `Echelon` with all of [`echelon.html`](echelon.html) in Payload, and Title `Echelon-Lists` with all of [`tools/echelon-lists.html`](tools/echelon-lists.html).
+2. Add the items. SharePoint holds only about 1 MB in one item and Echelon is bigger, so it comes in pieces: Title `Echelon` with all of [`starter.html`](starter.html) in Payload, then `Echelon-Part-1`, `Echelon-Part-2` and so on with one piece each (the pieces are on the [setup page](https://zombeatz.github.io/Project-ECHELON/setup.html#pieces)), and Title `Echelon-Lists` with all of [`tools/echelon-lists.html`](tools/echelon-lists.html).
 3. Make a page, add the Modern Script Editor web part, paste [`loader.html`](loader.html) into it, publish.
 4. Open the page with `?app=Echelon-Lists` and press **Add what's missing** (creates the lists), then **Set up Echelon Users access**, **Turn on version history**, and **Lock AppRegistry** if it says anyone besides site owners can change the app code.
 5. Open the page normally, build your teams in **Work center**, add people, and in **Admin** check **Who can open Echelon** and press **Fix access** if it shows anything red.
 
 Before a team starts using it, go through [docs/GO-LIVE.md](docs/GO-LIVE.md): access, a two-week pilot, and what only the real site can show.
 
-Updating later: paste the new `echelon.html` into the `Echelon` item and refresh. Lists and columns are only ever added, never renamed, so older versions keep working.
+Updating later: Admin, Updates, **Update now** saves every piece for you. By hand: paste each piece into its `Echelon-Part` item and refresh; if a piece is missing or not pasted whole, Echelon says which, and site owners get a button that downloads and saves the pieces. Lists and columns are only ever added, never renamed, so older versions keep working.
 
 ## Contact
 
@@ -52,7 +52,8 @@ npm run build:site    # builds the GitHub Pages demo into _site/
 | File | What it is |
 | --- | --- |
 | `src/` | The app source, joined into `echelon.html` by `npm run build` |
-| `echelon.html` | The built app (style, markup and script in one file): this is what gets pasted |
+| `echelon.html` | The built app (style, markup and script in one file), split into pieces for SharePoint by `scripts/split-app.js` |
+| `starter.html` | Goes in the `Echelon` item: reads the `Echelon-Part` items, checks they belong together, and starts Echelon |
 | `loader.html` | Goes in the Script Editor web part once; loads apps from AppRegistry |
 | `tools/echelon-lists.html` | Creates missing lists and columns, sets up access |
 | `demo/`, `site/` | Local demo server and the browser-only GitHub Pages demo |

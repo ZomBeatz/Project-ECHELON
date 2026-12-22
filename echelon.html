@@ -750,7 +750,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.65'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.66'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -3002,31 +3002,59 @@ OUTPUT: only the JSON below`); };
     catch (e) { S.upd = { err: (e && e.message) || String(e) }; }
     render(); const u = S.upd; announce(u.err ? 'Could not check for updates.' : verNewer(u.j.version, ECH_VERSION) ? `${u.j.version} is out.` : 'You have the newest version.');
   };
-  // Pulls the newest echelon.html (and the list checker) from the public site and saves it over the AppRegistry items.
+  /* Echelon is kept in pieces: SharePoint holds only about 1 MB in one item, and Echelon passed that in v0.0.63.
+     The item named Echelon holds a small starter (starter.html); the app is in Echelon-Part-1, Echelon-Part-2 and so on.
+     Each piece starts with <!--ech-part n/total version sha-->, and the starter joins a complete set (scripts/split-app.js). */
+  const PART_HEAD = /^\s*<!--ech-part (\d+)\/(\d+) (v[\d.]+) ([0-9a-f]{16})-->/, ITEM_MAX = 1000000;
+  // Pulls the newest Echelon pieces, starter and list checker from the public site and saves them into the AppRegistry items.
+  // Everything is downloaded and checked before anything is saved; the pieces are saved before the starter, so people opening
+  // Echelon meanwhile get the old version (or a short wait), never a broken one.
   const updInstall = async () => {
-    const u = S.upd, v = u.j.version; if (!S.admin) return toast('Only site owners can update Echelon');
+    const u = S.upd, v = u.j.version; if (!S.admin) return toast('Only site owners can update Echelon'); u.fail = '';
     if (!confirm(`Update Echelon for everyone on this site from ${ECH_VERSION} to ${v}? It takes effect the next time each person opens Echelon.${updBase() !== UPD_DEF ? `\n\nIt downloads through ${updBase()}` : ''}`)) return;
     const step = (t) => { u.installing = t; const b = $('upd-install'); if (b) { b.textContent = t; b.disabled = true; } };
+    let saved = 0;
     try {
       const get = async (f) => { const r = await fetch(updBase() + 'app/' + f + '?v=' + encodeURIComponent(v), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(`Could not download ${f} (${r.status})`); return r.text(); };
       step('Downloading...');
-      const app = await get('echelon.html');
-      if (!app.includes(`ECH_VERSION = '${v}'`)) throw new Error('The download is not the version expected. Try again later.');
+      let man; try { man = JSON.parse(await get('echelon-parts.json')); } catch (e) { throw new Error(/download/.test(e.message) ? e.message : 'The download is not the version expected. Try again later'); }
+      if (!man || man.version !== v || !(man.total >= 1 && man.total <= 50) || !/^[0-9a-f]{16}$/.test(man.sha || '')) throw new Error('The download is not the version expected. Try again later');
+      const parts = [];
+      for (let i = 1; i <= man.total; i++) {
+        const t = await get(`echelon-part-${i}.html`), m = t.replace(/\r/g, '').match(PART_HEAD);
+        if (!m || +m[1] !== i || +m[2] !== man.total || m[3] !== v || m[4] !== man.sha) throw new Error('The download is not the version expected. Try again later');
+        parts.push(t);
+      }
+      const starter = await get('echelon.html');
+      if (!/id="ech-start"/.test(starter) || !starter.includes(`ECH_VERSION = '${v}'`)) throw new Error('The download is not the version expected. Try again later');
+      // Nothing goes to SharePoint that it would refuse as too long: stop here, before anything is saved.
+      const big = [...parts, starter].findIndex(t => t.length > ITEM_MAX);
+      if (big >= 0) throw new Error(`${big < parts.length ? `Piece ${big + 1}` : 'The starter'} is too long for one SharePoint item (${Math.round([...parts, starter][big].length / 1024)} KB). Tell the Echelon team`);
       const items = (((await apiJ("web/lists/getbytitle('AppRegistry')/items?$select=Id,Title,Payload&$top=500")) || {}).value) || [];
       // The loader says which item it started (newer loaders); otherwise the one copy at this version, preferring the page's app name.
       const tag = `ECH_VERSION = '${ECH_VERSION}'`, run = window.ECH_ITEM && items.find(x => num(x.Id) === num(window.ECH_ITEM.Id));
       const cands = items.filter(x => String(x.Payload || '').includes(tag)), nm = (new URLSearchParams(location.search).get('app') || 'Echelon').toLowerCase();
       const me = run || (cands.length === 1 ? cands[0] : cands.find(x => String(x.Title).toLowerCase() === nm));
       if (!me) throw new Error(cands.length > 1 ? `${cands.length} AppRegistry items hold this version, so Echelon will not guess which to replace. Update from the setup page, or remove the extra copies.` : 'Could not find the AppRegistry item this copy of Echelon runs from');
-      if (!String(me.Payload || '').includes('id="ech"')) throw new Error('That AppRegistry item does not look like Echelon, so it was left alone');
-      step('Saving...'); await spUpdate('AppRegistry', me.Id, { Payload: app });
+      if (!/id="ech(-start)?"/.test(String(me.Payload || ''))) throw new Error('That AppRegistry item does not look like Echelon, so it was left alone');
+      const base = String(me.Title), partRe = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-Part-(\\d+)$`, 'i');
+      const have = new Map(items.filter(x => partRe.test(x.Title)).map(x => [String(x.Title).toLowerCase(), x]));
+      for (let i = 0; i < parts.length; i++) {
+        step(`Saving piece ${i + 1} of ${parts.length}...`);
+        const t = `${base}-Part-${i + 1}`, ex = have.get(t.toLowerCase());
+        if (ex) await spUpdate('AppRegistry', ex.Id, { Payload: parts[i] }); else await spCreate('AppRegistry', { Title: t, Payload: parts[i] });
+        saved++;
+      }
+      // Pieces from an older, longer version would only confuse a hand update later: empty them.
+      for (const x of have.values()) { const n = +String(x.Title).match(partRe)[1]; if (n > parts.length && x.Payload) await spUpdate('AppRegistry', x.Id, { Payload: '' }); }
+      step('Saving...'); if (String(me.Payload || '') !== starter) await spUpdate('AppRegistry', me.Id, { Payload: starter });
       const chk = items.find(x => x.Title === 'Echelon-Lists'); let note = '';
       const gd = items.find(x => x.Title === 'Echelon-Guide');
       if (gd) { try { const t = await get('echelon-guide.html'); if (/id="echg"/.test(t)) await spUpdate('AppRegistry', gd.Id, { Payload: t }); } catch (e) {} }
       if (chk) { try { const t = await get('echelon-lists.html'); if (/id="echl"/.test(t)) { await spUpdate('AppRegistry', chk.Id, { Payload: t }); note = ' The list checker was updated too.'; } } catch (e) { note = ' The list checker could not be updated; update it from the setup page.'; } }
-      u.done = `Saved into AppRegistry (${me.Title}).${note} Open the list checker next, then reload.`; u.installing = '';
-    } catch (e) { u.installing = ''; toast(`Update stopped: ${e.message}. Nothing was changed if it stopped before saving.`); }
-    render();
+      u.done = `Saved into AppRegistry (${me.Title} and ${parts.length} piece${parts.length === 1 ? '' : 's'}, ${base}-Part-1 to ${base}-Part-${parts.length}).${note} Open the list checker next, then reload.`; u.installing = '';
+    } catch (e) { u.installing = ''; u.fail = `Update stopped: ${e.message}. ${saved ? `${saved} piece${saved === 1 ? ' was' : 's were'} saved and the Echelon item was not changed, so this version keeps running. Press Update now again.` : 'Nothing was changed.'}`; }
+    render(); if (u.fail) toast(u.fail); // after render, which redraws the page and would take a toast with it
   };
   // The full guide is optional: its own AppRegistry item (Echelon-Guide). Help shows a button when it is there.
   const guideCheck = async () => { const j = await apiJ("web/lists/getbytitle('AppRegistry')/items?$select=Id&$filter=Title eq 'Echelon-Guide'&$top=1"); S.guideId = num((((j || {}).value || [])[0] || {}).Id); };
@@ -3042,12 +3070,17 @@ OUTPUT: only the JSON below`); };
     <div class="row"><button type="button" class="btn" id="gd-add">${S.guideId ? 'Update the guide' : 'Add the guide'}</button>${S.guideId ? `<a href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener">Open it</a>` : ''}</div></div>`;
   /* Update by hand: everything a site owner needs open to paste a new version in themselves, for when Update now cannot reach the site
      or they would rather do it by hand. The code pages are plain text copies of the newest version, so Select all and Copy works. */
-  const UPD_HAND = () => [['upd-h-list', 'AppRegistry list', `${siteUrl}/Lists/AppRegistry/AllItems.aspx`, 'Where the code is pasted: open the Echelon item, then Echelon-Lists.'],
-    ['upd-h-app', 'Echelon code (echelon.html)', updBase() + 'download/echelon.html.txt', 'Paste into the Payload of the item named Echelon.'],
-    ['upd-h-lists', 'List checker code (echelon-lists.html)', updBase() + 'download/echelon-lists.html.txt', 'Paste into the Payload of the item named Echelon-Lists.']];
+  /* Echelon comes in pieces (see PART_HEAD): the hand update lists each piece, then the starter, then the list checker. */
+  const updParts = () => num(((S.upd || {}).j || {}).parts) || num((window.ECH_PARTS || {}).total);
+  const UPD_HAND = () => { const n = updParts(), base = String((window.ECH_ITEM || {}).Title || 'Echelon');
+    return [['upd-h-list', 'AppRegistry list', `${siteUrl}/Lists/AppRegistry/AllItems.aspx`, `Where the code is pasted. Make any ${base}-Part item that is missing (Title only), then paste each piece into its own Part item.`],
+      ...(n ? Array.from({ length: n }, (_, i) => [`upd-h-part${i + 1}`, `Echelon piece ${i + 1} of ${n}`, updBase() + `download/echelon-part-${i + 1}.txt`, `Paste into the Payload of the item named ${base}-Part-${i + 1}.`])
+        : [['upd-h-parts', 'Echelon pieces (setup page)', updBase() + 'setup.html#pieces', `Each piece goes into its own item: ${base}-Part-1, ${base}-Part-2 and so on.`]]),
+      ['upd-h-app', 'Echelon starter (echelon.html)', updBase() + 'download/echelon.html.txt', `Paste into the Payload of the item named ${base}. It changes rarely, so this one is often the same already.`],
+      ['upd-h-lists', 'List checker code (echelon-lists.html)', updBase() + 'download/echelon-lists.html.txt', 'Paste into the Payload of the item named Echelon-Lists.']]; };
   const updHand = () => `<details class="upd-hand" id="upd-hand"><summary>Update by hand</summary>
     <ol class="upd-hl">${UPD_HAND().map(([id, t, u, n]) => `<li><a id="${id}" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a> <span class="muted" style="font-size:12px">${esc(n)}</span></li>`).join('')}</ol>
-    <div class="row"><button type="button" class="btn sm" id="upd-h-all">Open all three</button><span class="muted" style="font-size:12px">In each code tab, press Ctrl+A then Ctrl+C, and paste over the old code. Then open the list checker and reload Echelon. If your browser only opens one tab, allow pop-ups for this site or use the links.</span></div></details>`;
+    <div class="row"><button type="button" class="btn sm" id="upd-h-all">Open them all</button><span class="muted" style="font-size:12px">In each code tab, press Ctrl+A then Ctrl+C, and paste over the old code. Then open the list checker and reload Echelon; if a piece is missing or pasted wrong, Echelon says which. If your browser only opens one tab, allow pop-ups for this site or use the links.</span></div></details>`;
   const updCard = () => {
     const u = S.upd || {}, j = u.j, newer = j ? (j.changes || []).filter(c => verNewer(c.v, ECH_VERSION)) : [];
     const body = u.busy ? '<div class="muted">Checking...</div>'
@@ -3058,10 +3091,10 @@ OUTPUT: only the JSON below`); };
         <div class="upd-list">${newer.map(c => `<div><b>${esc(c.v)}</b>${c.date ? ` <span class="muted">${esc(c.date)}</span>` : ''}<ul>${(c.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>
         ${u.done ? `<div class="focus" id="upd-done" style="font-size:13px"><b>Updated to ${esc(j.version)}.</b> ${esc(u.done)}</div>
         <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}#autofix" id="upd-lists">Open the list checker (adds new lists and columns by itself)</a><button type="button" class="btn" id="upd-reload">Reload Echelon</button></div>`
-        : `<div class="muted">Update now saves the new version into AppRegistry for everyone (SharePoint keeps the old one in the item's version history), then the list checker adds any new lists and columns. Or do it by hand from the setup page.</div>
+        : `${u.fail ? `<div class="focus" id="upd-fail" role="alert" style="font-size:13px">${esc(u.fail)}</div>` : ''}<div class="muted">Update now saves the new version into AppRegistry for everyone (SharePoint keeps the old one in the item's version history), then the list checker adds any new lists and columns. Or do it by hand from the setup page.</div>
         <div class="row"><button type="button" class="btn pri" id="upd-install" ${u.installing ? 'disabled' : ''}>${u.installing ? esc(u.installing) : `Update now to ${esc(j.version)}`}</button><a class="btn" href="${esc(updBase() + 'setup.html')}" target="_blank" rel="noopener">Open the setup page</a></div>`}`;
     return `<div class="card" id="upd-card"><div class="ch"><h3>Updates</h3><button type="button" class="btn sm" id="upd-go" ${u.busy ? 'disabled' : ''}>Check for updates</button></div>
-      <div class="muted">Running Echelon ${esc(ECH_VERSION)}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}
+      <div class="muted">Running Echelon ${esc(ECH_VERSION)}${window.ECH_PARTS ? `, kept in ${num(window.ECH_PARTS.total)} piece${num(window.ECH_PARTS.total) === 1 ? '' : 's'} (SharePoint holds about 1 MB in one item)` : ''}. Checking asks the public Echelon site which version is newest and lists what changed. No Echelon data is sent.</div>${body}
       ${updHand()}
       <details class="upd-base" ${orgCfg().updBase ? 'open' : ''}><summary>Update address${orgCfg().updBase ? ' (changed)' : ''}</summary>
         <div class="muted" style="font-size:12px">If your network blocks the Echelon site, put the address your browser uses to reach it, for example through a web filter: https://safe.menlosecurity.com/${UPD_DEF}. It has to end with ${UPD_DEF}.</div>

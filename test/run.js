@@ -18,8 +18,10 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const mock = makeMock();
   const { seats, people, units } = seedRoster(mock);
   Object.values(mock.lists).forEach(l => { l.indexed = ['Modified']; }); // a set-up site: the list checker already indexed Modified
-  const registry = JSON.parse(read('appregistry.json'));
-  mock.lists.AppRegistry.items = Object.entries(registry).map(([t, f], i) => ({ Id: i + 1, Title: t, Payload: read(f) }));
+  // AppRegistry as a set-up site has it: the starter in Echelon, the app in Echelon-Part-1 and on (scripts/split-app.js).
+  const { registryItems } = require('../scripts/split-app.js');
+  const registry = registryItems(ROOT);
+  mock.lists.AppRegistry.items = registryItems(ROOT);
   const page = '<!doctype html><html><head><meta charset="utf-8"></head><body style="background:#eee">' + read('loader.html') + '</body></html>';
 
   const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -40,6 +42,8 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
       if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       if (q.url().endsWith('/info')) return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ title: 'Feedback', questions: [{ id: 'q1', label: 'Type', type: 'choice', options: ['Bug', 'Feature', 'Question', 'Issue'] }] }) });
       (mock.zmGot = mock.zmGot || []).push(JSON.parse(q.postData() || '{}')); return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: '{"ok":true,"card":"form-1"}' }); }
+    // Echelon in pieces: mock.updFiles maps app/ file names (echelon-parts.json, echelon-part-1.html, ...) to what the site serves.
+    { const m = q.url().match(/\/app\/(echelon-parts\.json|echelon-part-\d+\.html)(\?|$)/); if (m) { const t = (mock.updFiles || {})[m[1]]; return t != null ? r.fulfill({ status: 200, contentType: /json$/.test(m[1]) ? 'application/json' : 'text/html', headers: { 'access-control-allow-origin': '*' }, body: t }) : r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }); } }
     { const m = q.url().match(/\/app\/(echelon|echelon-lists|echelon-guide)\.html(\?|$)/); if (m) { const t = m[1] === 'echelon' ? mock.updApp : m[1] === 'echelon-guide' ? mock.updGuide : mock.updLists; return t ? r.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: t }) : r.abort(); } }
     if (q.url().endsWith('/app/version.json')) return mock.updInfo ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(mock.updInfo) }) : r.abort();
     return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: page });
@@ -104,7 +108,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     if (!fs.existsSync(snapFile(f))) throw new Error(`No saved state after ${f}. Run the whole suite once (npm test) first.`);
     const s = JSON.parse(fs.readFileSync(snapFile(f), 'utf8'));
     for (const k of Object.keys(mock.lists)) delete mock.lists[k]; Object.assign(mock.lists, s.lists);
-    mock.lists.AppRegistry.items = Object.entries(registry).map(([t, f], i) => ({ Id: i + 1, Title: t, Payload: read(f) })); // always the code just built, never the saved copy
+    mock.lists.AppRegistry.items = registryItems(ROOT); // always the code just built, never the saved copy
     Object.assign(mock.user, s.user);
     for (const k of Object.keys(mock.groups)) delete mock.groups[k]; Object.assign(mock.groups, s.groups);
     mock.admins.clear(); s.admins.forEach(a => mock.admins.add(a));
