@@ -123,6 +123,7 @@ Here is the product:
       <h4>2. Get the JSON from GenAI</h4>
       <div class="row"><button type="button" class="btn pri" id="tu-copy">Copy the prompt</button><span class="muted" style="font-size:12.5px">Paste it into GenAI.mil with your product (an alpha roster, account list or training tracker). It names only your ${pool.length} people and asks for no phone numbers, addresses or other personal details.</span></div>
       <details><summary>Show the prompt</summary><textarea id="tu-prompt" readonly style="height:200px;font-family:ui-monospace,monospace;font-size:12px">${esc(tuPrompt(uid, what))}</textarea></details>
+      ${tuAiHtml(uid, what, pool.length)}
       <h4>3. Paste GenAI's answer</h4>
       <textarea id="tu-json" style="height:120px;font-family:ui-monospace,monospace;font-size:12px" placeholder='{ "echelon": 1, "people": [ ... ] }' aria-label="GenAI's JSON answer">${esc(T.json || '')}</textarea>
       <div class="row"><button type="button" class="btn" id="tu-read">Preview changes</button>${P ? '<button type="button" class="btn sm" id="tu-clear">Start over</button>' : ''}</div>
