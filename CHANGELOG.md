@@ -3,6 +3,15 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.66 (2026-12-22)
+- Echelon now comes in pieces. SharePoint holds only about 1 MB in one item, and Echelon passed that in v0.0.63, so pasting it or pressing Update now was refused with "Item length is too long".
+  - The AppRegistry item named Echelon holds a small starter. The app itself is in the items Echelon-Part-1, Echelon-Part-2 and so on, each well under the limit. The starter checks that the pieces belong together and starts Echelon. Nothing changes on the page or in the loader.
+  - Update now downloads and checks every piece before it saves anything, saves the pieces first and the starter last, adds any Part item that is missing and empties ones left over. A piece too long for one item stops it before anything is saved, with the reason on the Updates card.
+  - If a piece is missing or not pasted whole, Echelon says which one instead of failing, and site owners get Download the newest pieces and save them, which works even when Echelon cannot open.
+  - Sites with all of Echelon in one item keep working and move over with Update now. Older versions' Update now saves the starter, and the starter then offers the pieces.
+  - Update by hand lists each piece, the starter and the list checker. The setup page has the pieces under Add the items.
+- Update now's error message now stays on the Updates card. Before, the page redrew right away and took it with it.
+
 ## v0.0.65 (2026-12-22)
 - Test feature: roster files through GenAI.mil. With the GenAI.mil relay on, Admin > Ask AI through GenAI.mil has a second switch, Turn roster files on (marked Test, off by default). Update from a roster (Team > People > Records or Manpower) then has Send to GenAI.mil: a lead attaches a CSV, Excel (.xlsx) or text file, or pastes the product's text, and GenAI.mil's answer drops into the same preview as a pasted answer.
   - Columns whose heading looks medical (profile, medical, IMR, PHA, dental, immunization, duty limitation and the like) are cut out in code before anything is sent, and the lead is told which. GenAI.mil is approved for CUI and PII, not PHI, and the screen says so.
