@@ -91,7 +91,7 @@
     const v = e.clientY < r.top + edge ? -Math.ceil((r.top + edge - e.clientY) / 4) : e.clientY > r.bottom - edge ? Math.ceil((e.clientY - (r.bottom - edge)) / 4) : 0;
     dragScr = v ? { sc, v } : null; if (v && !scrollerOf.raf) { const step = () => { if (!dragScr) { scrollerOf.raf = 0; return; } dragScr.sc.scrollTop += dragScr.v; scrollerOf.raf = requestAnimationFrame(step); }; scrollerOf.raf = requestAnimationFrame(step); } }, true);
   ['dragend', 'drop'].forEach(k => document.addEventListener(k, () => { dragScr = null; }, true));
-  let navW = 0; window.addEventListener('resize', () => { clearTimeout(fitNav.t); fitNav.t = setTimeout(() => { const w = root.clientWidth; if (w !== navW && root.querySelector('.e-nav')) { navW = w; render(); } }, 250); });
+  let navW = 0; window.addEventListener('resize', () => { clearTimeout(fitNav.t); fitNav.t = setTimeout(() => { const w = root.clientWidth; if (w !== navW && root.querySelector('.e-nav')) { navW = w; if (S.modal || edited()) { fitNav(); fitWidgets(); } else render(); } }, 250); });
 
   // A missing or wrong field: the message sits under the box, the box is marked invalid and gets focus. Typing clears it.
   const fieldErr = (id, msg) => { const el = $(id); if (!el) return toast(msg); let er = $(id + '-err');
@@ -243,6 +243,13 @@
     if (!sharedOn()) return saveOrgCfg(patch);
     if (S.shared && S.shared.Id) { const it = await spSaveFresh(L.shared, S.shared.Id, (cur) => ({ Config: cfgMerge(cur.Config, patch) })); S.shared.Config = it.Config; }
     else { const body = { Config: cfgMerge('{}', patch) }; const it = await spCreate(L.shared, Object.assign({ Title: 'Main' }, body)); S.shared = Object.assign({ Title: 'Main' }, body, it && it.Id ? { Id: it.Id } : {}); }
+  };
+  // Unit settings (Ech_Units.Settings): read fresh and save with ETag so two leads changing different settings never overwrite each other.
+  const saveUnitCfg = async (uid, patch) => {
+    const u = S.units.find(x => num(x.Id) === num(uid));
+    const it = await spSaveFresh(L.units, uid, (cur) => ({ Settings: cfgMerge(cur.Settings, patch) }));
+    if (u) u.Settings = it.Settings;
+    return it;
   };
   const saveMember = async (id, patch, tries = 0) => {
     const m0 = S.allMembers.find(x => num(x.Id) === num(id)); if (!m0) return;

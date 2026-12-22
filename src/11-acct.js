@@ -147,8 +147,8 @@
   const renderAcct = () => {
     if (S.acctTab === 'recall') return renderRecall();
     const units = acctUnits(), mine = isAdmin() ? S.units : S.units.filter(u => leadUnitsOf(S.me, 'all').includes(num(u.Id)));
-    if (S.missingLists.has(L.acct)) return `<div class="solo"><div class="card"><h3>Accountability</h3><div class="focus" style="font-size:13px">The Ech_Accountability list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
-    if (!units.length) return `<div class="solo"><div class="card"><h3>Accountability</h3>
+    if (S.missingLists.has(L.acct)) return `<div class="solo"><div class="card"><h2 style="font-size:21px">Accountability</h2><div class="focus" style="font-size:13px">The Ech_Accountability list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
+    if (!units.length) return `<div class="solo"><div class="card"><h2 style="font-size:21px">Accountability</h2>
       <div class="muted">Accountability is not turned on for any team you oversee. Turn it on at the level that takes it. For example, on the work center if the NCOIC takes it for everyone, or on a team if its supervisor does.</div>
       <div class="row">${mine.slice().sort(byTitle).map(u => `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Set up for ${esc(u.Title)}</button>`).join('') || '<span class="muted">You do not lead a team.</span>'}</div>
       <div class="row"><button type="button" class="btn" data-actab="recall">Recall and alerts</button><span class="muted">Reach everyone under you fast. Works without accountability turned on.</span></div></div></div>`;
