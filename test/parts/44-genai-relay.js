@@ -74,7 +74,7 @@ module.exports = async (h) => {
   // Admins see the credits left and the key warning.
   await as(people.morgan.Email); await tab('admin');
   ok((await pg.textContent('#airelay-credits')).includes('4980') && (await pg.textContent('#airelay-keywarn')).includes('key expires 2026-12-29'), 'relay: the admin card shows the credits left today and a key expiry warning');
-  ok(!JSON.stringify(mock.lists).includes('Bearer '), 'relay: no key or Authorization header is saved anywhere in SharePoint');
+  ok(!Object.entries(mock.lists).some(([n, l]) => n !== 'AppRegistry' && JSON.stringify(l.items).includes('Bearer ')), 'relay: no key or Authorization header is saved in any list (the app code itself aside)');
 
   // Off again: Ask AI goes back to each person's own link.
   await pg.click('#airelay-tog'); await idle();

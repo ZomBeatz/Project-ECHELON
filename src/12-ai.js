@@ -29,8 +29,8 @@
   const aiMeId = () => num((S.realMe || S.me || {}).Id);
   // Questions this person asked in the last 24 hours (the flow counts the same window).
   const aiUsed = () => { const since = Date.now() - 864e5; return (S.aireq || []).filter(r => num(r.AskedById) === aiMeId() && Date.parse(r.AskedAt || r.Created || '') > since).length; };
-  // The newest answer that reported what is left of the unit's daily GenAI.mil credits, and the newest key warning.
-  const aiLatest = () => (S.aireq || []).filter(r => r.AnsweredAt).sort((a, b) => String(b.AnsweredAt).localeCompare(String(a.AnsweredAt)))[0] || null;
+  // The newest good answer: it carries what is left of the unit's daily GenAI.mil credits and any key warning.
+  const aiLatest = () => (S.aireq || []).filter(r => r.AnsweredAt && r.Status === 'Done').sort((a, b) => String(b.AnsweredAt).localeCompare(String(a.AnsweredAt)))[0] || null;
   const aiWait = (ms) => new Promise(res => setTimeout(res, ms));
   const aiPoll = async (id) => {
     const t0 = Date.now();
