@@ -83,10 +83,11 @@ module.exports = async (h) => {
   // ----- + New: where it went, and the bigger-task list -----
   await as(people.calloway.Email); await pg.click('.e-new'); await idle();
   ok(await pg.$$eval('#nt-parent option', o => o.slice(1).every(x => /\(.+\)$/.test(x.textContent))), 'New: each bigger task shows its owner (and due date)');
-  await pg.fill('#nt-title', 'Toast says where it went'); const oth = await pg.$eval('#nt-owner', s => { const o = [...s.options].find(x => !/\(me\)/.test(x.text)); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return o.text.split(' (')[0]; }); await pg.click('#nt-save');
-  await pg.waitForFunction((o) => document.body.textContent.includes('Sent to ' + o), oth, { timeout: 6000 }).catch(() => {});
-  const tt = await pg.evaluate(() => [...document.querySelectorAll('.toast, [role=status], [aria-live]')].map(e => e.textContent).join(' | '));
-  ok(new RegExp('Sent to ' + oth).test(tt + (await pg.textContent('body'))), 'New: Create says who it went to');
+  await pg.fill('#nt-title', 'Toast says where it went'); await pg.evaluate(() => { window.__toasts = []; new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('toast')) window.__toasts.push(n.textContent); }))).observe(document.body, { childList: true, subtree: true }); });
+  const oth = await pg.$eval('#nt-owner', s => { const o = [...s.options].find(x => !/\(me\)/.test(x.text)); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return o.text.split(' (')[0]; }); await pg.click('#nt-save');
+  await pg.waitForFunction((o) => (window.__toasts || []).some(t => t.includes('Sent to ' + o)), oth, { timeout: 20000 }).catch(() => {});
+  const tt = await pg.evaluate(() => (window.__toasts || []).join(' | '));
+  ok(new RegExp('Sent to ' + oth + '\\. Track it on Team, Tasks').test(tt), `New: Create says who it went to (${tt.slice(0, 120)})`);
   await pg.click('#ech-help-top'); await idle();
   ok(/Give someone a new task/.test(await pg.textContent('.modal.help')), 'Help: How do I lists a lead\'s jobs');
   await pg.click('#hp-close');
