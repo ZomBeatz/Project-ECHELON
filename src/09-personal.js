@@ -23,12 +23,12 @@
   const nextMonday = () => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return localISO(d); };
   const renderFocusModal = () => {
     const tg = focusTargets(), uid = S.modal.uid !== undefined ? num(S.modal.uid) : (tg[0] || {}).uid || 0;
-    const st = S.settings || {}, cur = uid ? (unitCfg(uid).focus || {}) : { lane: st.FocusLane, note: st.FocusNote, until: st.FocusUntil };
+    const st = S.settings || {}, cur = uid ? (unitCfg(uid).focus || {}) : wcFocus();
     const live = liveFocus(cur), seeN = uid ? S.members.filter(m => queueUnits(m.UnitId).includes(uid)).length : S.members.length;
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Focus">
       <div class="ch"><h3>Focus</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="muted">A focus tells people what to put first for a while, like a CBT push before a holiday block. While it is on, tasks in that lane move up on their dashboards, new tasks start in that lane, and it shows at the top of their dashboard and on Overview.</div>
-      <div class="f"><label for="fc-for">Set it for</label><select id="fc-for" class="sel">${tg.map(x => `<option value="${x.uid}" ${x.uid === uid ? 'selected' : ''}>${esc(x.name)}${x.uid && liveFocus(unitCfg(x.uid).focus) ? ' (has one)' : ''}${!x.uid && liveFocus({ lane: st.FocusLane, until: st.FocusUntil }) ? ' (has one)' : ''}</option>`).join('')}</select>
+      <div class="f"><label for="fc-for">Set it for</label><select id="fc-for" class="sel">${tg.map(x => `<option value="${x.uid}" ${x.uid === uid ? 'selected' : ''}>${esc(x.name)}${x.uid && liveFocus(unitCfg(x.uid).focus) ? ' (has one)' : ''}${!x.uid && liveFocus(wcFocus()) ? ' (has one)' : ''}</option>`).join('')}</select>
         <span class="muted" style="font-size:12px">${seeN} ${seeN === 1 ? 'person sees' : 'people see'} this one${uid ? ': this team and every team under it' : ': everyone'}.${live ? '' : ' None set right now.'}</span></div>
       <div class="fg"><div class="f"><label for="fc-lane">Lane</label><select id="fc-lane" class="sel">${LANES.map(l => `<option ${(live ? cur.lane : 'Training') === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="f"><label for="fc-until">Until</label><input id="fc-until" type="date" class="inp" value="${esc(String((live && cur.until) || addDays(14)).slice(0, 10))}" min="${todayStr()}" /></div></div>

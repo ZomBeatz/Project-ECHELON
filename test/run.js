@@ -60,7 +60,11 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   // Workers open My team and Groups from their round menu.
   const tab = async (k) => { if (await pg.$(`.nav-more [data-nav=${k}]`)) { await pg.click('.nav-more > summary'); await pg.click(`.nav-more [data-nav=${k}]`); return; }
     if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && (await pg.$(`.umenu [data-nav=${k}]`))) { await pg.click('.umenu > summary'); await pg.click(`.umenu [data-nav=${k}]`); return; }
-    if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && !(await pg.$(`.statseg [data-nav=${k}]`))) await pg.click(['org', 'admin'].includes(k) ? '[data-nav=setup]' : '[data-nav=status]'); await pg.click(`.e-nav [data-nav=${k}], .statseg [data-nav=${k}]`); };
+    // The group tab (Admin or Status) may itself sit in the More menu when the top bar is narrow (other fonts, other screens).
+    const grp = ['org', 'admin'].includes(k) ? 'setup' : 'status';
+    if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && !(await pg.$(`.statseg [data-nav=${k}]`))) { if (await pg.$(`.nav-more [data-nav=${grp}]`)) { await pg.click('.e-nav .nav-more > summary'); await pg.click(`.nav-more [data-nav=${grp}]`); } else await pg.click(`.e-nav [data-nav=${grp}]`); }
+    if (await pg.$(`.seg-more [data-nav=${k}]`)) { await pg.click('.seg-more > summary'); await pg.click(`.seg-more [data-nav=${k}]`); return; }
+    await pg.click(`.e-nav [data-nav=${k}], .statseg [data-nav=${k}]`); };
   // Hand out, Break down and Later sit in a More menu on the queue.
   // Task details open as a read view; Edit shows the form.
   const edit = async () => { if (await pg.$('#md-edit[aria-pressed=false]')) await pg.click('#md-edit'); };

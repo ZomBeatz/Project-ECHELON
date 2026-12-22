@@ -227,14 +227,28 @@
     if (sel.id) { const l = root.querySelector(`label[for="${sel.id}"]`); if (l) { box.id = sel.id + '-cb'; l.htmlFor = box.id; } }
     wrap.style.width = sel.style.width || ''; sel.parentNode.insertBefore(wrap, sel); wrap.append(box, arrow, list, sel);
   });
+  // patch is an object of keys to set, or a function that gets the freshly read settings and returns that object.
+  const cfgMerge = (raw, patch) => { let cur = {}; try { cur = JSON.parse(raw || '{}') || {}; } catch (e) { cur = {}; } return JSON.stringify(Object.assign({}, cur, typeof patch === 'function' ? patch(cur) : patch)); };
+  // Ech_Settings is for admins only once Fix access has run, so someone else's save is refused by SharePoint (403).
+  const cfgErr = (e) => { if (/\(403\)/.test(String(e && e.message))) throw new Error('Only Echelon admins can change this. SharePoint refused the save'); throw e; };
   const saveOrgCfg = async (patch) => {
     if (!orgCfgOk()) throw new Error("Add the Config column on Ech_Settings first: open the list checker and press Add what's missing");
-    const body = { Config: JSON.stringify(Object.assign({}, orgCfg(), patch)) };
-    if (S.settings && S.settings.Id) await spUpdate(L.settings, S.settings.Id, body); else await spCreate(L.settings, Object.assign({ Title: 'Main' }, body));
-    if (S.settings) S.settings.Config = body.Config;
+    try {
+      if (S.settings && S.settings.Id) { const it = await spSaveFresh(L.settings, S.settings.Id, (cur) => ({ Config: cfgMerge(cur.Config, patch) })); S.settings.Config = it.Config; }
+      else { const body = { Config: cfgMerge('{}', patch) }; await spCreate(L.settings, Object.assign({ Title: 'Main' }, body)); }
+    } catch (e) { cfgErr(e); }
   };
-  const saveMember = async (id, patch) => {
-    const m = S.allMembers.find(x => num(x.Id) === num(id)); if (!m) return;
+  // Work center values leads change (Ech_Shared). Before the list checker adds Ech_Shared, they still go to Ech_Settings like before.
+  const saveShared = async (patch) => {
+    if (!sharedOn()) return saveOrgCfg(patch);
+    if (S.shared && S.shared.Id) { const it = await spSaveFresh(L.shared, S.shared.Id, (cur) => ({ Config: cfgMerge(cur.Config, patch) })); S.shared.Config = it.Config; }
+    else { const body = { Config: cfgMerge('{}', patch) }; const it = await spCreate(L.shared, Object.assign({ Title: 'Main' }, body)); S.shared = Object.assign({ Title: 'Main' }, body, it && it.Id ? { Id: it.Id } : {}); }
+  };
+  const saveMember = async (id, patch, tries = 0) => {
+    const m0 = S.allMembers.find(x => num(x.Id) === num(id)); if (!m0) return;
+    // The record as it is in SharePoint now, not the copy loaded minutes ago, so a change someone else just made is kept.
+    let fresh = null; try { fresh = await spItem(L.members, id); } catch (e) { fresh = null; }
+    const m = fresh ? Object.assign({}, m0, fresh.item) : m0;
     const v = Object.assign({ Title: m.Title, Email: m.Email, UnitId: m.UnitId, RoleLevel: m.RoleLevel, Capacity: m.Capacity }, patch);
     const title = String(v.Title || '').trim(), email = String(v.Email || '').trim().toLowerCase();
     // Someone incoming may have no email yet; someone who had one keeps needing one.
@@ -246,7 +260,9 @@
     if (hasCol(S.allMembers, 'MemberType') && 'MemberType' in v) body.MemberType = v.MemberType || '';
     PFIELDS.forEach(([c]) => { if (hasCol(S.allMembers, c) && c in v) body[c] = v[c] || ''; });
     if (hasCol(S.allMembers, 'OtherInfo') && 'OtherInfo' in v) body.OtherInfo = v.OtherInfo || '';
-    await spUpdate(L.members, id, body);
+    // Only what changed is sent, with the version tag of the record just read. If it changed again in between, start over from the newest.
+    const send = {}; Object.keys(body).forEach(k => { const a = body[k], b = m[k]; if (!((a == null || a === '') && (b == null || b === '')) && String(a) !== String(b)) send[k] = a; });
+    if (Object.keys(send).length) { if (!fresh) await spUpdate(L.members, id, send); else if (!(await spUpdateAt(L.members, id, fresh.etag, send))) { if (tries > 3) throw new Error('Someone else kept saving this person at the same time. Try again.'); return saveMember(id, patch, tries + 1); } }
     const moved = body.TeamName !== m.TeamName, renamed = title !== m.Title;
     if (moved || renamed) {
       const mine = S.tasks.filter(t => num(t.OwnerMemberId) === num(id) && !num(t.AssignedSeatId) && (isOpen(t.Status) || renamed));

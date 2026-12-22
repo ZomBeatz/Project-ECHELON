@@ -276,17 +276,17 @@
   };
   /* Shop priorities: a few standing aims for a team or the whole work center, like "Lower the ticket queue".
      Kept in the team's Settings (or Ech_Settings Config for the work center). Each can be part of tasks: those tasks and their subtasks move up and get a chip. */
-  const shopPrios = (uid) => (uid ? (unitCfg(uid).prios || []) : (orgCfg().prios || [])).filter(p => p && p.t && (!p.until || String(p.until).slice(0, 10) >= todayStr()));
+  const shopPrios = (uid) => (uid ? (unitCfg(uid).prios || []) : wcPrios()).filter(p => p && p.t && (!p.until || String(p.until).slice(0, 10) >= todayStr()));
   const myPrios = () => [{ uid: 0, who: 'Work center' }].concat(queueUnits(S.me.UnitId).slice().reverse().map(id => ({ uid: num(id), who: unitTitle(id) }))).flatMap(x => shopPrios(x.uid).map(p => Object.assign({ who: x.who, uid: x.uid }, p)));
-  const prioTaskIds = () => { if (S._pti && S._pti.u === S.units && S._pti.s === S.settings && S._pti.t === S.tasks) return S._pti.v; const v = new Map();
+  const prioTaskIds = () => { if (S._pti && S._pti.u === S.units && S._pti.s === S.settings && S._pti.h === S.shared && S._pti.t === S.tasks) return S._pti.v; const v = new Map();
     const all = [{ uid: 0 }].concat(S.units.map(u => ({ uid: num(u.Id) }))).flatMap(x => shopPrios(x.uid));
     all.forEach(p => (p.tasks || []).forEach(id => { const walk = (tid, d) => { if (d > 6 || v.has(num(tid))) return; v.set(num(tid), p.t); childrenOf(tid).forEach(k => walk(k.Id, d + 1)); }; walk(id, 0); }));
-    S._pti = { u: S.units, s: S.settings, t: S.tasks, v }; return v; };
+    S._pti = { u: S.units, s: S.settings, h: S.shared, t: S.tasks, v }; return v; };
   const prioChip = (t) => { const p = t && prioTaskIds().get(num(t.Id || t.id)); return p ? `<span class="chip t-pri" title="Part of a shop priority">For: ${esc(p)}</span>` : ''; };
   const prioStrip = () => { const l = myPrios(); if (!l.length) return '';
     return `<div class="focus fstrip sprio"><details><summary><b>Shop priorities:</b> <span class="fsm">${l.slice(0, 3).map(p => esc(p.t)).join('; ')}${l.length > 3 ? ` and ${l.length - 3} more` : ''}</span></summary><div class="fcs-b">${l.map((p, i) => `<div class="fc1"><strong>${i + 1}. ${esc(p.t)}</strong><span class="muted">${esc(p.who)}</span>${p.why ? `<span>${esc(p.why)}</span>` : ''}${p.until ? `<span class="chip">Until ${esc(fmtDay(p.until))}</span>` : ''}${(p.tasks || []).map(id => taskById(id) ? `<button type="button" class="lnk" data-act="openModal" data-id="${id}">${esc(taskById(id).Title)}</button>` : '').join(' ')}</div>`).join('')}</div></details></div>`; };
   const shopPrioCard = () => { const tg = focusTargets(); if (!tg.length) return '';
-    const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : (orgCfg().prios || []), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
+    const sel = S.spFor !== undefined ? num(S.spFor) : tg[0].uid, cur = shopPrios(sel), raw = sel ? (unitCfg(sel).prios || []) : wcPrios(), open = prioScopeTasks('area').filter(t => isOpen(t.Status) && !num(t.ParentTaskId)).sort((a, b) => String(a.Title).localeCompare(String(b.Title)));
     const tOpts = (p) => open.filter(t => !(p.tasks || []).includes(num(t.Id))).map(t => `<option value="${t.Id}">${esc(String(t.Title).slice(0, 70))} (${esc(t.OwnerName || '')})</option>`).join('');
     return `<div class="card" id="shop-prios"><div class="ch"><div><h3>Shop priorities</h3><span class="muted">A few standing aims, like "Lower the ticket queue". Everyone in that team (and teams under it) sees them on My dashboard. Link tasks to one and those tasks and their subtasks move up.</span></div>
         <select id="sp-for" class="sel" style="width:auto" aria-label="Priorities for">${tg.map(x => `<option value="${x.uid}" ${x.uid === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>

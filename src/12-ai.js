@@ -10,7 +10,11 @@
   const aiOn = () => { const c = aiCfg(); return !!(c && c.url && c.key); };
   // An address that already ends in /chat/completions is used as is; otherwise that path is added.
   const aiEndpoint = (url) => { const u = String(url || '').trim().replace(/\/+$/, ''); return /\/chat\/completions$/i.test(u) ? u : u + '/chat/completions'; };
-  const aiPick = () => Object.assign({ mine: true, gave: true, team: isLead(), roll: true, cal: true, cui: true }, S.aiPick || {});
+  // CUI tasks are left out unless the person ticks them for this conversation.
+  const aiPick = () => Object.assign({ mine: true, gave: true, team: isLead(), roll: true, cal: true, cui: false }, S.aiPick || {});
+  // Admins can set the one GenAI address everyone may use (Admin > Ask AI, kept in Ech_Settings, which only admins can change).
+  const aiFixed = () => { const u = String(orgCfg().aiUrl || '').trim(); return /^https:\/\/[^\s"'<>`\\]+$/i.test(u) ? u : ''; };
+  const aiAllowed = (url) => !aiFixed() || aiEndpoint(url).toLowerCase() === aiEndpoint(aiFixed()).toLowerCase();
 
   const aiTaskLine = (t, who) => {
     const d = daysLeft(t.DueDate);
@@ -66,6 +70,7 @@
   };
   const aiAsk = async (q) => {
     const c = aiCfg(); if (!c) return;
+    if (!aiAllowed(c.url)) { S.aiErr = `Your Echelon admins only allow ${aiFixed()}. Open Settings to switch to it.`; render(); return; }
     const ctx = aiContext();
     const hist = (S.aiChat || []).slice(-6).flatMap(x => [{ role: 'user', content: x.q }, { role: 'assistant', content: x.a }]);
     const body = { model: c.model || 'default', messages: [{ role: 'system', content: AI_SYS + '\n\n' + ctx.text }, ...hist, { role: 'user', content: q }] };
@@ -92,7 +97,8 @@
     if (!c || S.aiSetup) {
       const v = c || {};
       return head + `<div class="muted" style="font-size:13px">Connect your own GenAI. The address, model and key are kept only in this browser, under your sign-in. They are never saved to SharePoint, a backup or an export. Disconnect removes them. The AI can only answer; it cannot change anything.</div>
-        <div class="f"><label for="ai-url">GenAI address</label><input id="ai-url" class="inp" maxlength="300" placeholder="https://your-genai/api/v1" value="${esc(v.url || '')}" /></div>
+        <div class="f"><label for="ai-url">GenAI address</label><input id="ai-url" class="inp" maxlength="300" placeholder="https://your-genai/api/v1" value="${esc(aiFixed() || v.url || '')}" ${aiFixed() ? 'readonly aria-readonly="true"' : ''} /></div>
+        ${aiFixed() ? '<div class="muted" id="ai-fixed" style="font-size:12px">Your Echelon admins set this address. It is the only one Ask AI can use on this site.</div>' : ''}
         <div class="muted" style="font-size:12px">Echelon sends to the address plus /chat/completions (the common OpenAI style), unless the address already ends with it.</div>
         <div class="fg"><div class="f"><label for="ai-model">Model</label><input id="ai-model" class="inp" maxlength="120" placeholder="model name from your GenAI" value="${esc(v.model || '')}" /></div>
         <div class="f"><label for="ai-key">API key</label><input id="ai-key" class="inp" type="password" autocomplete="off" maxlength="500" placeholder="${v.key ? 'saved, leave blank to keep it' : 'paste your key'}" /></div></div>
@@ -103,7 +109,8 @@
     const chat = (S.aiChat || []).map(x => `<div class="ai-q"><b>You:</b> ${esc(x.q)}</div><div class="ai-a">${esc(x.a).replace(/\n/g, '<br>')}</div>`).join('');
     return head + `<div class="muted" style="font-size:13px">Connected to ${esc(c.url)}${c.model ? ' (' + esc(c.model) + ')' : ''}. The AI only sees the summary below and can only answer.</div>
       <div class="row" style="flex-wrap:wrap">${box('mine', 'My tasks')}${box('gave', 'Tasks I handed out')}${isLead() ? box('team', 'My teams\' tasks') : ''}${box('roll', 'Roll call')}${box('cal', 'Calendar')}${box('cui', 'CUI tasks')}</div>
-      ${ctx.cui ? `<div class="muted" style="font-size:12px">${ctx.cui} CUI task${ctx.cui === 1 ? '' : 's'} included (titles only). Only use a GenAI that is approved for CUI.</div>` : ''}
+      ${ctx.cui ? `<div class="muted" style="font-size:12px">${ctx.cui} CUI task${ctx.cui === 1 ? '' : 's'} included (titles only). Only use a GenAI that is approved for CUI.</div>` : '<div class="muted" style="font-size:12px">CUI tasks are left out. Tick CUI tasks only if this GenAI is approved for CUI.</div>'}
+      ${!aiAllowed(c.url) ? `<div class="focus" id="ai-notok" style="font-size:13px">Your Echelon admins only allow ${esc(aiFixed())}. Open Settings to switch to it.</div>` : ''}
       <details class="ai-prev"><summary>See exactly what will be sent</summary><pre id="ai-ctx" style="white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px">${esc(AI_SYS + '\n\n' + ctx.text)}</pre></details>
       ${chat ? `<div class="ai-chat" aria-live="polite">${chat}</div>` : ''}
       ${S.aiErr ? `<div class="err" role="alert" id="ai-err" style="color:#b00020;font-size:13px;white-space:pre-wrap">${esc(S.aiErr)}</div>` : ''}
@@ -118,7 +125,7 @@
     if (!S.modal || S.modal.type !== 'ai') return;
     const q = $('ai-q'); if (q) q.oninput = () => { S.aiQ = q.value; };
     if ($('ai-connect')) $('ai-connect').onclick = () => {
-      const old = aiCfg() || {}, url = $('ai-url').value.trim(), model = $('ai-model').value.trim(), key = $('ai-key').value.trim() || old.key || '';
+      const old = aiCfg() || {}, url = aiFixed() || $('ai-url').value.trim(), model = $('ai-model').value.trim(), key = $('ai-key').value.trim() || old.key || '';
       if (!/^https:\/\//i.test(url)) { toast('Enter the GenAI address, starting with https://'); return; }
       if (!key) { toast('Paste your API key'); return; }
       aiSave({ url, model, key }); S.aiSetup = false; toast('Connected. Kept only in this browser.'); render();

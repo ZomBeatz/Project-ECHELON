@@ -18,10 +18,11 @@
       if (!ms.length || !confirm(`Put a paperwork task on the dashboard of ${ms.length} people (${ms.map(m => m.Title).join(', ')})?`)) return;
       let n = 0; for (const m of ms) { b.textContent = `Nudging ${n + 1}/${ms.length}...`; if (await nudge(m)) n++; } await loadAll(); toast(`Nudged ${n} people`); }, b));
     root.querySelectorAll('[data-offcall]').forEach(b => b.onclick = () => { S.modal = { type: 'offCall', office: b.dataset.offcall }; render(); });
-    on('oc-go', async () => { const o = S.modal.office, all = Object.assign({}, orgCfg().offCalls || {});
-      all[o] = { on: $('oc-on').value || todayStr(), note: $('oc-note').value.trim().slice(0, 300), next: $('oc-next').value || '', by: S.me.Title };
-      await saveOrgCfg({ offCalls: all }); S.modal = null; await loadAll(); toast(`Call to ${o} saved`); });
-    on('oc-clear', async () => { const o = S.modal.office, all = Object.assign({}, orgCfg().offCalls || {}); delete all[o]; await saveOrgCfg({ offCalls: all }); S.modal = null; await loadAll(); toast('Cleared'); });
+    // Saved in Ech_Shared, merged into what is there now, so two leads logging calls to different offices keep both.
+    const ocCur = (cur) => Object.assign({}, cur.offCalls && typeof cur.offCalls === 'object' ? cur.offCalls : (orgCfg().offCalls || {}));
+    on('oc-go', async () => { const o = S.modal.office, call = { on: $('oc-on').value || todayStr(), note: $('oc-note').value.trim().slice(0, 300), next: $('oc-next').value || '', by: S.me.Title };
+      await saveShared((cur) => { const all = ocCur(cur); all[o] = call; return { offCalls: all }; }); S.modal = null; await loadAll(); toast(`Call to ${o} saved`); });
+    on('oc-clear', async () => { const o = S.modal.office; await saveShared((cur) => { const all = ocCur(cur); delete all[o]; return { offCalls: all }; }); S.modal = null; await loadAll(); toast('Cleared'); });
     on('snap-print', () => snapPrint());
     root.querySelectorAll('[data-accnotdup]').forEach(b => b.onclick = () => run(async () => { const n = b.dataset.accnotdup, names = accAllNames(), ok2 = new Set(orgCfg().accNotDup || []);
       names.filter(x => x !== n && (accNorm(x) === accNorm(n) || accNorm(x).startsWith(accNorm(n)) || accNorm(n).startsWith(accNorm(x)))).forEach(x => ok2.add([x, n].sort().join('|')));
@@ -91,7 +92,7 @@
       let color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
       if (color === 'own') { color = hexNorm($('ac-hex') && $('ac-hex').value); if (!color) return toast('Type a hex code like #1a2b3c, or pick a color'); }
       const set = Object.assign({}, c.accSet || {}, { [a]: Object.assign({ every: Math.max(0, Math.min(999, num($('ac-every').value))), self: $('ac-self').checked, ends }, color ? { color } : {}) });
-      await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set, accOff: (c.accOff || []).filter(x => x !== a) }); if (accGone().has(a)) await saveOrgCfg({ accGone: [...accGone()].filter(x => x !== a) }); S.modal = null; await loadAll(); toast(`${a} saved`); });
+      await accCfgSave(uid, { accounts: list.slice(0, 30), accSet: set, accOff: (c.accOff || []).filter(x => x !== a) }); if (accGone().has(a) && isAdmin()) await saveOrgCfg((cur) => ({ accGone: (cur.accGone || []).filter(x => x !== a) })).catch(() => {}); S.modal = null; await loadAll(); toast(`${a} saved`); });
     // Typing a hex code or using the picker selects "your own color" and shows it in its swatch.
     const acOwn = (v) => { const c = hexNorm(v); const r = root.querySelector('[name=ac-color][value=own]'); if (!c || !r) return; r.checked = true; const sw = $('ac-own-sw'); if (sw) sw.style.background = c; if ($('ac-pick')) $('ac-pick').value = c; };
     if ($('ac-hex')) $('ac-hex').oninput = () => acOwn($('ac-hex').value);
@@ -780,6 +781,7 @@
     const saveFocus = async (f) => {
       const uid = num($('fc-for').value);
       if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { focus: f })) }); }
+      else if (sharedOn()) await saveShared({ focus: f ? { lane: f.lane, note: f.note, until: f.until } : null });
       else { const payload = f ? { FocusLane: f.lane, FocusNote: f.note, FocusUntil: f.until } : { FocusLane: '', FocusNote: '', FocusUntil: null };
         if (S.settings?.Id) await spUpdate(L.settings, S.settings.Id, payload); else await spCreate(L.settings, Object.assign({ Title: 'Main' }, payload)); }
       S.modal = null; await loadAll(); toast(f ? 'Focus set' : 'Focus ended');
@@ -970,11 +972,13 @@
     root.querySelectorAll('[data-awsnz]').forEach(b => b.onclick = () => run(async () => { const a = S.absences.find(x => num(x.Id) === num(b.dataset.awsnz)); if (!a) return;
       const base = endOf(a) < todayStr() ? todayStr() : endOf(a), to = shiftDay(base, num(b.dataset.days)); await spUpdate(L.absences, a.Id, { EndDate: to }); S.acctD = null; await loadAll(); toast(`Now back around ${fmtDay(to)}`); }, b));
     on('ech-admin', () => { ui.admin = ui.admin !== true; saveUi(); if (!ui.admin && ['admin', 'setup'].includes(S.view)) S.view = 'queue'; toast(ui.admin ? 'Admin tools on' : 'Admin tools hidden. You see the app like everyone else.'); render(); });
-    on('upd-base-save', async () => { const v = $('upd-base').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://');
+    on('upd-base-save', async () => { const v = $('upd-base').value.trim(); if (v && !updOk(v)) return toast(`Start the address with https:// and end it with ${UPD_DEF}`);
       await saveOrgCfg({ updBase: v === UPD_DEF ? '' : v }); S.upd = null; await loadAll(); toast(v ? 'Saved. Press Check for updates to try it.' : 'Back to the normal address'); });
     on('upd-base-reset', async () => { await saveOrgCfg({ updBase: '' }); S.upd = null; await loadAll(); toast('Back to the normal address'); });
     on('snow-save', async () => { const v = $('snow-url').value.trim().replace(/\/+$/, ''); if (v && !/^https:\/\/[^\s/?#]+$/i.test(v)) return toast('Use just the address, starting with https://, like https://yourinstance.servicenowservices.com');
       await saveOrgCfg({ snow: v }); render(); toast(v ? 'Saved. Ticket numbers in tasks now open in ServiceNow.' : 'ServiceNow links turned off'); });
+    on('aiadm-save', async () => { const v = $('aiadm-url').value.trim(); if (v && !/^https:\/\/[^\s"'<>`\\]+$/i.test(v)) return toast('Use an address that starts with https://');
+      await saveOrgCfg({ aiUrl: v.slice(0, 300) }); render(); toast(v ? 'Saved. Ask AI now only uses this address.' : 'Removed. Each person can use their own GenAI again.'); });
     on('rl-save', async () => { const v = $('rl-url').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://'); await saveOrgCfg({ recallUrl: v }); await loadAll(); toast(v ? 'Saved. Recall now links to it.' : 'Link removed'); });
     on('ts-up', async (btn) => {
       const uid = num(btn.dataset.id), up = parentOf(uid), c = unitCfg(uid), a = Object.assign({}, c.acct || {}, { on: true });
@@ -1375,8 +1379,8 @@
 
     /* ----- Priorities ----- */
     // Shop priorities
-    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { prios: list })) }); } else await saveOrgCfg({ prios: list }); S._pti = null; await loadAll(); };
-    const spCur = () => { const uid = num(($('sp-for') || {}).value); return { uid, list: (uid ? (unitCfg(uid).prios || []) : (orgCfg().prios || [])).slice() }; };
+    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { prios: list })) }); } else await saveShared({ prios: list }); S._pti = null; await loadAll(); };
+    const spCur = () => { const uid = num(($('sp-for') || {}).value); return { uid, list: (uid ? (unitCfg(uid).prios || []) : wcPrios()).slice() }; };
     if ($('sp-for')) $('sp-for').onchange = () => { S.spFor = num($('sp-for').value); render(); };
     on('sp-add', async () => { const t = $('sp-t').value.trim().slice(0, 120); if (!t) return toast('Name the priority'); const { uid, list } = spCur();
       const p = { id: Date.now().toString(36), t, why: $('sp-why').value.trim().slice(0, 200), until: $('sp-until').value || '', tasks: num($('sp-task').value) ? [num($('sp-task').value)] : [], by: S.me.Title, at: todayStr() };

@@ -3,6 +3,15 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.60 (2026-12-22)
+- Site settings (Ech_Settings) are now changed only by admins. After updating, press Fix access under Admin > Who can open Echelon: Echelon Users keep Read on Ech_Settings, and site owners and the Echelon Admins group can change it. A new row there shows it.
+- What leads change for the whole work center (calls logged to an office, the work center focus and shop priorities) is kept in a new list, Ech_Shared, that everyone can save in. Open the list checker after updating to add it; until then these save where they did before.
+- The update address under Admin > Updates has to end with the Echelon site address (a web filter in front of it still works). Any other saved address is not used, and the card says so.
+- Ask AI leaves CUI tasks out unless you tick CUI tasks. Admins can set the one GenAI address everyone on the site may use (Admin > Ask AI address).
+- Saving site settings or a person's record reads the newest copy first, so two people saving close together no longer undo each other.
+- loader.js: the loader as a file, for sites where SharePoint's script policy blocks the loader pasted into the Script Editor web part. See docs/GO-LIVE.md.
+- New list: Ech_Shared (Config). Open the list checker after updating.
+
 ## v0.0.59 (2026-12-21)
 - Admin > Updates has Update by hand: links to the AppRegistry list and to plain text copies of the newest echelon.html and echelon-lists.html, ready to copy and paste, with Open all three.
 - Who can open Echelon has a new row, Only Echelon people can read the lists. It names every Echelon list that someone else (for example the site Members or Visitors group) can still read. Hide the lists takes their access to those lists away; site owners, Echelon Users and Echelon Admins keep theirs.
