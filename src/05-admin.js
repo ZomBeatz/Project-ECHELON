@@ -482,6 +482,7 @@
           <div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div></div>
         ${snowCard()}
         ${aiAdmCard()}
+        ${ckAdmCard()}
         ${accRegCard()}
         ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
         ${S.admin ? `        <div class="card"><h3>Test mode</h3>

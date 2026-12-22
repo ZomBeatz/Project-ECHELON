@@ -167,6 +167,7 @@
     return `<div class="card" id="lead-sum"><div class="ch"><h3>Your people</h3><span class="muted">${below.length} ${below.length === 1 ? 'person reports' : 'people report'} to you${out ? `, ${out} out today` : ''}.</span></div>
       <div class="tiles">${tile(inc.length, 'To hand out', 'needs', 'warn')}${tile(late, 'Overdue', 'stuck', 'bad')}${tile(blk, 'Blocked', 'stuck', 'bad')}${tile(open.length, 'Open with your people', 'open', '')}</div>
       ${(() => { const ov = overBelow(); return ov.length ? `<div class="focus" id="lead-over" style="margin:8px 0"><span>${overLine(ov)}</span><button type="button" class="btn sm" data-act="wlAll">See workload</button></div>` : ''; })()}
+      ${ckLeadLine(everyoneBelow())}
       <div class="row"><button type="button" class="btn sm pri" data-nav="new">New task</button><button type="button" class="btn sm" data-lsgo="open">See who has what</button></div></div>`;
   };
   // Order: the one thing to do next, then your own list, then everything else (your people, news, accounts and the rest).
@@ -202,7 +203,7 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${ownerCard()}${hero}${focus}${prioStrip()}${tourCard()}
+      ${ownerCard()}${hero}${focus}${prioStrip()}${tourCard()}${ckCard()}
       <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${leadSummary()}
       ${own ? newsCard() : ''}

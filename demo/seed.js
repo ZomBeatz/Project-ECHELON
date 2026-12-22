@@ -30,7 +30,8 @@ const SCHEMA = {
   Ech_Duties: ['MemberId', 'MemberName', 'UnitId', 'Duty', 'StartDate', 'EndDate', 'Letter', 'UpdatedBy'],
   Ech_Training: ['MemberId', 'MemberName', 'UnitId', 'Level', 'Status', 'StartDate', 'CDCDone', 'CDCTotal', 'TasksDone', 'TasksTotal', 'CheckedOn', 'Note', 'UpdatedBy'],
   Ech_Feedback: ['Kind', 'Details', 'FromName', 'FromEmail', 'Status', 'Reply', 'RepliedBy'],
-  Ech_Shared: ['Config']
+  Ech_Shared: ['Config'],
+  Ech_CheckIns: ['MemberId', 'MemberName', 'UnitId', 'Week', 'Feel', 'Plate', 'Done', 'Due', 'Overdue', 'DaysHere', 'WorkDays', 'CreatedAt']
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -230,7 +231,13 @@ function seedDemo(mock) {
   [['Unit Deployment Manager', -200, 160, true], ['Safety Rep', -90, 20, true], ['Fitness Program Manager', -30, 335, false], ['Key Control Custodian', -400, -3, true]].forEach(([d, s0, e0, l], i) => { const m = Object.values(p)[i + 1]; if (m) P('Ech_Duties', { Title: `${m.Title}: ${d}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Duty: d, StartDate: day(s0), EndDate: day(e0), Letter: l, UpdatedBy: p.morgan.Title }); });
   P('Ech_Feedback', { Title: 'Show my dashboard as a list', Kind: 'Feature', Details: 'A plain list view of my dashboard would be easier to print.', FromName: p.ashby.Title, FromEmail: p.ashby.Email, Status: 'New' });
   P('Ech_Feedback', { Title: 'Calendar date was off by a day', Kind: 'Bug', Details: 'Leave I added for Friday showed on Thursday once.', FromName: p.brandt.Title, FromEmail: p.brandt.Email, Status: 'Done', Reply: 'Fixed in the last update. Thanks for the steps.', RepliedBy: p.morgan.Title });
-  P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15, Config: JSON.stringify({ feedback: 'https://github.com/ZomBeatz/Project-ECHELON/issues' }) });
+  P('Ech_Settings', { Title: 'Main', FocusLane: 'Training', FocusNote: 'CBT push before the holiday block', FocusUntil: day(5), TestMode: true, DefaultCapacity: 15, Config: JSON.stringify({ checkin: true, feedback: 'https://github.com/ZomBeatz/Project-ECHELON/issues' }) });
+  // Workload check-in (a test feature, on in the demo): a few weeks of answers, so Ashby has a usual week and Brandt is still being learned.
+  const monAgo = (w) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * w); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const CK = (m, w, Feel, Plate, DaysHere) => P('Ech_CheckIns', { Title: `${m.Title}: week of ${monAgo(w)}`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Week: monAgo(w), Feel, Plate, Done: Math.max(0, Plate - 1), Due: Math.min(1, Plate), Overdue: 0, DaysHere, WorkDays: 5, CreatedAt: new Date().toISOString() });
+  CK(p.ashby, 4, 'Good', 5, 5); CK(p.ashby, 3, 'Busy', 7, 5); CK(p.ashby, 2, 'Good', 4, 4); CK(p.ashby, 1, 'Too much', 9, 5);
+  CK(p.brandt, 2, 'Good', 6, 5); CK(p.brandt, 1, 'Busy', 8, 5);
+  CK(p.zeller, 3, 'Good', 6, 5); CK(p.zeller, 2, 'Good', 5, 5); CK(p.zeller, 1, 'Good', 7, 5);
   units.wc.Settings = JSON.stringify({ recapDay: 5, acct: { on: true, mode: 'time', time: '07:30', lateTo: 'sup' },
     accounts: ['NIPR', 'SIPR', 'Admin (elevated)', 'BUEM'], accSet: { SIPR: { every: 30, self: true, color: '#3b82f6' }, 'Admin (elevated)': { every: 45, self: true, ends: true, color: '#8b5cf6' }, NIPR: { every: 0, self: true, color: '#22c55e' } } });
   const A = (m, o) => P('Ech_Absences', Object.assign({ Title: o.Kind + ': ' + m.Title, MemberId: m.Id, MemberName: m.Title, EndDate: o.StartDate, StartTime: '', EndTime: '', Note: '', AddedBy: m.Title }, o));
