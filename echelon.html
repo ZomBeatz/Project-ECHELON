@@ -1705,9 +1705,11 @@
   // "Everyone below" (or someone who leads nothing): the whole area, as before.
   const levelSet = () => isLead() && !deep() && everyoneBelow().length > nextTier().length ? new Set(careBelow().concat([S.me]).map(m => num(m.Id))) : null;
   const atLevel = (t, lv) => !lv ? inScope(t.TeamName) : lv.has(num(doerOf(t))) || num(t.DelegatedById) === num(S.me.Id);
-  const rollTeams = (shown, all) => { const have = new Set(shown.map(T => T.team)); S._roll = {};
-    return shown.map(T => { const u = S.units.find(x => String(x.Title) === T.team), kids = u ? subtreeIds(u.Id).slice(1).map(unitTitle).filter(n => n && !have.has(n)) : [];
-      const add = all.filter(x => kids.includes(x.team)), R = Object.assign({}, T, { names: new Set([T.team, ...add.map(x => x.team)]), incl: add.map(x => x.team) });
+  // Each team without a row goes to its nearest team above that has one, so nothing is counted twice.
+  const rollTeams = (shown, all) => { const have = new Set(shown.map(T => T.team)), home = {}; S._roll = {};
+    all.filter(x => !have.has(x.team)).forEach(x => { let u = S.units.find(y => String(y.Title) === x.team), g = 0;
+      while (u && g++ < 40) { const p = parentOf(u.Id); u = p ? S.units.find(y => num(y.Id) === num(p)) : null; if (u && have.has(String(u.Title))) { home[x.team] = String(u.Title); break; } } });
+    return shown.map(T => { const add = all.filter(x => home[x.team] === T.team), R = Object.assign({}, T, { names: new Set([T.team, ...add.map(x => x.team)]), incl: add.map(x => x.team) });
       add.forEach(x => { R.people += x.people; R.pts += x.pts; R.cap += x.cap; R.over += x.over; });
       if (add.length) { R.util = pct(R.pts, R.cap); R.band = bandOf(R.util); } S._roll[T.team] = R.names; return R; }); };
   const renderOverview = () => {
