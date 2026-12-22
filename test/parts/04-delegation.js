@@ -27,6 +27,8 @@ module.exports = async (h) => {
   ok(/Pass me down[\s\S]*from SSgt Morgan/.test(await pg.textContent('main')), 'the person it came down to sees who it came from');
   await pg.click(`[data-act=delegate][data-id="${pass.Id}"] >> nth=0`);
   ok((await pg.getAttribute('[data-act=dlgChoice][data-c=each]', 'aria-selected')) === 'true' && await pg.$$eval('.dlg-p', x => x.length) === 2, 'a lead with no teams under them starts on "everyone next in chain"');
+  ok(await pg.$$eval('.dlg-p:checked', x => x.length) === 0 && /Hand it out to 0 people/.test(await pg.textContent('#dlg-go')), 'hand out to people: nobody is ticked until the lead picks');
+  await pg.click('#dlg-pall');
   await pg.click('#dlg-go'); await pg.waitForTimeout(900);
   ok(kidsOf(pass).length === 2 && kidsOf(pass).some(k => k.OwnerMemberId === tessaM.Id) && kidsOf(pass).some(k => k.OwnerMemberId === mateoM.Id), 'simple: everyone next in chain gets their own copy');
   const adv = addTask(Object.assign({ Title: 'Advanced job', DueDate: day(7), DelegatedById: 9999, DelegatedByName: 'Capt Above' }, own(people.morgan)));

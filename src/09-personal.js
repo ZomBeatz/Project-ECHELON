@@ -207,20 +207,33 @@
       ${!w.done.length && !w.ledGroups.length ? '<div class="muted">Nothing finished this week yet.</div>' : ''}</div>`;
   };
 
-  /* ===================== First-run tips ===================== */
-  const TIPS_M = [['Your dashboard', 'The top card is the one thing to do next. Your leads\' priorities come first. Use the arrows to put the rest in your own order, or Later to snooze something.'],
-    ['From your team', 'The cards on the right come from your leads: news, goals, countdowns. Your own calendar for the day is there too.'],
-    ['Calendar and log', 'Put leave and appointments on the Calendar so your supervisor can plan around them. Finished work lands in My log, ready for awards and evaluations. Customize makes this page yours.']];
-  const TIPS_L = [['The Team tab', 'Everything about your people is under Team. Overview shows what needs you. Tasks shows who is doing what, what you handed out, and Priorities. Board holds the widgets your team sees.'],
-    ['Workload and reports', 'Workload, the WAR (weekly action report), the status board and coverage are along the top of the Team tab too. Click any number on Overview to see what is behind it.'],
-    ['Accountability', 'Turn it on in a team\'s settings, take it each day, and see trends and who is out over the next two weeks.']];
+  /* ===================== Quick start (first login) =====================
+     One step at a time, in the spot under Do this next. People who hand out work get the lead version, everyone else
+     the worker version. Show me jumps to the thing a step names. Help and the round menu open it again. */
+  const QS_W = () => [['Your next task is on top', 'Do this next is the one thing to do now. Press Done when it is finished. Press Details to start it, leave a note for your supervisor, or mark It is blocked if you are stuck.', 'top'],
+    ['Everything else is in Up next', 'It is in the order your leads set, and each row shows when it is due. Type in the box at the top of it to add a to-do of your own.', 'list'],
+    ['Put time off on the Calendar', 'Leave, TDY and appointments go there so your supervisor can plan around you. Others see that you are out, never why.', 'schedule'],
+    ['Keep a record of what you did', 'When you press Done, Add to weekly report saves a line on what changed because of it. It all collects in My log for awards, feedback and your evaluation.', 'log'],
+    ...(ckOn() ? [['Tell your supervisor how the week felt', 'Once a week a card asks how your workload was: Good, Busy or Too much. Only your supervisors see your answer.', '']] : [])];
+  const QS_L = () => [['Your own work is on top', 'Do this next is the one thing to do now, same as for everyone. Press Done when it is finished, or Details to start it, leave a note or mark It is blocked.', 'top'],
+    ['Work that comes down to you says who sent it', 'Those rows say From and have a Hand out button that passes it to your people. If it is yours to do, do it and press Done. Team, Tasks, Needs you lists everything waiting on you, and Keep it there takes one off the list.', 'needs'],
+    ['To give someone new work, press + New', 'Pick For one person, type what needs doing and choose who does it. Each name shows how loaded they are, so pick someone marked Available.', 'new'],
+    ['Check on your people once a day', 'The strip above Up next shows what is waiting on you, what is overdue and who has too much. Team, Overview lists each overdue or blocked task and who owns it. Team, Workload shows who has room.', 'overview'],
+    ['Plan around time off', 'Leave and appointments for you and your people are on the Calendar. Hand work to someone who is here.', 'schedule'],
+    ...(everyoneBelow().length > nextTier().length ? [['See every team, not just your level', 'Overview starts on My level: you and the leads right under you. The line under its numbers shows what is overdue across every team under you, and Everyone below shows all of it.', 'all']] : [])];
   const tourKey = () => 'ech-tour-' + String((S.realMe || S.me || {}).Email || '').toLowerCase();
-  const tourSteps = () => isLead() ? [TIPS_M[0], ...TIPS_L] : TIPS_M;
-  const tourDone = () => { if (testPerson() || S.tourOff || myPrefs().tour) return true; try { return !!localStorage.getItem(tourKey()); } catch (e) { return false; } };
+  const tourSteps = () => isLead() ? QS_L() : QS_W();
+  const tourDone = () => { if (testPerson() || !S.me || !num(S.me.Id)) return true; if (S.qsOpen) return false; if (S.tourOff || myPrefs().tour) return true;
+    try { return !!localStorage.getItem(tourKey()) || localStorage.getItem('ech-qs-later') === todayStr(); } catch (e) { return false; } };
+  const qsBoss = () => { const b = S.me ? supOf(S.me) : null; return b && num(b.Id) !== num(S.me.Id) ? b : null; };
   const tourCard = () => {
     if (tourDone()) return '';
-    const st = tourSteps(), i = Math.min(S.tourStep || 0, st.length - 1);
-    return `<div class="tour slim"><div><b>Tip ${i + 1} of ${st.length}: ${st[i][0]}.</b> ${st[i][1]}</div><div class="row"><button type="button" class="btn sm pri" id="tour-next">${i < st.length - 1 ? 'Next tip' : 'Got it'}</button><button type="button" class="btn sm" id="tour-skip">Skip tips</button></div></div>`;
+    const st = tourSteps(), i = Math.min(S.tourStep || 0, st.length - 1), [h, txt, go] = st[i], last = i >= st.length - 1, boss = qsBoss();
+    const foot = isLead() ? `Stuck? Press ? at the top for Help${boss ? `, or ask ${esc(boss.Title)}` : ''}.` : `${boss ? `Your supervisor is ${esc(boss.Title)}. ` : ''}Stuck? Press ? at the top for Help.`;
+    return `<div class="tour qs" id="qs-card" role="region" aria-label="Quick start">${i ? '' : `<div class="qs-w"><b>Welcome to Echelon.</b> ${isLead() ? 'A few things get you through your first week.' : 'Here is all you need to start.'}</div>`}
+      <div><b>Step ${i + 1} of ${st.length}: ${esc(h)}.</b> ${esc(txt)}</div>
+      <div class="row">${i ? '<button type="button" class="btn sm" id="qs-back">Back</button>' : ''}<button type="button" class="btn sm pri" id="tour-next">${last ? 'Got it' : 'Next step'}</button>${go ? `<button type="button" class="btn sm" id="qs-show" data-go="${go}">Show me</button>` : ''}<button type="button" class="btn sm" id="qs-later">Show me this again later</button><button type="button" class="btn sm" id="tour-skip">Skip</button></div>
+      <div class="muted qs-foot">${foot}${!isLead() && workerView() ? ' <button type="button" class="lnk" data-nav="team">See my team</button>' : ''}</div></div>`;
   };
 
   /* ===================== Team status (one tab for the lead views) ===================== */
@@ -270,7 +283,7 @@
   const renderWarModal = () => {
     const t = taskById(S.modal.id); if (!t) return '';
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="WAR entry">
-      <div class="ch"><h3>WAR (weekly action report)</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="ch"><h3>WAR (weekly activity report)</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="f"><label for="wr-t">What was done</label><input id="wr-t" class="inp" maxlength="250" value="${esc(t.Title)}" /></div>
       <div class="fg"><div class="f"><label for="wr-c">Customer</label><input id="wr-c" class="inp" maxlength="200" value="${esc(t.Customer || '')}" placeholder="Who it was for" /></div>
         <div class="f"><label for="wr-l">Importance</label><select id="wr-l" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option ${t.Importance === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>

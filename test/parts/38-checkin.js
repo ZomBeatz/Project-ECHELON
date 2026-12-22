@@ -14,6 +14,8 @@ module.exports = async (h) => {
   await pg.click('#ckadm-tog'); await idle();
   ok(cfg().checkin === true, 'check-in: the switch saves it on for the site');
   await as(people.ashby.Email);
+  ok(!(await pg.$('#ck-card')) || !(await pg.$('#qs-card')), 'check-in: the card waits while the quick start shows');
+  if (await pg.$('#tour-skip')) { await pg.click('#tour-skip'); await idle(); }
   ok(!!(await pg.$('#ck-card')) && /counted \d+ tasks? finished or due/.test(await pg.textContent('#ck-card')), 'check-in: a person sees the weekly card with what Echelon counted');
   await pg.click('#ck-card [data-ckfeel="Busy"]'); await idle();
   const r = CK().find(x => x.MemberId === people.ashby.Id);

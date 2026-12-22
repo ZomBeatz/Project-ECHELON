@@ -220,7 +220,7 @@
     </div></div>`;
   };
   // Overview tiles open a list of what they count.
-  const DRILL = { open: 'Open tasks', overdue: 'Overdue', blocked: 'Blocked', due3: 'Due in 3 days', done: 'Done in the last 7 days', over: 'People overloaded', room: 'People with room', vacant: 'Vacant seats' };
+  const DRILL = { openall: 'Open tasks', overdueall: 'Overdue', blockedall: 'Blocked', open: 'Open tasks', overdue: 'Overdue', blocked: 'Blocked', due3: 'Due in 3 days', done: 'Done in the last 7 days', over: 'People overloaded', room: 'People with room', vacant: 'Vacant seats' };
   const lastWord = (t) => { const u = taskTrail(t, false)[0]; return u ? `<b>${esc(u.AuthorName || '')}</b>: ${esc(u.Title === COMMENT ? u.Note : u.Title + (u.Note ? ' ' + u.Note : '')).slice(0, 160)} <span class="muted">${whenTxt(u.CreatedAt || u.Created)}</span>` : '<span class="muted">No updates</span>'; };
   // Keys: a tile ("overdue"), a tile for one team ("overdue@Systems"), or the parts of a big task, for one team ("sub:12@Systems").
   const drillHtml = (full, sets) => {
@@ -255,9 +255,13 @@
     const ending = live.filter(a => a.AssignType !== 'Primary' && a.EndDate && daysLeft(a.EndDate) <= 3 && inScope(unitTitle(a.UnitId)));
     const over = lv ? overBelow(wl0) : wl.people.filter(p => p.util > 110), room = wl.people.filter(p => p.util < 50);
     const tile = (n, label, cls, key) => `<button type="button" class="tile ${n && cls ? cls : ''} ${S.drill === key ? 'is-sel' : ''}" data-drill="${S.drill === key ? '' : key}" aria-pressed="${S.drill === key}" title="Show these"><b>${n}</b><span>${label}</span></button>`;
+    // Team rows always count the whole team, so Open and Overdue match the Load column beside them, on either level.
+    const openAll = lv ? S.tasks.filter(t => t.Kind !== 'Personal' && inScope(t.TeamName) && isOpen(t.Status)) : open;
+    const lateAll = lv ? openAll.filter(late) : overdue, blkAll = lv ? openAll.filter(t => t.Status === 'Blocked') : blocked;
     const teamRows = wl.teams.map(T => {
-      const ot = open.filter(t => (t.TeamName || 'Unassigned') === T.team);
-      const cnt = (n, k, cls) => n ? `<button type="button" class="chip ${cls}" data-drill="${S.drill === `${k}@${T.team}` ? '' : esc(`${k}@${T.team}`)}" aria-pressed="${S.drill === `${k}@${T.team}`}" title="Show these">${n}</button>` : '0';
+      const ot = openAll.filter(t => (t.TeamName || 'Unassigned') === T.team);
+      const K = (k) => lv ? k + 'all' : k;
+      const cnt = (n, k0, cls) => { const k = K(k0); return n ? `<button type="button" class="chip ${cls}" data-drill="${S.drill === `${k}@${T.team}` ? '' : esc(`${k}@${T.team}`)}" aria-pressed="${S.drill === `${k}@${T.team}`}" title="Show these">${n}</button>` : '0'; };
       return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} ${T.people === 1 ? 'person' : 'people'}</div></td><td>${cnt(ot.length, 'open', '')}</td>
         <td>${cnt(ot.filter(late).length, 'overdue', 't-red')}</td>
         <td>${cnt(ot.filter(t => t.Status === 'Blocked').length, 'blocked', 't-red')}</td>
@@ -292,7 +296,8 @@
         ${tile(due3.length, 'Due in 3 days', 'warn', 'due3')}${tile(doneWk.length, 'Done last 7 days', '', 'done')}
         ${tile(over.length, lv ? 'People overloaded (everyone under you)' : 'People overloaded', 'bad', 'over')}${tile(room.length, 'People with room', '', 'room')}${tile(vacant.length, 'Vacant seats', 'warn', 'vacant')}
       </div>
-      ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant }) : ''}
+      ${lv && (lateAll.length > overdue.length || blkAll.length > blocked.length) ? `<div class="focus lv-all" id="ov-all-line"><span>These numbers are for your level. Every team under you has <b>${lateAll.length} overdue</b> and <b>${blkAll.length} blocked</b>, out of ${openAll.length} open.</span><button type="button" class="btn sm" data-depth="all">See every team</button></div>` : ''}
+      ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant, openall: openAll, overdueall: lateAll, blockedall: blkAll }) : ''}
       <div class="card"><div class="ch"><h3>Teams</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Open workload</button></div>
         <div class="scroll"><table><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div>
         <div class="muted">Load counts effort points on open tasks (${esc(WINDOWS[S.wlWin].toLowerCase())}) against weekly capacity.</div></div>
@@ -338,7 +343,7 @@
       <div class="ch"><div><h2 style="font-size:21px">Workload balance</h2><div class="muted">${esc(scopeLabel())}. Only tasks with no subtasks count, so nothing is counted twice.${care && !deep() ? ' Showing your team and the leads right under you.' : ''}</div></div><div class="row">${care ? depthSeg() : ''}${winSel()}</div></div>
       ${(() => { if (!care || deep()) return ''; const hid = overBelow(wl0).filter(p => !care.has(num(p.m.Id))); return hid.length ? `<div class="focus" id="wl-hidden-over"><span>Below your level, ${overLine(hid)}</span><button type="button" class="btn sm" data-depth="all">Show everyone below</button></div>` : ''; })()}
       <div class="card"><h3>Teams</h3>${wl.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} points <span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span>${overChip(T)}</span></div>`).join('')}</div>
-      <div class="card"><div class="ch"><h3>Suggested moves (${sugg.length})</h3><span class="muted">From people over 85% to people under 50%, same team first. Training and CBTs are never moved.</span></div>
+      <div class="card"><div class="ch"><h3>Suggested moves (${sugg.length})</h3><span class="muted">From people over 85% to people under 50%${ckOn() ? ' (never to someone the check-in calls Too much, and Has room before Busy)' : ''}, same team first. Training and CBTs are never moved.</span></div>
         ${sugg.map(s => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>Move <strong>${esc(s.t.Title)}</strong> (${s.e} ${s.e === 1 ? 'point' : 'points'}) from ${esc(s.from.m.Title)} (${s.from.util}%) to ${esc(s.to.m.Title)} (${s.to.util}%)</span><button type="button" class="btn sm pri" data-act="wlSuggest" data-id="${s.t.Id}" data-to="${s.to.m.Id}">Move it</button></div>`).join('') || (() => { const over = ppl.filter(p => p.util > 85), lvl = isLead() && !deep() ? ' at your level' : '';
           let more = 0; if (lvl) { const all = new Set(everyoneBelow().concat([S.me]).map(m => num(m.Id))); more = suggestMoves(Object.assign({}, wl0, { people: wl0.people.filter(p => all.has(num(p.m.Id))) })).length; }
           return `<div class="muted">Nothing to suggest${lvl}. ${over.length ? `${over.length} ${over.length === 1 ? 'person is' : 'people are'} over 85%, but nobody${lvl} is under 50% with room for their work.` : `No one${lvl} is over 85%.`}${more ? ` <button type="button" class="lnk" data-depth="all">${more} suggestion${more === 1 ? '' : 's'} for everyone below you</button>` : ''}</div>`; })()}</div>

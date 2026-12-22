@@ -62,7 +62,7 @@
           <button type="button" class="btn sm only-wide" id="ech-full" aria-pressed="${!!ui.full}">${ui.full ? 'Exit full screen (Esc)' : 'Full screen'}</button>
           <button type="button" class="btn sm" id="ech-ref">Refresh</button>
           <button type="button" class="btn sm" id="ech-ai" title="Ask your own GenAI about what you can see in Echelon">${aiOn() ? 'Ask AI' : 'Connect AI'}</button>
-          <button type="button" class="btn sm" id="ech-help">Help and shortcuts (?)</button></div></details>
+          ${S.me && num(S.me.Id) && !testPerson() ? '<button type="button" class="btn sm" data-qs-open="1">Quick start</button>' : ''}<button type="button" class="btn sm" id="ech-help">Help and shortcuts (?)</button></div></details>
       </header>
       </div>
       ${testBar}${rcBar()}

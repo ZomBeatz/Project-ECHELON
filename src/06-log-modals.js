@@ -31,7 +31,7 @@
         <div class="f"><label>Impact (numbers, mission effect)</label><textarea id="lg-det"></textarea></div>
         <div class="fg"><div class="f"><label for="lg-cust">Who it was for (shows on the WAR)</label><input id="lg-cust" class="inp" maxlength="200" placeholder="Who it was for" /></div>
           <div class="f"><label for="lg-lvl">Importance</label><select id="lg-lvl" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option>${l}</option>`).join('')}</select></div></div>
-        <label class="row" style="font-size:13px"><input type="checkbox" id="lg-war" checked /> Put this on the WAR (weekly action report)</label>
+        <label class="row" style="font-size:13px"><input type="checkbox" id="lg-war" checked /> Put this on the WAR (weekly activity report)</label>
         <div><button type="button" id="lg-add" class="btn pri">Add to log</button></div>
       </div>
       <div class="card">

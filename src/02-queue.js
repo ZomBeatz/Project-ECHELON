@@ -111,11 +111,13 @@
     }
     // Done (and Start and Details on the top card) stay in sight. Everything else sits behind More.
     const t = it._type === 'task' ? taskById(it.id) : null, mine = !testPerson() && !num(it.PriorityRank), keyA = `data-key="${esc(qKey(it))}" data-title="${esc(it.Title)}"`;
+    // Work that came down to a lead and is not passed on yet shows Hand out in sight, next to Done.
+    const hand = t && canDelegate(t) && nextTier().length, came = hand && S._incIds && S._incIds.has(num(t.Id));
     const more = (!big && it.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
-      (t && canDelegate(t) && nextTier().length ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Give this to someone under you">Hand out</button>` : '') +
+      (hand && !came ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Give this to someone under you">Hand out</button>` : '') +
       (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Give different pieces of this to different people">Hand out in pieces</button>` : '') +
       (mine ? `<button type="button" class="btn sm" data-act="snooze" ${keyA} title="Snooze until later">Later</button>` : '');
-    return `<button type="button" class="${c} pri" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>` +
+    return (came ? `<button type="button" class="${c} pri" data-act="delegate" data-id="${it.id}" title="Pass this on to your people">Hand out</button><button type="button" class="${c}" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>` : `<button type="button" class="${c} pri" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>`) +
       (big && it.Status !== 'In Progress' ? `<button type="button" class="${c}" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
       (big && t ? `<button type="button" class="${c}" data-act="openModal" data-id="${it.id}">Details</button>` : '') + (more ? menuHtml(more, big) : '');
   };
@@ -170,8 +172,24 @@
       ${ckLeadLine(everyoneBelow())}
       <div class="row"><button type="button" class="btn sm pri" data-nav="new">New task</button><button type="button" class="btn sm" data-lsgo="open">See who has what</button></div></div>`;
   };
+  // Leads: three numbers above Up next, so what is waiting on them is seen without scrolling. The full card stays further down.
+  const canHandOut = () => isLead() && !!nextTier().length;
+  const leadStrip = () => {
+    if (!isLead() || testPerson() || !S.me || S.me._boot) return '';
+    const below = careBelow(); if (!below.length) return '';
+    const ids = new Set(below.map(m => num(m.Id))), late = S.tasks.filter(t => t.Kind !== 'Personal' && isOpen(t.Status) && ids.has(num((ownerMember(t) || {}).Id)) && isLate(t)).length;
+    const inc = myIncoming().length, ov = overBelow(), hot = ckOn() ? everyoneBelow().map(ckStand).filter(s => s.flag === 'Too much') : [];
+    const much = new Set(ov.map(p => num(p.m.Id)).concat(hot.map(s => num(s.m.Id)))).size;
+    const b = (n, l, go, cls, act) => `<button type="button" class="tile ${n && cls ? cls : ''}" ${act ? `data-act="${act}"` : `data-lsgo="${go}"`}><b>${n}</b><span>${l}</span></button>`;
+    return `<div class="card lstrip" id="lead-strip"><div class="ch"><h3>Your people at a glance</h3><button type="button" class="lnk" data-lsgo="open">See who has what</button></div>
+      <div class="tiles">${b(inc, 'Waiting on you to hand out', 'needs', 'warn')}${b(late, 'Overdue with your people', 'stuck', 'bad')}${b(much, 'Have too much', '', 'bad', 'wlAll')}</div></div>`;
+  };
   // Order: the one thing to do next, then your own list, then everything else (your people, news, accounts and the rest).
+  // Who sent a task down to you, on your own dashboard rows. Nothing for a task you made yourself.
+  const fromChip = (t) => { if (!t || num(t.OwnerMemberId) !== num(S.me.Id)) return ''; const f = num(t.DelegatedById) && num(t.DelegatedById) !== num(S.me.Id) ? t.DelegatedByName : num(t.ParentTaskId) && num((taskById(t.ParentTaskId) || {}).OwnerMemberId) !== num(S.me.Id) ? (taskById(t.ParentTaskId) || {}).OwnerName : '';
+    return f ? `<span class="chip chip-from" title="Came down to you from ${esc(f)}">From ${esc(String(f).replace(/ \(testing as .*\)$/, ''))}</span>` : ''; };
   const renderQueue = () => {
+    S._incIds = isLead() ? new Set(myIncoming().map(t => num(t.Id))) : null;
     const { q, blocked, snoozed } = myItems(), top = q[0], rest = q.slice(1), keys = q.filter(x => !num(x.PriorityRank)).map(qKey), own = !testPerson();
     const doneToday = S.tasks.filter(t => num(t.OwnerMemberId) === num(S.me.Id) && t.Status === 'Done' && t.Kind !== 'Personal' && localDay(t.CompletedAt || '') === todayStr());
     const focus = focusHtml(0, true);
@@ -181,19 +199,22 @@
       <div class="next"${top._type === 'task' ? relAttr(taskById(top.id)) : ''}>
         <div class="nlab">Do this next</div>
         <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>${unreadDot(top.id)}` : esc(top.Title)}</h2>
-        <div class="row">${chipFor(top)}${top._type === 'task' ? goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
+        <div class="row">${chipFor(top)}${top._type === 'task' ? fromChip(taskById(top.id)) + goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
         ${topRoll ? `<div class="lr"><span>Handed out</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
         ${top.Details ? `<div class="muted" style="white-space:pre-wrap">${esc(top.Details)}</div>` : ''}
         <div class="row" style="margin-top:4px;">${actionBtns(top, true)}</div>
       </div>` : `<div class="next"><div class="nlab">All caught up</div><h2 class="nt">Nothing on your dashboard</h2><div class="muted">New work shows up here, most important first.</div></div>`;
 
+    // The quick start sits right under Do this next on a first login, and the weekly check-in waits until it is done.
+    const qs = tourCard();
+    const upHint = `Your leads' priorities first, then your own order. Use the arrows to change it.${canHandOut() ? ' More has Start, Hand out and Later.' : ' More has Start and Later.'}`;
     const calm = !!P().calm, shown = calm && !S.showAllQ ? rest.slice(0, 4) : rest;
     const listHtml = rest.length ? `<ol class="ql">${shown.map((it, i) => {
       const r = it._type === 'task' ? rollupOf(it.id) : null;
       return `<li${it._type === 'task' ? relAttr(taskById(it.id)) : ''}><span class="num">${i + 2}</span>
         <div class="grow">
           <div class="t">${it._type === 'task' ? `<button type="button" class="lnk" data-act="openModal" data-id="${it.id}">${esc(it.Title)}</button>${unreadDot(it.id)}` : esc(it.Title)} ${r ? `<span class="chip t-grn">${r.done}/${r.total}</span>` : ''}</div>
-          <div class="row" style="margin-top:4px;">${chipFor(it)}${it._type === 'task' ? goalChips(taskById(it.id)) : ''}${it.Sub ? `<span class="muted">${esc(it.Sub)}</span>` : ''}</div>
+          <div class="row" style="margin-top:4px;">${chipFor(it)}${it._type === 'task' ? fromChip(taskById(it.id)) + goalChips(taskById(it.id)) : ''}${it.Sub ? `<span class="muted">${esc(it.Sub)}</span>` : ''}</div>
         </div>
         <div class="row">${actionBtns(it, false)}${own && !num(it.PriorityRank) ? `<span class="qmv"><button type="button" class="btn sm" data-qmove="up" data-key="${esc(qKey(it))}" aria-label="Move up" title="Move up" ${keys.indexOf(qKey(it)) > 0 ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-qmove="down" data-key="${esc(qKey(it))}" aria-label="Move down" title="Move down" ${keys.indexOf(qKey(it)) < keys.length - 1 ? '' : 'disabled'}>↓</button></span>` : ''}</div>
       </li>`;
@@ -203,8 +224,8 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${ownerCard()}${hero}${focus}${prioStrip()}${tourCard()}${ckCard()}
-      <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
+      ${ownerCard()}${hero}${qs}${focus}${prioStrip()}${qs ? '' : ckCard()}${leadStrip()}
+      <div class="card" id="q-list-card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">${esc(upHint)}</span>`}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
@@ -256,7 +277,7 @@
     const meFirst = [...mems.filter(m => num(m.Id) === num(S.me.Id)), ...mems.filter(m => num(m.Id) !== num(S.me.Id))];
     const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m)} ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
-    const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
+    const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).sort((a, b) => String(a.Title).localeCompare(String(b.Title))).map(t => `<option value="${t.Id}">${esc(t.Title)} (${esc(String(t.OwnerName || 'nobody yet').replace(/ \(testing as .*\)$/, ''))}${t.DueDate ? ', due ' + esc(fmtDay(t.DueDate).replace(/^\w+, /, '')) : ''})</option>`).join('');
     // Pick what you need first: each choice shows only the boxes it uses. Less-used settings sit under More options.
     const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on my teams', 'All of them, or the teams you pick. Each person gets their own copy (like Complete CBTs)'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
     const k0 = S.newKind && kinds.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List';
