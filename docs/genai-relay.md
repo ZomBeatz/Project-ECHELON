@@ -69,9 +69,10 @@ New > Automated cloud flow. Name it "Echelon Ask AI relay".
      {
        "model": "gemini-3.1-flash-lite-withtools",
        "messages": @{json(triggerOutputs()?['body/Prompt'])},
-       "max_tokens": 800
+       "max_tokens": @{if(equals(triggerOutputs()?['body/Kind'], 'Roster'), 8000, 800)}
      }
      ```
+   - Ask AI questions get 800 output tokens. Roster files (a test feature, below) get 8000, since the answer lists every change.
    - Settings: Secure inputs and Secure outputs on. Retry policy: Default (it waits and retries on 429 and server errors).
    - Use a model whose name ends in `-withtools`. The free assist-lane models (such as `gemini-3.8-flash`) drop the system message, which is where Echelon puts the summary, so their answers would ignore it. `gemini-3.8-flash-withtools` gives better answers at 1x input and 2x output credits.
 6. **Switch** on `outputs('GenAI')?['statusCode']`. Open its *Configure run after* and tick *is successful*, *has failed*, *is skipped* and *has timed out*, so a failure still reaches the item.
@@ -106,6 +107,17 @@ Questions and answers can hold CUI and PII, so they should not stay in the list.
 Admin > **Ask AI through GenAI.mil (unit relay)** > Turn the relay on. Set the questions per person to the same number as the flow's Condition. Then open Ask AI and ask something simple, like "What is due this week?". The answer usually comes back within a minute; Echelon waits up to 3 minutes.
 
 The admin card shows the credits left today from the newest answer, and a warning when the key is within 7 days of expiring.
+
+## Test feature: roster files through GenAI.mil
+
+With the relay on, Admin > Ask AI through GenAI.mil has a second switch, **Turn roster files on** (marked Test, off by default). With it on, Update from a roster (Team > People > Records or Manpower) gets a **Send to GenAI.mil** part:
+
+- The lead attaches the product (CSV, Excel .xlsx or a text file) or pastes its text. A PDF's text can be copied in. Excel dates come through as Excel serial numbers, and the prompt tells GenAI.mil how to read them.
+- Echelon leaves out any column whose heading looks medical (profile, medical, IMR, PHA, dental, immunization, duty limitation and the like) before anything is sent, and the prompt tells GenAI.mil to skip health details. GenAI.mil is not approved for PHI.
+- The prompt names only the lead's own people. Echelon does not send its own records: GenAI.mil only reads the product, and Echelon compares.
+- "See exactly what will be sent" shows the whole prompt and product text first.
+- GenAI.mil's answer drops into the same preview as a pasted answer. Anyone outside the lead's team and the teams under it is skipped, with who can update them, whatever GenAI.mil returns. Nothing saves until the lead ticks the changes and presses Save, and Undo puts the batch back for 24 hours.
+- A roster send counts as one question against the per-person cap, and its item has Kind = Roster, so the flow gives it 8000 output tokens.
 
 ## Limits to know
 

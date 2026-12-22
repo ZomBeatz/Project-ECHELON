@@ -32,11 +32,11 @@
   // The newest good answer: it carries what is left of the unit's daily GenAI.mil credits and any key warning.
   const aiLatest = () => (S.aireq || []).filter(r => r.AnsweredAt && r.Status === 'Done').sort((a, b) => String(b.AnsweredAt).localeCompare(String(a.AnsweredAt)))[0] || null;
   const aiWait = (ms) => new Promise(res => setTimeout(res, ms));
-  const aiPoll = async (id) => {
+  const aiPoll = async (id, waitEl = 'ai-wait', maxMs = AI_WAIT_MS) => {
     const t0 = Date.now();
-    while (Date.now() - t0 < AI_WAIT_MS) {
+    while (Date.now() - t0 < maxMs) {
       await aiWait(AI_POLL_MS);
-      const w = $('ai-wait'); if (w) w.textContent = `Waiting for GenAI.mil... ${Math.round((Date.now() - t0) / 1000)}s`;
+      const w = $(waitEl); if (w) w.textContent = `Waiting for GenAI.mil... ${Math.round((Date.now() - t0) / 1000)}s`;
       let it = null; try { it = (await spItem(L.aireq, id)).item; } catch (e) { if (e.status === 404) return { Status: 'Error', Error: 'The question was removed before it was answered.' }; continue; }
       if (/^(Done|Error|Limited)$/.test(it.Status || '')) return it;
     }
@@ -74,7 +74,8 @@
       <div class="muted">GenAI.mil does not take calls from a web page, so Echelon sends questions through a Power Automate flow that holds your GenAI.mil key. When this is on, Ask AI saves each question in ${L.aireq}, the flow answers it, and nobody types a key into Echelon. GenAI.mil is approved for IL5, CUI and PII, not PHI. CUI tasks are still left out unless the person ticks them.</div>
       ${!has ? `<div class="focus" style="font-size:13px">The ${L.aireq} list is not on this site yet. Open the list checker and press Add what's missing, then come back here.</div>` : ''}
       ${orgCfgOk() ? `<div class="row"><button type="button" class="btn ${on ? '' : 'pri'}" id="airelay-tog" ${has || on ? '' : 'disabled'}>${on ? 'Turn the relay off' : 'Turn the relay on'}</button><span class="muted">${on ? (has ? 'On: Ask AI goes through the flow for everyone.' : 'On, but the list is missing, so Ask AI uses each person\'s own link.') : 'Off: Ask AI uses each person\'s own GenAI link, as before.'}</span></div>
-      <div class="row"><label for="airelay-cap" class="muted">Questions per person per 24 hours</label><input id="airelay-cap" class="inp" type="number" min="1" max="200" style="width:90px" value="${aiCap()}" /><button type="button" class="btn sm" id="airelay-capsave">Save</button><span class="muted">Put the same number in the flow.</span></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}
+      <div class="row"><label for="airelay-cap" class="muted">Questions per person per 24 hours</label><input id="airelay-cap" class="inp" type="number" min="1" max="200" style="width:90px" value="${aiCap()}" /><button type="button" class="btn sm" id="airelay-capsave">Save</button><span class="muted">Put the same number in the flow.</span></div>
+      <div class="row"><button type="button" class="btn ${orgCfg().aiRoster ? '' : 'pri'}" id="airoster-tog" ${on && has || orgCfg().aiRoster ? '' : 'disabled'}>${orgCfg().aiRoster ? 'Turn roster files off' : 'Turn roster files on'}</button><span class="chip t-amb">Test</span><span class="muted">${orgCfg().aiRoster ? 'On: leads can hand GenAI.mil a roster or tracker file in Update from a roster.' : 'Lets leads hand GenAI.mil a roster or tracker file (CSV, Excel or text) in Update from a roster. Needs the relay on.'}</span></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}
       ${last && last.CreditsLeft != null && last.CreditsLeft !== '' ? `<div class="muted" id="airelay-credits">GenAI.mil credits left today: ${num(last.CreditsLeft)} (after the answer at ${esc(String(last.AnsweredAt).slice(11, 16))} UTC).</div>` : ''}
       ${last && last.KeyWarning ? `<div class="focus" id="airelay-keywarn" style="font-size:13px">${esc(last.KeyWarning)}</div>` : ''}
       <details><summary>How to set up the flow (about 30 minutes)</summary><ol style="font-size:13px">
@@ -83,7 +84,7 @@
         ${step('Keep the key out of Echelon. Either save it as the only line of a text file in your own OneDrive (for example Apps/Echelon/genai-key.txt, never shared), or paste it into the flow in step 5. With the file, a new key means replacing the file, not editing the flow.')}
         ${step(`New automated cloud flow, trigger SharePoint "When an item is created" on this site, list ${L.aireq}. Then "Get items" on the same list, filtered to items created in the last 24 hours by the same person (Created By, which nobody can change), and a Condition: if the count is more than ${aiCap()}, update the item to Status Limited with a short Error and stop.`)}
         ${step('Get the key: OneDrive for Business "Get file content using path", or a Compose holding the key. Open its Settings and turn on Secure inputs and Secure outputs.')}
-        ${step('HTTP action: POST https://api.genai.mil/v1/chat/completions, headers Content-Type application/json and Authorization Bearer followed by the key, body {"model": "gemini-3.1-flash-lite-withtools", "messages": json(Prompt), "max_tokens": 800}. Turn on Secure inputs and Secure outputs. Retry policy: exponential, 3 times. Set Configure run after on the next steps so failures are handled too.')}
+        ${step('HTTP action: POST https://api.genai.mil/v1/chat/completions, headers Content-Type application/json and Authorization Bearer followed by the key, body {"model": "gemini-3.1-flash-lite-withtools", "messages": json(Prompt), "max_tokens": 800}, or 8000 when Kind is Roster (roster answers are long). Turn on Secure inputs and Secure outputs. Retry policy: exponential, 3 times. Set Configure run after on the next steps so failures are handled too.')}
         ${step('If the status code is 200: update the item with Status Done, Answer = the first choice\'s message content, Model, CreditsUsed and CreditsLeft from the X-RateLimit-Credits-Used and X-RateLimit-Remaining-Credits-Day headers, RequestId from x-request-id, AnsweredAt = utcNow(). If X-Stark-Key-Expiring-Soon is true, also set KeyWarning to "GenAI.mil key expires " plus X-Stark-Key-Expires-At.')}
         ${step('If it is 429: Status Limited, Error "GenAI.mil limit reached. Try again in N seconds" from Retry-After. Anything else: Status Error, Error = the status code and error message, RequestId, AnsweredAt.')}
         ${step(`A second flow, scheduled daily, deletes ${L.aireq} items older than 7 days so CUI and PII do not stay in the list.`)}
@@ -92,6 +93,7 @@
   };
   const wireAiAdm = () => {
     on('airelay-tog', async () => { const v = !orgCfg().aiRelay; await saveOrgCfg({ aiRelay: v }); await loadAll(); toast(v ? 'The GenAI.mil relay is on. Ask AI now goes through the flow.' : 'The relay is off. Ask AI uses each person\'s own link again.'); });
+    on('airoster-tog', async () => { const v = !orgCfg().aiRoster; await saveOrgCfg({ aiRoster: v }); await loadAll(); toast(v ? 'Roster files are on (test). Leads see Send to GenAI.mil in Update from a roster.' : 'Roster files are off'); });
     on('airelay-capsave', async () => { const n = num($('airelay-cap').value); if (!(n >= 1 && n <= 200)) return toast('Use a number from 1 to 200'); await saveOrgCfg({ aiCap: n }); render(); toast(`Saved: ${n} questions per person per 24 hours. Put the same number in the flow.`); });
   };
 
@@ -203,7 +205,7 @@
   };
 
   const wireAi = () => {
-    wireAiAdm();
+    wireAiAdm(); wireTuAi();
     if ($('ech-ai')) $('ech-ai').onclick = () => { S.modal = { type: 'ai' }; S.aiSetup = false; S.aiErr = ''; render(); };
     if (!S.modal || S.modal.type !== 'ai') return;
     const q = $('ai-q'); if (q) q.oninput = () => { S.aiQ = q.value; };
