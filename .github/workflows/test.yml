@@ -21,6 +21,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # Close to the Windows font people see (Segoe UI) in width, so the top bar lays out as it does for them.
+      - name: Fonts
+        run: |
+          sudo apt-get install -y fonts-liberation >/dev/null
+          mkdir -p ~/.config/fontconfig
+          printf '%s\n' '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>' \
+            '<alias binding="same"><family>Segoe UI</family><prefer><family>Liberation Sans</family></prefer></alias>' \
+            '<alias binding="same"><family>system-ui</family><prefer><family>Liberation Sans</family></prefer></alias>' \
+            '<alias binding="same"><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias>' \
+            '</fontconfig>' > ~/.config/fontconfig/fonts.conf
+          fc-cache -f >/dev/null; fc-match "Segoe UI"; fc-match system-ui
       - name: Full test suite
         shell: bash
         run: npm test 2>&1 | tee test-output.txt
