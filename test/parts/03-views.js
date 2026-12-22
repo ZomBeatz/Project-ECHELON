@@ -35,7 +35,7 @@ module.exports = async (h) => {
   await pg.click('[data-drill=open]'); await pg.waitForTimeout(200);
   ok(/Open tasks \(\d+\)/.test(await pg.textContent('#drill')) && /Latest/.test(await pg.textContent('#drill')), 'overview: tiles switch the list and show the latest update');
   // Whole effort timeline and comments
-  await pg.click(`#drill [data-act=openModal][data-id="${kid.Id}"]`).catch(async () => { await pg.click('[data-nav=board]'); await pg.click(`[data-act=openModal][data-id="${kid.Id}"]`); });
+  await pg.click(`#drill [data-act=openModal][data-id="${kid.Id}"]`).catch(async () => { await tab('board'); await pg.click(`[data-act=openModal][data-id="${kid.Id}"]`); });
   await pg.waitForSelector('#md-cmt');
   await pg.fill('#md-cmt', 'Cable ordered, arrives Tuesday'); await pg.click('#md-cmt-go'); await idle();
   ok(upd(kid.Id).some(u => u.Title === 'Comment' && /Cable ordered/.test(u.Note)), 'task: anyone can add a comment');
@@ -182,7 +182,7 @@ module.exports = async (h) => {
   // Status board: By team shows each team's % done and names, and Remind notes every open copy
   const ppl = M().filter(m => !m.DepartedOn && [units.ta.Id, units.tb.Id].includes(Number(m.UnitId)));
   ppl.forEach((m, i) => addTask(Object.assign({ Title: 'Progress tree check', Kind: 'Mass', DueDate: day(4), DelegatedById: people.morgan.Id, DelegatedByName: people.morgan.Title, Status: i === 0 ? 'Done' : 'Open' }, own(m))));
-  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]');
+  await as(people.morgan.Email); await tab('board');
   await pg.click('[data-act=board]:has-text("Progress tree check")'); await pg.waitForSelector('.pbox');
   const root = await pg.textContent('.pbox > details.pb[open] > summary');
   ok(new RegExp(`Work Center.*1 of ${ppl.length} done`).test(root), 'status board: By team starts at the work center with everyone under it');
@@ -195,6 +195,6 @@ module.exports = async (h) => {
   ok(rem() - n0 === ppl.length - 1 && /Reminder sent/.test(await pg.textContent('.pbox')), 'status board: Remind adds a note to every open copy');
   ok(!!(await pg.$(`${tbSel}[open]`)), 'status board: an opened team stays open after a refresh');
   await pg.click('[data-act=board]:has-text("Annual CBTs")').catch(() => {}); await idle();
-  ok(!(await pg.$('[data-act=board]:has-text("Annual CBTs")')) || /Percent is items done/.test(await pg.textContent('.pbox')), 'status board: checklists show By team too');
+  ok(!(await pg.$('[data-act=board]:has-text("Annual CBTs")')) || /The percent counts items checked off/.test(await pg.textContent('.pbox')), 'status board: checklists show By team too');
   mock.lists.Ech_Tasks.items = T().filter(t => t.Title !== 'Progress tree check');
 };

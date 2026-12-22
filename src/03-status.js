@@ -40,7 +40,7 @@
     const fin = (r) => r.total > 0 && r.done === r.total, cl = tr.kind === 'Checklist';
     const st = (r) => fin(r) ? ['Done', 't-grn'] : r.blocked ? ['Blocked', 't-red'] : (r.done || r.busy) ? [cl ? `${r.done} of ${r.total}` : 'In progress', 't-amb'] : ['Not started', 't-red'];
     const person = (r) => { const [l, c] = st(r); return `<li><span>${esc(r.name)}</span><span class="chip ${c}">${esc(l)}</span></li>`; };
-    const line = (name, p, pd, pn) => `<span class="pb-n">${esc(name)}</span><span class="bar"><i style="width:${p}%;${p < 50 ? 'background:#b45309' : ''}"></i></span><b>${p}%</b><span class="muted">${pd} of ${pn} done</span>`;
+    const line = (name, p, pd, pn) => `<span class="pb-n">${esc(name)}</span><span class="bar"><i style="width:${p}%;${p < 50 ? 'background:#b45309' : ''}"></i></span><b>${p}%</b><span class="muted">${cl ? `${pd} of ${pn} people finished` : `${pd} of ${pn} done`}</span>`;
     const node = (u, depth) => {
       const mine = (has.get(u) || []).slice().sort((a, b) => (fin(a) - fin(b)) || a.name.localeCompare(b.name)), ks = kids(u).map(k => node(k, depth + 1));
       const done = mine.reduce((s, r) => s + r.done, 0) + ks.reduce((s, k) => s + k.done, 0), total = mine.reduce((s, r) => s + r.total, 0) + ks.reduce((s, k) => s + k.total, 0);
@@ -51,7 +51,7 @@
     const tops = roots.sort((a, b) => byTitle(S.units.find(x => num(x.Id) === a) || {}, S.units.find(x => num(x.Id) === b) || {})).map(u => node(u, 0)), loose = has.get(0) || [];
     const waiting = tr.ts ? tr.ts.filter(t => isOpen(t.Status)) : [];
     return `<div class="pbox"><div class="ch"><h4 style="margin:0">By team</h4>${waiting.length ? `<button type="button" class="btn sm" data-act="remind" data-key="${esc(tr.key)}" ${(S.reminded || {})[tr.key] ? 'disabled' : ''}>${(S.reminded || {})[tr.key] ? 'Reminder sent' : `Remind the ${waiting.length} not done`}</button>` : ''}</div>
-      <div class="muted" style="font-size:12.5px">${cl ? 'Percent is items done. ' : ''}Open a team to see the teams under it and who is and isn't done.</div>
+      <div class="muted" style="font-size:12.5px">${cl ? 'The percent counts items checked off; the count beside it is people who finished every item. ' : ''}Open a team to see the teams under it and who is and isn't done.</div>
       ${tops.map(t => t.html).join('')}${loose.length ? `<details class="pb"><summary>${line('No team', pct(loose.reduce((s, r) => s + r.done, 0), loose.reduce((s, r) => s + r.total, 0)), loose.filter(fin).length, loose.length)}</summary><div class="pb-in"><ul class="pb-ppl">${loose.map(person).join('')}</ul></div></details>` : ''}</div>`;
   };
   // Remind: a note on each open copy of a team task, so it shows in New for you on their dashboard.
@@ -120,8 +120,6 @@
 
   const renderBoard = () => {
     const lv = levelSet();
-    const pinned = S.tasks.filter(t => t.IsPinned && isOpen(t.Status) && atLevel(t, lv)).slice(0, 5);
-    const due72 = S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && atLevel(t, lv) && daysLeft(t.DueDate) !== null && daysLeft(t.DueDate) <= 3).sort((a, b) => daysLeft(a.DueDate) - daysLeft(b.DueDate));
     const trs = trackers();
     const cur = trs.find(t => t.key === S.boardKey) || trs[0];
     const cards = trs.length ? `<div class="gl">${trs.map(t => { const p = pct(t.done, t.total); return `<button type="button" class="gcard" data-act="board" data-key="${esc(t.key)}" aria-current="${t === cur}"><div class="ch"><span class="t">${esc(t.title)}</span><b>${p}%</b></div><div class="muted">${esc(t.kind)}${t.due ? ', due ' + esc(fmtDay(t.due)) : ''} (${t.done}/${t.total})</div><div class="bar" style="flex:none"><i style="width:${p}%"></i></div></button>`; }).join('')}</div>` : `<div class="muted">No active trackers yet.</div>`;
@@ -150,40 +148,15 @@
       <input id="bk-note" class="inp" maxlength="250" placeholder="Note (needed to cancel)" />
       <button type="button" id="bk-apply" class="btn sm pri">Apply to selected</button></div>`;
 
-    // Workload summary (full view on the Workload tab)
-    const capRows = wlB.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} <span class="chip ${T.band.cls}">${T.band.label}</span>${overChip(T)}</span></div>`).join('');
-
-    // Watch items (RAG)
-    const watchLive = S.watch.filter(w => w.Active !== false && (!w.ChainOnly || isLead()));
-    const watchRows = watchLive.map(w => `<tr>
-      <td><span class="rag rag-${esc(w.Severity)}"></span> ${esc(w.Severity)}</td>
-      <td><button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button>${w.ChainOnly ? ' <span class="chip">Chain only</span>' : ''}<div class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} in trail` : ''}</div></td>
-      <td>${esc(w.OwnerName || '')}</td>
-      <td><button type="button" class="btn sm" data-act="cycleRag" data-id="${w.Id}">Cycle RAG</button> <button type="button" class="btn sm" data-act="closeRag" data-id="${w.Id}">Close</button></td>
-    </tr>`).join('') || `<tr><td colspan="4" class="muted">No active watch items.</td></tr>`;
-
     return `
-      ${depthSeg() ? `<div class="ch"><div class="muted">${lv ? 'Showing you, your team and the leads right under you, plus work you handed out.' : 'Showing every team under you.'}</div>${depthSeg()}</div>` : ''}
-      ${pinned.length ? `<div class="card"><h4>Pinned (${pinned.length}/5)</h4><div class="row">${pinned.map(p => `<button type="button" class="btn sm" data-act="openModal" data-id="${p.Id}">${esc(p.Title)}</button>`).join('')}</div></div>` : ''}
-      ${due72.length ? `<div class="card"><h4>Due in the next 72 hours or overdue (${due72.length})</h4><div class="scroll"><table><thead><tr><th>Title</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>${due72.slice(0, 8).map(t => `<tr><td><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button></td><td>${esc(t.OwnerName)}</td><td>${esc(fmtDay(t.DueDate))}</td><td>${esc(t.Status)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      <div class="ch"><div><h2 style="font-size:21px">All open tasks</h2><div class="muted">Checklists, team tasks and questions first, then every open task, so you can change several at once. ${lv ? 'You, your team and the leads right under you, plus work you handed out.' : 'Every team under you.'}</div></div>${depthSeg()}</div>
       ${cards}${detail}
       <div class="card">
         <div class="ch"><h3>Open tasks (${open.length})</h3><select id="sb-lane" class="sel" style="width:auto;">${['All', ...LANES].map(l => `<option ${S.boardLane === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         ${bulk}
         <div class="scroll"><table><thead><tr><th><input type="checkbox" id="bk-all" aria-label="Select all" /></th><th>Title</th><th>Owner / Seat</th><th>Lane</th><th>Points</th><th>Status</th><th>Due</th></tr></thead><tbody>${taskRows}</tbody></table></div>
       </div>
-      <div class="cols">
-        <div class="card"><div class="ch"><h3>Workload</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Per person</button></div>${capRows}<div class="muted">${esc(WINDOWS[S.wlWin])}. Select tasks above to move several at once.</div></div>
-        <div class="card">
-          <h3>Watch items (RAG)</h3>
-          <div class="scroll"><table><thead><tr><th>State</th><th>Item</th><th>Owner</th><th></th></tr></thead><tbody>${watchRows}</tbody></table></div>
-          <div class="fg">
-            <input id="wi-title" class="inp" placeholder="New watch item..." />
-            <select id="wi-sev" class="sel"><option>Amber</option><option>Red</option><option>Green</option></select>
-          </div>
-          <div class="row"><input id="wi-note" class="inp grow" placeholder="Short status note..." /><label style="font-size:12px;"><input type="checkbox" id="wi-chain" /> Chain only</label><button type="button" id="wi-add" class="btn pri sm">Add</button></div>
-        </div>
-      </div>`;
+`;
   };
 
   /* ===== Overview (leaders: everything at a glance) ===== */
@@ -227,7 +200,7 @@
     const at = String(full).indexOf('@'), key = at < 0 ? full : full.slice(0, at), team = at < 0 ? null : full.slice(at + 1);
     const sub = /^sub:\d+$/.test(key) ? taskById(key.slice(4)) : null;
     let x = sub ? childrenOf(sub.Id) : sets[key]; if (!x) return '';
-    if (team !== null) x = x.filter(t => (t.TeamName || 'Unassigned') === team);
+    if (team !== null) { const nm = (S._roll || {})[team] || new Set([team]); x = x.filter(t => nm.has(t.TeamName || 'Unassigned')); }
     const title = (sub ? `Parts of ${sub.Title}` : DRILL[key]) + (team !== null ? ` in ${team}` : '');
     let body = '';
     if (key === 'vacant') body = x.length ? `<div class="row">${x.map(p => `<span class="chip">${esc(p.Title)} <span class="muted">${esc(unitTitle(p.UnitId))}</span></span>`).join('')}</div>` : '<div class="muted">Every seat is filled.</div>';
@@ -240,6 +213,11 @@
   // "Everyone below" (or someone who leads nothing): the whole area, as before.
   const levelSet = () => isLead() && !deep() && everyoneBelow().length > nextTier().length ? new Set(careBelow().concat([S.me]).map(m => num(m.Id))) : null;
   const atLevel = (t, lv) => !lv ? inScope(t.TeamName) : lv.has(num(doerOf(t))) || num(t.DelegatedById) === num(S.me.Id);
+  const rollTeams = (shown, all) => { const have = new Set(shown.map(T => T.team)); S._roll = {};
+    return shown.map(T => { const u = S.units.find(x => String(x.Title) === T.team), kids = u ? subtreeIds(u.Id).slice(1).map(unitTitle).filter(n => n && !have.has(n)) : [];
+      const add = all.filter(x => kids.includes(x.team)), R = Object.assign({}, T, { names: new Set([T.team, ...add.map(x => x.team)]), incl: add.map(x => x.team) });
+      add.forEach(x => { R.people += x.people; R.pts += x.pts; R.cap += x.cap; R.over += x.over; });
+      if (add.length) { R.util = pct(R.pts, R.cap); R.band = bandOf(R.util); } S._roll[T.team] = R.names; return R; }); };
   const renderOverview = () => {
     const lv = levelSet(), wl0 = workload();
     const wl = lv ? Object.assign({}, wl0, { people: wl0.people.filter(p => lv.has(num(p.m.Id))), teams: wl0.teams.filter(T => [...lv].some(id => ((S.members.find(m => num(m.Id) === id) || {}).TeamName || 'Unassigned') === T.team)) }) : wl0;
@@ -252,20 +230,23 @@
     const live = activeAssignments();
     const seats = S.positions.filter(p => inScope(unitTitle(p.UnitId)));
     const vacant = seats.filter(p => !live.some(a => num(a.PositionId) === num(p.Id)));
+    const covOut = seatsOut().filter(o => !o.cover);
     const ending = live.filter(a => a.AssignType !== 'Primary' && a.EndDate && daysLeft(a.EndDate) <= 3 && inScope(unitTitle(a.UnitId)));
     const over = lv ? overBelow(wl0) : wl.people.filter(p => p.util > 110), room = wl.people.filter(p => p.util < 50);
     const tile = (n, label, cls, key) => `<button type="button" class="tile ${n && cls ? cls : ''} ${S.drill === key ? 'is-sel' : ''}" data-drill="${S.drill === key ? '' : key}" aria-pressed="${S.drill === key}" title="Show these"><b>${n}</b><span>${label}</span></button>`;
     // Team rows always count the whole team, so Open and Overdue match the Load column beside them, on either level.
     const openAll = lv ? S.tasks.filter(t => t.Kind !== 'Personal' && inScope(t.TeamName) && isOpen(t.Status)) : open;
     const lateAll = lv ? openAll.filter(late) : overdue, blkAll = lv ? openAll.filter(t => t.Status === 'Blocked') : blocked;
-    const teamRows = wl.teams.map(T => {
-      const ot = openAll.filter(t => (t.TeamName || 'Unassigned') === T.team);
+    // One rule for team rows on every page: a row counts its team and the teams under it that have no row of their own here.
+    const rows = rollTeams(wl.teams, wl0.teams);
+    const teamRows = rows.map(T => {
+      const ot = openAll.filter(t => T.names.has(t.TeamName || 'Unassigned'));
       const K = (k) => lv ? k + 'all' : k;
       const cnt = (n, k0, cls) => { const k = K(k0); return n ? `<button type="button" class="chip ${cls}" data-drill="${S.drill === `${k}@${T.team}` ? '' : esc(`${k}@${T.team}`)}" aria-pressed="${S.drill === `${k}@${T.team}`}" title="Show these">${n}</button>` : '0'; };
-      return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} ${T.people === 1 ? 'person' : 'people'}</div></td><td>${cnt(ot.length, 'open', '')}</td>
-        <td>${cnt(ot.filter(late).length, 'overdue', 't-red')}</td>
-        <td>${cnt(ot.filter(t => t.Status === 'Blocked').length, 'blocked', 't-red')}</td>
-        <td style="min-width:140px">${bar(T.util, T.band.color)}</td><td>${T.pts}/${T.cap} points</td><td><span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span>${overChip(T)}</td></tr>`;
+      return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} ${T.people === 1 ? 'person' : 'people'}${T.incl.length ? `, incl. ${esc(T.incl.join(', '))}` : ''}</div></td><td data-l="Open">${cnt(ot.length, 'open', '')}</td>
+        <td data-l="Overdue">${cnt(ot.filter(late).length, 'overdue', 't-red')}</td>
+        <td data-l="Blocked">${cnt(ot.filter(t => t.Status === 'Blocked').length, 'blocked', 't-red')}</td>
+        <td data-l="Load" style="min-width:140px">${bar(T.util, T.band.color)}</td><td data-l="Points">${T.pts}/${T.cap} points</td><td data-l="Band"><span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span>${overChip(T)}</td></tr>`;
     }).join('') || '<tr><td colspan="7" class="muted">No teams in scope.</td></tr>';
 
     const intents = open.filter(t => t.Kind === 'Intent' || childrenOf(t.Id).length).sort((a, b) => String(a.DueDate || '9').localeCompare(String(b.DueDate || '9')));
@@ -287,19 +268,20 @@
     const rag = (s) => watchLive.filter(w => w.Severity === s).length;
     const ragBtn = (s, cls) => `<button type="button" class="chip ${cls}" data-wfil="${s}" aria-pressed="${S.watchFil === s}" title="${S.watchFil === s ? 'Show all' : `Show only ${s}`}">${s} ${rag(s)}</button>`;
     const watchShown = watchLive.filter(w => !S.watchFil || w.Severity === S.watchFil);
+    const pinned = S.tasks.filter(t => t.IsPinned && isOpen(t.Status) && atLevel(t, lv)).slice(0, 5);
 
     return `
-      <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}</div></div>
+      <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}<button type="button" class="btn" data-nav="snapshot" title="One page for a staff meeting, ready to print">Print snapshot</button></div></div>
       ${focusHtml() || (focusTargets().length ? '<div class="row"><button type="button" class="btn sm" data-act="focusEd">Set a focus</button><span class="muted" style="font-size:12.5px">Tell your people what to put first for a while. Tasks in that lane move up on their dashboards.</span></div>' : '')}
       <div class="tiles">
         ${tile(open.length, 'Open tasks', '', 'open')}${tile(overdue.length, 'Overdue', 'bad', 'overdue')}${tile(blocked.length, 'Blocked', 'bad', 'blocked')}
         ${tile(due3.length, 'Due in 3 days', 'warn', 'due3')}${tile(doneWk.length, 'Done last 7 days', '', 'done')}
-        ${tile(over.length, lv ? 'People overloaded (everyone under you)' : 'People overloaded', 'bad', 'over')}${tile(room.length, 'People with room', '', 'room')}${tile(vacant.length, 'Vacant seats', 'warn', 'vacant')}
+        ${tile(over.length, lv ? 'People overloaded (everyone under you)' : 'People overloaded', 'bad', 'over')}${tile(room.length, 'People with room', '', 'room')}${tile(vacant.length, 'Vacant seats', 'warn', 'vacant')}${covOut.length ? `<button type="button" class="tile warn" data-act="goto" data-view="coverage" id="ov-covout" title="Open Coverage"><b>${covOut.length}</b><span>Seat holder out, nobody acting</span></button>` : ''}
       </div>
       ${lv && (lateAll.length > overdue.length || blkAll.length > blocked.length) ? `<div class="focus lv-all" id="ov-all-line"><span>These numbers are for your level. Every team under you has <b>${lateAll.length} overdue</b> and <b>${blkAll.length} blocked</b>, out of ${openAll.length} open.</span><button type="button" class="btn sm" data-depth="all">See every team</button></div>` : ''}
       ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant, openall: openAll, overdueall: lateAll, blockedall: blkAll }) : ''}
       <div class="card"><div class="ch"><h3>Teams</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Open workload</button></div>
-        <div class="scroll"><table><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div>
+        <div class="scroll"><table class="ov-teams"><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div>
         <div class="muted">Load counts effort points on open tasks (${esc(WINDOWS[S.wlWin].toLowerCase())}) against weekly capacity.</div></div>
       <div class="cols">
         <div class="stk">
@@ -309,12 +291,18 @@
         <div class="stk">
           <div class="card"><h3>Checklists, team tasks, questions</h3>${trHtml}</div>
           <div class="card"><h3>Due in 3 days (${due3.length})</h3>${due3.slice(0, 8).map(t => `<div class="ch"><button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button><span class="muted">${ownerOf(t)}, ${esc(fmtDay(t.DueDate))}</span></div>`).join('') || '<div class="muted">Nothing due in the next 3 days.</div>'}</div>
-          <div class="card"><h3>Coverage</h3>
-            ${vacant.length ? `<div><strong>Vacant:</strong> ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : '<div class="muted">Every seat is filled.</div>'}
+          <div class="card"><div class="ch"><h3>Coverage</h3><button type="button" class="btn sm" data-act="goto" data-view="coverage">Open coverage</button></div>
+            ${vacant.length ? `<div><strong>Vacant:</strong> ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}
+            ${covOut.map(o => `<div><strong>${esc(o.p.Title)}:</strong> ${esc(o.a.MemberName)} out ${esc(fmtDay(startOf(o.x)))}${endOf(o.x) !== startOf(o.x) ? ' to ' + esc(fmtDay(endOf(o.x))) : ''}, <span class="t-red-txt">nobody acting</span></div>`).join('')}
+            ${!vacant.length && !covOut.length ? '<div class="muted">Every seat is filled, and no seat holder is out in the next 14 days without someone acting.</div>' : ''}
             ${ending.map(a => `<div class="muted">${esc(a.MemberName)} covering ${esc(a.PositionName)} ends ${esc(fmtDay(a.EndDate))}</div>`).join('')}
           </div>
-          <div class="card"><h3>Watch items</h3><div class="row">${ragBtn('Red', 't-red')}${ragBtn('Amber', 't-amb')}${ragBtn('Green', 't-grn')}</div>
-            ${S.watchFil && !watchShown.length ? `<div class="muted">No ${esc(S.watchFil)} watch items.</div>` : ''}${watchShown.slice().sort((a, b) => ['Red', 'Amber', 'Green'].indexOf(a.Severity) - ['Red', 'Amber', 'Green'].indexOf(b.Severity)).map(w => `<div><span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button> <span class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} comment${watchTrail(w.Id).length === 1 ? '' : 's'}` : ''}</span></div>`).join('')}</div>
+          ${pinned.length ? `<div class="card"><h3>Pinned (${pinned.length}/5)</h3><div class="row">${pinned.map(p => `<button type="button" class="btn sm" data-act="openModal" data-id="${p.Id}">${esc(p.Title)}</button>`).join('')}</div></div>` : ''}
+          <div class="card" id="ov-watch"><h3>Watch items</h3><div class="row">${ragBtn('Red', 't-red')}${ragBtn('Amber', 't-amb')}${ragBtn('Green', 't-grn')}</div>
+            ${S.watchFil && !watchShown.length ? `<div class="muted">No ${esc(S.watchFil)} watch items.</div>` : ''}${watchShown.slice().sort((a, b) => ['Red', 'Amber', 'Green'].indexOf(a.Severity) - ['Red', 'Amber', 'Green'].indexOf(b.Severity)).map(w => `<div><span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${esc(w.Title)}</strong></button> <span class="muted">${esc(w.Note || '')}${watchTrail(w.Id).length ? ` · ${watchTrail(w.Id).length} comment${watchTrail(w.Id).length === 1 ? '' : 's'}` : ''}</span></div>`).join('')}
+            <details class="wi-new"${S.wiOpen ? ' open' : ''}><summary class="btn sm">Add a watch item</summary>
+              <div class="fg"><input id="wi-title" class="inp" placeholder="New watch item..." aria-label="New watch item" /><select id="wi-sev" class="sel" aria-label="State"><option>Amber</option><option>Red</option><option>Green</option></select></div>
+              <div class="row"><input id="wi-note" class="inp grow" placeholder="Short status note..." aria-label="Status note" /><label style="font-size:12px;"><input type="checkbox" id="wi-chain" /> Chain only</label><button type="button" id="wi-add" class="btn pri sm">Add</button></div></details></div>
         </div>
       </div>`;
   };
@@ -326,7 +314,7 @@
     const ppl = wl.people.slice().sort((a, b) => b.util - a.util || String(a.m.Title).localeCompare(b.m.Title));
     const sugg = suggestMoves(wl);
     const moveOpts = (exceptId) => wl.people.filter(p => num(p.m.Id) !== num(exceptId)).sort((a, b) => a.util - b.util)
-      .map(p => `<option value="${p.m.Id}">${esc(p.m.Title)} (${p.band.label}, ${p.util}%)</option>`).join('');
+      .map(p => `<option value="${p.m.Id}">${esc(p.m.Title)}${esc(loadLabel({ people: [p] }, p.m.Id))}</option>`).join('');
     const rows = ppl.map(p => {
       const id = num(p.m.Id), openRow = S.wlOpen === id;
       const drill = openRow ? `<tr><td colspan="6" style="background:var(--soft)">${p.tasks.map(t => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)">
@@ -335,7 +323,7 @@
         </div>`).join('') || '<span class="muted">No open work in this window.</span>'}</td></tr>` : '';
       return `<tr><td><button type="button" class="lnk" data-act="wlOpen" data-id="${id}" aria-expanded="${openRow}">${esc(p.m.Title)}</button><div class="muted">${esc(p.m.TeamName || '')}</div></td>
         <td style="min-width:160px">${bar(p.util, p.band.color)}</td><td>${p.pts}/${p.cap} points</td>
-        <td><span class="chip ${p.band.cls}">${p.band.label} ${p.util}%</span></td><td>${p.tasks.length} ${p.tasks.length === 1 ? "task" : "tasks"}</td>
+        <td>${(() => { const v = verdictOf(p); return `<span class="chip ${v.cls}"${v.ck ? ` title="From the workload check-in. Points say ${esc(p.band.label)} ${p.util}%."` : ''}>${esc(v.label)}${v.ck ? '' : ' ' + p.util + '%'}</span>`; })()}</td><td>${p.tasks.length} ${p.tasks.length === 1 ? "task" : "tasks"}</td>
         <td><button type="button" class="btn sm" data-act="wlOpen" data-id="${id}">${openRow ? 'Hide' : 'Show'} tasks</button></td></tr>${drill}`;
     }).join('') || '<tr><td colspan="6" class="muted">No people in scope.</td></tr>';
 
@@ -350,54 +338,66 @@
       ${wl.orphanSeat.length ? `<div class="focus">Seat tasks with no one in the seat: ${wl.orphanSeat.map(t => `<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button> (${esc(seatTitle(t.AssignedSeatId))})`).join(', ')}. Fill the seat on the People and teams tab.</div>` : ''}
       ${ckLeadCard(ppl.map(p => p.m).filter(m => num(m.Id) !== num(S.me.Id)))}
       <div class="card"><h3>People (${ppl.length})</h3>
-        <div class="scroll"><table><thead><tr><th>Person</th><th>Load</th><th>Points</th><th>Band</th><th>Open</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-        <div class="muted">Bands: Available under 50%, Loaded 50 to 85%, Full 85 to 110%, Overloaded over 110%. Capacity is weekly points per person (default ${defaultCap()}${adminView() ? ', change it on the People and teams tab' : ''}).</div>
+        <div class="scroll"><table><thead><tr><th>Person</th><th>Load</th><th>Points</th><th>Doing</th><th>Open</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="muted">Doing shows the check-in's Busy or Too much when the person or their week says so; otherwise the points band. Bands: Available under 50%, Loaded 50 to 85%, Full 85 to 110%, Overloaded over 110%. Capacity is weekly points per person (default ${defaultCap()}${adminView() ? ', change it on the People and teams tab' : ''}).</div>
       </div>`;
   };
 
   /* ===== Coverage ===== */
+  /* Seats whose holder is out (leave, TDY, pass, quarters, training: a full day on the Calendar) in the next 14 days,
+     with nobody acting or filling in for that stretch. Overview counts them and Coverage lists them with Cover it. */
+  const covSeats = () => S.positions.filter(p => adminView() || inScope(unitTitle(p.UnitId)));
+  const seatsOut = (days) => { const live = activeAssignments(), last = addDays(days || 14), out = [];
+    covSeats().forEach(p => { live.filter(a => num(a.PositionId) === num(p.Id) && a.AssignType === 'Primary').forEach(a => {
+      S.absences.filter(x => num(x.MemberId) === num(a.MemberId) && fullDay(x) && endOf(x) >= todayStr() && startOf(x) <= last).sort(byStart).forEach(x => {
+        const cover = live.find(c => num(c.PositionId) === num(p.Id) && c.AssignType !== 'Primary' && num(c.MemberId) !== num(a.MemberId) && (!c.EndDate || String(c.EndDate).slice(0, 10) >= endOf(x)));
+        out.push({ p, a, x, cover }); }); }); });
+    return out; };
   const renderCoverage = () => {
-    const live = activeAssignments().filter(a => inScope(unitTitle(a.UnitId)) || num(a.MemberId) === num(S.me.Id));
+    const live = activeAssignments().filter(a => adminView() || inScope(unitTitle(a.UnitId)) || num(a.MemberId) === num(S.me.Id));
     const myPrimary = myAssignments().filter(a => a.AssignType === 'Primary');
+    const outs = seatsOut(), pre = S.covPre || {};
+    const outRows = outs.map(o => `<tr><td><strong>${esc(o.p.Title)}</strong></td><td>${esc(o.a.MemberName)}</td><td>${esc(o.x.Kind)}, ${esc(fmtDay(startOf(o.x)))}${endOf(o.x) !== startOf(o.x) ? ' to ' + esc(fmtDay(endOf(o.x))) : ''}</td>
+      <td>${o.cover ? `<span class="chip t-grn">${esc(o.cover.MemberName)}</span>` : '<span class="chip t-red">Nobody</span>'}</td>
+      <td>${o.cover ? '' : `<button type="button" class="btn sm pri" data-covit="${o.p.Id}" data-end="${esc(endOf(o.x))}">Cover it</button>`}</td></tr>`).join('');
     const rows = live.map(a => `<tr>
       <td><strong>${esc(a.PositionName)}</strong></td><td>${esc(a.MemberName)}</td>
       <td><span class="chip ${a.AssignType === 'Primary' ? 't-blue' : 't-amb'}">${esc(a.AssignType)}</span></td>
       <td>${a.EndDate ? esc(fmtDay(a.EndDate)) : 'Indefinite'}</td>
-      <td>${a.AssignType !== 'Primary' || isNCOIC() ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">End</button>` : ''}</td>
+      <td>${a.AssignType !== 'Primary' ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">End</button>` : isNCOIC() || adminView() ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}" data-primary="1" title="Ask before taking ${esc(a.MemberName)} out of this seat">Take out of seat</button>` : ''}</td>
     </tr>`).join('') || `<tr><td colspan="5" class="muted">No seats assigned yet.</td></tr>`;
-    const seats = S.positions.filter(p => inScope(unitTitle(p.UnitId)));
+    const seats = covSeats();
     const vacant = seats.filter(p => !live.some(a => num(a.PositionId) === num(p.Id)));
-    const posOpts = seats.map(p => `<option value="${p.Id}">${esc(p.Title)}</option>`).join('');
-    const memOpts = S.members.slice().sort((a, b) => a.Title.localeCompare(b.Title)).map(m => `<option value="${m.Id}">${esc(m.Title)}</option>`).join('');
-
-    return `<div class="cols">
-      <div class="stk">
-        ${myPrimary.length ? `<div class="card">
-          <h3>Hand off my seat (Leave / TDY)</h3>
+    const pos0 = num(pre.pos) || num((myPrimary[0] || {}).PositionId) || num((seats[0] || {}).Id);
+    const posOpts = seats.map(p => `<option value="${p.Id}" ${num(p.Id) === pos0 ? 'selected' : ''}>${esc(p.Title)}</option>`).join('');
+    // Nobody is picked until the lead picks someone. People in the seat's team and the teams under it come first, with their week.
+    const seat = seats.find(p => num(p.Id) === pos0), near = seat ? new Set(subtreeIds(seat.UnitId)) : new Set(), wl = workload(), end = pre.end || addDays(7);
+    const holderIds = new Set(live.filter(a => num(a.PositionId) === pos0 && a.AssignType === 'Primary').map(a => num(a.MemberId)));
+    const hereTill = (m) => { for (let d = 0; d <= Math.min(30, Math.max(0, daysTo(end))); d++) { const x = awayFull(m.Id, addDays(d)); if (x) return ` (out ${fmtDay(startOf(x))})`; } return ''; };
+    const opt = (m) => `<option value="${m.Id}">${esc(m.Title)}${esc(hereTill(m) || loadLabel(wl, m.Id))}</option>`;
+    const mine = S.members.filter(m => near.has(num(m.UnitId)) && !holderIds.has(num(m.Id))).sort(byRank);
+    const rest = S.members.filter(m => !near.has(num(m.UnitId)) && inScope(m.TeamName) && !holderIds.has(num(m.Id))).sort(byRank);
+    const others = S.members.filter(m => !near.has(num(m.UnitId)) && !inScope(m.TeamName)).sort(byRank);
+    const memOpts = `<option value="">Pick who acts...</option>${mine.length ? `<optgroup label="${esc(seat ? unitTitle(seat.UnitId) : 'This team')} and the teams under it">${mine.map(opt).join('')}</optgroup>` : ''}${rest.length ? `<optgroup label="Elsewhere in your area">${rest.map(opt).join('')}</optgroup>` : ''}${others.length ? `<optgroup label="Everyone else">${others.map(m => `<option value="${m.Id}">${esc(m.Title)}</option>`).join('')}</optgroup>` : ''}`;
+    return `<div class="stk cov">
+        <div class="ch"><div><h2 style="font-size:21px">Coverage</h2><div class="muted">Who holds each seat, and who acts while the holder is out. Echelon reads the Calendar for the next 14 days.</div></div></div>
+        <div class="card" id="cov-out"><h3>Seats with the holder out (${outs.length})</h3>
+          ${outs.length ? `<div class="scroll"><table><thead><tr><th>Seat</th><th>Holder</th><th>Out</th><th>Acting</th><th></th></tr></thead><tbody>${outRows}</tbody></table></div>` : '<div class="muted">No seat holder is out in the next 14 days.</div>'}
+          ${vacant.length ? `<div class="focus" style="font-size:13px">Vacant: ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}</div>
+        <div class="card" id="cov-form"><h3>Cover a seat</h3>
           <div class="fg">
-            <div class="f"><label>My seat</label><select id="ho-pos" class="sel">${myPrimary.map(a => `<option value="${a.PositionId}">${esc(a.PositionName)}</option>`).join('')}</select></div>
-            <div class="f"><label>Acting member</label><select id="ho-mem" class="sel">${memOpts}</select></div>
-            <div class="f"><label>Until</label><input id="ho-end" type="date" class="inp" value="${addDays(7)}" /></div>
+            <div class="f"><label for="cv-pos">Seat</label><select id="cv-pos" class="sel">${posOpts}</select></div>
+            <div class="f"><label for="cv-mem">Who acts</label><select id="cv-mem" class="sel">${memOpts}</select></div>
+            <div class="f"><label for="cv-type">Type</label><select id="cv-type" class="sel"><option>Acting</option><option>Temp Fill</option>${isNCOIC() || adminView() ? '<option value="Primary">Primary (new holder)</option>' : ''}</select></div>
+            <div class="f"><label for="cv-end">Until</label><input id="cv-end" type="date" class="inp" value="${esc(end)}" /></div>
           </div>
-          <div><button type="button" id="ho-go" class="btn pri">Hand off seat</button></div>
-        </div>` : ''}
-        <div class="card">
-          <h3>Seat coverage</h3>
-          ${vacant.length ? `<div class="focus" style="font-size:13px">Vacant: ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}
-          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Ends</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-          <h4>Assign coverage</h4>
-          <div class="fg">
-            <div class="f"><label>Seat</label><select id="cv-pos" class="sel">${posOpts}</select></div>
-            <div class="f"><label>Member</label><select id="cv-mem" class="sel">${memOpts}</select></div>
-            <div class="f"><label>Type</label><select id="cv-type" class="sel"><option>Acting</option><option>Temp Fill</option>${isNCOIC() ? '<option>Primary</option>' : ''}</select></div>
-            <div class="f"><label>Ends</label><input id="cv-end" type="date" class="inp" value="${addDays(7)}" /></div>
-          </div>
-          <div><button type="button" id="cv-add" class="btn pri">Add coverage</button></div>
+          <div class="row"><button type="button" id="cv-add" class="btn pri" disabled>Pick who acts first</button><span class="muted" style="font-size:12.5px">The button names who and which seat before you press it.</span></div>
         </div>
-      </div>
+        <div class="card"><h3>Who holds each seat</h3>
+          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Ends</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        </div>
     </div>`;
   };
-
 
   // ----- Every saved change: SharePoint's own version history for a task -----
   // Shows who saved what and when, including edits made straight in the list, outside Echelon.

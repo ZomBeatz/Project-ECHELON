@@ -515,3 +515,20 @@
 #ech .lstrip .tiles{margin:4px 0 0}#ech .lstrip h3{margin:0}
 #ech .chip-from{background:var(--accT);color:var(--accInk)}
 #ech .hp-how dt{font-weight:600}
+/* Team tab: Tasks and People open a smaller second bar under the main one */
+#ech .subseg{align-self:flex-start;margin:-2px 0 4px;max-width:100%;overflow-x:auto;scrollbar-width:none;background:none;border:0;gap:4px}
+#ech .subseg button{padding:5px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13px}
+#ech .subseg button[aria-selected="true"]{border-color:var(--acc)}
+#ech .t-red-txt{color:var(--bad,#b42318);font-weight:600}
+/* Phones: Overview's team table stacks one card per team, and a record chip wraps above its Nudge button */
+@media (max-width:600px){#ech .ov-teams thead{display:none}#ech .ov-teams,#ech .ov-teams tbody,#ech .ov-teams tr,#ech .ov-teams td{display:block;width:100%}
+  #ech .ov-teams tr{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}#ech .ov-teams td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0!important}
+  #ech .ov-teams td[data-l]::before{content:attr(data-l);color:var(--sub);font-size:12.5px}#ech .ov-teams td .bar{flex:1;max-width:60%}
+  #ech .acc-cr{flex-wrap:wrap}}
+#ech .acc-cr .grow{min-width:0}#ech .acc-cr .chip{white-space:normal;max-width:100%}
+#ech details.fold>summary{cursor:pointer;list-style:none;margin:0}#ech details.fold>summary::-webkit-details-marker{display:none}#ech details.fold>summary h3::before{content:'\25B8  ';color:var(--sub)}#ech details.fold[open]>summary h3::before{content:'\25BE  '}#ech details.fold[open]>summary{margin-bottom:8px}
+#ech details.wi-new{margin-top:8px}#ech details.wi-new>summary{list-style:none;display:inline-block}#ech details.wi-new>summary::-webkit-details-marker{display:none}
+#ech .ts-jump.seg{flex-wrap:wrap;margin:6px 0 4px}#ech .ts-pane{min-height:200px}
+#ech .ts-foot{position:sticky;bottom:-1px;background:var(--panel);padding:10px 0 4px;display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);margin-top:10px}
+#ech .ts-jump.seg button{padding:6px 11px}
+#ech .modal.tu{max-width:980px;width:min(980px,96vw)}#ech .tu-t tr.off td{opacity:.65}

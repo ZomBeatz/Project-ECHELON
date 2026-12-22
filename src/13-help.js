@@ -1,8 +1,8 @@
   // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
   const HELP_PAGES = [
     ['My dashboard', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
-    ['Team', 'Leads see their teams here: Overview, Tasks, Team board, Workload, WAR, Status board, Coverage, Manpower, Records and Snapshot. Workers open My team from their round menu: their team, their lead and who is out.'],
-    ['Records', 'Under Team. Each person\'s accounts, feedback sessions, additional duties and upgrade training, and who still owes what.'],
+    ['Team', 'Leads see their teams here on six pages: Overview, Tasks (Your people and All open tasks), Workload, People (Records, Manpower and Coverage), Board and WAR. Print snapshot on Overview gives one page for a staff meeting. Workers open My team from their round menu: their team, their lead and who is out.'],
+    ['Records', 'Under Team > People. Each person\'s accounts, feedback sessions, additional duties and upgrade training, and who still owes what.'],
     ['Snapshot', 'Under Team. One page per team for a staff meeting: accounts, checklists, feedback, training, roll call and overdue work.'],
     ['Calendar', 'Leave, TDY, appointments and other time away. Others see that you are out, never why.'],
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task on your dashboard.'],
@@ -26,7 +26,7 @@
     ['Checklist', 'Something everyone on a team has to do, like Annual CBTs. Each person ticks off their own items.'],
     ['Focus', 'A lane your lead moves up on everyone\'s dashboard until a set date, with a note saying why.'],
     ['Goal', 'Something a team is working toward. It follows several tasks and shows their combined progress.'],
-    ['Top priority', 'Work the commander or NCOIC marked as a top priority. It goes to the top of dashboards and the Status board.'],
+    ['Top priority', 'Work the commander or NCOIC marked as a top priority. It goes to the top of dashboards and of Team > Tasks > All open tasks.'],
     ['Watch item (RAG)', 'Something leaders keep an eye on, rated Red, Amber or Green.'],
     ['WAR', 'Weekly activity report: the wins and work each team sends up the chain.'],
     ['Kudos', 'A thank-you for a finished task. It shows in the person\'s dashboard and log.'],

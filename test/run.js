@@ -62,12 +62,23 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && (await pg.$(`.umenu [data-nav=${k}]`))) { await pg.click('.umenu > summary'); await pg.click(`.umenu [data-nav=${k}]`); return; }
     // The group tab (Admin or Status) may itself sit in the More menu when the top bar is narrow (other fonts, other screens).
     const grp = ['org', 'admin'].includes(k) ? 'setup' : 'status';
-    if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && !(await pg.$(`.statseg [data-nav=${k}]`))) { if (await pg.$(`.nav-more [data-nav=${grp}]`)) { await pg.click('.e-nav .nav-more > summary'); await pg.click(`.nav-more [data-nav=${grp}]`); } else await pg.click(`.e-nav [data-nav=${grp}]`); }
+    const inBar = async () => (await pg.$(`.statseg [data-nav=${k}]`)) || (await pg.$(`.subseg [data-nav=${k}]`)) || (await pg.$(`.statseg [data-kids~="${k}"]`));
+    if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && !(await inBar())) { if (await pg.$(`.nav-more [data-nav=${grp}]`)) { await pg.click('.e-nav .nav-more > summary'); await pg.click(`.nav-more [data-nav=${grp}]`); } else await pg.click(`.e-nav [data-nav=${grp}]`); }
+    // Team pages inside Tasks or People: open that tab first, then the page in the small bar under it.
+    if (!(await pg.$(`.statseg [data-nav=${k}]`)) && !(await pg.$(`.subseg [data-nav=${k}]`)) && (await pg.$(`.statseg [data-kids~="${k}"]`))) {
+      if (await pg.$(`.seg-more [data-kids~="${k}"]`)) await pg.click('.seg-more > summary'); await pg.click(`.statseg [data-kids~="${k}"]`); }
+    if (await pg.$(`.subseg [data-nav=${k}]`)) { await pg.click(`.subseg [data-nav=${k}]`); return; }
+    if (k === 'snapshot' && (await pg.$('main [data-nav=snapshot]'))) { await pg.click('main [data-nav=snapshot]'); return; }
     if (await pg.$(`.seg-more [data-nav=${k}]`)) { await pg.click('.seg-more > summary'); await pg.click(`.seg-more [data-nav=${k}]`); return; }
+    if (await pg.$(`.statseg [aria-selected=true][data-nav=${k}]`)) return;
     await pg.click(`.e-nav [data-nav=${k}], .statseg [data-nav=${k}]`); };
   // Hand out, Break down and Later sit in a More menu on the queue.
   // Task details open as a read view; Edit shows the form.
   const edit = async () => { if (await pg.$('#md-edit[aria-pressed=false]')) await pg.click('#md-edit'); };
+  // Team settings shows one part at a time: before touching a field in it, open the part that holds it.
+  const tsGo = async (sel) => { if (typeof sel !== 'string' || !(await pg.$('.ts-pane[hidden]').catch(() => null))) return; const el = await pg.$(sel).catch(() => null);
+    if (el) await el.evaluate(e => { const p = e.closest('.ts-pane'); if (p && p.hidden) { const b = document.querySelector(`[data-tspane="${p.dataset.pane}"]`); if (b) b.click(); } }).catch(() => {}); };
+  for (const f of ['fill', 'check', 'uncheck', 'setChecked', 'selectOption', 'click', 'type', 'press', 'waitForSelector']) { const o = pg[f].bind(pg); pg[f] = async (sel, ...r) => { await tsGo(sel); return o(sel, ...r); }; }
   const menus = () => pg.$$eval('details.mnu', ds => ds.forEach(d => { d.open = true; }));
   let S_wide = false;
   const T = () => mock.lists.Ech_Tasks.items, MK = () => mock.lists.Ech_ChecklistMarks.items;

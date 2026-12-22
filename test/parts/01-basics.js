@@ -65,11 +65,11 @@ module.exports = async (h) => {
       ok(f.lane === 'Admin' && !!f.by, 'focus: a team can have its own focus, with who set it');
       await pg.click('[data-act=focusEd]'); await pg.selectOption('#fc-for', String(u.Id)); await pg.click('#fc-clear'); await idle();
       ok(!(JSON.parse(mock.lists.Ech_Units.items.find(x => x.Id === u.Id).Settings || '{}').focus), 'focus: End it now clears a team focus'); } }
-  await pg.click('[data-nav=coverage]'); await pg.selectOption('#cv-pos', String(seats.pB.Id)); await pg.selectOption('#cv-mem', String(people.calloway.Id)); await pg.click('#cv-add'); await idle();
+  await tab('coverage'); await pg.selectOption('#cv-pos', String(seats.pB.Id)); await pg.selectOption('#cv-mem', String(people.calloway.Id)); await pg.click('#cv-add'); await idle();
   ok(mock.lists.Ech_Assignments.items.some(a => a.MemberId === people.calloway.Id && a.PositionId === seats.pB.Id && a.AssignType === 'Acting'), 'Calloway made Acting for Team B');
-  await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.fill('#wi-title', 'Generator'); await pg.click('#wi-add'); await idle();
+  await tab('overview'); await pg.click('.wi-new > summary'); await pg.fill('#wi-title', 'Generator'); await pg.click('#wi-add'); await idle();
   ok(mock.lists.Ech_WatchItems.items.some(w => w.Title === 'Generator' && w.Severity === 'Amber'), 'watch item added');
-  await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.click(`[data-act=openModal][data-id="${task('VIP ticket').Id}"]`);
+  await tab('board'); await pg.click(`[data-act=openModal][data-id="${task('VIP ticket').Id}"]`);
   await pg.fill('#sub-title', 'VIP sub'); await pg.selectOption('#sub-owner', String(people.ashby.Id)); await pg.click('#sub-add'); await idle();
   ok(task('VIP sub') && task('VIP sub').ParentTaskId === task('VIP ticket').Id, 'subtask added under VIP ticket');
 
@@ -78,7 +78,7 @@ module.exports = async (h) => {
   ok((await pg.$$eval('.e-nav [data-nav]', x => x.length)) === 7, 'Calloway sees 7 lead tabs (no Work center)');
   ok(await pg.isVisible('#ech-hat'), 'Calloway (2 seats) gets the hat switcher');
   ok(/VIP/.test(await pg.textContent('.nt')), 'Calloway top item is the urgent VIP ticket');
-  await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.waitForTimeout(200);
+  await tab('board'); await pg.waitForTimeout(200);
   const rows = await pg.$$eval('.mx tbody tr:not(.tm)', x => x.length);
   ok(rows === 5, 'Calloway (acting Team B) sees Team A + B on the grid = 5 rows: ' + rows);
 
@@ -103,7 +103,7 @@ module.exports = async (h) => {
   ok(T().some(t => t.Kind === 'Personal' && t.Title === 'Fixed printer'), 'quick log saved');
 
   // ----- Back to NCOIC -----
-  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await pg.click('.gcard >> text=Holiday party?');
+  await as(people.morgan.Email); await tab('board'); await pg.click('.gcard >> text=Holiday party?');
   ok(/Yes: 1/.test(await pg.textContent('main')), 'RFI answer tally on the board');
   await pg.screenshot({ path: path.join(OUT, 'board.png'), fullPage: true });
 };

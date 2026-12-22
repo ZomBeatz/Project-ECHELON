@@ -7,7 +7,7 @@ module.exports = async (h) => {
   const par = addTask(Object.assign({ Title: 'Parent P', Kind: 'Intent', DueDate: day(6) }, own(people.morgan)));
   const kid = addTask(Object.assign({ Title: 'Child C', ParentTaskId: par.Id, DueDate: day(6) }, own(people.brandt)));
   h.v.editMe = editMe.Id; h.v.par = par.Id; h.v.kid = kid.Id; // used again in 03-views
-  const openTask = async (id) => { await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await wide(); await pg.click(`[data-act=openModal][data-id="${id}"]`); await pg.waitForSelector('#md-close'); await edit(); };
+  const openTask = async (id) => { await tab('board'); await wide(); await pg.click(`[data-act=openModal][data-id="${id}"]`); await pg.waitForSelector('#md-close'); await edit(); };
   await as(people.morgan.Email);
   await openTask(editMe.Id); await edit(); await pg.selectOption('#md-eff', '5'); await pg.selectOption('#md-lane', 'Training'); await pg.click('#md-save'); await idle();
   ok(editMe.Effort === 5 && editMe.Lane === 'Training' && upd(editMe.Id).some(u => /Size: 2 points to 5 points/.test(u.Note) && /Lane: Mission to Training/.test(u.Note)), 'editor saves changes and logs old and new values');
@@ -24,7 +24,7 @@ module.exports = async (h) => {
   ok(await pg.isDisabled('#md-lane') && !(await pg.$('#md-owner')), 'Airman can edit their task but not lane, priority, or owner');
 
   // ----- Bulk edit -----
-  await as(people.morgan.Email); await pg.click('[data-nav=status]'); await pg.click('[data-nav=board]'); await wide();
+  await as(people.morgan.Email); await tab('board'); await wide();
   await pg.check(`[data-sel="${editMe.Id}"]`); await pg.check(`[data-sel="${kid.Id}"]`); await pg.selectOption('#bk-prio', 'High'); await pg.click('#bk-apply'); await idle();
   ok(editMe.Priority === 'High' && kid.Priority === 'High' && upd(kid.Id).some(u => u.Title === 'Bulk edit'), 'bulk edit sets priority on 2 tasks with history');
 
