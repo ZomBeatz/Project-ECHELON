@@ -3,6 +3,14 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.64 (2026-12-22)
+- Ask AI through GenAI.mil. GenAI.mil refuses calls from a web page, so an admin can now turn on a unit relay (Admin > Ask AI through GenAI.mil). With it on, Ask AI saves each question, with the same summary people can preview, in the new Ech_AIRequests list, and a Power Automate flow that holds the GenAI.mil key sends it and writes the answer back. Echelon checks every 3 seconds and waits up to 3 minutes. Nobody types a key into Echelon, and the key is never in a list or the code.
+  - Each person only reads the questions they asked (the list checker and Who can open Echelon set that). CUI tasks still stay out unless ticked.
+  - Admins set questions per person per 24 hours (20 by default). Echelon shows how many are left, and the flow enforces the same number by Created By.
+  - Limits and errors from GenAI.mil show plainly, with the request id for a support ticket. The admin card shows the credits left today and a warning when the key is within 7 days of expiring.
+  - The admin card has the flow setup steps, including keeping the key in a text file in the flow owner's OneDrive. docs/genai-relay.md has the full walkthrough with every expression, the daily clean-up flow, and what to ask your Power Platform admins and ISSM.
+  - With the relay off, Ask AI works exactly as before.
+
 ## v0.0.63 (2026-12-22)
 - Team tab, reworked after a review of every Team page.
   - Six pages instead of ten: Overview, Tasks, Workload, People, Board and WAR. Tasks holds Your people and All open tasks; People holds Records, Manpower and Coverage, in a small second bar. Snapshot opens from Print snapshot on Overview. Status board is gone: its open-task table (bulk edit) and checklists are Tasks > All open tasks, and pinned tasks and watch items (with Add) are on Overview.

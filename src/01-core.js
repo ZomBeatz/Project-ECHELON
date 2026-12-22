@@ -13,7 +13,7 @@
     units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
     tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
     marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
-    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training', shared: 'Ech_Shared', checkins: 'Ech_CheckIns'
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training', shared: 'Ech_Shared', checkins: 'Ech_CheckIns', aireq: 'Ech_AIRequests'
   };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -210,7 +210,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.63'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.64'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -525,8 +525,8 @@
      In between, lists that grow every day (tasks, updates, roll call...) ask SharePoint only for items
      modified since the last read and merge them in by Id. If SharePoint refuses the filter (a list over
      5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
-  const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training', 'checkins'];
-  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared', 'checkins'];
+  const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training', 'checkins', 'aireq'];
+  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared', 'checkins', 'aireq'];
   const FULL_EVERY = 10 * 60000;
   const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
   // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock

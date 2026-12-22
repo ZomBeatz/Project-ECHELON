@@ -59,7 +59,8 @@
     Ech_Training: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Level: 'T', Status: 'T', StartDate: 'T', CDCDone: 'N', CDCTotal: 'N', TasksDone: 'N', TasksTotal: 'N', CheckedOn: 'T', Note: 'T', UpdatedBy: 'T' },
     Ech_Feedback: { Kind: 'T', Details: 'M', FromName: 'T', FromEmail: 'T', Status: 'T', Reply: 'M', RepliedBy: 'T' },
     Ech_Shared: { Config: 'M' },
-    Ech_CheckIns: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Week: 'T', Feel: 'T', Plate: 'N', Done: 'N', Due: 'N', Overdue: 'N', DaysHere: 'N', WorkDays: 'N', CreatedAt: 'T' }
+    Ech_CheckIns: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Week: 'T', Feel: 'T', Plate: 'N', Done: 'N', Due: 'N', Overdue: 'N', DaysHere: 'N', WorkDays: 'N', CreatedAt: 'T' },
+    Ech_AIRequests: { Kind: 'T', Prompt: 'M', Status: 'T', Answer: 'M', AskedById: 'N', AskedByName: 'T', AskedAt: 'T', HasCUI: 'B', Model: 'T', CreditsUsed: 'N', CreditsLeft: 'N', RequestId: 'T', Error: 'M', KeyWarning: 'T', AnsweredAt: 'T' }
   };
   // Lists that grow every day. Echelon asks them only for what changed since the last read (Modified ge ...).
   // Past 5000 items SharePoint refuses that unless Modified is indexed, so the checker adds the index.
@@ -250,8 +251,8 @@
         <button type="button" class="btn" id="echl-lock" ${perm.appEdit.length ? '' : 'disabled'}>Lock AppRegistry</button></div>
     </div>`;
 
-  // Profile notes: people can only read and edit the items they wrote (site owners see all).
-  const PRIVATE = ['Ech_ProfileNotes', 'Ech_Feedback'];
+  // Profile notes, feedback and Ask AI questions: people can only read and edit the items they wrote (site owners see all).
+  const PRIVATE = ['Ech_ProfileNotes', 'Ech_Feedback', 'Ech_AIRequests'];
   const makePrivate = async (list) => {
     const r = await fetch(listUrl(list), { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'X-RequestDigest': await getDigest(), 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, VERBOSE), body: JSON.stringify({ __metadata: { type: 'SP.List' }, ReadSecurity: 2, WriteSecurity: 2 }) });
     if (!r.ok) throw new Error(`Make ${list} private (${r.status})`);
