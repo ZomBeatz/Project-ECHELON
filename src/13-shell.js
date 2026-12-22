@@ -227,8 +227,8 @@
     if (sel.id) { const l = root.querySelector(`label[for="${sel.id}"]`); if (l) { box.id = sel.id + '-cb'; l.htmlFor = box.id; } }
     wrap.style.width = sel.style.width || ''; sel.parentNode.insertBefore(wrap, sel); wrap.append(box, arrow, list, sel);
   });
-  // patch is an object of keys to set, or a function that gets the freshly read settings and returns that object.
-  const cfgMerge = (raw, patch) => { let cur = {}; try { cur = JSON.parse(raw || '{}') || {}; } catch (e) { cur = {}; } return JSON.stringify(Object.assign({}, cur, typeof patch === 'function' ? patch(cur) : patch)); };
+  // patch is an object of keys to set (undefined removes a key), or a function that gets the freshly read settings and returns that object.
+  const cfgMerge = (raw, patch) => { let cur = {}; try { cur = JSON.parse(raw || '{}') || {}; } catch (e) { cur = {}; } const out = Object.assign({}, cur, typeof patch === 'function' ? patch(cur) : patch); Object.keys(out).forEach(k => { if (out[k] === undefined) delete out[k]; }); return JSON.stringify(out); };
   // Ech_Settings is for admins only once Fix access has run, so someone else's save is refused by SharePoint (403).
   const cfgErr = (e) => { if (/\(403\)/.test(String(e && e.message))) throw new Error('Only Echelon admins can change this. SharePoint refused the save'); throw e; };
   const saveOrgCfg = async (patch) => {

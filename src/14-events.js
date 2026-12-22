@@ -86,7 +86,7 @@
     const accCfgSave = (uid, patch) => saveUnitCfg(uid, patch);
     on('aw-go', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15);
-      await saveUnitCfg(uid, (cur) => { const next = Object.assign({}, cur); if (l.length) next.accWait = l; else delete next.accWait; return next; }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
+      await saveUnitCfg(uid, { accWait: l.length ? l : undefined }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
     on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       const a = S.modal.acc || ($('ac-name') ? accCanon($('ac-name').value) : ''); if (!a) return fieldErr('ac-name', 'Name the account');
       const ends = !!($('ac-ends') && $('ac-ends').checked);
@@ -1054,7 +1054,7 @@
       if (cal.length) next.cal = cal; else delete next.cal; S.calAt = 0;
       await saveUnitCfg(uid, (cur) => {
         const out = Object.assign({}, cur, next);
-        ['recapDay', 'workDays', 'extraDays', 'offDays', 'leave', 'fedHol', 'featOff', 'accounts', 'notifyAt', 'cal'].forEach(k => { if (!(k in next)) delete out[k]; });
+        ['recapDay', 'workDays', 'extraDays', 'offDays', 'leave', 'fedHol', 'featOff', 'accounts', 'notifyAt', 'cal'].forEach(k => { if (!(k in next)) out[k] = undefined; });
         return out;
       });
       if (kidsLater.length) await pool(kidsLater, (x) => saveUnitCfg(x.id, { notifyAt: na }), 3);

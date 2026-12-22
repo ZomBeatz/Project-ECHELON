@@ -7032,8 +7032,8 @@ Here is the product:
     if (sel.id) { const l = root.querySelector(`label[for="${sel.id}"]`); if (l) { box.id = sel.id + '-cb'; l.htmlFor = box.id; } }
     wrap.style.width = sel.style.width || ''; sel.parentNode.insertBefore(wrap, sel); wrap.append(box, arrow, list, sel);
   });
-  // patch is an object of keys to set, or a function that gets the freshly read settings and returns that object.
-  const cfgMerge = (raw, patch) => { let cur = {}; try { cur = JSON.parse(raw || '{}') || {}; } catch (e) { cur = {}; } return JSON.stringify(Object.assign({}, cur, typeof patch === 'function' ? patch(cur) : patch)); };
+  // patch is an object of keys to set (undefined removes a key), or a function that gets the freshly read settings and returns that object.
+  const cfgMerge = (raw, patch) => { let cur = {}; try { cur = JSON.parse(raw || '{}') || {}; } catch (e) { cur = {}; } const out = Object.assign({}, cur, typeof patch === 'function' ? patch(cur) : patch); Object.keys(out).forEach(k => { if (out[k] === undefined) delete out[k]; }); return JSON.stringify(out); };
   // Ech_Settings is for admins only once Fix access has run, so someone else's save is refused by SharePoint (403).
   const cfgErr = (e) => { if (/\(403\)/.test(String(e && e.message))) throw new Error('Only Echelon admins can change this. SharePoint refused the save'); throw e; };
   const saveOrgCfg = async (patch) => {
@@ -7303,7 +7303,7 @@ Here is the product:
     const accCfgSave = (uid, patch) => saveUnitCfg(uid, patch);
     on('aw-go', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15);
-      await saveUnitCfg(uid, (cur) => { const next = Object.assign({}, cur); if (l.length) next.accWait = l; else delete next.accWait; return next; }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
+      await saveUnitCfg(uid, { accWait: l.length ? l : undefined }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
     on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       const a = S.modal.acc || ($('ac-name') ? accCanon($('ac-name').value) : ''); if (!a) return fieldErr('ac-name', 'Name the account');
       const ends = !!($('ac-ends') && $('ac-ends').checked);
@@ -8271,7 +8271,7 @@ Here is the product:
       if (cal.length) next.cal = cal; else delete next.cal; S.calAt = 0;
       await saveUnitCfg(uid, (cur) => {
         const out = Object.assign({}, cur, next);
-        ['recapDay', 'workDays', 'extraDays', 'offDays', 'leave', 'fedHol', 'featOff', 'accounts', 'notifyAt', 'cal'].forEach(k => { if (!(k in next)) delete out[k]; });
+        ['recapDay', 'workDays', 'extraDays', 'offDays', 'leave', 'fedHol', 'featOff', 'accounts', 'notifyAt', 'cal'].forEach(k => { if (!(k in next)) out[k] = undefined; });
         return out;
       });
       if (kidsLater.length) await pool(kidsLater, (x) => saveUnitCfg(x.id, { notifyAt: na }), 3);
