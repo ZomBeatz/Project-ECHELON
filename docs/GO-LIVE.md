@@ -4,7 +4,7 @@ Use this to move Echelon from "pasted in" to "a team uses it every day". Tick ea
 
 ## 1. Before anyone else sees it (site owner, about 30 minutes)
 
-- [ ] Paste the newest `echelon.html` into the `Echelon` item in AppRegistry. Refresh the page and check the version in Admin matches the top of [CHANGELOG.md](../CHANGELOG.md).
+- [ ] Put the newest Echelon in AppRegistry: the starter in the `Echelon` item and each piece in `Echelon-Part-1` and on (the [setup page](https://zombeatz.github.io/Project-ECHELON/setup.html#pieces) lists them), or press Update now in Admin. Refresh the page and check the version in Admin matches the top of [CHANGELOG.md](../CHANGELOG.md).
 - [ ] Open the page with `?app=Echelon-Lists`:
   - [ ] Press **Add what's missing** until every list and column shows OK.
   - [ ] Press **Set up Echelon Users access**.
@@ -70,4 +70,4 @@ Test this on a copy of the page first. Ask your tenant admins whether the policy
 ## 6. When something breaks
 
 - Press F12, open Console, and copy any red lines. Send them with a screenshot of the page.
-- Paste the previous `echelon.html` back into AppRegistry to roll back. Lists are only ever added to, so an older version still works with newer lists.
+- To roll back, restore the previous version of each `Echelon-Part` item from its version history (or paste the previous pieces). Lists are only ever added to, so an older version still works with newer lists.

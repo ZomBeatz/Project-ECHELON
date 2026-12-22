@@ -16,8 +16,10 @@ module.exports = async (h) => {
   /* ===== 1. Update by hand ===== */
   await as(me); await tab('admin'); await pg.waitForSelector('#upd-card');
   const hand = await pg.$$eval('#upd-hand a', a => a.map(x => x.getAttribute('href')));
-  ok(hand.length === 3 && /\/Lists\/AppRegistry\/AllItems\.aspx$/.test(hand[0]) && /download\/echelon\.html\.txt$/.test(hand[1]) && /download\/echelon-lists\.html\.txt$/.test(hand[2]) && !!(await pg.$('#upd-h-all')),
-    'update by hand: links to the AppRegistry list and the plain text code of echelon.html and the list checker, with Open all three');
+  const nParts = h.registry.filter(x => /^Echelon-Part-\d+$/.test(x.Title)).length;
+  ok(nParts > 1 && hand.length === nParts + 3 && /\/Lists\/AppRegistry\/AllItems\.aspx$/.test(hand[0]) && /download\/echelon-part-1\.txt$/.test(hand[1]) && new RegExp(`download/echelon-part-${nParts}\\.txt$`).test(hand[nParts])
+    && /download\/echelon\.html\.txt$/.test(hand[nParts + 1]) && /download\/echelon-lists\.html\.txt$/.test(hand[nParts + 2]) && !!(await pg.$('#upd-h-all')),
+    'update by hand: links to the AppRegistry list, each piece of Echelon, the starter and the list checker, with Open them all');
 
   /* ===== 2. Only Echelon people can read the lists ===== */
   const MEMBERS = 5, VISITORS = 4, READ = 1073741822, CONTRIB = 1073741823;

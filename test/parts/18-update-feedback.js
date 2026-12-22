@@ -19,14 +19,19 @@ module.exports = async (h) => {
   // ----- Admin: who the admins are; Update now -----
   await as(people.morgan.Email); await tab('admin'); await pg.waitForSelector('#acc-re');
   ok(/Echelon admins \(site owners, 1\)/.test(await pg.textContent('#acc-card')) && !!(await pg.$('#ad-test')), 'admin: lists the site owners, and test mode is there for them');
-  const AR = mock.lists.AppRegistry.items, appBefore = AR.map(x => x.Payload);
-  mock.updInfo = { version: 'v9.9.9', changes: [{ v: 'v9.9.9', items: ['Newest thing'] }] };
-  mock.updApp = "<div id=\"ech\"></div><script>const ECH_VERSION = 'v9.9.9';</script>"; mock.updLists = '<div id="echl"></div>';
+  const keepAR = JSON.parse(JSON.stringify(mock.lists.AppRegistry.items)), AR = () => mock.lists.AppRegistry.items;
+  // The site serves Echelon in pieces (scripts/split-app.js) and the starter as app/echelon.html, with its version line.
+  const { split } = require('../../scripts/split-app.js'), sp = split("<div id=\"ech\"></div><script>const ECH_VERSION = 'v9.9.9';</script>", 'v9.9.9');
+  mock.updInfo = { version: 'v9.9.9', parts: sp.total, changes: [{ v: 'v9.9.9', items: ['Newest thing'] }] };
+  mock.updFiles = Object.assign({ 'echelon-parts.json': JSON.stringify({ version: 'v9.9.9', sha: sp.sha, total: sp.total }) }, ...sp.parts.map((p, i) => ({ [`echelon-part-${i + 1}.html`]: p })));
+  mock.updApp = "<!-- ECH_VERSION = 'v9.9.9' -->\n" + h.read('starter.html'); mock.updLists = '<div id="echl"></div>';
   await pg.click('#upd-go'); await pg.waitForSelector('#upd-install');
   pg.once('dialog', d => d.accept()); await pg.click('#upd-install'); await pg.waitForSelector('#upd-done', { timeout: 5000 }).catch(() => {});
-  ok(AR.find(x => x.Title === 'Echelon').Payload.includes("'v9.9.9'") && AR.find(x => x.Title === 'Echelon-Lists').Payload === '<div id="echl"></div>', 'Update now: saves the new app and list checker into AppRegistry');
+  const it = (t) => AR().find(x => x.Title === t) || {};
+  ok(/id="ech-start"/.test(it('Echelon').Payload) && /^<!--ech-part 1\/1 v9\.9\.9 /.test(it('Echelon-Part-1').Payload) && it('Echelon-Lists').Payload === '<div id="echl"></div>', 'Update now: saves the starter, the new piece and the list checker into AppRegistry');
+  ok(AR().filter(x => /^Echelon-Part-([2-9]|\d\d)$/.test(x.Title)).every(x => !x.Payload), 'Update now: pieces an older, longer version left behind are emptied');
   ok(/#autofix$/.test(await pg.getAttribute('#upd-lists', 'href')), 'Update now: then opens the list checker to add what is missing');
-  AR.forEach((x, i) => { x.Payload = appBefore[i]; }); mock.updInfo = null; mock.updApp = null; mock.updLists = null;
+  mock.lists.AppRegistry.items = keepAR; mock.updInfo = null; mock.updApp = null; mock.updLists = null; mock.updFiles = null;
 
   // ----- Feedback tab -----
   await as(people.ashby.Email); await pg.click('[data-nav=feedback]');

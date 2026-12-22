@@ -54,7 +54,7 @@ body.wel-open #ech .tour{display:none!important}
 <div class="site"><div class="logo">E</div><div><h1>Demo Squadron</h1><nav>Home &nbsp; Documents &nbsp; Pages &nbsp; Site contents</nav></div></div>
 <div class="canvas">
 <script>window.ECH_DEMO_VERSION = '{{VERSION}}';
-window.ECH_APPS = { 'Echelon': 'app/echelon.html' + '?v={{VERSION}}', 'Echelon-Lists': 'app/echelon-lists.html?v={{VERSION}}' }; var module = { exports: {} };</script>
+window.ECH_APPS = {{APPS}}; var module = { exports: {} };</script>
 <script src="demo/mock.js?v={{VERSION}}"></script><script>window.makeMock = module.exports; module = { exports: {} };</script>
 <script src="demo/seed.js?v={{VERSION}}"></script><script>window.seedDemo = module.exports.seedDemo;</script>
 <script src="demo-boot.js?v={{VERSION}}"></script>

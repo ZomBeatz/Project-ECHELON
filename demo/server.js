@@ -26,8 +26,8 @@ if (fs.existsSync(DATA)) {
 
 // AppRegistry is rebuilt from the files on disk on every request.
 const loadRegistry = () => {
-  const map = JSON.parse(fs.readFileSync(path.join(ROOT, 'appregistry.json'), 'utf8'));
-  mock.lists.AppRegistry.items = Object.entries(map).map(([title, file], i) => ({ Id: i + 1, Title: title, Payload: fs.readFileSync(path.join(ROOT, file), 'utf8') }));
+  // echelon.html goes in as the starter and its pieces, like on a real site (scripts/split-app.js).
+  mock.lists.AppRegistry.items = require('../scripts/split-app.js').registryItems(ROOT);
 };
 
 const cookie = (req, k) => { const m = (req.headers.cookie || '').match(new RegExp('(?:^|; )' + k + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; };

@@ -1,0 +1,137 @@
+<!-- Echelon starter. This goes in the AppRegistry item named Echelon (all of it, in Payload).
+     SharePoint holds only about 1 MB in one item, so Echelon itself is kept in pieces, in the items Echelon-Part-1, Echelon-Part-2
+     and so on. This starter reads them, checks that they belong together and starts Echelon. Each piece says which piece it is,
+     so it does not matter which Part item holds which piece. If a piece is missing or pasted wrong, this says which. -->
+<div id="ech-start"><div style="padding:16px;font:14px/1.5 Segoe UI,system-ui,sans-serif;color:#374151;">Starting Echelon...</div></div>
+<script>
+(function () {
+  var box = document.getElementById('ech-start');
+  if (!box || box.getAttribute('data-go')) return;
+  box.setAttribute('data-go', '1');
+  var mount = box.parentNode, base = String((window.ECH_ITEM && window.ECH_ITEM.Title) || 'Echelon');
+  var UPD = 'https://zombeatz.github.io/Project-ECHELON/';
+  var HEAD = /^\s*<!--ech-part (\d+)\/(\d+) (v[\d.]+) ([0-9a-f]{16})-->\s*/;
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
+  var say = function (html) { box.innerHTML = '<div id="ech-start-msg" style="padding:16px;font:14px/1.5 Segoe UI,system-ui,sans-serif;color:#374151;border:1px dashed #cbd2dc;border-radius:10px;margin:10px 0;">' + html + '</div>'; };
+  var site = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
+    ((location.href.match(/(https:\/\/[^\/]+\/(?:sites|teams)\/[^\/?#]+)/i) || [])[1]) || location.origin;
+  var list = site + "/_api/web/lists/getByTitle('AppRegistry')";
+  var H = { Accept: 'application/json;odata=nometadata' };
+  var getJ = function (url) {
+    return fetch(url, { headers: H, credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('AppRegistry read failed (' + r.status + ')'); return r.json(); });
+  };
+  var vnum = function (v) { return String(v).replace(/^v/, '').split('.').map(Number); };
+  var newer = function (a, b) { var x = vnum(a), y = vnum(b); for (var i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  var sha16 = function (s) {
+    if (!window.crypto || !crypto.subtle || !window.TextEncoder) return Promise.resolve(null);
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 16);
+    });
+  };
+  var partRe = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-Part-(\\d+)$', 'i');
+  var readParts = function () {
+    var f = encodeURIComponent("startswith(Title,'" + base.replace(/'/g, "''") + "-Part-')");
+    return getJ(list + '/items?$select=Id,Title,Payload&$filter=' + f + '&$top=500').then(function (j) { return (j.value || []).filter(function (it) { return partRe.test(it.Title); }); });
+  };
+  // Groups the Part items into sets (one per version), newest first.
+  var sets = function (items) {
+    var by = {};
+    items.forEach(function (it) {
+      var p = String(it.Payload || '').replace(/\r/g, ''), m = p.match(HEAD); if (!m) return;
+      var k = m[3] + ' ' + m[4], s = by[k] = by[k] || { v: m[3], sha: m[4], total: +m[2], got: {}, items: [] };
+      if (+m[2] !== s.total) return;
+      s.got[m[1]] = p.slice(m[0].length).trim(); s.items.push({ Id: it.Id, Title: it.Title, n: +m[1] });
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return newer(a.v, b.v) ? -1 : newer(b.v, a.v) ? 1 : b.items.length - a.items.length; });
+  };
+  var missing = function (s) { var out = []; for (var i = 1; i <= s.total; i++) if (s.got[i] == null) out.push(i); return out; };
+
+  var run = function (s, code) {
+    window.ECH_PARTS = { version: s.v, sha: s.sha, total: s.total, items: s.items };
+    var tpl = document.createElement('template');
+    tpl.innerHTML = code;
+    var scripts = Array.prototype.slice.call(tpl.content.querySelectorAll('script'));
+    scripts.forEach(function (x) { x.parentNode.removeChild(x); });
+    mount.innerHTML = '';
+    mount.appendChild(tpl.content);
+    scripts.forEach(function (x, i) {
+      try { new Function(x.textContent)(); }
+      catch (e) { console.error('[AppRegistry] ' + base + ' script ' + (i + 1) + ' failed', e); mount.insertAdjacentHTML('afterbegin', '<div style="padding:16px;font:14px/1.5 Segoe UI,system-ui,sans-serif;color:#374151;border:1px dashed #cbd2dc;border-radius:10px;margin:10px 0;"><b>' + esc(base) + ' failed to start:</b> ' + esc(e.message) + '. Press F12 and check the Console for details.</div>'); }
+    });
+  };
+
+  // Tries each set, newest first: the first one that is complete and joins back to the right code starts.
+  var start = function (tries) {
+    readParts().then(function (items) {
+      var all = sets(items), bad = [];
+      var next = function (i) {
+        if (i >= all.length) return stuck(all, bad, tries);
+        var s = all[i]; if (missing(s).length) return next(i + 1);
+        var code = ''; for (var n = 1; n <= s.total; n++) code += s.got[n];
+        sha16(code).then(function (h) { if (h && h !== s.sha) { bad.push(s); return next(i + 1); } run(s, code); });
+      };
+      next(0);
+    }).catch(function (e) { say('<b>Echelon could not start:</b> ' + esc(e.message)); });
+  };
+
+  // Nothing complete. Right after an update some pieces can still be on their way, so look again a few times first.
+  var stuck = function (all, bad, tries) {
+    if (tries < 3 && all.length) { say('Echelon is being updated. Starting in a moment...'); return setTimeout(function () { start(tries + 1); }, 4000); }
+    var why = !all.length ? 'There are no ' + esc(base) + '-Part items with Echelon code in AppRegistry yet.'
+      : all.map(function (s) {
+        var m = missing(s), have = s.items.slice().sort(function (a, b) { return a.n - b.n; }).map(function (x) { return 'piece ' + x.n + ' in ' + esc(x.Title); }).join(', ');
+        return '<li><b>' + esc(s.v) + '</b>: ' + (bad.indexOf(s) >= 0 ? 'all ' + s.total + ' pieces are there, but they do not join back into Echelon, so one was not pasted whole. Paste each piece again, all of it.'
+          : 'has ' + (s.total - m.length) + ' of ' + s.total + ' pieces. Missing piece' + (m.length === 1 ? ' ' : 's ') + m.join(', ') + '.') + ' <span style="color:#6b7280">(' + have + ')</span></li>';
+      }).join('');
+    say('<b>Echelon could not start: its code pieces in AppRegistry are missing or do not match.</b>' + (all.length ? '<ul style="margin:6px 0 6px 18px;padding:0;">' + why + '</ul>' : '<br>' + why) +
+      '<div style="margin-top:8px">Site owners can fix it here:</div>' +
+      '<div style="margin:6px 0"><button type="button" id="ech-start-fix" style="font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;cursor:pointer">Download the newest pieces and save them</button></div>' +
+      '<div style="color:#6b7280;font-size:13px">Or by hand: open <a href="' + esc(UPD) + 'setup.html#pieces" target="_blank" rel="noopener">the setup page</a>, copy each piece and paste it into its own AppRegistry item named ' + esc(base) + '-Part-1, ' + esc(base) + '-Part-2 and so on (<a href="' + esc(site) + '/Lists/AppRegistry/AllItems.aspx" target="_blank" rel="noopener">AppRegistry</a>). Then reload this page.</div>');
+    var b = document.getElementById('ech-start-fix'); if (b) b.onclick = function () { fix(b); };
+  };
+
+  // The same download Admin's Update now does, for when Echelon cannot open to get there. Site owners only (SharePoint refuses anyone else).
+  var digest = function () { return fetch(site + '/_api/contextinfo', { method: 'POST', headers: H, credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('save token error (' + r.status + ')'); return r.json(); }).then(function (d) { return d.FormDigestValue; }); };
+  var save = function (dg, id, body) {
+    return fetch(list + '/items' + (id ? '(' + id + ')' : ''), { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+      headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': dg }, id ? { 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' } : {}) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status === 403 ? 'only site owners can change AppRegistry' : 'saving ' + body.Title + ' failed (' + r.status + ')'); });
+  };
+  var where = function () {
+    // A site that reaches the Echelon site through a web filter saved that address in Admin (Ech_Settings, admin-only).
+    return getJ(site + "/_api/web/lists/getByTitle('Ech_Settings')/items?$select=Config&$top=1").then(function (j) {
+      var v = ''; try { v = String(JSON.parse(((j.value || [])[0] || {}).Config || '{}').updBase || '').trim(); } catch (e) {}
+      if (v && !/\/$/.test(v)) v += '/';
+      return /^https:\/\//i.test(v) && v.toLowerCase().slice(-UPD.length) === UPD.toLowerCase() ? v : UPD;
+    }).catch(function () { return UPD; });
+  };
+  var fix = function (b) {
+    if (!confirm('Download the newest Echelon from ' + UPD + ' and save it into the ' + base + '-Part items in AppRegistry?')) return;
+    b.disabled = true; b.textContent = 'Downloading...';
+    var dl = function (u, f) { return fetch(u + 'app/' + f + '?t=' + Date.now(), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) { if (!r.ok) throw new Error('could not download ' + f + ' (' + r.status + ')'); return r.text(); }); };
+    var man, parts = [];
+    where().then(function (u) {
+      return dl(u, 'echelon-parts.json').then(function (t) {
+        man = JSON.parse(t); var chain = Promise.resolve();
+        for (var i = 1; i <= man.total; i++) (function (n) { chain = chain.then(function () { return dl(u, 'echelon-part-' + n + '.html').then(function (p) {
+          var m = p.replace(/\r/g, '').match(HEAD);
+          if (!m || +m[1] !== n || +m[2] !== man.total || m[3] !== man.version || m[4] !== man.sha || p.length > 1000000) throw new Error('the download is not what was expected, try again later');
+          parts.push(p); }); }); })(i);
+        return chain;
+      });
+    }).then(function () {
+      b.textContent = 'Saving...';
+      return Promise.all([readParts(), digest()]);
+    }).then(function (r) {
+      var have = {}, dg = r[1]; r[0].forEach(function (it) { have[String(it.Title).toLowerCase()] = it; });
+      var chain = Promise.resolve();
+      parts.forEach(function (p, i) { var t = base + '-Part-' + (i + 1), ex = have[t.toLowerCase()]; chain = chain.then(function () { return save(dg, ex && ex.Id, { Title: t, Payload: p }); }); });
+      r[0].forEach(function (it) { var m = String(it.Title).match(partRe); if (m && +m[1] > man.total && it.Payload) chain = chain.then(function () { return save(dg, it.Id, { Title: it.Title, Payload: '' }); }); });
+      return chain;
+    }).then(function () { say('Saved ' + esc(man.version) + ' in ' + man.total + ' pieces. Starting Echelon...'); start(3); })
+      .catch(function (e) { b.disabled = false; b.textContent = 'Download the newest pieces and save them'; alert('Could not finish: ' + e.message + '. You can paste the pieces by hand from the setup page.'); });
+  };
+
+  start(0);
+})();
+</script>

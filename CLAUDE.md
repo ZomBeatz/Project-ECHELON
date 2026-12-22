@@ -31,7 +31,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/13-shell.js` | `navFor`, `render` (top bar), `logUpdate`, write helpers |
 | `src/14-events.js` | `wireEvents` (all click handlers) and boot |
 
-Other files: `loader.js` (built from `loader.html` by the build; never edit it), `.github/workflows/test.yml` (runs the full suite on every pull request), `tools/echelon-lists.html` (list checker; its SCHEMA must match `demo/seed.js`), `demo/seed.js` (demo data, no real names), `test/mock.js` (fake SharePoint), `test/run.js` (test runner and helpers), `test/parts/` (the tests, by area), `site/` (GitHub Pages demo).
+Other files: `starter.html` and `scripts/split-app.js` (SharePoint holds about 1 MB in one item, so the `Echelon` item holds the starter and the app goes in `Echelon-Part-1` and on; the build and the site split `echelon.html`, the tests load it that way, and Update now saves every piece), `loader.js` (built from `loader.html` by the build; never edit it), `.github/workflows/test.yml` (runs the full suite on every pull request), `tools/echelon-lists.html` (list checker; its SCHEMA must match `demo/seed.js`), `demo/seed.js` (demo data, no real names), `test/mock.js` (fake SharePoint), `test/run.js` (test runner and helpers), `test/parts/` (the tests, by area), `site/` (GitHub Pages demo).
 
 ## Test and ship
 - Test: `CHROME=/usr/bin/chromium npm test 2>&1 | grep -E "FAIL|ALL PASSED|rror"`. It builds first and must end with ALL PASSED. It takes about 5 minutes.
