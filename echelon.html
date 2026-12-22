@@ -571,13 +571,25 @@
     return digest;
   };
 
+  // Retry helper for SharePoint throttling (429/503) and stale digest (403 on write).
+  const spWait = (ms) => new Promise(res => setTimeout(res, ms));
+  const retryDelay = (r, attempt) => {
+    const ra = Number(r && r.headers && r.headers.get && r.headers.get('Retry-After'));
+    return Math.min(10000, ra > 0 ? ra * 1000 : 400 * Math.pow(2, attempt));
+  };
+
   // Reads every item, 5000 per page (the most SharePoint Online returns at once), following odata.nextLink.
   // filter: an OData $filter. Filtering a list over 5000 items needs an index on that column, or SharePoint refuses.
   const spGet = async (list, optional = false, filter = '') => {
     let url = `${siteUrl}/_api/web/lists/getByTitle('${list}')/items?$top=5000${filter ? '&$filter=' + encodeURIComponent(filter) : ''}`, out = [];
     if (!filter) S.missingLists.delete(list);
     while (url) {
-      const r = await fetch(url, { headers: H, credentials: 'same-origin' });
+      let r;
+      for (let i = 0; ; i++) {
+        r = await fetch(url, { headers: H, credentials: 'same-origin' });
+        if ((r.status === 429 || r.status === 503) && i < 3) { await spWait(retryDelay(r, i)); continue; }
+        break;
+      }
       if (!r.ok) { if (optional && r.status === 404) { S.missingLists.add(list); return []; } const e = new Error(`Could not read ${list} (${r.status})`); e.status = r.status; try { e.body = (await r.text()).slice(0, 600); } catch (x) {} throw e; }
       const j = await r.json();
       out = out.concat(j.value || []);
@@ -587,10 +599,16 @@
   };
 
   const write = async (url, body, extra, what) => {
-    const r = await fetch(url, {
-      method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
-      headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest() }, extra || {})
-    });
+    let r, retried403 = false;
+    for (let i = 0; ; i++) {
+      r = await fetch(url, {
+        method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+        headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest() }, extra || {})
+      });
+      if ((r.status === 429 || r.status === 503) && i < 3) { await spWait(retryDelay(r, i)); continue; }
+      if (r.status === 403 && !retried403 && digest) { retried403 = true; digest = null; digestAt = 0; continue; }
+      break;
+    }
     if (!r.ok) throw new Error(`${what} (${r.status})`);
     return r.status === 204 ? null : r.json();
   };
@@ -604,8 +622,14 @@
     const j = await r.json(); return { item: j, etag: j['odata.etag'] || (j.__metadata && j.__metadata.etag) || '*' };
   };
   const spUpdateAt = async (list, id, etag, body) => {
-    const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})`, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
-      headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest(), 'IF-MATCH': etag || '*', 'X-HTTP-Method': 'MERGE' }) });
+    let r, retried403 = false;
+    for (let i = 0; ; i++) {
+      r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})`, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+        headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest(), 'IF-MATCH': etag || '*', 'X-HTTP-Method': 'MERGE' }) });
+      if ((r.status === 429 || r.status === 503) && i < 3) { await spWait(retryDelay(r, i)); continue; }
+      if (r.status === 403 && !retried403 && digest) { retried403 = true; digest = null; digestAt = 0; continue; }
+      break;
+    }
     if (r.status === 412) return false;
     if (!r.ok) throw new Error(`Update ${list} (${r.status})`);
     return true;
@@ -750,7 +774,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.66'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.67'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1067,7 +1091,7 @@
      5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
   const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training', 'checkins', 'aireq'];
   const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared', 'checkins', 'aireq'];
-  const FULL_EVERY = 10 * 60000;
+  const FULL_EVERY = 30 * 60000;
   const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
   // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock
   // difference then only means re-reading a few recent items, never missing an edit.
@@ -3019,11 +3043,16 @@ OUTPUT: only the JSON below`); };
       step('Downloading...');
       let man; try { man = JSON.parse(await get('echelon-parts.json')); } catch (e) { throw new Error(/download/.test(e.message) ? e.message : 'The download is not the version expected. Try again later'); }
       if (!man || man.version !== v || !(man.total >= 1 && man.total <= 50) || !/^[0-9a-f]{16}$/.test(man.sha || '')) throw new Error('The download is not the version expected. Try again later');
-      const parts = [];
+      const parts = [], bodies = [];
       for (let i = 1; i <= man.total; i++) {
-        const t = await get(`echelon-part-${i}.html`), m = t.replace(/\r/g, '').match(PART_HEAD);
+        const t = await get(`echelon-part-${i}.html`), c = t.replace(/\r/g, ''), m = c.match(PART_HEAD);
         if (!m || +m[1] !== i || +m[2] !== man.total || m[3] !== v || m[4] !== man.sha) throw new Error('The download is not the version expected. Try again later');
-        parts.push(t);
+        parts.push(t); bodies.push(c.slice(m[0].length).trim());
+      }
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bodies.join('')));
+        const gotSha = [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+        if (gotSha !== man.sha) throw new Error('The downloaded pieces did not match their checksum. Try again later');
       }
       const starter = await get('echelon.html');
       if (!/id="ech-start"/.test(starter) || !starter.includes(`ECH_VERSION = '${v}'`)) throw new Error('The download is not the version expected. Try again later');
@@ -3267,14 +3296,15 @@ OUTPUT: only the JSON below`); };
     const led = ledLog();
 
     return `<div class="solo">
+      <div class="ch"><div><h2 style="font-size:21px">My log</h2><div class="muted">Your record of finished work, impact and personal records.</div></div></div>
       ${S.logWeek ? recapCard(true) : ''}${myRecordsCard()}
       <div class="card">
         <h3>Log an accomplishment</h3>
         <div class="fg">
-          <div class="f"><label>What did you do?</label><input id="lg-title" class="inp" maxlength="250" /></div>
-          <div class="f"><label>Category</label><select id="lg-cat" class="sel">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
+          <div class="f"><label for="lg-title">What did you do?</label><input id="lg-title" class="inp" maxlength="250" /></div>
+          <div class="f"><label for="lg-cat">Category</label><select id="lg-cat" class="sel">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
         </div>
-        <div class="f"><label>Impact (numbers, mission effect)</label><textarea id="lg-det"></textarea></div>
+        <div class="f"><label for="lg-det">Impact (numbers, mission effect)</label><textarea id="lg-det"></textarea></div>
         <div class="fg"><div class="f"><label for="lg-cust">Who it was for (shows on the WAR)</label><input id="lg-cust" class="inp" maxlength="200" placeholder="Who it was for" /></div>
           <div class="f"><label for="lg-lvl">Importance</label><select id="lg-lvl" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option>${l}</option>`).join('')}</select></div></div>
         <label class="row" style="font-size:13px"><input type="checkbox" id="lg-war" checked /> Put this on the WAR (weekly activity report)</label>
@@ -3286,9 +3316,9 @@ OUTPUT: only the JSON below`); };
           <div class="row"><button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
-          <div class="f"><label>From</label><input id="lg-from" type="date" class="inp" value="${esc(S.logFrom)}" /></div>
-          <div class="f"><label>To</label><input id="lg-to" type="date" class="inp" value="${esc(S.logTo)}" /></div>
-          <div class="f"><label>Category</label><select id="lg-fcat" class="sel">${['All', ...CATS].map(c => `<option ${S.logCat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+          <div class="f"><label for="lg-from">From</label><input id="lg-from" type="date" class="inp" value="${esc(S.logFrom)}" /></div>
+          <div class="f"><label for="lg-to">To</label><input id="lg-to" type="date" class="inp" value="${esc(S.logTo)}" /></div>
+          <div class="f"><label for="lg-fcat">Category</label><select id="lg-fcat" class="sel">${['All', ...CATS].map(c => `<option ${S.logCat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
         </div>
         ${list}
       </div>
@@ -5144,8 +5174,8 @@ OUTPUT: only the JSON below`); };
   const renderAcct = () => {
     if (S.acctTab === 'recall') return renderRecall();
     const units = acctUnits(), mine = isAdmin() ? S.units : S.units.filter(u => leadUnitsOf(S.me, 'all').includes(num(u.Id)));
-    if (S.missingLists.has(L.acct)) return `<div class="solo"><div class="card"><h3>Accountability</h3><div class="focus" style="font-size:13px">The Ech_Accountability list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
-    if (!units.length) return `<div class="solo"><div class="card"><h3>Accountability</h3>
+    if (S.missingLists.has(L.acct)) return `<div class="solo"><div class="card"><h2 style="font-size:21px">Accountability</h2><div class="focus" style="font-size:13px">The Ech_Accountability list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
+    if (!units.length) return `<div class="solo"><div class="card"><h2 style="font-size:21px">Accountability</h2>
       <div class="muted">Accountability is not turned on for any team you oversee. Turn it on at the level that takes it. For example, on the work center if the NCOIC takes it for everyone, or on a team if its supervisor does.</div>
       <div class="row">${mine.slice().sort(byTitle).map(u => `<button type="button" class="btn" data-act="tset" data-id="${u.Id}">Set up for ${esc(u.Title)}</button>`).join('') || '<span class="muted">You do not lead a team.</span>'}</div>
       <div class="row"><button type="button" class="btn" data-actab="recall">Recall and alerts</button><span class="muted">Reach everyone under you fast. Works without accountability turned on.</span></div></div></div>`;
@@ -6866,7 +6896,7 @@ Here is the product:
     const v = e.clientY < r.top + edge ? -Math.ceil((r.top + edge - e.clientY) / 4) : e.clientY > r.bottom - edge ? Math.ceil((e.clientY - (r.bottom - edge)) / 4) : 0;
     dragScr = v ? { sc, v } : null; if (v && !scrollerOf.raf) { const step = () => { if (!dragScr) { scrollerOf.raf = 0; return; } dragScr.sc.scrollTop += dragScr.v; scrollerOf.raf = requestAnimationFrame(step); }; scrollerOf.raf = requestAnimationFrame(step); } }, true);
   ['dragend', 'drop'].forEach(k => document.addEventListener(k, () => { dragScr = null; }, true));
-  let navW = 0; window.addEventListener('resize', () => { clearTimeout(fitNav.t); fitNav.t = setTimeout(() => { const w = root.clientWidth; if (w !== navW && root.querySelector('.e-nav')) { navW = w; render(); } }, 250); });
+  let navW = 0; window.addEventListener('resize', () => { clearTimeout(fitNav.t); fitNav.t = setTimeout(() => { const w = root.clientWidth; if (w !== navW && root.querySelector('.e-nav')) { navW = w; if (S.modal || edited()) { fitNav(); fitWidgets(); } else render(); } }, 250); });
 
   // A missing or wrong field: the message sits under the box, the box is marked invalid and gets focus. Typing clears it.
   const fieldErr = (id, msg) => { const el = $(id); if (!el) return toast(msg); let er = $(id + '-err');
@@ -7002,8 +7032,8 @@ Here is the product:
     if (sel.id) { const l = root.querySelector(`label[for="${sel.id}"]`); if (l) { box.id = sel.id + '-cb'; l.htmlFor = box.id; } }
     wrap.style.width = sel.style.width || ''; sel.parentNode.insertBefore(wrap, sel); wrap.append(box, arrow, list, sel);
   });
-  // patch is an object of keys to set, or a function that gets the freshly read settings and returns that object.
-  const cfgMerge = (raw, patch) => { let cur = {}; try { cur = JSON.parse(raw || '{}') || {}; } catch (e) { cur = {}; } return JSON.stringify(Object.assign({}, cur, typeof patch === 'function' ? patch(cur) : patch)); };
+  // patch is an object of keys to set (undefined removes a key), or a function that gets the freshly read settings and returns that object.
+  const cfgMerge = (raw, patch) => { let cur = {}; try { cur = JSON.parse(raw || '{}') || {}; } catch (e) { cur = {}; } const out = Object.assign({}, cur, typeof patch === 'function' ? patch(cur) : patch); Object.keys(out).forEach(k => { if (out[k] === undefined) delete out[k]; }); return JSON.stringify(out); };
   // Ech_Settings is for admins only once Fix access has run, so someone else's save is refused by SharePoint (403).
   const cfgErr = (e) => { if (/\(403\)/.test(String(e && e.message))) throw new Error('Only Echelon admins can change this. SharePoint refused the save'); throw e; };
   const saveOrgCfg = async (patch) => {
@@ -7018,6 +7048,13 @@ Here is the product:
     if (!sharedOn()) return saveOrgCfg(patch);
     if (S.shared && S.shared.Id) { const it = await spSaveFresh(L.shared, S.shared.Id, (cur) => ({ Config: cfgMerge(cur.Config, patch) })); S.shared.Config = it.Config; }
     else { const body = { Config: cfgMerge('{}', patch) }; const it = await spCreate(L.shared, Object.assign({ Title: 'Main' }, body)); S.shared = Object.assign({ Title: 'Main' }, body, it && it.Id ? { Id: it.Id } : {}); }
+  };
+  // Unit settings (Ech_Units.Settings): read fresh and save with ETag so two leads changing different settings never overwrite each other.
+  const saveUnitCfg = async (uid, patch) => {
+    const u = S.units.find(x => num(x.Id) === num(uid));
+    const it = await spSaveFresh(L.units, uid, (cur) => ({ Settings: cfgMerge(cur.Settings, patch) }));
+    if (u) u.Settings = it.Settings;
+    return it;
   };
   const saveMember = async (id, patch, tries = 0) => {
     const m0 = S.allMembers.find(x => num(x.Id) === num(id)); if (!m0) return;
@@ -7241,7 +7278,7 @@ Here is the product:
     on('ra-save', async () => {
       const m = recWho(), a = S.modal.acc || ($('ra-name') ? accCanon($('ra-name').value) : ''); if (!canRecOwn(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
       if (!canRecOwn(m) && $('ra-st').value === 'Not needed') return toast('Only a supervisor can set Not needed');
-      if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
+      if (!a) return fieldErr('ra-name', 'Name the account'); const r = accOf(m.Id, a);
       const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, ...($('ra-exp') ? { Expires: $('ra-exp').value || '' } : r ? {} : { Expires: '' }), Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
       if ($('ra-login')) { if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.'); body.LastLogin = $('ra-login').value || ''; }
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, body);
@@ -7252,23 +7289,23 @@ Here is the product:
       const r = await doMerge(t, S.modal.whole, u, btn); S.modal = null; await loadAll(); toast(`Merged into ${u.Title}: ${r.moved} moved${r.folded ? `, ${r.folded} already had it` : ''}`); });
     on('ra-today', () => { $('ra-login').value = todayStr(); });
     // Logged in today, from My log or My dashboard.
-    root.querySelectorAll('[data-acclog]').forEach(b => b.onclick = async () => { const a = b.dataset.acclog, me = S.me; if (!accLogSelf(me, a)) return;
+    root.querySelectorAll('[data-acclog]').forEach(b => b.onclick = () => run(async () => { const a = b.dataset.acclog, me = S.me; if (!accLogSelf(me, a)) return;
       if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.');
       const r = accOf(me.Id, a), body = { LastLogin: todayStr(), UpdatedBy: asWho() };
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, Object.assign({ Title: `${me.Title}: ${a}`, MemberId: num(me.Id), MemberName: me.Title, UnitId: num(me.UnitId), Account: a, Status: 'Active', Expires: '', Note: '' }, body));
-      await loadAll(); toast(`${a}: logged in today`); });
+      await loadAll(); toast(`${a}: logged in today`); }, b));
     // Account columns (supervisors): add or change one, and the Waiting on list.
     root.querySelectorAll('[data-acccol]').forEach(b => b.onclick = () => { S.modal = { type: 'accCol', uid: S.recSc, acc: b.dataset.acccol }; render(); });
     root.querySelectorAll('[data-accmove]').forEach(b => b.onclick = () => run(async () => { const uid = num(S.recSc), a = b.dataset.accmove; if (!canAccCols(uid)) return;
       const l = accTypes(uid).slice(), i = l.indexOf(a), j = i + num(b.dataset.dir); if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]];
       await accCfgSave(uid, { accounts: l }); await loadAll(); }));
     on('acc-waitbtn', () => { S.modal = { type: 'accWait', uid: S.recSc }; render(); });
-    const accCfgSave = async (uid, patch) => { await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, unitCfg(uid), patch)) }); };
+    const accCfgSave = (uid, patch) => saveUnitCfg(uid, patch);
     on('aw-go', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
-      const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15); const c = unitCfg(uid);
-      if (l.length) c.accWait = l; else delete c.accWait; await spUpdate(L.units, uid, { Settings: JSON.stringify(c) }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
+      const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15);
+      await saveUnitCfg(uid, { accWait: l.length ? l : undefined }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
     on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
-      const a = S.modal.acc || ($('ac-name') ? accCanon($('ac-name').value) : ''); if (!a) return toast('Name the account');
+      const a = S.modal.acc || ($('ac-name') ? accCanon($('ac-name').value) : ''); if (!a) return fieldErr('ac-name', 'Name the account');
       const ends = !!($('ac-ends') && $('ac-ends').checked);
       const c = unitCfg(uid), list = accTypes(uid).filter(x => x !== a), pos = $('ac-pos') ? Math.max(0, Math.min(list.length, num($('ac-pos').value))) : list.length; list.splice(pos, 0, a);
       let color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
@@ -7290,7 +7327,7 @@ Here is the product:
       S.modal = null; await loadAll(); toast(`${a} is no longer tracked for ${m.Title}`); });
     on('rp-save', async () => {
       const m = recWho(); if (!canRecOwn(m)) return toast('Only their supervisors and admins can change this');
-      const d = $('rp-date').value; if (!d) return toast('Pick the date');
+      const d = $('rp-date').value; if (!d) return fieldErr('rp-date', 'Pick the date');
       // Remember who the supervisor was, so a later change of supervisor shows a new initial is due (left out on sites without the columns yet).
       const sp = supOf(m), cols = await listCols(L.perf), sup = sp ? Object.assign({}, cols.has('SupervisorId') ? { SupervisorId: num(sp.Id) } : {}, cols.has('SupervisorName') ? { SupervisorName: sp.Title } : {}) : {};
       await spCreate(L.perf, Object.assign({ Title: `${m.Title}: ${$('rp-kind').value}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Kind: $('rp-kind').value, DoneOn: d, RecordedBy: asWho() }, sup));
@@ -7634,7 +7671,7 @@ Here is the product:
       toast('Item added'); await loadAll();
     });
 
-    const saveCfg = async (uid, patch) => { await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, unitCfg(uid), patch)) }); await loadAll(); };
+    const saveCfg = async (uid, patch) => { await saveUnitCfg(uid, patch); await loadAll(); };
     root.querySelectorAll('[data-sq]').forEach(b => b.onclick = () => run(async () => {
       const uid = num(b.dataset.u), ids = sideList(uid, true).map(x => num(x.Id)), i = ids.indexOf(num(b.dataset.id)), j = b.dataset.sq === 'up' ? i - 1 : i + 1;
       if (i < 0 || j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; await saveCfg(uid, { qOrder: ids });
@@ -7982,7 +8019,7 @@ Here is the product:
 
     const saveFocus = async (f) => {
       const uid = num($('fc-for').value);
-      if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { focus: f })) }); }
+      if (uid) await saveUnitCfg(uid, { focus: f });
       else if (sharedOn()) await saveShared({ focus: f ? { lane: f.lane, note: f.note, until: f.until } : null });
       else { const payload = f ? { FocusLane: f.lane, FocusNote: f.note, FocusUntil: f.until } : { FocusLane: '', FocusNote: '', FocusUntil: null };
         if (S.settings?.Id) await spUpdate(L.settings, S.settings.Id, payload); else await spCreate(L.settings, Object.assign({ Title: 'Main' }, payload)); }
@@ -8205,8 +8242,8 @@ Here is the product:
       const pc = unitCfg(up), takers = new Set([...((pc.acct || {}).takers || []), ...(a.takers || [])].map(num));
       if (!leadsAcct(up) || isAdmin()) takers.add(num(S.me.Id));
       a.takers = [...takers].filter(Boolean);
-      await spUpdate(L.units, up, { Settings: JSON.stringify(Object.assign({}, pc, { acct: a })) });
-      await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { acct: Object.assign({}, c.acct || {}, { on: false }) })) });
+      await saveUnitCfg(up, (pc) => ({ acct: Object.assign({}, a, { takers: [...new Set([...((pc.acct || {}).takers || []), ...(a.takers || [])].map(num))].filter(Boolean) }) }));
+      await saveUnitCfg(uid, (cur) => ({ acct: Object.assign({}, cur.acct || {}, { on: false }) }));
       S.modal = null; S.acctUnit = up; S.acctD = null; await loadAll(); toast(`Roll call moved up to ${unitTitle(up)}`);
     });
     on('ts-save', async (btn) => {
@@ -8232,8 +8269,12 @@ Here is the product:
       const kidsLater = subtreeIds(uid).slice(1).map(id => ({ id, t: unitCfg(id).notifyAt })).filter(x => x.t && na && x.t > na);
       if (na) next.notifyAt = na; else delete next.notifyAt;
       if (cal.length) next.cal = cal; else delete next.cal; S.calAt = 0;
-      await spUpdate(L.units, uid, { Settings: JSON.stringify(next) });
-      if (kidsLater.length) await pool(kidsLater, (x) => spUpdate(L.units, x.id, { Settings: JSON.stringify(Object.assign({}, unitCfg(x.id), { notifyAt: na })) }), 3);
+      await saveUnitCfg(uid, (cur) => {
+        const out = Object.assign({}, cur, next);
+        ['recapDay', 'workDays', 'extraDays', 'offDays', 'leave', 'fedHol', 'featOff', 'accounts', 'notifyAt', 'cal'].forEach(k => { if (!(k in next)) out[k] = undefined; });
+        return out;
+      });
+      if (kidsLater.length) await pool(kidsLater, (x) => saveUnitCfg(x.id, { notifyAt: na }), 3);
       S.modal = null; S.acctD = null; await loadAll(); toast('Team settings saved');
     });
     /* ----- Schedule ----- */
@@ -8265,8 +8306,7 @@ Here is the product:
     root.querySelectorAll('.ac-out').forEach(s => s.onchange = () => { const r = acRow(s.dataset.mid); r.st = s.value; r.outOpen = !s.value; r.auto = 0; render(); });
     root.querySelectorAll('[data-acskip]').forEach(b => b.onclick = () => run(async () => { const uid = num(b.dataset.uid), m = S.members.find(x => num(x.Id) === num(b.dataset.acskip)); if (!m) return;
       if (!confirm(`Leave ${m.Title} off this roll call from now on? You can put them back in Team settings, Accountability.`)) return;
-      const c = unitCfg(uid), a = Object.assign({}, c.acct || {}); a.skip = [...new Set((a.skip || []).map(num).concat([num(m.Id)]))];
-      await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { acct: a })) }); S.acctD = null; await loadAll(); toast(`${m.Title} is off this roll call`); }));
+      await saveUnitCfg(uid, (cur) => { const a = Object.assign({}, cur.acct || {}); a.skip = [...new Set((a.skip || []).map(num).concat([num(m.Id)]))]; return { acct: a }; }); S.acctD = null; await loadAll(); toast(`${m.Title} is off this roll call`); }));
     root.querySelectorAll('.ac-time').forEach(s => s.oninput = () => { acRow(s.dataset.mid).time = s.value; });
     root.querySelectorAll('.ac-note').forEach(s => s.oninput = () => { acRow(s.dataset.mid).note = s.value; });
     root.querySelectorAll('.ac-send').forEach(s => s.onchange = () => { acRow(s.dataset.mid).send = s.value; });
@@ -8518,8 +8558,8 @@ Here is the product:
       for (const j of jobs) { if (o.btn) o.btn.textContent = `Sending ${++n}/${jobs.length}...`; await makeChild(p, { m: j.m, title: j.title, due: o.due, details: withNote(p, o.note) }); }
       await logUpdate(p.Id, 'Delegated', `${asWho()} handed out ${o.lines.length === 1 ? `"${o.lines[0]}"` : `${o.lines.length} tasks`} to ${o.ch === 'teams' ? 'the supervisors of ' + o.to.length + ' teams' : o.to.length + ' people'}: ${[...new Set(o.to.map(m => m.Title))].join(', ')}`);
       return `Sent ${jobs.length} task${jobs.length === 1 ? '' : 's'} to ${o.to.length} ${o.ch === 'teams' ? (o.to.length === 1 ? 'team' : 'teams') : (o.to.length === 1 ? 'person' : 'people')}`; };
-    const handTplSave = async (t) => { const uid = num(S.me.UnitId), c = unitCfg(uid), l = (c.handTpl || []).filter(x => !(x.name === t.name && num(x.by) === num(S.me.Id)));
-      l.push(Object.assign({ id: Date.now().toString(36), by: num(S.me.Id) }, t)); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { handTpl: l.slice(-40) })) }); };
+    const handTplSave = async (t) => { const uid = num(S.me.UnitId);
+      await saveUnitCfg(uid, (cur) => { const l = (cur.handTpl || []).filter(x => !(x.name === t.name && num(x.by) === num(S.me.Id))); l.push(Object.assign({ id: Date.now().toString(36), by: num(S.me.Id) }, t)); return { handTpl: l.slice(-40) }; }); };
     // A saved hand-down that is due again: make my own task for it, then hand it out the same way.
     const handRun = async (t, btn) => { const uid = num(S.me.UnitId), due = dueDefault(num(t.dueIn) || 7);
       const p = await spCreate(L.tasks, Object.assign({ Title: t.name.slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: 'Normal', Status: 'Open', DueDate: due, OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, UnitId: uid, TeamName: S.me.TeamName || '', AssignedSeatId: 0, Effort: 1, CompletedAt: '', Details: t.note || '' }));
@@ -8530,10 +8570,10 @@ Here is the product:
       return handSend(p, { ch: t.ch === 'all' ? 'each' : t.ch, lines, typed: !!(t.lines && t.lines.length), to, tt, due: prevWorkDay(uid, due), note: t.note || '', btn }); };
     root.querySelectorAll('[data-handrun]').forEach(b => b.onclick = () => run(async () => { const c = unitCfg(S.me.UnitId), l = (c.handTpl || []).slice(), t = l.find(x => x.id === b.dataset.handrun); if (!t) return;
       const skip = b.dataset.skip === '1', msg = skip ? 'Skipped this time' : await handRun(t, b); if (!msg) return;
-      t.next = handNext(t.next && t.next > todayStr() ? t.next : todayStr(), t.every); t.last = todayStr();
-      await spUpdate(L.units, num(S.me.UnitId), { Settings: JSON.stringify(Object.assign({}, unitCfg(S.me.UnitId), { handTpl: l })) }); await loadAll(); toast(`${t.name}: ${msg}`); }, b));
-    root.querySelectorAll('[data-handdel]').forEach(b => b.onclick = () => run(async () => { const c = unitCfg(S.me.UnitId), l = (c.handTpl || []).filter(x => x.id !== b.dataset.handdel); if (!confirm('Delete this saved hand-down?')) return;
-      await spUpdate(L.units, num(S.me.UnitId), { Settings: JSON.stringify(Object.assign({}, c, { handTpl: l })) }); await loadAll(); toast('Deleted'); }, b));
+      const nextAt = handNext(t.next && t.next > todayStr() ? t.next : todayStr(), t.every), lastAt = todayStr();
+      await saveUnitCfg(num(S.me.UnitId), (cur) => ({ handTpl: (cur.handTpl || []).map(x => x.id === t.id ? Object.assign({}, x, { next: nextAt, last: lastAt }) : x) })); await loadAll(); toast(`${t.name}: ${msg}`); }, b));
+    root.querySelectorAll('[data-handdel]').forEach(b => b.onclick = () => run(async () => { if (!confirm('Delete this saved hand-down?')) return;
+      await saveUnitCfg(num(S.me.UnitId), (cur) => ({ handTpl: (cur.handTpl || []).filter(x => x.id !== b.dataset.handdel) })); await loadAll(); toast('Deleted'); }, b));
     const dlgTpl = $('dlg-use'); if (dlgTpl) dlgTpl.onchange = () => { const t = handTpls().find(x => x.id === dlgTpl.value); if (!t) return; S.modal.lines = t.lines && t.lines.length ? t.lines.slice() : [''];
       S.modal.choice = t.ch === 'all' ? 'all' : t.ch; S.modal.tplTeams = t.teams || null; S.modal.tplPeople = t.people || null; S.modal.tplName = t.name; S.modal.tplEvery = t.every || ''; render(); };
     // Hand out: the button says how many teams or people it goes to, so one press never surprises anyone.
@@ -8601,7 +8641,7 @@ Here is the product:
 
     /* ----- Priorities ----- */
     // Shop priorities
-    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { prios: list })) }); } else await saveShared({ prios: list }); S._pti = null; await loadAll(); };
+    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) await saveUnitCfg(uid, { prios: list }); else await saveShared({ prios: list }); S._pti = null; await loadAll(); };
     const spCur = () => { const uid = num(($('sp-for') || {}).value); return { uid, list: (uid ? (unitCfg(uid).prios || []) : wcPrios()).slice() }; };
     if ($('sp-for')) $('sp-for').onchange = () => { S.spFor = num($('sp-for').value); render(); };
     on('sp-add', async () => { const t = $('sp-t').value.trim().slice(0, 120); if (!t) return toast('Name the priority'); const { uid, list } = spCur();

@@ -21,14 +21,15 @@
     const led = ledLog();
 
     return `<div class="solo">
+      <div class="ch"><div><h2 style="font-size:21px">My log</h2><div class="muted">Your record of finished work, impact and personal records.</div></div></div>
       ${S.logWeek ? recapCard(true) : ''}${myRecordsCard()}
       <div class="card">
         <h3>Log an accomplishment</h3>
         <div class="fg">
-          <div class="f"><label>What did you do?</label><input id="lg-title" class="inp" maxlength="250" /></div>
-          <div class="f"><label>Category</label><select id="lg-cat" class="sel">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
+          <div class="f"><label for="lg-title">What did you do?</label><input id="lg-title" class="inp" maxlength="250" /></div>
+          <div class="f"><label for="lg-cat">Category</label><select id="lg-cat" class="sel">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
         </div>
-        <div class="f"><label>Impact (numbers, mission effect)</label><textarea id="lg-det"></textarea></div>
+        <div class="f"><label for="lg-det">Impact (numbers, mission effect)</label><textarea id="lg-det"></textarea></div>
         <div class="fg"><div class="f"><label for="lg-cust">Who it was for (shows on the WAR)</label><input id="lg-cust" class="inp" maxlength="200" placeholder="Who it was for" /></div>
           <div class="f"><label for="lg-lvl">Importance</label><select id="lg-lvl" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option>${l}</option>`).join('')}</select></div></div>
         <label class="row" style="font-size:13px"><input type="checkbox" id="lg-war" checked /> Put this on the WAR (weekly activity report)</label>
@@ -40,9 +41,9 @@
           <div class="row"><button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
-          <div class="f"><label>From</label><input id="lg-from" type="date" class="inp" value="${esc(S.logFrom)}" /></div>
-          <div class="f"><label>To</label><input id="lg-to" type="date" class="inp" value="${esc(S.logTo)}" /></div>
-          <div class="f"><label>Category</label><select id="lg-fcat" class="sel">${['All', ...CATS].map(c => `<option ${S.logCat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+          <div class="f"><label for="lg-from">From</label><input id="lg-from" type="date" class="inp" value="${esc(S.logFrom)}" /></div>
+          <div class="f"><label for="lg-to">To</label><input id="lg-to" type="date" class="inp" value="${esc(S.logTo)}" /></div>
+          <div class="f"><label for="lg-fcat">Category</label><select id="lg-fcat" class="sel">${['All', ...CATS].map(c => `<option ${S.logCat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
         </div>
         ${list}
       </div>

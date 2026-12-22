@@ -3,6 +3,18 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.67 (2026-12-22)
+- Reliability and SharePoint concurrency hardening:
+  - Team settings (`Ech_Units.Settings`) now read fresh and save with ETag optimistic concurrency (`saveUnitCfg` via `spSaveFresh`), so two leads updating different settings on the same team no longer overwrite each other.
+  - SharePoint reads and writes (`spGet`, `write`, `spUpdateAt`) now retry with `Retry-After` / exponential backoff on `429`/`503` throttling, and writes refresh the cached `FormDigestValue` and retry once on a stale-digest `403`.
+  - Window resizes no longer redraw the entire page and wipe unsaved form or modal input when a modal is open or fields are edited; they only refit navigation and widgets.
+  - Full 28-list re-reads now run every 30 minutes instead of every 10 minutes (delta sync still runs every 2 minutes), cutting SharePoint read traffic for large units.
+  - Update now verifies the joined SHA-256 checksum of downloaded pieces before writing any piece to `AppRegistry`.
+  - Wrapped the "Logged in today" (`[data-acclog]`) handler in `run()` to prevent duplicate writes on double-click and surface errors cleanly.
+- Accessibility and form polish:
+  - Added semantic `<h2>` headings on My log and Accountability empty/missing-list states and wired missing `for` attributes on My log form labels.
+  - Switched account and feedback modal validation (`ra-save`, `ac-colgo`, `rp-save`) to inline accessible `fieldErr()` errors.
+
 ## v0.0.66 (2026-12-22)
 - Echelon now comes in pieces. SharePoint holds only about 1 MB in one item, and Echelon passed that in v0.0.63, so pasting it or pressing Update now was refused with "Item length is too long".
   - The AppRegistry item named Echelon holds a small starter. The app itself is in the items Echelon-Part-1, Echelon-Part-2 and so on, each well under the limit. The starter checks that the pieces belong together and starts Echelon. Nothing changes on the page or in the loader.

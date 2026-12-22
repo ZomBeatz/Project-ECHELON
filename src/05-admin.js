@@ -399,11 +399,16 @@
       step('Downloading...');
       let man; try { man = JSON.parse(await get('echelon-parts.json')); } catch (e) { throw new Error(/download/.test(e.message) ? e.message : 'The download is not the version expected. Try again later'); }
       if (!man || man.version !== v || !(man.total >= 1 && man.total <= 50) || !/^[0-9a-f]{16}$/.test(man.sha || '')) throw new Error('The download is not the version expected. Try again later');
-      const parts = [];
+      const parts = [], bodies = [];
       for (let i = 1; i <= man.total; i++) {
-        const t = await get(`echelon-part-${i}.html`), m = t.replace(/\r/g, '').match(PART_HEAD);
+        const t = await get(`echelon-part-${i}.html`), c = t.replace(/\r/g, ''), m = c.match(PART_HEAD);
         if (!m || +m[1] !== i || +m[2] !== man.total || m[3] !== v || m[4] !== man.sha) throw new Error('The download is not the version expected. Try again later');
-        parts.push(t);
+        parts.push(t); bodies.push(c.slice(m[0].length).trim());
+      }
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bodies.join('')));
+        const gotSha = [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+        if (gotSha !== man.sha) throw new Error('The downloaded pieces did not match their checksum. Try again later');
       }
       const starter = await get('echelon.html');
       if (!/id="ech-start"/.test(starter) || !starter.includes(`ECH_VERSION = '${v}'`)) throw new Error('The download is not the version expected. Try again later');

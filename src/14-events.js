@@ -61,7 +61,7 @@
     on('ra-save', async () => {
       const m = recWho(), a = S.modal.acc || ($('ra-name') ? accCanon($('ra-name').value) : ''); if (!canRecOwn(m) && !accSelf(m, a)) return toast('Only their supervisors and admins can change this');
       if (!canRecOwn(m) && $('ra-st').value === 'Not needed') return toast('Only a supervisor can set Not needed');
-      if (!a) return toast('Name the account'); const r = accOf(m.Id, a);
+      if (!a) return fieldErr('ra-name', 'Name the account'); const r = accOf(m.Id, a);
       const body = { Title: `${m.Title}: ${a}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Account: a, Status: $('ra-st').value, ...($('ra-exp') ? { Expires: $('ra-exp').value || '' } : r ? {} : { Expires: '' }), Note: $('ra-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
       if ($('ra-login')) { if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.'); body.LastLogin = $('ra-login').value || ''; }
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, body);
@@ -72,23 +72,23 @@
       const r = await doMerge(t, S.modal.whole, u, btn); S.modal = null; await loadAll(); toast(`Merged into ${u.Title}: ${r.moved} moved${r.folded ? `, ${r.folded} already had it` : ''}`); });
     on('ra-today', () => { $('ra-login').value = todayStr(); });
     // Logged in today, from My log or My dashboard.
-    root.querySelectorAll('[data-acclog]').forEach(b => b.onclick = async () => { const a = b.dataset.acclog, me = S.me; if (!accLogSelf(me, a)) return;
+    root.querySelectorAll('[data-acclog]').forEach(b => b.onclick = () => run(async () => { const a = b.dataset.acclog, me = S.me; if (!accLogSelf(me, a)) return;
       if (!(await listCols(L.accts)).has('LastLogin')) return toast('Login dates need a new column. An admin can add it: Admin, list checker, Add what\'s missing.');
       const r = accOf(me.Id, a), body = { LastLogin: todayStr(), UpdatedBy: asWho() };
       if (r) await spUpdate(L.accts, r.Id, body); else await spCreate(L.accts, Object.assign({ Title: `${me.Title}: ${a}`, MemberId: num(me.Id), MemberName: me.Title, UnitId: num(me.UnitId), Account: a, Status: 'Active', Expires: '', Note: '' }, body));
-      await loadAll(); toast(`${a}: logged in today`); });
+      await loadAll(); toast(`${a}: logged in today`); }, b));
     // Account columns (supervisors): add or change one, and the Waiting on list.
     root.querySelectorAll('[data-acccol]').forEach(b => b.onclick = () => { S.modal = { type: 'accCol', uid: S.recSc, acc: b.dataset.acccol }; render(); });
     root.querySelectorAll('[data-accmove]').forEach(b => b.onclick = () => run(async () => { const uid = num(S.recSc), a = b.dataset.accmove; if (!canAccCols(uid)) return;
       const l = accTypes(uid).slice(), i = l.indexOf(a), j = i + num(b.dataset.dir); if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]];
       await accCfgSave(uid, { accounts: l }); await loadAll(); }));
     on('acc-waitbtn', () => { S.modal = { type: 'accWait', uid: S.recSc }; render(); });
-    const accCfgSave = async (uid, patch) => { await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, unitCfg(uid), patch)) }); };
+    const accCfgSave = (uid, patch) => saveUnitCfg(uid, patch);
     on('aw-go', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
-      const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15); const c = unitCfg(uid);
-      if (l.length) c.accWait = l; else delete c.accWait; await spUpdate(L.units, uid, { Settings: JSON.stringify(c) }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
+      const l = [...new Set($('aw-list').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 15);
+      await saveUnitCfg(uid, { accWait: l.length ? l : undefined }); S.modal = null; await loadAll(); toast('Waiting on list saved'); });
     on('ac-colgo', async () => { const uid = num(S.modal.uid); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
-      const a = S.modal.acc || ($('ac-name') ? accCanon($('ac-name').value) : ''); if (!a) return toast('Name the account');
+      const a = S.modal.acc || ($('ac-name') ? accCanon($('ac-name').value) : ''); if (!a) return fieldErr('ac-name', 'Name the account');
       const ends = !!($('ac-ends') && $('ac-ends').checked);
       const c = unitCfg(uid), list = accTypes(uid).filter(x => x !== a), pos = $('ac-pos') ? Math.max(0, Math.min(list.length, num($('ac-pos').value))) : list.length; list.splice(pos, 0, a);
       let color = (root.querySelector('[name=ac-color]:checked') || {}).value || '';
@@ -110,7 +110,7 @@
       S.modal = null; await loadAll(); toast(`${a} is no longer tracked for ${m.Title}`); });
     on('rp-save', async () => {
       const m = recWho(); if (!canRecOwn(m)) return toast('Only their supervisors and admins can change this');
-      const d = $('rp-date').value; if (!d) return toast('Pick the date');
+      const d = $('rp-date').value; if (!d) return fieldErr('rp-date', 'Pick the date');
       // Remember who the supervisor was, so a later change of supervisor shows a new initial is due (left out on sites without the columns yet).
       const sp = supOf(m), cols = await listCols(L.perf), sup = sp ? Object.assign({}, cols.has('SupervisorId') ? { SupervisorId: num(sp.Id) } : {}, cols.has('SupervisorName') ? { SupervisorName: sp.Title } : {}) : {};
       await spCreate(L.perf, Object.assign({ Title: `${m.Title}: ${$('rp-kind').value}`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Kind: $('rp-kind').value, DoneOn: d, RecordedBy: asWho() }, sup));
@@ -454,7 +454,7 @@
       toast('Item added'); await loadAll();
     });
 
-    const saveCfg = async (uid, patch) => { await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, unitCfg(uid), patch)) }); await loadAll(); };
+    const saveCfg = async (uid, patch) => { await saveUnitCfg(uid, patch); await loadAll(); };
     root.querySelectorAll('[data-sq]').forEach(b => b.onclick = () => run(async () => {
       const uid = num(b.dataset.u), ids = sideList(uid, true).map(x => num(x.Id)), i = ids.indexOf(num(b.dataset.id)), j = b.dataset.sq === 'up' ? i - 1 : i + 1;
       if (i < 0 || j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; await saveCfg(uid, { qOrder: ids });
@@ -802,7 +802,7 @@
 
     const saveFocus = async (f) => {
       const uid = num($('fc-for').value);
-      if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { focus: f })) }); }
+      if (uid) await saveUnitCfg(uid, { focus: f });
       else if (sharedOn()) await saveShared({ focus: f ? { lane: f.lane, note: f.note, until: f.until } : null });
       else { const payload = f ? { FocusLane: f.lane, FocusNote: f.note, FocusUntil: f.until } : { FocusLane: '', FocusNote: '', FocusUntil: null };
         if (S.settings?.Id) await spUpdate(L.settings, S.settings.Id, payload); else await spCreate(L.settings, Object.assign({ Title: 'Main' }, payload)); }
@@ -1025,8 +1025,8 @@
       const pc = unitCfg(up), takers = new Set([...((pc.acct || {}).takers || []), ...(a.takers || [])].map(num));
       if (!leadsAcct(up) || isAdmin()) takers.add(num(S.me.Id));
       a.takers = [...takers].filter(Boolean);
-      await spUpdate(L.units, up, { Settings: JSON.stringify(Object.assign({}, pc, { acct: a })) });
-      await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { acct: Object.assign({}, c.acct || {}, { on: false }) })) });
+      await saveUnitCfg(up, (pc) => ({ acct: Object.assign({}, a, { takers: [...new Set([...((pc.acct || {}).takers || []), ...(a.takers || [])].map(num))].filter(Boolean) }) }));
+      await saveUnitCfg(uid, (cur) => ({ acct: Object.assign({}, cur.acct || {}, { on: false }) }));
       S.modal = null; S.acctUnit = up; S.acctD = null; await loadAll(); toast(`Roll call moved up to ${unitTitle(up)}`);
     });
     on('ts-save', async (btn) => {
@@ -1052,8 +1052,12 @@
       const kidsLater = subtreeIds(uid).slice(1).map(id => ({ id, t: unitCfg(id).notifyAt })).filter(x => x.t && na && x.t > na);
       if (na) next.notifyAt = na; else delete next.notifyAt;
       if (cal.length) next.cal = cal; else delete next.cal; S.calAt = 0;
-      await spUpdate(L.units, uid, { Settings: JSON.stringify(next) });
-      if (kidsLater.length) await pool(kidsLater, (x) => spUpdate(L.units, x.id, { Settings: JSON.stringify(Object.assign({}, unitCfg(x.id), { notifyAt: na })) }), 3);
+      await saveUnitCfg(uid, (cur) => {
+        const out = Object.assign({}, cur, next);
+        ['recapDay', 'workDays', 'extraDays', 'offDays', 'leave', 'fedHol', 'featOff', 'accounts', 'notifyAt', 'cal'].forEach(k => { if (!(k in next)) out[k] = undefined; });
+        return out;
+      });
+      if (kidsLater.length) await pool(kidsLater, (x) => saveUnitCfg(x.id, { notifyAt: na }), 3);
       S.modal = null; S.acctD = null; await loadAll(); toast('Team settings saved');
     });
     /* ----- Schedule ----- */
@@ -1085,8 +1089,7 @@
     root.querySelectorAll('.ac-out').forEach(s => s.onchange = () => { const r = acRow(s.dataset.mid); r.st = s.value; r.outOpen = !s.value; r.auto = 0; render(); });
     root.querySelectorAll('[data-acskip]').forEach(b => b.onclick = () => run(async () => { const uid = num(b.dataset.uid), m = S.members.find(x => num(x.Id) === num(b.dataset.acskip)); if (!m) return;
       if (!confirm(`Leave ${m.Title} off this roll call from now on? You can put them back in Team settings, Accountability.`)) return;
-      const c = unitCfg(uid), a = Object.assign({}, c.acct || {}); a.skip = [...new Set((a.skip || []).map(num).concat([num(m.Id)]))];
-      await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { acct: a })) }); S.acctD = null; await loadAll(); toast(`${m.Title} is off this roll call`); }));
+      await saveUnitCfg(uid, (cur) => { const a = Object.assign({}, cur.acct || {}); a.skip = [...new Set((a.skip || []).map(num).concat([num(m.Id)]))]; return { acct: a }; }); S.acctD = null; await loadAll(); toast(`${m.Title} is off this roll call`); }));
     root.querySelectorAll('.ac-time').forEach(s => s.oninput = () => { acRow(s.dataset.mid).time = s.value; });
     root.querySelectorAll('.ac-note').forEach(s => s.oninput = () => { acRow(s.dataset.mid).note = s.value; });
     root.querySelectorAll('.ac-send').forEach(s => s.onchange = () => { acRow(s.dataset.mid).send = s.value; });
@@ -1338,8 +1341,8 @@
       for (const j of jobs) { if (o.btn) o.btn.textContent = `Sending ${++n}/${jobs.length}...`; await makeChild(p, { m: j.m, title: j.title, due: o.due, details: withNote(p, o.note) }); }
       await logUpdate(p.Id, 'Delegated', `${asWho()} handed out ${o.lines.length === 1 ? `"${o.lines[0]}"` : `${o.lines.length} tasks`} to ${o.ch === 'teams' ? 'the supervisors of ' + o.to.length + ' teams' : o.to.length + ' people'}: ${[...new Set(o.to.map(m => m.Title))].join(', ')}`);
       return `Sent ${jobs.length} task${jobs.length === 1 ? '' : 's'} to ${o.to.length} ${o.ch === 'teams' ? (o.to.length === 1 ? 'team' : 'teams') : (o.to.length === 1 ? 'person' : 'people')}`; };
-    const handTplSave = async (t) => { const uid = num(S.me.UnitId), c = unitCfg(uid), l = (c.handTpl || []).filter(x => !(x.name === t.name && num(x.by) === num(S.me.Id)));
-      l.push(Object.assign({ id: Date.now().toString(36), by: num(S.me.Id) }, t)); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { handTpl: l.slice(-40) })) }); };
+    const handTplSave = async (t) => { const uid = num(S.me.UnitId);
+      await saveUnitCfg(uid, (cur) => { const l = (cur.handTpl || []).filter(x => !(x.name === t.name && num(x.by) === num(S.me.Id))); l.push(Object.assign({ id: Date.now().toString(36), by: num(S.me.Id) }, t)); return { handTpl: l.slice(-40) }; }); };
     // A saved hand-down that is due again: make my own task for it, then hand it out the same way.
     const handRun = async (t, btn) => { const uid = num(S.me.UnitId), due = dueDefault(num(t.dueIn) || 7);
       const p = await spCreate(L.tasks, Object.assign({ Title: t.name.slice(0, 250), Kind: 'Task', Lane: 'Admin', Priority: 'Normal', Status: 'Open', DueDate: due, OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, UnitId: uid, TeamName: S.me.TeamName || '', AssignedSeatId: 0, Effort: 1, CompletedAt: '', Details: t.note || '' }));
@@ -1350,10 +1353,10 @@
       return handSend(p, { ch: t.ch === 'all' ? 'each' : t.ch, lines, typed: !!(t.lines && t.lines.length), to, tt, due: prevWorkDay(uid, due), note: t.note || '', btn }); };
     root.querySelectorAll('[data-handrun]').forEach(b => b.onclick = () => run(async () => { const c = unitCfg(S.me.UnitId), l = (c.handTpl || []).slice(), t = l.find(x => x.id === b.dataset.handrun); if (!t) return;
       const skip = b.dataset.skip === '1', msg = skip ? 'Skipped this time' : await handRun(t, b); if (!msg) return;
-      t.next = handNext(t.next && t.next > todayStr() ? t.next : todayStr(), t.every); t.last = todayStr();
-      await spUpdate(L.units, num(S.me.UnitId), { Settings: JSON.stringify(Object.assign({}, unitCfg(S.me.UnitId), { handTpl: l })) }); await loadAll(); toast(`${t.name}: ${msg}`); }, b));
-    root.querySelectorAll('[data-handdel]').forEach(b => b.onclick = () => run(async () => { const c = unitCfg(S.me.UnitId), l = (c.handTpl || []).filter(x => x.id !== b.dataset.handdel); if (!confirm('Delete this saved hand-down?')) return;
-      await spUpdate(L.units, num(S.me.UnitId), { Settings: JSON.stringify(Object.assign({}, c, { handTpl: l })) }); await loadAll(); toast('Deleted'); }, b));
+      const nextAt = handNext(t.next && t.next > todayStr() ? t.next : todayStr(), t.every), lastAt = todayStr();
+      await saveUnitCfg(num(S.me.UnitId), (cur) => ({ handTpl: (cur.handTpl || []).map(x => x.id === t.id ? Object.assign({}, x, { next: nextAt, last: lastAt }) : x) })); await loadAll(); toast(`${t.name}: ${msg}`); }, b));
+    root.querySelectorAll('[data-handdel]').forEach(b => b.onclick = () => run(async () => { if (!confirm('Delete this saved hand-down?')) return;
+      await saveUnitCfg(num(S.me.UnitId), (cur) => ({ handTpl: (cur.handTpl || []).filter(x => x.id !== b.dataset.handdel) })); await loadAll(); toast('Deleted'); }, b));
     const dlgTpl = $('dlg-use'); if (dlgTpl) dlgTpl.onchange = () => { const t = handTpls().find(x => x.id === dlgTpl.value); if (!t) return; S.modal.lines = t.lines && t.lines.length ? t.lines.slice() : [''];
       S.modal.choice = t.ch === 'all' ? 'all' : t.ch; S.modal.tplTeams = t.teams || null; S.modal.tplPeople = t.people || null; S.modal.tplName = t.name; S.modal.tplEvery = t.every || ''; render(); };
     // Hand out: the button says how many teams or people it goes to, so one press never surprises anyone.
@@ -1421,7 +1424,7 @@
 
     /* ----- Priorities ----- */
     // Shop priorities
-    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) { const c = unitCfg(uid); await spUpdate(L.units, uid, { Settings: JSON.stringify(Object.assign({}, c, { prios: list })) }); } else await saveShared({ prios: list }); S._pti = null; await loadAll(); };
+    const spSave = async (uid, list) => { list = list.slice(0, 12); if (uid) await saveUnitCfg(uid, { prios: list }); else await saveShared({ prios: list }); S._pti = null; await loadAll(); };
     const spCur = () => { const uid = num(($('sp-for') || {}).value); return { uid, list: (uid ? (unitCfg(uid).prios || []) : wcPrios()).slice() }; };
     if ($('sp-for')) $('sp-for').onchange = () => { S.spFor = num($('sp-for').value); render(); };
     on('sp-add', async () => { const t = $('sp-t').value.trim().slice(0, 120); if (!t) return toast('Name the priority'); const { uid, list } = spCur();

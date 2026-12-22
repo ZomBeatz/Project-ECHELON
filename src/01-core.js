@@ -31,13 +31,25 @@
     return digest;
   };
 
+  // Retry helper for SharePoint throttling (429/503) and stale digest (403 on write).
+  const spWait = (ms) => new Promise(res => setTimeout(res, ms));
+  const retryDelay = (r, attempt) => {
+    const ra = Number(r && r.headers && r.headers.get && r.headers.get('Retry-After'));
+    return Math.min(10000, ra > 0 ? ra * 1000 : 400 * Math.pow(2, attempt));
+  };
+
   // Reads every item, 5000 per page (the most SharePoint Online returns at once), following odata.nextLink.
   // filter: an OData $filter. Filtering a list over 5000 items needs an index on that column, or SharePoint refuses.
   const spGet = async (list, optional = false, filter = '') => {
     let url = `${siteUrl}/_api/web/lists/getByTitle('${list}')/items?$top=5000${filter ? '&$filter=' + encodeURIComponent(filter) : ''}`, out = [];
     if (!filter) S.missingLists.delete(list);
     while (url) {
-      const r = await fetch(url, { headers: H, credentials: 'same-origin' });
+      let r;
+      for (let i = 0; ; i++) {
+        r = await fetch(url, { headers: H, credentials: 'same-origin' });
+        if ((r.status === 429 || r.status === 503) && i < 3) { await spWait(retryDelay(r, i)); continue; }
+        break;
+      }
       if (!r.ok) { if (optional && r.status === 404) { S.missingLists.add(list); return []; } const e = new Error(`Could not read ${list} (${r.status})`); e.status = r.status; try { e.body = (await r.text()).slice(0, 600); } catch (x) {} throw e; }
       const j = await r.json();
       out = out.concat(j.value || []);
@@ -47,10 +59,16 @@
   };
 
   const write = async (url, body, extra, what) => {
-    const r = await fetch(url, {
-      method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
-      headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest() }, extra || {})
-    });
+    let r, retried403 = false;
+    for (let i = 0; ; i++) {
+      r = await fetch(url, {
+        method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+        headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest() }, extra || {})
+      });
+      if ((r.status === 429 || r.status === 503) && i < 3) { await spWait(retryDelay(r, i)); continue; }
+      if (r.status === 403 && !retried403 && digest) { retried403 = true; digest = null; digestAt = 0; continue; }
+      break;
+    }
     if (!r.ok) throw new Error(`${what} (${r.status})`);
     return r.status === 204 ? null : r.json();
   };
@@ -64,8 +82,14 @@
     const j = await r.json(); return { item: j, etag: j['odata.etag'] || (j.__metadata && j.__metadata.etag) || '*' };
   };
   const spUpdateAt = async (list, id, etag, body) => {
-    const r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})`, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
-      headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest(), 'IF-MATCH': etag || '*', 'X-HTTP-Method': 'MERGE' }) });
+    let r, retried403 = false;
+    for (let i = 0; ; i++) {
+      r = await fetch(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})`, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+        headers: Object.assign({}, H, { 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': await getDigest(), 'IF-MATCH': etag || '*', 'X-HTTP-Method': 'MERGE' }) });
+      if ((r.status === 429 || r.status === 503) && i < 3) { await spWait(retryDelay(r, i)); continue; }
+      if (r.status === 403 && !retried403 && digest) { retried403 = true; digest = null; digestAt = 0; continue; }
+      break;
+    }
     if (r.status === 412) return false;
     if (!r.ok) throw new Error(`Update ${list} (${r.status})`);
     return true;
@@ -210,7 +234,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.66'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.67'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -527,7 +551,7 @@
      5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
   const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training', 'checkins', 'aireq'];
   const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared', 'checkins', 'aireq'];
-  const FULL_EVERY = 10 * 60000;
+  const FULL_EVERY = 30 * 60000;
   const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
   // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock
   // difference then only means re-reading a few recent items, never missing an edit.
