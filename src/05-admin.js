@@ -82,7 +82,7 @@
      Nothing else: the group has no role on the site itself, so typing the address of the home page or any other page is refused.
      Each of those has its own permissions, and SharePoint adds a hidden Limited Access role on the site so people can reach them.
      Older versions can leave gaps: Read on the whole site, lists added after the group was set up, people added before Echelon gave access, or by a lead who could not. */
-  const ACC_PRIVATE = ['Ech_ProfileNotes', 'Ech_Feedback'];
+  const ACC_PRIVATE = ['Ech_ProfileNotes', 'Ech_Feedback', 'Ech_AIRequests'];
   /* Lists only admins change: Echelon Users can read them but not save in them. Ech_Settings holds who the admins are, where updates
      come from and other site settings. Site owners and the Echelon Admins group (when it is set up) can change it. */
   const ACC_ADMIN = ['Ech_Settings'];
@@ -482,6 +482,7 @@
           <div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div></div>
         ${snowCard()}
         ${aiAdmCard()}
+        ${aiRelayCard()}
         ${ckAdmCard()}
         ${accRegCard()}
         ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
@@ -512,7 +513,7 @@
   const snowCard = () => `<div class="card" id="snow-card"><h3>ServiceNow ticket links</h3><div class="muted">Your ServiceNow address, for example https://yourinstance.servicenowservices.com. Ticket numbers (INC, RITM, REQ, SCTASK, TASK, CHG, PRB) in a task's title or details then open the ticket. Echelon does not read or change tickets: that would need your ServiceNow admins to allow this site.</div>
       ${orgCfgOk() ? `<div class="row"><input id="snow-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().snow || '')}" placeholder="https://..." aria-label="ServiceNow address" /><button type="button" class="btn sm" id="snow-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
   // Ask AI: the one GenAI address people on this site may use. Empty lets each person pick their own, as before.
-  const aiAdmCard = () => `<div class="card" id="aiadm-card"><h3>Ask AI address</h3><div class="muted">The GenAI everyone on this site may use with Ask AI, for example your approved one. When set, Ask AI only sends to this address. Leave it empty to let each person type their own. Each person still uses their own key, kept in their browser.</div>
+  const aiAdmCard = () => `<div class="card" id="aiadm-card"><h3>Ask AI address</h3><div class="muted">The GenAI everyone on this site may use with Ask AI, for example your approved one. When set, Ask AI only sends to this address. Leave it empty to let each person type their own. Each person still uses their own key, kept in their browser.${aiRelay() ? ' The GenAI.mil relay below is on, so Ask AI does not use this address now.' : ''}</div>
       ${orgCfgOk() ? `<div class="row"><input id="aiadm-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().aiUrl || '')}" placeholder="https://your-genai/api/v1" aria-label="Ask AI address" /><button type="button" class="btn sm" id="aiadm-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
   // Who sees the Admin tab and admin tools. Leaving it empty keeps the old rule (every site owner).
   // Site owners can always change the Echelon Admins group; people in it can when the group lets members change it (Echelon sets that up).

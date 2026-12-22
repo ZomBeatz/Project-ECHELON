@@ -31,7 +31,8 @@ const SCHEMA = {
   Ech_Training: ['MemberId', 'MemberName', 'UnitId', 'Level', 'Status', 'StartDate', 'CDCDone', 'CDCTotal', 'TasksDone', 'TasksTotal', 'CheckedOn', 'Note', 'UpdatedBy'],
   Ech_Feedback: ['Kind', 'Details', 'FromName', 'FromEmail', 'Status', 'Reply', 'RepliedBy'],
   Ech_Shared: ['Config'],
-  Ech_CheckIns: ['MemberId', 'MemberName', 'UnitId', 'Week', 'Feel', 'Plate', 'Done', 'Due', 'Overdue', 'DaysHere', 'WorkDays', 'CreatedAt']
+  Ech_CheckIns: ['MemberId', 'MemberName', 'UnitId', 'Week', 'Feel', 'Plate', 'Done', 'Due', 'Overdue', 'DaysHere', 'WorkDays', 'CreatedAt'],
+  Ech_AIRequests: ['Kind', 'Prompt', 'Status', 'Answer', 'AskedById', 'AskedByName', 'AskedAt', 'HasCUI', 'Model', 'CreditsUsed', 'CreditsLeft', 'RequestId', 'Error', 'KeyWarning', 'AnsweredAt']
 };
 
 const pad = (n) => String(n).padStart(2, '0');
