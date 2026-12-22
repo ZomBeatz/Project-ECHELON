@@ -977,6 +977,10 @@
     on('upd-base-reset', async () => { await saveOrgCfg({ updBase: '' }); S.upd = null; await loadAll(); toast('Back to the normal address'); });
     on('snow-save', async () => { const v = $('snow-url').value.trim().replace(/\/+$/, ''); if (v && !/^https:\/\/[^\s/?#]+$/i.test(v)) return toast('Use just the address, starting with https://, like https://yourinstance.servicenowservices.com');
       await saveOrgCfg({ snow: v }); render(); toast(v ? 'Saved. Ticket numbers in tasks now open in ServiceNow.' : 'ServiceNow links turned off'); });
+    // Workload check-in (test feature)
+    root.querySelectorAll('[data-ckfeel]').forEach(b => b.onclick = () => run(async () => { await ckSave(b.dataset.ckfeel, b.dataset.wk); await loadAll(); toast(`Saved: ${b.dataset.ckfeel}. Thanks.`); }, b));
+    on('ck-later', () => { try { localStorage.setItem('ech-ck-later', todayStr()); } catch (e) {} render(); });
+    on('ckadm-tog', async () => { const on2 = !orgCfg().checkin; await saveOrgCfg({ checkin: on2 }); await loadAll(); toast(on2 ? 'Workload check-in is on' : 'Workload check-in is off'); });
     on('aiadm-save', async () => { const v = $('aiadm-url').value.trim(); if (v && !/^https:\/\/[^\s"'<>`\\]+$/i.test(v)) return toast('Use an address that starts with https://');
       await saveOrgCfg({ aiUrl: v.slice(0, 300) }); render(); toast(v ? 'Saved. Ask AI now only uses this address.' : 'Removed. Each person can use their own GenAI again.'); });
     on('rl-save', async () => { const v = $('rl-url').value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) return toast('Start the address with https://'); await saveOrgCfg({ recallUrl: v }); await loadAll(); toast(v ? 'Saved. Recall now links to it.' : 'Link removed'); });

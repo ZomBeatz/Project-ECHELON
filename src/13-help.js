@@ -32,7 +32,8 @@
     ['Kudos', 'A thank-you for a finished task. It shows in the person\'s dashboard and log.'],
     ['Take it on', 'Claim a request posted in a group. It becomes a task on your dashboard.'],
     ['DEROS', 'Date eligible for return from overseas: when someone is due to leave the base.'],
-    ['Coverage', 'Who fills a seat while the person who holds it is out.']
+    ['Coverage', 'Who fills a seat while the person who holds it is out.'],
+    ['Workload check-in (test)', 'When an admin turns it on, everyone taps Good, Busy or Too much once a week. Echelon learns each person\'s usual week from those answers and shows leads who is Busy or Too much.']
   ];
   const HELP_TIPS = [
     'Start each week on Team > Overview. Red and amber counts are clickable and take you straight to the tasks behind them.',

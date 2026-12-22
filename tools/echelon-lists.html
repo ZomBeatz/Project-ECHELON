@@ -58,7 +58,8 @@
     Ech_Duties: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Duty: 'T', StartDate: 'T', EndDate: 'T', Letter: 'B', UpdatedBy: 'T' },
     Ech_Training: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Level: 'T', Status: 'T', StartDate: 'T', CDCDone: 'N', CDCTotal: 'N', TasksDone: 'N', TasksTotal: 'N', CheckedOn: 'T', Note: 'T', UpdatedBy: 'T' },
     Ech_Feedback: { Kind: 'T', Details: 'M', FromName: 'T', FromEmail: 'T', Status: 'T', Reply: 'M', RepliedBy: 'T' },
-    Ech_Shared: { Config: 'M' }
+    Ech_Shared: { Config: 'M' },
+    Ech_CheckIns: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Week: 'T', Feel: 'T', Plate: 'N', Done: 'N', Due: 'N', Overdue: 'N', DaysHere: 'N', WorkDays: 'N', CreatedAt: 'T' }
   };
   // Lists that grow every day. Echelon asks them only for what changed since the last read (Modified ge ...).
   // Past 5000 items SharePoint refuses that unless Modified is indexed, so the checker adds the index.

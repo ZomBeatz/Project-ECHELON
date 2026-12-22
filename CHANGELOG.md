@@ -3,6 +3,14 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.61 (2026-12-22)
+- Workload check-in, a test feature. It is off until an admin turns it on (Admin > Settings > Workload check-in), and points and Workload percents stay as they are.
+  - Once a week everyone sees a card on My dashboard: How was your workload this week? Good, Busy or Too much. From Thursday it asks about this week; Monday to Wednesday it asks about last week if that has no answer yet. Ask me tomorrow puts it off for a day.
+  - Each answer is saved with what Echelon counted that week: tasks finished plus tasks still open and due by its end (overdue included), and the days the person was here.
+  - After 3 answers Echelon learns their usual week (what a Good week held, scaled to a full week). Leads see Has room, Busy or Too much on Workload and on Your people when this week passes it.
+  - Before then, and always for anyone with 2 or more overdue or more due than days left to do it, plain counts decide, whatever the person tapped.
+- New list: Ech_CheckIns. Open the list checker after updating, then turn the check-in on in Admin. The demo has it on, with a few weeks of answers.
+
 ## v0.0.60 (2026-12-22)
 - Site settings (Ech_Settings) are now changed only by admins. After updating, press Fix access under Admin > Who can open Echelon: Echelon Users keep Read on Ech_Settings, and site owners and the Echelon Admins group can change it. A new row there shows it.
 - What leads change for the whole work center (calls logged to an office, the work center focus and shop priorities) is kept in a new list, Ech_Shared, that everyone can save in. Open the list checker after updating to add it; until then these save where they did before.
