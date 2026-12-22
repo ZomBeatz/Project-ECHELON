@@ -315,7 +315,7 @@
               await checkAutoCloseParent(parentId); await loadAll();
               { const dn = taskById(id), war = dn && dn.Kind !== 'Personal' && dn.Kind !== 'RFI' && dn.Kind !== 'Mass' && (!S.tasks.length || hasCol(S.tasks, 'OnWar'));
                 toast('Done!', async () => { await spUpdate(L.tasks, id, { Status: prev, CompletedAt: '' }); await loadAll(); await reopenAutoClosed(id); await loadAll(); },
-                  war ? { label: 'Add to WAR', fn: () => { S.modal = { type: 'war', id }; render(); } } : null); }
+                  war ? { label: 'Add to weekly report', fn: () => { S.modal = { type: 'war', id }; render(); } } : null); }
               return;
             }
             if (prev === 'Done') { await loadAll(); await reopenAutoClosed(id); }
@@ -411,7 +411,8 @@
         const t = await spCreate(L.tasks, Object.assign({}, base, seatId || num(m.Id) !== num(S.me.Id) ? dlgCols() : {}, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, ...(() => { const ps = seatId && S.positions.find(p => num(p.Id) === seatId); return ps && num(ps.UnitId) ? { UnitId: num(ps.UnitId), TeamName: unitTitle(ps.UnitId) } : { UnitId: num(m.UnitId), TeamName: m.TeamName || '' }; })() }));
         if (t && t.Id) await logUpdate(t.Id, 'Created', `by ${S.me.Title}`);
       }, 4, (d, n) => { const p = $('nt-prog'); if (p) p.textContent = `Sending ${d}/${n}...`; });
-      toast(who.length > 1 ? `Sent to ${who.length} people` : 'Created');
+      // Say where it went, so nobody wonders whether it was sent.
+      toast(who.length > 1 ? `Sent to ${who.length} people. Track it on Team, Tasks.` : seatId ? `Sent to ${seatTitle(seatId)}. Track it on Team, Tasks.` : num(who[0].Id) === num(S.me.Id) ? 'Created. It is on your dashboard.' : `Sent to ${who[0].Title}. Track it on Team, Tasks.`);
       S.view = who.length > 1 ? 'board' : 'queue'; await loadAll();
     });
 
@@ -901,9 +902,22 @@
     if ($('nw-seen')) $('nw-seen').onclick = () => { newsSeen(); render(); toast('Cleared. Dots stay on tasks until you open them.'); };
 
     /* ----- Tips ----- */
-    const endTour = () => { S.tourOff = true; try { localStorage.setItem(tourKey(), '1'); } catch (e) {} render(); savePrefsNow({ tour: 1 }).catch(() => {}); };
+    const endTour = () => { S.tourOff = true; S.qsOpen = false; S.tourStep = 0; try { localStorage.setItem(tourKey(), '1'); } catch (e) {} render(); savePrefsNow({ tour: 1 }).catch(() => {}); };
     if ($('tour-skip')) $('tour-skip').onclick = endTour;
     if ($('tour-next')) $('tour-next').onclick = () => { if ((S.tourStep || 0) >= tourSteps().length - 1) return endTour(); S.tourStep = (S.tourStep || 0) + 1; render(); };
+    if ($('qs-back')) $('qs-back').onclick = () => { S.tourStep = Math.max(0, (S.tourStep || 0) - 1); render(); };
+    if ($('qs-later')) $('qs-later').onclick = () => { S.qsOpen = false; try { localStorage.setItem('ech-qs-later', todayStr()); } catch (e) {} render(); toast('The quick start is back tomorrow. Help has it any time.'); };
+    // Show me: go to the thing the step is about. The quick start stays on the step you were on.
+    if ($('qs-show')) $('qs-show').onclick = () => { const g = $('qs-show').dataset.go;
+      const scrollTo = (sel) => { const e = root.querySelector(sel); if (!e) return; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.classList.add('qs-flash'); setTimeout(() => e.classList.remove('qs-flash'), 2200); };
+      if (g === 'top') return scrollTo('.next');
+      if (g === 'list') return scrollTo('#q-list-card');
+      if (g === 'needs') { S.view = 'delegate'; S.dlgView = 'people'; S.dlgF = 'all'; render(); return; }
+      if (g === 'all') { ui.depth = 'all'; saveUi(); S.view = 'overview'; render(); return; }
+      if (g === 'new') S.newKind = null;
+      S.view = g; render(); };
+    // Help and the round menu open the quick start again, from step 1.
+    root.querySelectorAll('[data-qs-open]').forEach(b => b.onclick = () => { S.qsOpen = true; S.tourOff = false; S.tourStep = 0; S.modal = null; S.view = 'queue'; try { localStorage.removeItem('ech-qs-later'); } catch (e) {} render(); setTimeout(() => { const c = root.querySelector('#qs-card'); if (c) c.scrollIntoView({ block: 'center' }); }, 50); });
     /* ----- Kudos ----- */
     on('kd-seen', async (btn) => { await savePrefsNow({ kudosSeen: num(btn.dataset.max) }); render(); });
     root.querySelectorAll('[data-kq]').forEach(b => b.onclick = () => { $('kd-text').value = b.dataset.kq; });
@@ -1326,6 +1340,7 @@
       else if (ch.c === 'each') { n = $('dlg-deep') && $('dlg-deep').checked ? everyoneBelow().length : root.querySelectorAll('.dlg-p:checked').length; w = n === 1 ? 'person' : 'people'; }
       b.textContent = w ? `Hand it out to ${n} ${w}` : 'Hand it out'; };
     root.querySelectorAll('.dlg-tk, .dlg-p, #dlg-deep').forEach(x => x.addEventListener('change', dlgCount)); dlgCount();
+    if ($('dlg-pall')) $('dlg-pall').onclick = () => { root.querySelectorAll('.dlg-p').forEach(x => { x.checked = true; }); dlgCount(); };
     on('dlg-go', async (btn) => {
       const p = taskById(btn.dataset.id); if (!p) return;
       let ch = S.modal.choice || (teamsUnder().length ? 'teams' : 'each'); if (ch === 'steps') ch = 'teams'; if (ch === 'all') ch = 'each';

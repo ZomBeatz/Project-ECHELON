@@ -3,6 +3,19 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.62 (2026-12-22)
+- Quick start on a first login, in place of the old tips, right under Do this next. People who hand out work get the lead version (own work, work that came down, + New, checking on people, time off, and for anyone with leads under them, seeing every team). Everyone else gets the worker version (next task, Up next, Calendar, keeping a record, the weekly check-in when it is on). One step at a time, with Back, Show me, Show me this again later and Skip. It names their supervisor. Help (Start the quick start again) and the round menu (Quick start) open it again. The weekly check-in card waits until it is done.
+- Leads: a "Your people at a glance" strip above Up next: waiting on you to hand out, overdue with your people, have too much.
+- Work that came down to you says From and who sent it on your dashboard. If you can pass it on, Hand out is in sight next to Done.
+- Overview on My level: a line under the numbers gives the overdue and blocked counts across every team under you, with See every team. Team rows now count the whole team on either level, so Open and Overdue match the Load beside them.
+- With the workload check-in on, Who does it and Hand out show the check-in word next to the points (for example Available, 33%, check-in: Busy), and Suggested moves never gives work to someone the check-in calls Too much and tries Has room before Busy.
+- Hand out to People starts with nobody ticked and shows how loaded each person is. Tick everyone ticks them all.
+- Create says where the task went: "Sent to A1C Quarles. Track it on Team, Tasks."
+- New for you: a task passed on twice shows only the last hand-off, so the person sees who really gave it to them.
+- WAR means weekly activity report everywhere. After Done, the button reads Add to weekly report.
+- Up next's hint matches what More holds for you. Part of a bigger task in + New shows each task's owner and due date.
+- Help starts with How do I, the everyday jobs for your role.
+
 ## v0.0.61 (2026-12-22)
 - Workload check-in, a test feature. It is off until an admin turns it on (Admin > Settings > Workload check-in), and points and Workload percents stay as they are.
   - Once a week everyone sees a card on My dashboard: How was your workload this week? Good, Busy or Too much. From Thursday it asks about this week; Monday to Wednesday it asks about last week if that has no answer yet. Ask me tomorrow puts it off for a day.

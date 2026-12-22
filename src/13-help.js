@@ -8,7 +8,7 @@
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task on your dashboard.'],
     ['Accountability', 'Roll call. Leads see who has checked in and who is missing, at the times the team set.'],
     ['Recall', 'A lead asks everyone in a team and the teams under it to say where they are (or, for an alert, to confirm they read it). A red bar stays on every page until you answer. Leads see who answered on Accountability, Recall.'],
-    ['My log', 'Your record of finished work and wins, ready for the WAR (weekly action report) and your evaluation.'],
+    ['My log', 'Your record of finished work and wins, ready for the WAR (weekly activity report) and your evaluation.'],
     ['Suggestions', 'Report a problem, ask for a feature or ask a question. Only you and the Echelon admins see what you send.'],
     ['People and teams', 'For leads who set things up: the org chart, teams, seats, the roster import and team settings.']
   ];
@@ -44,12 +44,30 @@
     'Turn on roll call at the level that takes it. If you take it for your boss\'s teams, use Move roll call up in Team settings, or have a site owner add you as someone who can take it.',
     'Link the org box calendar in Team settings so appointments fill in roll call by themselves.',
     'Put the week\'s news, goals and countdowns on the team board and pin them, so they show on everyone\'s My dashboard.',
-    'After Done, press Add to WAR on the message at the bottom and write one line on the impact. The weekly recap and the WAR pull from those lines.',
+    'After Done, press Add to weekly report on the message at the bottom and write one line on the impact. The weekly recap and the WAR pull from those lines.',
     'Use Recall when you need everyone to answer fast. Their screens show a red bar until they reply, and you see answers live.',
     'Send problems and ideas from the Suggestions tab. Admins see them in one place and reply there.'
   ];
+  // How do I: the everyday jobs for the reader's role, in order, before the reference pages.
+  const HOW_W = [['See what to do next', 'My dashboard. Do this next is on top; Up next has the rest in order.'],
+    ['Finish a task', 'Press Done. Then Add to weekly report and write one line on what changed because of it.'],
+    ['Say I am stuck', 'Open the task with Details, press It is blocked and say what you are waiting on.'],
+    ['Tell my supervisor something about a task', 'Open it with Details and write in Comment. They see it in New for you.'],
+    ['Put leave or an appointment in', 'Calendar, then Add. Others see that you are out, never why.'],
+    ['Log something I did that was not a task', 'My log, Log an accomplishment.'],
+    ['Find my supervisor and team', 'The round menu at the top right, My team.']];
+  const HOW_L = [['Give someone a new task', '+ New, For one person. Each name shows how loaded they are.'],
+    ['Pass on work that came down to me', 'Press Hand out on the row that says From. Team, Tasks, Needs you lists all of it.'],
+    ['Send one thing to everyone', '+ New, For everyone on my teams. Each person gets their own copy.'],
+    ['See who is buried or has room', 'Team, Workload. Suggested moves shows what to shift and to whom.'],
+    ['Follow up on late work', 'Team, Overview, Needs attention. Open a task to comment or see its whole timeline.'],
+    ['See every team under me', 'Team, Overview, Everyone below.'],
+    ['Finish my own work', 'My dashboard, same as everyone: Done on the top card.']];
   const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
       <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${S.guideId ? `<a class="btn sm pri" href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener" id="hp-guide">Open the full guide</a>` : ''}${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
+      <div class="ch" style="margin:4px 0 6px"><h4 style="margin:0">How do I...</h4>${S.me && num(S.me.Id) && !testPerson() ? '<button type="button" class="btn sm pri" data-qs-open="1" id="hp-qs">Start the quick start again</button>' : ''}</div>
+      <dl class="hp-dl hp-how">${(isLead() ? HOW_L : HOW_W).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <h4>Where things are</h4>
       <div class="hp-grid">${HELP_PAGES.map(([k, v]) => `<div><b>${esc(k)}</b><p>${esc(v)}</p></div>`).join('')}</div>
       ${isLead() ? `<h4>Tips for supervisors</h4><ul class="hp-tips">${HELP_TIPS.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <h4>Words you will see</h4>

@@ -509,6 +509,13 @@
 #ech textarea.sub-ta{height:auto;min-height:58px;padding:7px 10px;line-height:1.35;resize:vertical;font-family:inherit}
 #ech .bd-tc{min-width:260px;width:50%}
 #ech .upd-hand{margin-top:8px}#ech .upd-hl{margin:6px 0 6px 18px;padding:0;font-size:13px}#ech .upd-hl li{margin:3px 0}
+/* Quick start (first login), leads' strip, From chip */
+#ech .tour.qs{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:10px;background:var(--accT);color:var(--accInk);border:1px solid color-mix(in srgb,var(--acc) 25%,transparent);font-size:14px;line-height:1.45}
+#ech .tour.qs .row{flex-wrap:wrap;gap:6px}#ech .tour.qs .qs-foot{font-size:12.5px;color:inherit;opacity:.85}
+#ech .qs-flash{outline:3px solid var(--acc);outline-offset:3px;border-radius:10px;transition:outline-color .4s}
+#ech .lstrip .tiles{margin:4px 0 0}#ech .lstrip h3{margin:0}
+#ech .chip-from{background:var(--accT);color:var(--accInk)}
+#ech .hp-how dt{font-weight:600}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -726,7 +733,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.61'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.62'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -976,7 +983,9 @@
     Object.values(teams).forEach(T => { T.util = pct(T.pts, T.cap); T.band = bandOf(T.util); });
     return { people, teams: Object.values(teams).sort((a, b) => a.team.localeCompare(b.team)), orphanSeat: orphanSeat.filter(t => inScope(t.TeamName)) };
   };
-  const loadLabel = (wl, id) => { const p = wl.people.find(x => num(x.m.Id) === num(id)); return p ? ` (${p.band.label}, ${p.util}%)` : ''; };
+  // With the workload check-in on, a person the check-in calls Busy or Too much says so here too, so points and the check-in never give two answers.
+  const ckWord = (m) => { if (!m || !ckOn()) return ''; const f = ckStand(m).flag; return f === 'Busy' || f === 'Too much' ? f : ''; };
+  const loadLabel = (wl, id) => { const p = wl.people.find(x => num(x.m.Id) === num(id)); if (!p) return ''; const w = ckWord(p.m); return ` (${p.band.label}, ${p.util}%${w ? `, check-in: ${w}` : ''})`; };
   const bar = (u, color) => `<div class="bar"><i style="width:${Math.min(100, u)}%;background:${color}"></i></div>`;
 
   // Personal requirements: training, CBTs, PME, PT. Each person has to do their own, so they are never moved to someone else
@@ -995,8 +1004,8 @@
       for (const t of movable) {
         if (utilOf(from) <= 85 || out.length >= 6) break;
         const e = effortOf(t);
-        const takers = wl.people.filter(p => p !== from && utilOf(p) < 50 && pct(sim.get(num(p.m.Id)) + e, p.cap) <= 85)
-          .sort((a, b) => ((a.m.TeamName === from.m.TeamName ? 0 : 1) - (b.m.TeamName === from.m.TeamName ? 0 : 1)) || (utilOf(a) - utilOf(b)));
+        const takers = wl.people.filter(p => p !== from && utilOf(p) < 50 && pct(sim.get(num(p.m.Id)) + e, p.cap) <= 85 && ckWord(p.m) !== 'Too much')
+          .sort((a, b) => ((a.m.TeamName === from.m.TeamName ? 0 : 1) - (b.m.TeamName === from.m.TeamName ? 0 : 1)) || ((ckWord(a.m) ? 1 : 0) - (ckWord(b.m) ? 1 : 0)) || (utilOf(a) - utilOf(b)));
         if (!takers.length) continue;
         const to = takers[0];
         sim.set(num(from.m.Id), sim.get(num(from.m.Id)) - e); sim.set(num(to.m.Id), sim.get(num(to.m.Id)) + e);
@@ -1250,11 +1259,13 @@
     }
     // Done (and Start and Details on the top card) stay in sight. Everything else sits behind More.
     const t = it._type === 'task' ? taskById(it.id) : null, mine = !testPerson() && !num(it.PriorityRank), keyA = `data-key="${esc(qKey(it))}" data-title="${esc(it.Title)}"`;
+    // Work that came down to a lead and is not passed on yet shows Hand out in sight, next to Done.
+    const hand = t && canDelegate(t) && nextTier().length, came = hand && S._incIds && S._incIds.has(num(t.Id));
     const more = (!big && it.Status !== 'In Progress' ? `<button type="button" class="btn sm" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
-      (t && canDelegate(t) && nextTier().length ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Give this to someone under you">Hand out</button>` : '') +
+      (hand && !came ? `<button type="button" class="btn sm" data-act="delegate" data-id="${it.id}" title="Give this to someone under you">Hand out</button>` : '') +
       (t && canBreak(t) ? `<button type="button" class="btn sm" data-act="breakdown" data-id="${it.id}" title="Give different pieces of this to different people">Hand out in pieces</button>` : '') +
       (mine ? `<button type="button" class="btn sm" data-act="snooze" ${keyA} title="Snooze until later">Later</button>` : '');
-    return `<button type="button" class="${c} pri" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>` +
+    return (came ? `<button type="button" class="${c} pri" data-act="delegate" data-id="${it.id}" title="Pass this on to your people">Hand out</button><button type="button" class="${c}" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>` : `<button type="button" class="${c} pri" data-act="done" data-type="${it._type}" data-id="${it.id}">Done</button>`) +
       (big && it.Status !== 'In Progress' ? `<button type="button" class="${c}" data-act="prog" data-type="${it._type}" data-id="${it.id}">Start</button>` : '') +
       (big && t ? `<button type="button" class="${c}" data-act="openModal" data-id="${it.id}">Details</button>` : '') + (more ? menuHtml(more, big) : '');
   };
@@ -1309,8 +1320,24 @@
       ${ckLeadLine(everyoneBelow())}
       <div class="row"><button type="button" class="btn sm pri" data-nav="new">New task</button><button type="button" class="btn sm" data-lsgo="open">See who has what</button></div></div>`;
   };
+  // Leads: three numbers above Up next, so what is waiting on them is seen without scrolling. The full card stays further down.
+  const canHandOut = () => isLead() && !!nextTier().length;
+  const leadStrip = () => {
+    if (!isLead() || testPerson() || !S.me || S.me._boot) return '';
+    const below = careBelow(); if (!below.length) return '';
+    const ids = new Set(below.map(m => num(m.Id))), late = S.tasks.filter(t => t.Kind !== 'Personal' && isOpen(t.Status) && ids.has(num((ownerMember(t) || {}).Id)) && isLate(t)).length;
+    const inc = myIncoming().length, ov = overBelow(), hot = ckOn() ? everyoneBelow().map(ckStand).filter(s => s.flag === 'Too much') : [];
+    const much = new Set(ov.map(p => num(p.m.Id)).concat(hot.map(s => num(s.m.Id)))).size;
+    const b = (n, l, go, cls, act) => `<button type="button" class="tile ${n && cls ? cls : ''}" ${act ? `data-act="${act}"` : `data-lsgo="${go}"`}><b>${n}</b><span>${l}</span></button>`;
+    return `<div class="card lstrip" id="lead-strip"><div class="ch"><h3>Your people at a glance</h3><button type="button" class="lnk" data-lsgo="open">See who has what</button></div>
+      <div class="tiles">${b(inc, 'Waiting on you to hand out', 'needs', 'warn')}${b(late, 'Overdue with your people', 'stuck', 'bad')}${b(much, 'Have too much', '', 'bad', 'wlAll')}</div></div>`;
+  };
   // Order: the one thing to do next, then your own list, then everything else (your people, news, accounts and the rest).
+  // Who sent a task down to you, on your own dashboard rows. Nothing for a task you made yourself.
+  const fromChip = (t) => { if (!t || num(t.OwnerMemberId) !== num(S.me.Id)) return ''; const f = num(t.DelegatedById) && num(t.DelegatedById) !== num(S.me.Id) ? t.DelegatedByName : num(t.ParentTaskId) && num((taskById(t.ParentTaskId) || {}).OwnerMemberId) !== num(S.me.Id) ? (taskById(t.ParentTaskId) || {}).OwnerName : '';
+    return f ? `<span class="chip chip-from" title="Came down to you from ${esc(f)}">From ${esc(String(f).replace(/ \(testing as .*\)$/, ''))}</span>` : ''; };
   const renderQueue = () => {
+    S._incIds = isLead() ? new Set(myIncoming().map(t => num(t.Id))) : null;
     const { q, blocked, snoozed } = myItems(), top = q[0], rest = q.slice(1), keys = q.filter(x => !num(x.PriorityRank)).map(qKey), own = !testPerson();
     const doneToday = S.tasks.filter(t => num(t.OwnerMemberId) === num(S.me.Id) && t.Status === 'Done' && t.Kind !== 'Personal' && localDay(t.CompletedAt || '') === todayStr());
     const focus = focusHtml(0, true);
@@ -1320,19 +1347,22 @@
       <div class="next"${top._type === 'task' ? relAttr(taskById(top.id)) : ''}>
         <div class="nlab">Do this next</div>
         <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>${unreadDot(top.id)}` : esc(top.Title)}</h2>
-        <div class="row">${chipFor(top)}${top._type === 'task' ? goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
+        <div class="row">${chipFor(top)}${top._type === 'task' ? fromChip(taskById(top.id)) + goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
         ${topRoll ? `<div class="lr"><span>Handed out</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
         ${top.Details ? `<div class="muted" style="white-space:pre-wrap">${esc(top.Details)}</div>` : ''}
         <div class="row" style="margin-top:4px;">${actionBtns(top, true)}</div>
       </div>` : `<div class="next"><div class="nlab">All caught up</div><h2 class="nt">Nothing on your dashboard</h2><div class="muted">New work shows up here, most important first.</div></div>`;
 
+    // The quick start sits right under Do this next on a first login, and the weekly check-in waits until it is done.
+    const qs = tourCard();
+    const upHint = `Your leads' priorities first, then your own order. Use the arrows to change it.${canHandOut() ? ' More has Start, Hand out and Later.' : ' More has Start and Later.'}`;
     const calm = !!P().calm, shown = calm && !S.showAllQ ? rest.slice(0, 4) : rest;
     const listHtml = rest.length ? `<ol class="ql">${shown.map((it, i) => {
       const r = it._type === 'task' ? rollupOf(it.id) : null;
       return `<li${it._type === 'task' ? relAttr(taskById(it.id)) : ''}><span class="num">${i + 2}</span>
         <div class="grow">
           <div class="t">${it._type === 'task' ? `<button type="button" class="lnk" data-act="openModal" data-id="${it.id}">${esc(it.Title)}</button>${unreadDot(it.id)}` : esc(it.Title)} ${r ? `<span class="chip t-grn">${r.done}/${r.total}</span>` : ''}</div>
-          <div class="row" style="margin-top:4px;">${chipFor(it)}${it._type === 'task' ? goalChips(taskById(it.id)) : ''}${it.Sub ? `<span class="muted">${esc(it.Sub)}</span>` : ''}</div>
+          <div class="row" style="margin-top:4px;">${chipFor(it)}${it._type === 'task' ? fromChip(taskById(it.id)) + goalChips(taskById(it.id)) : ''}${it.Sub ? `<span class="muted">${esc(it.Sub)}</span>` : ''}</div>
         </div>
         <div class="row">${actionBtns(it, false)}${own && !num(it.PriorityRank) ? `<span class="qmv"><button type="button" class="btn sm" data-qmove="up" data-key="${esc(qKey(it))}" aria-label="Move up" title="Move up" ${keys.indexOf(qKey(it)) > 0 ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-qmove="down" data-key="${esc(qKey(it))}" aria-label="Move down" title="Move down" ${keys.indexOf(qKey(it)) < keys.length - 1 ? '' : 'disabled'}>↓</button></span>` : ''}</div>
       </li>`;
@@ -1342,8 +1372,8 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${ownerCard()}${hero}${focus}${prioStrip()}${tourCard()}${ckCard()}
-      <div class="card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">Your leads' priorities first, then your own order. Use the arrows to change it. More has Start, Hand out and Later.</span>`}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
+      ${ownerCard()}${hero}${qs}${focus}${prioStrip()}${qs ? '' : ckCard()}${leadStrip()}
+      <div class="card" id="q-list-card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">${esc(upHint)}</span>`}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
@@ -1395,7 +1425,7 @@
     const meFirst = [...mems.filter(m => num(m.Id) === num(S.me.Id)), ...mems.filter(m => num(m.Id) !== num(S.me.Id))];
     const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m)} ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
-    const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).map(t => `<option value="${t.Id}">${esc(t.Title)}</option>`).join('');
+    const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).sort((a, b) => String(a.Title).localeCompare(String(b.Title))).map(t => `<option value="${t.Id}">${esc(t.Title)} (${esc(String(t.OwnerName || 'nobody yet').replace(/ \(testing as .*\)$/, ''))}${t.DueDate ? ', due ' + esc(fmtDay(t.DueDate).replace(/^\w+, /, '')) : ''})</option>`).join('');
     // Pick what you need first: each choice shows only the boxes it uses. Less-used settings sit under More options.
     const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on my teams', 'All of them, or the teams you pick. Each person gets their own copy (like Complete CBTs)'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
     const k0 = S.newKind && kinds.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List';
@@ -1663,7 +1693,7 @@
     </div></div>`;
   };
   // Overview tiles open a list of what they count.
-  const DRILL = { open: 'Open tasks', overdue: 'Overdue', blocked: 'Blocked', due3: 'Due in 3 days', done: 'Done in the last 7 days', over: 'People overloaded', room: 'People with room', vacant: 'Vacant seats' };
+  const DRILL = { openall: 'Open tasks', overdueall: 'Overdue', blockedall: 'Blocked', open: 'Open tasks', overdue: 'Overdue', blocked: 'Blocked', due3: 'Due in 3 days', done: 'Done in the last 7 days', over: 'People overloaded', room: 'People with room', vacant: 'Vacant seats' };
   const lastWord = (t) => { const u = taskTrail(t, false)[0]; return u ? `<b>${esc(u.AuthorName || '')}</b>: ${esc(u.Title === COMMENT ? u.Note : u.Title + (u.Note ? ' ' + u.Note : '')).slice(0, 160)} <span class="muted">${whenTxt(u.CreatedAt || u.Created)}</span>` : '<span class="muted">No updates</span>'; };
   // Keys: a tile ("overdue"), a tile for one team ("overdue@Systems"), or the parts of a big task, for one team ("sub:12@Systems").
   const drillHtml = (full, sets) => {
@@ -1698,9 +1728,13 @@
     const ending = live.filter(a => a.AssignType !== 'Primary' && a.EndDate && daysLeft(a.EndDate) <= 3 && inScope(unitTitle(a.UnitId)));
     const over = lv ? overBelow(wl0) : wl.people.filter(p => p.util > 110), room = wl.people.filter(p => p.util < 50);
     const tile = (n, label, cls, key) => `<button type="button" class="tile ${n && cls ? cls : ''} ${S.drill === key ? 'is-sel' : ''}" data-drill="${S.drill === key ? '' : key}" aria-pressed="${S.drill === key}" title="Show these"><b>${n}</b><span>${label}</span></button>`;
+    // Team rows always count the whole team, so Open and Overdue match the Load column beside them, on either level.
+    const openAll = lv ? S.tasks.filter(t => t.Kind !== 'Personal' && inScope(t.TeamName) && isOpen(t.Status)) : open;
+    const lateAll = lv ? openAll.filter(late) : overdue, blkAll = lv ? openAll.filter(t => t.Status === 'Blocked') : blocked;
     const teamRows = wl.teams.map(T => {
-      const ot = open.filter(t => (t.TeamName || 'Unassigned') === T.team);
-      const cnt = (n, k, cls) => n ? `<button type="button" class="chip ${cls}" data-drill="${S.drill === `${k}@${T.team}` ? '' : esc(`${k}@${T.team}`)}" aria-pressed="${S.drill === `${k}@${T.team}`}" title="Show these">${n}</button>` : '0';
+      const ot = openAll.filter(t => (t.TeamName || 'Unassigned') === T.team);
+      const K = (k) => lv ? k + 'all' : k;
+      const cnt = (n, k0, cls) => { const k = K(k0); return n ? `<button type="button" class="chip ${cls}" data-drill="${S.drill === `${k}@${T.team}` ? '' : esc(`${k}@${T.team}`)}" aria-pressed="${S.drill === `${k}@${T.team}`}" title="Show these">${n}</button>` : '0'; };
       return `<tr><td><strong>${esc(T.team)}</strong><div class="muted">${T.people} ${T.people === 1 ? 'person' : 'people'}</div></td><td>${cnt(ot.length, 'open', '')}</td>
         <td>${cnt(ot.filter(late).length, 'overdue', 't-red')}</td>
         <td>${cnt(ot.filter(t => t.Status === 'Blocked').length, 'blocked', 't-red')}</td>
@@ -1735,7 +1769,8 @@
         ${tile(due3.length, 'Due in 3 days', 'warn', 'due3')}${tile(doneWk.length, 'Done last 7 days', '', 'done')}
         ${tile(over.length, lv ? 'People overloaded (everyone under you)' : 'People overloaded', 'bad', 'over')}${tile(room.length, 'People with room', '', 'room')}${tile(vacant.length, 'Vacant seats', 'warn', 'vacant')}
       </div>
-      ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant }) : ''}
+      ${lv && (lateAll.length > overdue.length || blkAll.length > blocked.length) ? `<div class="focus lv-all" id="ov-all-line"><span>These numbers are for your level. Every team under you has <b>${lateAll.length} overdue</b> and <b>${blkAll.length} blocked</b>, out of ${openAll.length} open.</span><button type="button" class="btn sm" data-depth="all">See every team</button></div>` : ''}
+      ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant, openall: openAll, overdueall: lateAll, blockedall: blkAll }) : ''}
       <div class="card"><div class="ch"><h3>Teams</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Open workload</button></div>
         <div class="scroll"><table><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div>
         <div class="muted">Load counts effort points on open tasks (${esc(WINDOWS[S.wlWin].toLowerCase())}) against weekly capacity.</div></div>
@@ -1781,7 +1816,7 @@
       <div class="ch"><div><h2 style="font-size:21px">Workload balance</h2><div class="muted">${esc(scopeLabel())}. Only tasks with no subtasks count, so nothing is counted twice.${care && !deep() ? ' Showing your team and the leads right under you.' : ''}</div></div><div class="row">${care ? depthSeg() : ''}${winSel()}</div></div>
       ${(() => { if (!care || deep()) return ''; const hid = overBelow(wl0).filter(p => !care.has(num(p.m.Id))); return hid.length ? `<div class="focus" id="wl-hidden-over"><span>Below your level, ${overLine(hid)}</span><button type="button" class="btn sm" data-depth="all">Show everyone below</button></div>` : ''; })()}
       <div class="card"><h3>Teams</h3>${wl.teams.map(T => `<div class="lr"><strong>${esc(T.team)}</strong>${bar(T.util, T.band.color)}<span>${T.pts}/${T.cap} points <span class="chip ${T.band.cls}">${T.band.label} ${T.util}%</span>${overChip(T)}</span></div>`).join('')}</div>
-      <div class="card"><div class="ch"><h3>Suggested moves (${sugg.length})</h3><span class="muted">From people over 85% to people under 50%, same team first. Training and CBTs are never moved.</span></div>
+      <div class="card"><div class="ch"><h3>Suggested moves (${sugg.length})</h3><span class="muted">From people over 85% to people under 50%${ckOn() ? ' (never to someone the check-in calls Too much, and Has room before Busy)' : ''}, same team first. Training and CBTs are never moved.</span></div>
         ${sugg.map(s => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>Move <strong>${esc(s.t.Title)}</strong> (${s.e} ${s.e === 1 ? 'point' : 'points'}) from ${esc(s.from.m.Title)} (${s.from.util}%) to ${esc(s.to.m.Title)} (${s.to.util}%)</span><button type="button" class="btn sm pri" data-act="wlSuggest" data-id="${s.t.Id}" data-to="${s.to.m.Id}">Move it</button></div>`).join('') || (() => { const over = ppl.filter(p => p.util > 85), lvl = isLead() && !deep() ? ' at your level' : '';
           let more = 0; if (lvl) { const all = new Set(everyoneBelow().concat([S.me]).map(m => num(m.Id))); more = suggestMoves(Object.assign({}, wl0, { people: wl0.people.filter(p => all.has(num(p.m.Id))) })).length; }
           return `<div class="muted">Nothing to suggest${lvl}. ${over.length ? `${over.length} ${over.length === 1 ? 'person is' : 'people are'} over 85%, but nobody${lvl} is under 50% with room for their work.` : `No one${lvl} is over 85%.`}${more ? ` <button type="button" class="lnk" data-depth="all">${more} suggestion${more === 1 ? '' : 's'} for everyone below you</button>` : ''}</div>`; })()}</div>
@@ -3187,7 +3222,7 @@ OUTPUT: only the JSON below`); };
         <div class="f"><label>Impact (numbers, mission effect)</label><textarea id="lg-det"></textarea></div>
         <div class="fg"><div class="f"><label for="lg-cust">Who it was for (shows on the WAR)</label><input id="lg-cust" class="inp" maxlength="200" placeholder="Who it was for" /></div>
           <div class="f"><label for="lg-lvl">Importance</label><select id="lg-lvl" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option>${l}</option>`).join('')}</select></div></div>
-        <label class="row" style="font-size:13px"><input type="checkbox" id="lg-war" checked /> Put this on the WAR (weekly action report)</label>
+        <label class="row" style="font-size:13px"><input type="checkbox" id="lg-war" checked /> Put this on the WAR (weekly activity report)</label>
         <div><button type="button" id="lg-add" class="btn pri">Add to log</button></div>
       </div>
       <div class="card">
@@ -3415,7 +3450,7 @@ OUTPUT: only the JSON below`); };
       <div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">1</span> Who gets it</div>
         <div class="seg">${teams.length ? segB('teams', 'Teams') : ''}${segB('each', 'People')}${segB('pass', 'One person')}</div>
         ${who === 'teams' ? `<div class="muted" style="font-size:12.5px">Each team's supervisor gets it for their team and can pass it on to their people.</div><div class="dlg-tlist">${teamRows}</div>` : ''}
-        ${who === 'each' ? `<div class="muted" style="font-size:12.5px">Each person gets their own copy.</div><div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" ${!S.modal.tplPeople || S.modal.tplPeople.includes(num(x.m.Id)) ? 'checked' : ''} /> ${esc(x.m.Title)}</label>`).join('')}</div>
+        ${who === 'each' ? `<div class="muted" style="font-size:12.5px">Tick who gets it. Each person gets their own copy. The number beside each name is how loaded they are.</div><div class="row" style="flex-wrap:wrap">${tier.map(x => `<label class="opt"><input type="checkbox" class="dlg-p" value="${x.m.Id}" ${S.modal.tplPeople && S.modal.tplPeople.includes(num(x.m.Id)) ? 'checked' : ''} /> ${esc(x.m.Title)}<span class="muted" style="font-size:12px">${load(x.m)}</span></label>`).join('')}<button type="button" class="btn sm" id="dlg-pall">Tick everyone</button></div>
           ${below.length > tier.length ? `<label class="row" style="font-size:13px;gap:6px"><input type="checkbox" id="dlg-deep" ${ch === 'all' ? 'checked' : ''} /> Everyone on all my teams instead (${below.length} people, every level)</label>` : ''}` : ''}
         ${who === 'pass' ? `<div class="muted" style="font-size:12.5px">The whole task becomes theirs. You still see how it is going.</div><select id="dlg-who" class="sel">${tier.map(x => `<option value="${x.m.Id}" ${lightest && num(lightest.m.Id) === num(x.m.Id) ? 'selected' : ''}>${esc(x.m.Title)} (${esc(x.via)})${load(x.m)}${awayNow(x.m.Id) ? ', ' + esc(awayLabel(awayNow(x.m.Id))) : ''}</option>`).join('')}</select>` : ''}</div>
       ${who !== 'pass' ? `<div class="dlg-step"><div class="dlg-sh"><span class="dlg-n">2</span> What needs to get done</div>
@@ -4388,20 +4423,33 @@ OUTPUT: only the JSON below`); };
       ${!w.done.length && !w.ledGroups.length ? '<div class="muted">Nothing finished this week yet.</div>' : ''}</div>`;
   };
 
-  /* ===================== First-run tips ===================== */
-  const TIPS_M = [['Your dashboard', 'The top card is the one thing to do next. Your leads\' priorities come first. Use the arrows to put the rest in your own order, or Later to snooze something.'],
-    ['From your team', 'The cards on the right come from your leads: news, goals, countdowns. Your own calendar for the day is there too.'],
-    ['Calendar and log', 'Put leave and appointments on the Calendar so your supervisor can plan around them. Finished work lands in My log, ready for awards and evaluations. Customize makes this page yours.']];
-  const TIPS_L = [['The Team tab', 'Everything about your people is under Team. Overview shows what needs you. Tasks shows who is doing what, what you handed out, and Priorities. Board holds the widgets your team sees.'],
-    ['Workload and reports', 'Workload, the WAR (weekly action report), the status board and coverage are along the top of the Team tab too. Click any number on Overview to see what is behind it.'],
-    ['Accountability', 'Turn it on in a team\'s settings, take it each day, and see trends and who is out over the next two weeks.']];
+  /* ===================== Quick start (first login) =====================
+     One step at a time, in the spot under Do this next. People who hand out work get the lead version, everyone else
+     the worker version. Show me jumps to the thing a step names. Help and the round menu open it again. */
+  const QS_W = () => [['Your next task is on top', 'Do this next is the one thing to do now. Press Done when it is finished. Press Details to start it, leave a note for your supervisor, or mark It is blocked if you are stuck.', 'top'],
+    ['Everything else is in Up next', 'It is in the order your leads set, and each row shows when it is due. Type in the box at the top of it to add a to-do of your own.', 'list'],
+    ['Put time off on the Calendar', 'Leave, TDY and appointments go there so your supervisor can plan around you. Others see that you are out, never why.', 'schedule'],
+    ['Keep a record of what you did', 'When you press Done, Add to weekly report saves a line on what changed because of it. It all collects in My log for awards, feedback and your evaluation.', 'log'],
+    ...(ckOn() ? [['Tell your supervisor how the week felt', 'Once a week a card asks how your workload was: Good, Busy or Too much. Only your supervisors see your answer.', '']] : [])];
+  const QS_L = () => [['Your own work is on top', 'Do this next is the one thing to do now, same as for everyone. Press Done when it is finished, or Details to start it, leave a note or mark It is blocked.', 'top'],
+    ['Work that comes down to you says who sent it', 'Those rows say From and have a Hand out button that passes it to your people. If it is yours to do, do it and press Done. Team, Tasks, Needs you lists everything waiting on you, and Keep it there takes one off the list.', 'needs'],
+    ['To give someone new work, press + New', 'Pick For one person, type what needs doing and choose who does it. Each name shows how loaded they are, so pick someone marked Available.', 'new'],
+    ['Check on your people once a day', 'The strip above Up next shows what is waiting on you, what is overdue and who has too much. Team, Overview lists each overdue or blocked task and who owns it. Team, Workload shows who has room.', 'overview'],
+    ['Plan around time off', 'Leave and appointments for you and your people are on the Calendar. Hand work to someone who is here.', 'schedule'],
+    ...(everyoneBelow().length > nextTier().length ? [['See every team, not just your level', 'Overview starts on My level: you and the leads right under you. The line under its numbers shows what is overdue across every team under you, and Everyone below shows all of it.', 'all']] : [])];
   const tourKey = () => 'ech-tour-' + String((S.realMe || S.me || {}).Email || '').toLowerCase();
-  const tourSteps = () => isLead() ? [TIPS_M[0], ...TIPS_L] : TIPS_M;
-  const tourDone = () => { if (testPerson() || S.tourOff || myPrefs().tour) return true; try { return !!localStorage.getItem(tourKey()); } catch (e) { return false; } };
+  const tourSteps = () => isLead() ? QS_L() : QS_W();
+  const tourDone = () => { if (testPerson() || !S.me || !num(S.me.Id)) return true; if (S.qsOpen) return false; if (S.tourOff || myPrefs().tour) return true;
+    try { return !!localStorage.getItem(tourKey()) || localStorage.getItem('ech-qs-later') === todayStr(); } catch (e) { return false; } };
+  const qsBoss = () => { const b = S.me ? supOf(S.me) : null; return b && num(b.Id) !== num(S.me.Id) ? b : null; };
   const tourCard = () => {
     if (tourDone()) return '';
-    const st = tourSteps(), i = Math.min(S.tourStep || 0, st.length - 1);
-    return `<div class="tour slim"><div><b>Tip ${i + 1} of ${st.length}: ${st[i][0]}.</b> ${st[i][1]}</div><div class="row"><button type="button" class="btn sm pri" id="tour-next">${i < st.length - 1 ? 'Next tip' : 'Got it'}</button><button type="button" class="btn sm" id="tour-skip">Skip tips</button></div></div>`;
+    const st = tourSteps(), i = Math.min(S.tourStep || 0, st.length - 1), [h, txt, go] = st[i], last = i >= st.length - 1, boss = qsBoss();
+    const foot = isLead() ? `Stuck? Press ? at the top for Help${boss ? `, or ask ${esc(boss.Title)}` : ''}.` : `${boss ? `Your supervisor is ${esc(boss.Title)}. ` : ''}Stuck? Press ? at the top for Help.`;
+    return `<div class="tour qs" id="qs-card" role="region" aria-label="Quick start">${i ? '' : `<div class="qs-w"><b>Welcome to Echelon.</b> ${isLead() ? 'A few things get you through your first week.' : 'Here is all you need to start.'}</div>`}
+      <div><b>Step ${i + 1} of ${st.length}: ${esc(h)}.</b> ${esc(txt)}</div>
+      <div class="row">${i ? '<button type="button" class="btn sm" id="qs-back">Back</button>' : ''}<button type="button" class="btn sm pri" id="tour-next">${last ? 'Got it' : 'Next step'}</button>${go ? `<button type="button" class="btn sm" id="qs-show" data-go="${go}">Show me</button>` : ''}<button type="button" class="btn sm" id="qs-later">Show me this again later</button><button type="button" class="btn sm" id="tour-skip">Skip</button></div>
+      <div class="muted qs-foot">${foot}${!isLead() && workerView() ? ' <button type="button" class="lnk" data-nav="team">See my team</button>' : ''}</div></div>`;
   };
 
   /* ===================== Team status (one tab for the lead views) ===================== */
@@ -4451,7 +4499,7 @@ OUTPUT: only the JSON below`); };
   const renderWarModal = () => {
     const t = taskById(S.modal.id); if (!t) return '';
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="WAR entry">
-      <div class="ch"><h3>WAR (weekly action report)</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="ch"><h3>WAR (weekly activity report)</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="f"><label for="wr-t">What was done</label><input id="wr-t" class="inp" maxlength="250" value="${esc(t.Title)}" /></div>
       <div class="fg"><div class="f"><label for="wr-c">Customer</label><input id="wr-c" class="inp" maxlength="200" value="${esc(t.Customer || '')}" placeholder="Who it was for" /></div>
         <div class="f"><label for="wr-l">Importance</label><select id="wr-l" class="sel"><option value="">(not set)</option>${WAR_LVL.map(l => `<option ${t.Importance === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
@@ -6113,9 +6161,12 @@ OUTPUT: only the JSON below`); };
     if (num(t.DelegatedById) === num(S.me.Id)) return NEWS_OUT[u.Title] || '';
     return '';
   };
-  const newsTaskItems = (after) => (S.updates || []).filter(u => num(u.TaskId) && tms(u.CreatedAt) > after)
+  // A task passed down twice reached you from the last person only, so only the newest "gave you" counts for each task.
+  const newsTaskItems = (after) => { const gave = new Map();
+    (S.updates || []).forEach(u => { if (num(u.TaskId) && NEWS_MINE[u.Title] === 'gave you' && tms(u.CreatedAt) > tms((gave.get(num(u.TaskId)) || {}).CreatedAt)) gave.set(num(u.TaskId), u); });
+    return (S.updates || []).filter(u => num(u.TaskId) && tms(u.CreatedAt) > after && !(NEWS_MINE[u.Title] === 'gave you' && gave.get(num(u.TaskId)) !== u))
     .map(u => { const t = taskById(num(u.TaskId)); const v = newsPhrase(u, t); return v ? { at: u.CreatedAt, who: String(u.AuthorName || 'Someone').replace(/ \(testing as .*\)$/, ''), verb: v, t, note: u.Title === 'Comment' || u.Title === 'Answer' || u.Title === 'Kudos' ? u.Note : '' } : null; })
-    .filter(Boolean);
+    .filter(Boolean); };
   const newsPostItems = (after) => {
     const mineG = new Set(myGroups().map(g => num(g.Id))), myPosts = new Set((S.gposts || []).filter(p => num(p.AuthorId) === num(S.me.Id)).map(p => num(p.Id)));
     const grp = (id) => (S.groups || []).find(x => num(x.Id) === num(id)) || {}, out = [], quiet = new Map();
@@ -6161,7 +6212,7 @@ OUTPUT: only the JSON below`); };
     ['Groups', 'Interest groups, booster clubs and help boards. Post notes, reply, and press Take it on to turn a request into a task on your dashboard.'],
     ['Accountability', 'Roll call. Leads see who has checked in and who is missing, at the times the team set.'],
     ['Recall', 'A lead asks everyone in a team and the teams under it to say where they are (or, for an alert, to confirm they read it). A red bar stays on every page until you answer. Leads see who answered on Accountability, Recall.'],
-    ['My log', 'Your record of finished work and wins, ready for the WAR (weekly action report) and your evaluation.'],
+    ['My log', 'Your record of finished work and wins, ready for the WAR (weekly activity report) and your evaluation.'],
     ['Suggestions', 'Report a problem, ask for a feature or ask a question. Only you and the Echelon admins see what you send.'],
     ['People and teams', 'For leads who set things up: the org chart, teams, seats, the roster import and team settings.']
   ];
@@ -6197,12 +6248,30 @@ OUTPUT: only the JSON below`); };
     'Turn on roll call at the level that takes it. If you take it for your boss\'s teams, use Move roll call up in Team settings, or have a site owner add you as someone who can take it.',
     'Link the org box calendar in Team settings so appointments fill in roll call by themselves.',
     'Put the week\'s news, goals and countdowns on the team board and pin them, so they show on everyone\'s My dashboard.',
-    'After Done, press Add to WAR on the message at the bottom and write one line on the impact. The weekly recap and the WAR pull from those lines.',
+    'After Done, press Add to weekly report on the message at the bottom and write one line on the impact. The weekly recap and the WAR pull from those lines.',
     'Use Recall when you need everyone to answer fast. Their screens show a red bar until they reply, and you see answers live.',
     'Send problems and ideas from the Suggestions tab. Admins see them in one place and reply there.'
   ];
+  // How do I: the everyday jobs for the reader's role, in order, before the reference pages.
+  const HOW_W = [['See what to do next', 'My dashboard. Do this next is on top; Up next has the rest in order.'],
+    ['Finish a task', 'Press Done. Then Add to weekly report and write one line on what changed because of it.'],
+    ['Say I am stuck', 'Open the task with Details, press It is blocked and say what you are waiting on.'],
+    ['Tell my supervisor something about a task', 'Open it with Details and write in Comment. They see it in New for you.'],
+    ['Put leave or an appointment in', 'Calendar, then Add. Others see that you are out, never why.'],
+    ['Log something I did that was not a task', 'My log, Log an accomplishment.'],
+    ['Find my supervisor and team', 'The round menu at the top right, My team.']];
+  const HOW_L = [['Give someone a new task', '+ New, For one person. Each name shows how loaded they are.'],
+    ['Pass on work that came down to me', 'Press Hand out on the row that says From. Team, Tasks, Needs you lists all of it.'],
+    ['Send one thing to everyone', '+ New, For everyone on my teams. Each person gets their own copy.'],
+    ['See who is buried or has room', 'Team, Workload. Suggested moves shows what to shift and to whom.'],
+    ['Follow up on late work', 'Team, Overview, Needs attention. Open a task to comment or see its whole timeline.'],
+    ['See every team under me', 'Team, Overview, Everyone below.'],
+    ['Finish my own work', 'My dashboard, same as everyone: Done on the top card.']];
   const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
       <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${S.guideId ? `<a class="btn sm pri" href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener" id="hp-guide">Open the full guide</a>` : ''}${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
+      <div class="ch" style="margin:4px 0 6px"><h4 style="margin:0">How do I...</h4>${S.me && num(S.me.Id) && !testPerson() ? '<button type="button" class="btn sm pri" data-qs-open="1" id="hp-qs">Start the quick start again</button>' : ''}</div>
+      <dl class="hp-dl hp-how">${(isLead() ? HOW_L : HOW_W).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <h4>Where things are</h4>
       <div class="hp-grid">${HELP_PAGES.map(([k, v]) => `<div><b>${esc(k)}</b><p>${esc(v)}</p></div>`).join('')}</div>
       ${isLead() ? `<h4>Tips for supervisors</h4><ul class="hp-tips">${HELP_TIPS.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <h4>Words you will see</h4>
@@ -6330,7 +6399,7 @@ OUTPUT: only the JSON below`); };
           <button type="button" class="btn sm only-wide" id="ech-full" aria-pressed="${!!ui.full}">${ui.full ? 'Exit full screen (Esc)' : 'Full screen'}</button>
           <button type="button" class="btn sm" id="ech-ref">Refresh</button>
           <button type="button" class="btn sm" id="ech-ai" title="Ask your own GenAI about what you can see in Echelon">${aiOn() ? 'Ask AI' : 'Connect AI'}</button>
-          <button type="button" class="btn sm" id="ech-help">Help and shortcuts (?)</button></div></details>
+          ${S.me && num(S.me.Id) && !testPerson() ? '<button type="button" class="btn sm" data-qs-open="1">Quick start</button>' : ''}<button type="button" class="btn sm" id="ech-help">Help and shortcuts (?)</button></div></details>
       </header>
       </div>
       ${testBar}${rcBar()}
@@ -6988,7 +7057,7 @@ OUTPUT: only the JSON below`); };
               await checkAutoCloseParent(parentId); await loadAll();
               { const dn = taskById(id), war = dn && dn.Kind !== 'Personal' && dn.Kind !== 'RFI' && dn.Kind !== 'Mass' && (!S.tasks.length || hasCol(S.tasks, 'OnWar'));
                 toast('Done!', async () => { await spUpdate(L.tasks, id, { Status: prev, CompletedAt: '' }); await loadAll(); await reopenAutoClosed(id); await loadAll(); },
-                  war ? { label: 'Add to WAR', fn: () => { S.modal = { type: 'war', id }; render(); } } : null); }
+                  war ? { label: 'Add to weekly report', fn: () => { S.modal = { type: 'war', id }; render(); } } : null); }
               return;
             }
             if (prev === 'Done') { await loadAll(); await reopenAutoClosed(id); }
@@ -7084,7 +7153,8 @@ OUTPUT: only the JSON below`); };
         const t = await spCreate(L.tasks, Object.assign({}, base, seatId || num(m.Id) !== num(S.me.Id) ? dlgCols() : {}, { OwnerMemberId: seatId ? 0 : num(m.Id), OwnerName: seatId ? seatTitle(seatId) : m.Title, AssignedSeatId: seatId, ...(() => { const ps = seatId && S.positions.find(p => num(p.Id) === seatId); return ps && num(ps.UnitId) ? { UnitId: num(ps.UnitId), TeamName: unitTitle(ps.UnitId) } : { UnitId: num(m.UnitId), TeamName: m.TeamName || '' }; })() }));
         if (t && t.Id) await logUpdate(t.Id, 'Created', `by ${S.me.Title}`);
       }, 4, (d, n) => { const p = $('nt-prog'); if (p) p.textContent = `Sending ${d}/${n}...`; });
-      toast(who.length > 1 ? `Sent to ${who.length} people` : 'Created');
+      // Say where it went, so nobody wonders whether it was sent.
+      toast(who.length > 1 ? `Sent to ${who.length} people. Track it on Team, Tasks.` : seatId ? `Sent to ${seatTitle(seatId)}. Track it on Team, Tasks.` : num(who[0].Id) === num(S.me.Id) ? 'Created. It is on your dashboard.' : `Sent to ${who[0].Title}. Track it on Team, Tasks.`);
       S.view = who.length > 1 ? 'board' : 'queue'; await loadAll();
     });
 
@@ -7574,9 +7644,22 @@ OUTPUT: only the JSON below`); };
     if ($('nw-seen')) $('nw-seen').onclick = () => { newsSeen(); render(); toast('Cleared. Dots stay on tasks until you open them.'); };
 
     /* ----- Tips ----- */
-    const endTour = () => { S.tourOff = true; try { localStorage.setItem(tourKey(), '1'); } catch (e) {} render(); savePrefsNow({ tour: 1 }).catch(() => {}); };
+    const endTour = () => { S.tourOff = true; S.qsOpen = false; S.tourStep = 0; try { localStorage.setItem(tourKey(), '1'); } catch (e) {} render(); savePrefsNow({ tour: 1 }).catch(() => {}); };
     if ($('tour-skip')) $('tour-skip').onclick = endTour;
     if ($('tour-next')) $('tour-next').onclick = () => { if ((S.tourStep || 0) >= tourSteps().length - 1) return endTour(); S.tourStep = (S.tourStep || 0) + 1; render(); };
+    if ($('qs-back')) $('qs-back').onclick = () => { S.tourStep = Math.max(0, (S.tourStep || 0) - 1); render(); };
+    if ($('qs-later')) $('qs-later').onclick = () => { S.qsOpen = false; try { localStorage.setItem('ech-qs-later', todayStr()); } catch (e) {} render(); toast('The quick start is back tomorrow. Help has it any time.'); };
+    // Show me: go to the thing the step is about. The quick start stays on the step you were on.
+    if ($('qs-show')) $('qs-show').onclick = () => { const g = $('qs-show').dataset.go;
+      const scrollTo = (sel) => { const e = root.querySelector(sel); if (!e) return; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.classList.add('qs-flash'); setTimeout(() => e.classList.remove('qs-flash'), 2200); };
+      if (g === 'top') return scrollTo('.next');
+      if (g === 'list') return scrollTo('#q-list-card');
+      if (g === 'needs') { S.view = 'delegate'; S.dlgView = 'people'; S.dlgF = 'all'; render(); return; }
+      if (g === 'all') { ui.depth = 'all'; saveUi(); S.view = 'overview'; render(); return; }
+      if (g === 'new') S.newKind = null;
+      S.view = g; render(); };
+    // Help and the round menu open the quick start again, from step 1.
+    root.querySelectorAll('[data-qs-open]').forEach(b => b.onclick = () => { S.qsOpen = true; S.tourOff = false; S.tourStep = 0; S.modal = null; S.view = 'queue'; try { localStorage.removeItem('ech-qs-later'); } catch (e) {} render(); setTimeout(() => { const c = root.querySelector('#qs-card'); if (c) c.scrollIntoView({ block: 'center' }); }, 50); });
     /* ----- Kudos ----- */
     on('kd-seen', async (btn) => { await savePrefsNow({ kudosSeen: num(btn.dataset.max) }); render(); });
     root.querySelectorAll('[data-kq]').forEach(b => b.onclick = () => { $('kd-text').value = b.dataset.kq; });
@@ -7999,6 +8082,7 @@ OUTPUT: only the JSON below`); };
       else if (ch.c === 'each') { n = $('dlg-deep') && $('dlg-deep').checked ? everyoneBelow().length : root.querySelectorAll('.dlg-p:checked').length; w = n === 1 ? 'person' : 'people'; }
       b.textContent = w ? `Hand it out to ${n} ${w}` : 'Hand it out'; };
     root.querySelectorAll('.dlg-tk, .dlg-p, #dlg-deep').forEach(x => x.addEventListener('change', dlgCount)); dlgCount();
+    if ($('dlg-pall')) $('dlg-pall').onclick = () => { root.querySelectorAll('.dlg-p').forEach(x => { x.checked = true; }); dlgCount(); };
     on('dlg-go', async (btn) => {
       const p = taskById(btn.dataset.id); if (!p) return;
       let ch = S.modal.choice || (teamsUnder().length ? 'teams' : 'each'); if (ch === 'steps') ch = 'teams'; if (ch === 'all') ch = 'each';

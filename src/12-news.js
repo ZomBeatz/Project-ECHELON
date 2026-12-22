@@ -34,9 +34,12 @@
     if (num(t.DelegatedById) === num(S.me.Id)) return NEWS_OUT[u.Title] || '';
     return '';
   };
-  const newsTaskItems = (after) => (S.updates || []).filter(u => num(u.TaskId) && tms(u.CreatedAt) > after)
+  // A task passed down twice reached you from the last person only, so only the newest "gave you" counts for each task.
+  const newsTaskItems = (after) => { const gave = new Map();
+    (S.updates || []).forEach(u => { if (num(u.TaskId) && NEWS_MINE[u.Title] === 'gave you' && tms(u.CreatedAt) > tms((gave.get(num(u.TaskId)) || {}).CreatedAt)) gave.set(num(u.TaskId), u); });
+    return (S.updates || []).filter(u => num(u.TaskId) && tms(u.CreatedAt) > after && !(NEWS_MINE[u.Title] === 'gave you' && gave.get(num(u.TaskId)) !== u))
     .map(u => { const t = taskById(num(u.TaskId)); const v = newsPhrase(u, t); return v ? { at: u.CreatedAt, who: String(u.AuthorName || 'Someone').replace(/ \(testing as .*\)$/, ''), verb: v, t, note: u.Title === 'Comment' || u.Title === 'Answer' || u.Title === 'Kudos' ? u.Note : '' } : null; })
-    .filter(Boolean);
+    .filter(Boolean); };
   const newsPostItems = (after) => {
     const mineG = new Set(myGroups().map(g => num(g.Id))), myPosts = new Set((S.gposts || []).filter(p => num(p.AuthorId) === num(S.me.Id)).map(p => num(p.Id)));
     const grp = (id) => (S.groups || []).find(x => num(x.Id) === num(id)) || {}, out = [], quiet = new Map();

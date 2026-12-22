@@ -29,10 +29,10 @@ module.exports = async (h) => {
   await pg.click('.statseg [data-nav=workload]');
   ok(await pg.getAttribute('.e-nav [data-nav=status]', 'aria-current') === 'page' && await pg.getAttribute('.statseg [data-nav=workload]', 'aria-selected') === 'true', 'Team status: switching sections keeps you in the tab');
   await as(tessaM.Email);
-  ok(/Tip 1 of 3/.test(await pg.textContent('.tour')), 'first-run tips show for a new person');
+  ok(/Welcome to Echelon/.test(await pg.textContent('.tour')) && /Step 1 of 4/.test(await pg.textContent('.tour')), 'quick start shows for a new person');
   await pg.click('#tour-next'); await pg.click('#tour-next');
-  ok(/Calendar and log/.test(await pg.textContent('.tour')), 'tips: next tip');
-  await pg.click('#tour-next'); await idle();
+  ok(/Put time off on the Calendar/.test(await pg.textContent('.tour')), 'quick start: next step');
+  await pg.click('#tour-next'); await pg.click('#tour-next'); await idle();
   ok(!(await pg.$('.tour')) && JSON.parse(tessaM.Prefs).tour === 1, 'tips: Got it hides them for good');
   await as(tessaM.Email);
   ok(!(await pg.$('.tour')), 'tips: they do not come back');
