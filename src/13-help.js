@@ -64,7 +64,7 @@
     ['See every team under me', 'Team, Overview, Everyone below.'],
     ['Finish my own work', 'My dashboard, same as everyone: Done on the top card.']];
   const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
-      <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${S.guideId ? `<a class="btn sm pri" href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener" id="hp-guide">Open the full guide</a>` : ''}${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
+      <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row"><button type="button" class="btn sm pri" data-guideopen="1" id="hp-full">Full guide</button>${S.guideId ? `<a class="btn sm" href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener" id="hp-guide">Guide page</a>` : ''}${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
       <div class="ch" style="margin:4px 0 6px"><h4 style="margin:0">How do I...</h4>${S.me && num(S.me.Id) && !testPerson() ? '<button type="button" class="btn sm pri" data-qs-open="1" id="hp-qs">Start the quick start again</button>' : ''}</div>
       <dl class="hp-dl hp-how">${(isLead() ? HOW_L : HOW_W).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <h4>Where things are</h4>

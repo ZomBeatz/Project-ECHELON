@@ -1,7 +1,7 @@
   /* ===================== Ask AI (browser-level link to your GenAI) =====================
      Each person connects their own GenAI: the address, model and key stay in THIS browser's
      localStorage, under their own sign-in. Nothing goes in a list, a backup or an export.
-     The AI only answers. It gets a short summary of what this person can already see in Echelon,
+     The AI answers, and can suggest changes the person ticks and saves themselves (12-aiedit.js). It gets a short summary of what this person can already see in Echelon,
      and they can read exactly what will be sent before it goes. Profile notes, Records and
      contact details are never sent. */
   const aiKey = () => 'ech-ai:' + String((S.realMe || S.me || {}).Email || 'me').toLowerCase();
@@ -11,7 +11,7 @@
   // An address that already ends in /chat/completions is used as is; otherwise that path is added.
   const aiEndpoint = (url) => { const u = String(url || '').trim().replace(/\/+$/, ''); return /\/chat\/completions$/i.test(u) ? u : u + '/chat/completions'; };
   // CUI tasks are left out unless the person ticks them for this conversation.
-  const aiPick = () => Object.assign({ mine: true, gave: true, team: isLead(), roll: true, cal: true, cui: false }, S.aiPick || {});
+  const aiPick = () => Object.assign({ mine: true, gave: true, team: isLead(), roll: true, recall: isLead(), cal: true, cui: false }, S.aiPick || {});
   // Admins can set the one GenAI address everyone may use (Admin > Ask AI, kept in Ech_Settings, which only admins can change).
   const aiFixed = () => { const u = String(orgCfg().aiUrl || '').trim(); return /^https:\/\/[^\s"'<>`\\]+$/i.test(u) ? u : ''; };
   const aiAllowed = (url) => !aiFixed() || aiEndpoint(url).toLowerCase() === aiEndpoint(aiFixed()).toLowerCase();
@@ -46,7 +46,7 @@
     if (aiUsed() >= aiCap()) { S.aiErr = `You have asked ${aiCap()} questions in the last 24 hours, the most this site allows. Try again later.`; render(); return; }
     const ctx = aiContext(), me = S.realMe || S.me;
     const hist = (S.aiChat || []).slice(-6).flatMap(x => [{ role: 'user', content: x.q }, { role: 'assistant', content: x.a }]);
-    const sys = { role: 'system', content: AI_SYS + '\n\n' + ctx.text }, ask = { role: 'user', content: q };
+    const sys = { role: 'system', content: aiSys() + '\n\n' + ctx.text }, ask = { role: 'user', content: q };
     let prompt = JSON.stringify([sys, ...hist, ask]);
     if (prompt.length > AI_MAX_PROMPT) prompt = JSON.stringify([sys, ask]); // drop the earlier turns first
     if (prompt.length > AI_MAX_PROMPT) { S.aiErr = 'That is too much to send at once. Untick some of the boxes above (your teams\' tasks is the biggest) and ask again.'; render(); return; }
@@ -57,7 +57,7 @@
       const r = await aiPoll(it.Id);
       if (r) Object.assign(it, r);
       if (!r) S.aiErr = 'No answer after 3 minutes. The unit relay (a Power Automate flow) may be off or failing. Your question is saved; let your Echelon admin know.';
-      else if (r.Status === 'Done' && String(r.Answer || '').trim()) { (S.aiChat = S.aiChat || []).push({ q, a: String(r.Answer).trim() }); S.aiQ = ''; }
+      else if (r.Status === 'Done' && String(r.Answer || '').trim()) { aiPush(q, String(r.Answer).trim()); S.aiQ = ''; }
       else if (r.Status === 'Limited') S.aiErr = r.Error || 'The unit has used its GenAI.mil limit for now. Try again later.';
       else S.aiErr = `GenAI.mil could not answer: ${r.Error || 'no details came back'}${r.RequestId ? ` (request id ${r.RequestId}, for a support ticket)` : ''}`;
     } catch (e) {
@@ -99,7 +99,7 @@
 
   const aiTaskLine = (t, who) => {
     const d = daysLeft(t.DueDate);
-    return `- ${t.Title}${t.IsCUI ? ' [CUI]' : ''}${who ? ' | ' + who : ''} | ${t.Status || 'Open'} | ${t.Priority || 'Normal'}${t.Lane ? ' | ' + t.Lane : ''}${t.DueDate ? ` | due ${localDay(t.DueDate)}${d != null ? (d < 0 ? ` (${-d} days late)` : d === 0 ? ' (today)' : ` (in ${d} days)`) : ''}` : ''}`;
+    return `- [T${t.Id}] ${t.Title}${t.IsCUI ? ' [CUI]' : ''}${who ? ' | ' + who : ''} | ${t.Status || 'Open'} | ${t.Priority || 'Normal'}${t.Lane ? ' | ' + t.Lane : ''}${t.DueDate ? ` | due ${localDay(t.DueDate)}${d != null ? (d < 0 ? ` (${-d} days late)` : d === 0 ? ' (today)' : ` (in ${d} days)`) : ''}` : ''}`;
   };
   // The summary that goes to the AI. Only open work, titles and dates, no task details or notes.
   const aiContext = (p) => {
@@ -130,6 +130,7 @@
         ids.forEach(uid => { const s = rollStatus(uid, day); out.push(`Roll call ${unitTitle(uid) || 'team'}: ${s.taken ? 'taken' : 'not taken yet'}, ${s.roster.length} people, ${s.present} present, ${s.late} late, ${s.out} out, ${s.notHere} not here, ${s.none} not marked.`); });
       }
     }
+    if (p.recall) out.push(...aiRecallText());
     if (p.cal && S.absences) {
       const end = addDays(14), who = isLead() ? new Set(scopedMembers().map(m => num(m.Id)).concat(num(me.Id))) : new Set([num(me.Id)]);
       const l = S.absences.filter(a => who.has(num(a.MemberId)) && endOf(a) >= day && startOf(a) <= end).sort(byStart).slice(0, 80);
@@ -138,7 +139,8 @@
     }
     return { text: out.join('\n'), cui };
   };
-  const AI_SYS = 'You help a member of a military work center use Echelon, their task and team app. Answer only from the summary you are given and say when it does not hold the answer. You cannot change anything in Echelon: if asked to, explain the steps the person can take. Be short and plain. Use 24-hour time.';
+  const AI_SYS = 'You help a member of a military work center use Echelon, their task and team app. Answer only from the summary you are given and say when it does not hold the answer. Be short and plain. Use 24-hour time.';
+  const aiSys = () => AI_SYS + AI_EDIT_SYS; // the change rules live in 12-aiedit.js
 
   // Pull the answer out of the common reply shapes (OpenAI style first).
   const aiText = (j) => {
@@ -155,7 +157,7 @@
     if (!aiAllowed(c.url)) { S.aiErr = `Your Echelon admins only allow ${aiFixed()}. Open Settings to switch to it.`; render(); return; }
     const ctx = aiContext();
     const hist = (S.aiChat || []).slice(-6).flatMap(x => [{ role: 'user', content: x.q }, { role: 'assistant', content: x.a }]);
-    const body = { model: c.model || 'default', messages: [{ role: 'system', content: AI_SYS + '\n\n' + ctx.text }, ...hist, { role: 'user', content: q }] };
+    const body = { model: c.model || 'default', messages: [{ role: 'system', content: aiSys() + '\n\n' + ctx.text }, ...hist, { role: 'user', content: q }] };
     S.aiBusy = true; S.aiErr = ''; render();
     try {
       const r = await fetch(aiEndpoint(c.url), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: JSON.stringify(body) });
@@ -164,7 +166,7 @@
       let j = null; try { j = JSON.parse(raw); } catch (e) {}
       const a = aiText(j) || (j ? '' : raw);
       if (!a) throw new Error('The AI answered, but Echelon could not find the text in its reply: ' + raw.slice(0, 600));
-      (S.aiChat = S.aiChat || []).push({ q, a: String(a).trim() });
+      aiPush(q, String(a).trim());
       S.aiQ = '';
     } catch (e) {
       const m = String(e && e.message || e);
@@ -178,7 +180,7 @@
     const head = `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Ask AI"><div class="ch"><h3>Ask AI</h3><button type="button" class="btn sm" id="md-close">Close</button></div>`;
     if (!relay && (!c || S.aiSetup)) {
       const v = c || {};
-      return head + `<div class="muted" style="font-size:13px">Connect your own GenAI. The address, model and key are kept only in this browser, under your sign-in. They are never saved to SharePoint, a backup or an export. Disconnect removes them. The AI can only answer; it cannot change anything.</div>
+      return head + `<div class="muted" style="font-size:13px">Connect your own GenAI. The address, model and key are kept only in this browser, under your sign-in. They are never saved to SharePoint, a backup or an export. Disconnect removes them. The AI can suggest changes, and nothing saves until you tick them and press Save.</div>
         <div class="f"><label for="ai-url">GenAI address</label><input id="ai-url" class="inp" maxlength="300" placeholder="https://your-genai/api/v1" value="${esc(aiFixed() || v.url || '')}" ${aiFixed() ? 'readonly aria-readonly="true"' : ''} /></div>
         ${aiFixed() ? '<div class="muted" id="ai-fixed" style="font-size:12px">Your Echelon admins set this address. It is the only one Ask AI can use on this site.</div>' : ''}
         <div class="muted" style="font-size:12px">Echelon sends to the address plus /chat/completions (the common OpenAI style), unless the address already ends with it.</div>
@@ -188,16 +190,16 @@
     }
     const p = aiPick(), ctx = aiContext(p);
     const box = (k, l) => `<label class="opt"><input type="checkbox" data-aipick="${k}" ${p[k] ? 'checked' : ''}/> ${l}</label>`;
-    const chat = (S.aiChat || []).map(x => `<div class="ai-q"><b>You:</b> ${esc(x.q)}</div><div class="ai-a">${esc(x.a).replace(/\n/g, '<br>')}</div>`).join('');
+    const chat = (S.aiChat || []).map((x, k) => `<div class="ai-q"><b>You:</b> ${esc(x.q)}</div>${x.a ? `<div class="ai-a">${esc(x.a).replace(/\n/g, '<br>')}</div>` : ''}${aiPlanHtml(x, k)}`).join('');
     const used = relay ? aiUsed() : 0, warn = relay && isAdmin() && aiLatest() && aiLatest().KeyWarning;
-    return head + (relay ? `<div class="muted" style="font-size:13px" id="ai-relay">Asks GenAI.mil through your unit's relay. Your question and the summary below are saved in ${L.aireq}, where only you and the site owners can read them, and removed after a week. The AI can only answer. ${used} of ${aiCap()} questions used in the last 24 hours.</div>${warn ? `<div class="focus" style="font-size:13px">${esc(aiLatest().KeyWarning)}</div>` : ''}` : `<div class="muted" style="font-size:13px">Connected to ${esc(c.url)}${c.model ? ' (' + esc(c.model) + ')' : ''}. The AI only sees the summary below and can only answer.</div>`) + `
-      <div class="row" style="flex-wrap:wrap">${box('mine', 'My tasks')}${box('gave', 'Tasks I handed out')}${isLead() ? box('team', 'My teams\' tasks') : ''}${box('roll', 'Roll call')}${box('cal', 'Calendar')}${box('cui', 'CUI tasks')}</div>
+    return head + (relay ? `<div class="muted" style="font-size:13px" id="ai-relay">Asks GenAI.mil through your unit's relay. Your question and the summary below are saved in ${L.aireq}, where only you and the site owners can read them, and removed after a week. The AI can suggest changes; nothing saves until you tick them. ${used} of ${aiCap()} questions used in the last 24 hours.</div>${warn ? `<div class="focus" style="font-size:13px">${esc(aiLatest().KeyWarning)}</div>` : ''}` : `<div class="muted" style="font-size:13px">Connected to ${esc(c.url)}${c.model ? ' (' + esc(c.model) + ')' : ''}. The AI only sees the summary below and can only answer.</div>`) + `
+      <div class="row" style="flex-wrap:wrap">${box('mine', 'My tasks')}${box('gave', 'Tasks I handed out')}${isLead() ? box('team', 'My teams\' tasks') : ''}${box('roll', 'Roll call')}${isLead() && rcOn() ? box('recall', 'Recalls') : ''}${box('cal', 'Calendar')}${box('cui', 'CUI tasks')}</div>
       ${ctx.cui ? `<div class="muted" style="font-size:12px">${ctx.cui} CUI task${ctx.cui === 1 ? '' : 's'} included (titles only). Only use a GenAI that is approved for CUI.</div>` : '<div class="muted" style="font-size:12px">CUI tasks are left out. Tick CUI tasks only if this GenAI is approved for CUI.</div>'}
       ${!relay && !aiAllowed(c.url) ? `<div class="focus" id="ai-notok" style="font-size:13px">Your Echelon admins only allow ${esc(aiFixed())}. Open Settings to switch to it.</div>` : ''}
-      <details class="ai-prev"><summary>See exactly what will be sent</summary><pre id="ai-ctx" style="white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px">${esc(AI_SYS + '\n\n' + ctx.text)}</pre></details>
+      <details class="ai-prev"><summary>See exactly what will be sent</summary><pre id="ai-ctx" style="white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px">${esc(aiSys() + '\n\n' + ctx.text)}</pre></details>
       ${chat ? `<div class="ai-chat" aria-live="polite">${chat}</div>` : ''}
       ${S.aiErr ? `<div class="err" role="alert" id="ai-err" style="color:#b00020;font-size:13px;white-space:pre-wrap">${esc(S.aiErr)}</div>` : ''}
-      <div class="f"><label for="ai-q">Your question</label><textarea id="ai-q" placeholder="What is due this week? Who on my team is overloaded?">${esc(S.aiQ || '')}</textarea></div>
+      <div class="f"><label for="ai-q">Your question</label><textarea id="ai-q" placeholder="What is due this week? Move my CBT task to Friday.">${esc(S.aiQ || '')}</textarea></div>
       ${S.aiBusy && relay ? '<div class="muted" id="ai-wait" role="status">Waiting for GenAI.mil... 0s</div>' : ''}
       <div class="row"><button type="button" class="btn pri" id="ai-ask" ${S.aiBusy ? 'disabled' : ''}>${S.aiBusy ? 'Asking...' : 'Ask'}</button>
       ${chat ? '<button type="button" class="btn" id="ai-clear">Start over</button>' : ''}
@@ -205,7 +207,7 @@
   };
 
   const wireAi = () => {
-    wireAiAdm(); wireTuAi();
+    wireAiAdm(); wireTuAi(); wireAiEdit();
     if ($('ech-ai')) $('ech-ai').onclick = () => { S.modal = { type: 'ai' }; S.aiSetup = false; S.aiErr = ''; render(); };
     if (!S.modal || S.modal.type !== 'ai') return;
     const q = $('ai-q'); if (q) q.oninput = () => { S.aiQ = q.value; };

@@ -3,6 +3,21 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.68 (2026-12-22)
+- New default look, Navy and steel. A flat dark top bar with a line under the open tab, square panels with a header band, numbers in one joined strip, underlined page tabs instead of pills, and smaller, squarer buttons and tags. Colored side bars on cards, colored shadows and the small all-caps labels are gone. Personal looks from Customize still work as before.
+- Fewer lines that explain the screen: the hint above Up next, the line under Overview, "Load counts effort points..." under Teams, the focus bar's "Tasks in this lane move up" and the opening lines on All open tasks, My log, Manpower, Recall, Records, Suggestions and Groups.
+- Acting and temp fills:
+  - Cover a seat has a From date, so coverage can be set up before you leave. It counts only from that day: until then it sits under Coming up, with Cancel.
+  - Who holds each seat shows when each cover started, and its Until date can be changed right in the table.
+  - Acting rows with no team on them (made by older versions) now show for the seat's lead, with End, so they can be stopped.
+  - The seat window on People and teams lists everyone covering the seat with End or Cancel, and Someone covers this seat opens Coverage with the seat picked.
+  - New column Ech_Assignments.StartDate. Open the list checker after updating; coverage that starts today works without it.
+- Full guide: Help > Full guide has about 60 articles, step by step, on every part of Echelon, with contents, a find box, and Go there to open the page each one is about. Workers see the everyday articles; leads and admins also see theirs. tools/echelon-guide.html (the guide page) is now built from the same list (scripts/build-guide.js).
+- Search finds features too: typing "acting", "leave" or "roll call" lists Help and how to first, with Show me (opens the guide there) and Go there.
+- Ask AI can suggest changes. Each task in the summary has a key ([T123]), and the AI can end its answer with a list of changes (due date, priority, status, title, a comment). Echelon shows them to tick, each checked against what you may change yourself; anything else is shown greyed with the reason. Nothing saves until Save the ticked changes, each change goes on the task's timeline as made with Ask AI, and Undo puts them back. It works through the GenAI.mil relay and with your own link; the flow still only reads and answers.
+- Roll call lists for days ahead: Accountability's Day can now be a later day, up to 60 days out. The list shows who the calendar has out and who is expected, with Print this list, and nothing can be marked until the day comes. Every roll call shows each team's count with Print.
+- Ask AI and recalls: leads can tick Recalls to give the AI each live recall in their area, with who answered what and who has not. It can say who to chase, and suggest marking someone reached another way, which the lead ticks and saves like any answer they mark.
+
 ## v0.0.67 (2026-12-22)
 - Reliability and SharePoint concurrency hardening:
   - Team settings (`Ech_Units.Settings`) now read fresh and save with ETag optimistic concurrency (`saveUnitCfg` via `spSaveFresh`), so two leads updating different settings on the same team no longer overwrite each other.

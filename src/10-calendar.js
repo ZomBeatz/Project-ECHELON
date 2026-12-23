@@ -92,7 +92,7 @@
       .map(x => S.positions.find(p => num(p.Id) === num(x.PositionId))).filter(p => p && yes(p.IsLead)).map(p => [num(p.Id), p])).values()];
     let n = 0;
     for (const p of seats) {
-      const covered = activeAssignments().some(x => num(x.PositionId) === num(p.Id) && num(x.MemberId) !== num(who.Id) && ['Acting', 'Temp Fill'].includes(x.AssignType) && (!x.EndDate || String(x.EndDate).slice(0, 10) >= startOf(a)));
+      const covered = coverAssignments().some(x => num(x.PositionId) === num(p.Id) && num(x.MemberId) !== num(who.Id) && ['Acting', 'Temp Fill'].includes(x.AssignType) && (!x.EndDate || String(x.EndDate).slice(0, 10) >= startOf(a)) && (!asgStart(x) || asgStart(x) <= endOf(a)));
       const title = `${COVER_T}${p.Title}: ${who.Title} ${a.Kind}, ${rangeTxt(a)}`.slice(0, 250);
       if (covered || S.tasks.some(t => isOpen(t.Status) && t.Title === title)) continue;
       const d = shiftDay(startOf(a), -1), due = d < todayStr() ? todayStr() : d;

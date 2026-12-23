@@ -24,7 +24,7 @@ module.exports = async (h) => {
   // ----- Overview (card: overview dashboard) -----
   await pg.click('[data-nav=status]'); await pg.click('[data-nav=overview]'); await pg.waitForTimeout(200);
   const ovMine = await pg.$eval('.tiles .tile b', e => +e.textContent);
-  ok(/leads right under you/.test(await pg.textContent('main')) && !!(await pg.$('[data-depth=all]')), 'overview: My level is the default for a lead with teams under them');
+  ok(!!(await pg.$('[data-depth=mine][aria-selected=true]')) && !!(await pg.$('[data-depth=all]')), 'overview: My level is the default for a lead with teams under them');
   await wide(); await pg.waitForTimeout(200);
   const ovAll = await pg.$eval('.tiles .tile b', e => +e.textContent);
   ok(ovAll > ovMine, `overview: Everyone below counts more open tasks than My level (${ovMine} vs ${ovAll})`);

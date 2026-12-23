@@ -73,6 +73,7 @@ New > Automated cloud flow. Name it "Echelon Ask AI relay".
      }
      ```
    - Ask AI questions get 800 output tokens. Roster files (a test feature, below) get 8000, since the answer lists every change.
+   - Ask AI can suggest changes (v0.0.68): the answer may end with a short JSON list of changes. The flow does nothing different; it passes the answer back as text. Echelon reads the list and shows it to the person, and only their own Save writes to the lists, under their own name. If long change lists get cut off, raise 800 to 1500.
    - Settings: Secure inputs and Secure outputs on. Retry policy: Default (it waits and retries on 429 and server errors).
    - Use a model whose name ends in `-withtools`. The free assist-lane models (such as `gemini-3.8-flash`) drop the system message, which is where Echelon puts the summary, so their answers would ignore it. `gemini-3.8-flash-withtools` gives better answers at 1x input and 2x output credits.
 6. **Switch** on `outputs('GenAI')?['statusCode']`. Open its *Configure run after* and tick *is successful*, *has failed*, *is skipped* and *has timed out*, so a failure still reaches the item.

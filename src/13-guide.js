@@ -1,0 +1,256 @@
+  // ----- The full guide: every part of Echelon, step by step. Help > Full guide shows it, and search finds it. -----
+  /* Each article: [id, section, title, who, extra search words, body, where it opens]. who: all, lead (anyone with people under them),
+     admin (Echelon admins). Body lines: plain text is a paragraph, "1. " is a numbered step, "- " is a point, "! " is a tip.
+     The last field is a page (data-nav) or "m:" plus a window to open. tools/echelon-guide.html is built from this list too. */
+  const GUIDE = [
+    // Getting started
+    ['start', 'Getting started', 'What Echelon is', 'all', 'about overview intro first day new',
+      ['Echelon is your work center\'s tasks, calendar, roll call and records on one SharePoint page. Everything is saved in SharePoint lists on this site and nothing leaves it.',
+        'What you see depends on where you sit on the org chart. People with nobody under them see My dashboard, Calendar, My log and Suggestions. Anyone who leads people also gets Team. Echelon admins also get Admin.',
+        '! Press ? on any page for help, and / to search everything, including this guide.'], 'queue'],
+    ['first-login', 'Getting started', 'Your first login', 'all', 'welcome quick start tour onboarding not on roster',
+      ['The first time you open Echelon, a short quick start walks you through the parts you will use. Next step moves on, Show me points at the part on the page, and Skip closes it.',
+        'If Echelon says you are not on the roster, your supervisor or an Echelon admin has to add you. Copy email gives them the address to add.',
+        '1. Open the Echelon page on your SharePoint site.',
+        '2. Follow the quick start, or press Skip.',
+        '3. To see it again later, open Help (?) and press Start the quick start again, or pick Quick start in the round menu at the top right.'], 'm:help'],
+    ['menu', 'Getting started', 'The round menu (top right)', 'all', 'profile avatar account dark mode look my team sign',
+      ['The round button with your initial at the top right holds things you use less often: My team, Customize (your look), dark mode, Ask AI, the quick start and help.',
+        'If you hold more than one seat (dual-hatted), a hat picker next to search lets you look at Echelon as one seat or all of them.'], null],
+    ['search', 'Getting started', 'Search', 'all', 'find look up slash where is how do i',
+      ['The search box at the top finds tasks, people, groups, posts in your groups, watch items, your own calendar, and the parts of this guide that match. Results show as you type.',
+        '1. Press / or click the search box.',
+        '2. Type a word, a name or what you want to do, like "acting" or "leave".',
+        '3. Under Help and how to, press Show me to read the steps, or Go there to open that page.',
+        'Clear search, or Esc, takes you back.'], null],
+    ['keys', 'Getting started', 'Keyboard and screen readers', 'all', 'shortcut keyboard accessibility a11y screen reader tab esc',
+      ['- / searches everything.', '- ? opens help.', '- Esc closes a window or menu.', '- Arrow keys move through an open menu, and Tab stays inside an open window.',
+        'Messages like Saved are read out by screen readers, and every window says what it is.'], null],
+    ['privacy', 'Getting started', 'What not to put in Echelon', 'all', 'cui pii phi classified medical privacy rules banner',
+      ['No classified information, no PHI (medical details) and no passwords. Keep PII to what the task needs. The banner at the top of every page says what the site is marked for, and it always shows.',
+        'Profile notes and feedback sessions are private to whoever wrote them and the admins. Tasks can be marked CUI, and Ask AI leaves CUI tasks out unless you tick them.'], null],
+
+    // My dashboard
+    ['dash', 'My dashboard', 'How your dashboard is laid out', 'all', 'home main page queue up next order',
+      ['My dashboard is your work, one thing at a time, from top to bottom:',
+        '- Do this next: the one thing to do now.',
+        '- Up next: the rest of your open work, in order, with a box to add a to-do for yourself.',
+        '- For leads, Your people at a glance: work waiting on you to hand out, overdue work with your people, and who has too much.',
+        '- New for you, your calendar, your groups and any cards your team pinned.',
+        'The order is your leads\' priorities first, then your own order, then due dates.'], 'queue'],
+    ['do-next', 'My dashboard', 'Work a task: Done, Start, Details', 'all', 'finish complete done start begin open task',
+      ['1. Press Start when you begin, so your lead sees it is moving.',
+        '2. Press Done when it is finished.',
+        '3. On the message that shows after Done, press Add to weekly report and write one line on what changed because of it. Those lines fill your weekly recap and the WAR.',
+        'Details opens the whole task: what it is, who sent it, comments, steps, its history and who can open it.'], 'queue'],
+    ['blocked', 'My dashboard', 'Say you are stuck (It is blocked)', 'all', 'stuck waiting blocked help cannot',
+      ['1. Open the task with Details.',
+        '2. Press It is blocked and say what you are waiting on.',
+        'Your lead sees it on their Overview and New for you, and the task stays on your dashboard until it moves again.'], 'queue'],
+    ['comment', 'My dashboard', 'Talk about a task (comments)', 'all', 'comment note message reply tell supervisor',
+      ['1. Open the task with Details.',
+        '2. Write in Comment and press Add.',
+        'Everyone who can open the task sees it, and it shows in their New for you list.'], 'queue'],
+    ['todo', 'My dashboard', 'Add a to-do for yourself', 'all', 'personal todo reminder own task self',
+      ['Type in the box at the top of Up next, pick a date if you want one, and press Add or Enter. It is yours alone and does not count toward your workload.'], 'queue'],
+    ['order', 'My dashboard', 'Change your own order and snooze', 'all', 'reorder arrows move up down later snooze hide',
+      ['- The arrows on each Up next row move it up or down. This only changes your own order; work your leads put first stays first.',
+        '- More, then Later, hides a task until a day you pick (snooze).',
+        '- More also has Start, and Hand out if you can pass work on.'], 'queue'],
+    ['news', 'My dashboard', 'New for you and blue dots', 'all', 'notifications unread dot new',
+      ['New for you lists what other people did to your work since your last visit: new tasks, comments, hand-offs and replies. A blue dot marks a task you have not opened since it changed.'], 'queue'],
+    ['customize', 'My dashboard', 'Customize your look', 'all', 'theme colors background font dark mode banner title motto look studio',
+      ['Customize on your dashboard (or in the round menu) opens the look studio. It only changes your own screen.',
+        '- Pick a ready-made look, or set colors, fonts, size, corners, card style and a background.',
+        '- Give your dashboard a title and a motto.',
+        '- Share gives a theme code others can paste to get the same look.',
+        'The classification banner always shows, whatever the look does.'], 'm:look'],
+
+    // Tasks
+    ['new-task', 'Making tasks', 'Give someone a task', 'all', 'new create assign task person plus',
+      ['1. Press + New at the top.',
+        '2. Pick For one person.',
+        '3. Write a title, pick who does it, a due date and a priority. Each name shows how loaded that person is.',
+        '4. Press Create. The message says where it went and where to track it.',
+        'Lane, size (points) and Part of a bigger task are under More options. Who does it lists you and the people directly under you; tick Show everyone under me to reach further down.'], 'new'],
+    ['seat-task', 'Making tasks', 'Give a task to a seat instead of a person', 'lead', 'seat position follows holder',
+      ['On + New, pick Give it to a seat instead. The task goes to whoever holds that seat, and follows the seat if the person changes or someone is acting in it.'], 'new'],
+    ['team-task', 'Making tasks', 'Send one thing to everyone (team task)', 'lead', 'everyone all team cbt everybody copy each',
+      ['1. Press + New and pick For everyone on my teams.',
+        '2. Send to starts on All my teams. Pick Some of my teams to tick teams one by one.',
+        '3. Untick types of people (Active duty, Guard/Reserve, Civilian, Contractor) or open Choose people to leave someone out.',
+        '4. Press Create. Each person gets their own copy, and you see who is done.'], 'new'],
+    ['rfi', 'Making tasks', 'Ask a team a question (RFI)', 'lead', 'question rfi poll ask request for information',
+      ['Press + New, pick A question for a team, write the question and the answers to pick from. Each person picks an answer, and you see the results by team.'], 'new'],
+    ['checklist', 'Making tasks', 'Make a checklist for a team', 'lead', 'checklist inprocessing items tick',
+      ['Press + New and pick A checklist. Add the items everyone has to do (for example in-processing). Each person ticks off their own items, and progress shows by person and by team.'], 'new'],
+    ['goal', 'Making tasks', 'Push a big goal down (Intent)', 'lead', 'intent big goal end state ncoic commander',
+      ['NCOICs and up can pick A big goal on + New: the goal and the end state you want. It gets handed out in pieces to the people below, and shows the combined progress.'], 'new'],
+    ['hand-out', 'Making tasks', 'Hand out work that came to you', 'lead', 'hand out delegate pass down give teams people',
+      ['1. On a task, press Hand out (on the row that says From, or in More).',
+        '2. Pick who gets it: Teams (each team\'s supervisor gets it), People, or One person. Nobody is ticked until you tick them, and each person shows how loaded they are.',
+        '3. Write what needs to get done, one line per task, or leave it blank to send the task as it is.',
+        '4. Pick when it is due back to you and press Hand it out.',
+        'Your task stays on your dashboard and shows their progress. Saved hand-downs keep what you sent by name, with an optional repeat (weekly, monthly, every 3 months or yearly).'], 'delegate'],
+    ['pieces', 'Making tasks', 'Hand out in pieces', 'lead', 'split break down pieces subtask parts',
+      ['Hand out in pieces (under Advanced in Hand out) turns one task into different pieces for different people. The task shows how many pieces are done, including teams below.'], 'delegate'],
+    ['steps', 'Making tasks', 'Steps inside a task', 'all', 'steps checklist inside own subtasks',
+      ['Steps are your own to-do items inside a task (Details). They do not go to anyone else. To give part of a task to someone, use Hand out.'], null],
+    ['who-sees', 'Making tasks', 'Who can open a task', 'all', 'privacy permission see visible who can',
+      ['A task can be opened by the person it is for, whoever handed it out, the leads of its team and every team above, and admins with admin tools on. Teammates do not see each other\'s tasks. Each task says who can open it.'], null],
+    ['priorities', 'Making tasks', 'Set priorities for your people', 'lead', 'priority order top priority focus rank',
+      ['Team > Tasks, then Your people. Use the arrows to put tasks in the order your people should work them. Everyone under you sees the same order at the top of their dashboard. Top priority (commander or NCOIC) goes above everything.'], 'delegate'],
+    ['focus', 'Making tasks', 'Focus a lane for a while', 'lead', 'focus lane training readiness until',
+      ['Focus moves one lane (for example Training) up on everyone\'s dashboard until a date you pick, with a note saying why. Set it from the Focus bar on the dashboard.'], 'queue'],
+
+    // Team
+    ['overview', 'Team', 'Overview: what needs you', 'lead', 'overview counts overdue blocked red amber',
+      ['Team > Overview shows counts that need attention: overdue, blocked, people overloaded, seats with nobody covering. Every count is clickable and opens the tasks behind it. My level shows your teams; Everyone below shows every team under you. Pinned tasks and watch items sit here too.'], 'overview'],
+    ['snapshot', 'Team', 'Print a snapshot for a staff meeting', 'lead', 'snapshot print staff meeting slides one page',
+      ['Team > Overview, Print snapshot. One page per team: people, accounts current, checklists done, feedback current, training checks, today\'s roll call and overdue work. Click a team to go one level down. Print makes a clean sheet with the banner.'], 'snapshot'],
+    ['tasks-page', 'Team', 'Team > Tasks', 'lead', 'tasks your people all open tasks bulk edit',
+      ['- Your people: each person\'s open work, what is waiting on you to hand out, and the priorities order.',
+        '- All open tasks: every open task in your area in one table, with bulk edit and team checklists.'], 'delegate'],
+    ['workload', 'Team', 'Workload: who is buried and who has room', 'lead', 'workload points capacity overloaded suggested moves',
+      ['Team > Workload shows each person\'s open work in points against what they can carry. Amber and red mean near or over. Suggested moves shows what to shift and to whom. If the workload check-in is on, each person also shows Has room, Busy or Too much.'], 'workload'],
+    ['checkin', 'Team', 'Weekly workload check-in', 'all', 'check in good busy too much weekly',
+      ['When an admin turns it on, everyone gets a card once a week: How was your workload this week? Good, Busy or Too much. After 3 answers Echelon learns each person\'s usual week, and leads see who is Busy or Too much on Workload.'], 'queue'],
+    ['board', 'Team', 'Team board: news, goals and rewards', 'lead', 'board widgets goals rewards countdown news pin',
+      ['Team > Board holds widgets: news, goals, countdowns, links, checklists and rewards. Goals and rewards can count linked tasks or group sign-ups by themselves. Pin a widget to show it on everyone\'s My dashboard.'], 'team'],
+    ['war', 'Team', 'WAR (weekly activity report)', 'lead', 'war weekly report activity impact',
+      ['Team > WAR builds the weekly activity report from the lines people add after Done. Leads see who has put nothing in this week, the percent for each team, and can copy a reminder.'], 'war'],
+    ['records', 'Team', 'Records: accounts, feedback, duties, training', 'lead', 'records accounts feedback duties training sipr nipr',
+      ['Team > People > Records keeps four things for the people under you:',
+        '- Accounts: one column per account type, with status (Active, Waiting on me, Waiting on an office, Expired, Not needed) and last login.',
+        '- Feedback: the type and date of each session. Nothing said in the session goes in.',
+        '- Additional duties: start, expected end and whether the letter is on file.',
+        '- Upgrade training: level, months in training, CDCs, core tasks and the last check.',
+        'Who to follow up with sits above the table. People see their own records on My log.'], 'records'],
+    ['manpower', 'Team', 'Manpower: arrivals, DEROS and positions', 'lead', 'manpower deros arrivals pcs position number umd aefi',
+      ['Team > People > Manpower shows arrivals, people leaving (DEROS, separation), position numbers and AEFI balance by team.'], 'manpower'],
+    ['coverage', 'Team', 'Acting and temp fills (Coverage)', 'lead', 'acting temp fill cover coverage leave tdy out of office deputy fill in access stand in hand off',
+      ['Coverage gives someone your seat (or any seat you lead) for set dates. While it runs, they see and assign work for that seat\'s team and the teams under it, the same as the holder. They only get that one seat, not your other seats.',
+        '1. Team > People > Coverage, or click the seat on People and teams and press Someone covers this seat.',
+        '2. Pick the seat and who acts. People from that seat\'s team come first, with their week.',
+        '3. Pick Acting or Temp Fill, then From and Until. From can be a later date, so you can set it up before you leave.',
+        '4. Press the button, which names who and which seat.',
+        'Coming up lists coverage that has not started yet, with Cancel. Who holds each seat lists what runs now: change Until right in the table, or press End.',
+        '! Seats with the holder out lists everyone out in the next 14 days with nobody covering, with Cover it.'], 'coverage'],
+    ['team-settings', 'Team', 'Team settings', 'lead', 'team settings work days days off roll call accounts areas alerts calendar feed leave rules',
+      ['Team settings (at the end of every Team page bar) holds a team\'s setup, one part at a time:',
+        '- Work days, days off and days you are working anyway. Federal holidays count as days off.',
+        '- Roll call: on or off, at a time or for the day, who is left out, who else can take it.',
+        '- Accounts the team tracks, and the offices accounts wait on.',
+        '- Areas: turn off Groups, Accountability, Records, WAR, Team board or Coverage for the team.',
+        '- Leave rules, the alert time, linked calendars and the weekly recap day.',
+        'Teams under yours use the same settings unless they set their own.'], null],
+    ['leave-rules', 'Team', 'Leave rules', 'lead', 'leave rules minimum manning supervisor duty',
+      ['Team settings > Leave rules: keep at least so many people at work each work day, with at least one supervisor or team lead, and keep someone for an additional duty. Saving leave that breaks a rule shows a warning first. Leads see a Leave rules card on the Calendar with every short day in the next 60 days.'], 'schedule'],
+
+    // Calendar
+    ['cal', 'Calendar', 'Put leave or an appointment in', 'all', 'calendar leave appointment tdy pass out of office add',
+      ['1. Open Calendar and press Add.',
+        '2. Pick the kind (Leave, TDY, Appointment, Pass and so on), the dates and, for part of a day, the times.',
+        '3. Save. Others see that you are out, never why.',
+        'Leads can add time away for someone under them. Times are 24-hour: type 0730 or 1630.'], 'schedule'],
+    ['tdy', 'Calendar', 'Long TDY or deployment', 'all', 'tdy deployed deployment return back now',
+      ['Use TDY or deployed and pick the month they are back around. A week before, you and their leads are asked: Back now, 2 more weeks, or 1 more month. If the person holds a lead seat, their boss gets a task to name someone to cover it.'], 'schedule'],
+    ['cal-feed', 'Calendar', 'Link an org box calendar', 'lead', 'ics outlook org box shared calendar feed link',
+      ['In Team settings, link a shared calendar by its .ics address. Echelon reads it at most every 15 minutes and puts each appointment on the right person\'s calendar. Titles stay hidden unless the team turns on Show titles, because they can hold medical details.'], null],
+
+    // Accountability
+    ['acct', 'Accountability', 'Take roll call', 'lead', 'roll call accountability present late out not here',
+      ['1. Open Accountability.',
+        '2. Mark each person Present, Late, Out (with a reason) or Not here. People already out on the Calendar fill in by themselves.',
+        '3. The counts stay in view as you scroll. After the alert time, leads see who is still not accounted for.',
+        'Print sheet gives a paper roll call with boxes and signature lines.',
+        'To print ahead, pick a later day (up to 60 days out). The list shows who the calendar has out, with Print this list. Nothing can be marked until the day comes.'], 'acct'],
+    ['recall', 'Accountability', 'Start a recall or an alert', 'lead', 'recall alert emergency where are you red bar',
+      ['1. Accountability, Recall.',
+        '2. Pick the team (and the teams under it) or one building, write the message and start it.',
+        '3. Everyone it reaches gets a red bar on every page until they answer. You see answers come in live and can mark people who answered another way.'], 'acct'],
+
+    // Groups
+    ['groups', 'Groups', 'Groups, posts and Take it on', 'all', 'group booster club committee post reply take it on join',
+      ['Groups cut across teams: a committee, a project, a booster club or a help board. Post notes and reply. A post can ask for help with spots to fill; Take it on turns it into a task on your dashboard. Anyone can ask to join an open group.'], 'groups'],
+
+    // My log
+    ['log', 'My log', 'My log and your records', 'all', 'my log accomplishments epb award bullets records',
+      ['My log lists what you finished, your weekly recap and your own records (accounts, feedback dates, duties, training). Log an accomplishment adds a win that was not a task, with a category for your evaluation or award package.'], 'log'],
+    ['my-accounts', 'My log', 'Keep your own accounts current', 'all', 'account login logged in today status waiting',
+      ['On My log, pick each account\'s status, press Logged in today, or set an earlier date. A reminder shows on your dashboard a week before a login is due.'], 'log'],
+
+    // Ask AI
+    ['ai', 'Ask AI', 'Ask AI about your work', 'all', 'ai genai gemini chat assistant question',
+      ['Ask AI (round menu) answers questions about your own open work, like what is due this week. A preview shows exactly what is sent first: open task titles and dates you pick, never details, notes or records. CUI tasks stay out unless you tick CUI tasks.'], 'm:ai'],
+    ['ai-edits', 'Ask AI', 'Let Ask AI suggest changes', 'all', 'ai edit change update api genai propose apply',
+      ['Ask Ask AI to change your work, for example "move my CBT task to Friday" or "mark the network diagram done". It answers with a list of suggested changes to your own tasks.',
+        '1. Read each change: the task, what it is now and what it would be.',
+        '2. Untick any you do not want.',
+        '3. Press Save the ticked changes. Nothing changes until you do, and Undo puts them back.',
+        'It can only change tasks you could change yourself: due date, priority, status, title and adding a comment.'], 'm:ai'],
+    ['ai-roster', 'Ask AI', 'Update records from a roster with GenAI', 'lead', 'roster update genai prompt records manpower import',
+      ['Team > People > Records or Manpower, Update from a roster. Copy the prompt (it names only your own people), paste GenAI\'s answer, and check each change beside what Echelon has before you save. With the relay on, Send to GenAI.mil sends a CSV, Excel or text file for you. Undo works for 24 hours.'], 'records'],
+    ['ai-recall', 'Ask AI', 'Use Ask AI during a recall', 'lead', 'recall alert genai who has not answered chase mark answered',
+      ['With a recall or alert going, leads can tick Recalls in Ask AI. The AI then sees each live recall in your area: who answered what, and who has not answered yet.',
+        '- Ask "who on Team B has not answered?" or "who is en route?".',
+        '- Ask it to mark someone you reached by phone, like "mark SrA Lindqvist accounted for, reached by phone". It shows the change to tick, and the board says it was marked by you with Ask AI.',
+        'Only names, teams and answers are sent, never phone numbers or addresses.'], 'acct'],
+
+    // People and teams (setup)
+    ['org', 'People and teams', 'The org chart', 'lead', 'org chart teams seats people structure drag',
+      ['People and teams shows the org chart: teams, seats (lead, deputy, team lead, duty positions) and people. Drag people between teams. + Add or change on a team adds people from the GAL, a team under it, or a seat. Click a seat to rename it, change who holds it, or see and end who is covering it.'], 'org'],
+    ['seats', 'People and teams', 'Seats, leads and dual-hatting', 'lead', 'seat position lead deputy dual hat hats',
+      ['A seat is a job, like team lead or deputy. A lead seat can see and assign work for its team and the teams under it. One person can hold several seats (dual-hatted) and switch hats next to search. Work given to a seat follows whoever holds it.'], 'org'],
+    ['incoming', 'People and teams', 'Incoming people (gains)', 'lead', 'incoming gains inbound not here yet arrival',
+      ['Each team has an Incoming spot for people not here yet, by rank and name, with no GAL account needed. They stay off roll call and task pickers until they arrive and have an email.'], 'org'],
+    ['import', 'People and teams', 'Import a roster', 'lead', 'import roster alpha recall genai json',
+      ['1. Copy the GenAI prompt on the import screen.',
+        '2. In GenAI.mil, paste it and attach your alpha roster, recall roster, gains list or other product.',
+        '3. Paste the answer back and check the preview. Untick anything you do not want.',
+        'Everyone is looked up in the GAL. Importing again updates what is there and never makes duplicates or deletes anything.'], 'org'],
+
+    // Admin
+    ['admin-access', 'Admin', 'Who can open Echelon', 'admin', 'access permissions fix access group echelon users lists',
+      ['Admin > Who can open Echelon checks the Echelon Users group, the page, the app and every list, and Fix access sets what is missing. It also shows which lists someone else can still read or change.'], 'admin'],
+    ['admin-admins', 'Admin', 'Choose the admins', 'admin', 'admins echelon admins group site owners',
+      ['Admin > Echelon admins. Set up the Echelon Admins group; once it has someone in it, only the people in it are admins. If it is ever empty, site owners are admins again.'], 'admin'],
+    ['admin-update', 'Admin', 'Update Echelon', 'admin', 'update now version new pieces list checker',
+      ['Admin > Updates: Check for updates, then Update now installs the new version for everyone. Then open the list checker to add any new lists or columns. Update by hand lists each piece to paste if Update now cannot reach the site.'], 'admin'],
+    ['admin-relay', 'Admin', 'Turn on Ask AI through GenAI.mil', 'admin', 'relay genai power automate flow key stark api',
+      ['GenAI.mil refuses calls from a web page, so Echelon uses a relay: Ask AI saves each question in Ech_AIRequests, and a Power Automate flow that holds the key sends it and writes the answer back. Admin > Ask AI through GenAI.mil has the switch, the daily limit per person and the setup steps. docs/genai-relay.md has the full walkthrough.'], 'admin'],
+    ['admin-test', 'Admin', 'Test mode and admin tools', 'admin', 'test mode view as role admin tools',
+      ['Admin tools on shows everything in every team. Test mode lets you view Echelon as a role or as one person; anything you save still goes to the real lists.'], 'admin'],
+
+    // Suggestions
+    ['suggest', 'Suggestions', 'Send a suggestion or report a problem', 'all', 'feedback bug idea question suggestion',
+      ['The Suggestions tab sends a problem, an idea or a question to the Echelon admins. Only you and the admins see it, and their reply shows under it.'], 'feedback']
+  ];
+  const GUIDE_SECTIONS = [...new Set(GUIDE.map(g => g[1]))];
+  const guideFor = () => GUIDE.filter(g => g[3] === 'all' || (g[3] === 'lead' && (isLead() || adminView())) || (g[3] === 'admin' && adminView()));
+  const guideText = (g) => [g[2], g[4]].concat(g[5]).join(' ').toLowerCase();
+  // Search: every word typed has to be in the article. Title matches come first.
+  const guideHits = (q) => { const w = String(q || '').toLowerCase().split(/\s+/).filter(x => x.length > 1); if (!w.length) return [];
+    return guideFor().filter(g => w.every(x => guideText(g).includes(x))).sort((a, b) => w.filter(x => b[2].toLowerCase().includes(x)).length - w.filter(x => a[2].toLowerCase().includes(x)).length); };
+  // A page someone can open right now (the nav, the Team pages, the round menu, or Admin).
+  const guideCanGo = (v) => { if (!v) return false; if (v.startsWith('m:')) return true;
+    const nav = navFor(); return nav.some(([k]) => k === v) || statusSubs().some(([k]) => k === v) || menuViews().some(([k]) => k === v) || setupSubs().some(([k]) => k === v) || (v === 'new' && isLead()) || (v === 'admin' && adminView()); };
+  const guideGo = (g) => guideCanGo(g[6]) ? (g[6].startsWith('m:') ? `<button type="button" class="btn sm" data-guidemodal="${esc(g[6].slice(2))}">Go there</button>` : `<button type="button" class="btn sm" data-nav="${esc(g[6])}" data-guidego="1">Go there</button>`) : '';
+  const guideBody = (lines) => { let out = '', ol = '', ul = '';
+    const flush = () => { if (ol) out += `<ol>${ol}</ol>`; if (ul) out += `<ul>${ul}</ul>`; ol = ul = ''; };
+    lines.forEach(l => { const m = l.match(/^(\d+)\. (.*)$/);
+      if (m) { if (ul) flush(); ol += `<li>${esc(m[2])}</li>`; }
+      else if (l.startsWith('- ')) { if (ol) flush(); ul += `<li>${esc(l.slice(2))}</li>`; }
+      else { flush(); out += l.startsWith('! ') ? `<p class="gd-tip">${esc(l.slice(2))}</p>` : `<p>${esc(l)}</p>`; } });
+    flush(); return out; };
+  const guideArticle = (g) => `<article class="gd-a" id="gd-${esc(g[0])}"><div class="ch"><h4>${esc(g[2])}</h4>${guideGo(g)}</div>${guideBody(g[5])}</article>`;
+  // Help > Full guide: contents on the left, every article you can use, and a find box that narrows both as you type.
+  const guideModal = () => { const all = guideFor(), open = S.guideOpen, secs = GUIDE_SECTIONS.filter(s => all.some(g => g[1] === s));
+    return `<div class="veil" id="ech-veil"><div class="modal wide gd">
+      <div class="ch"><h3>Echelon guide</h3><div class="row"><button type="button" class="btn sm" data-helptab="how">Quick help</button><button type="button" class="btn sm" id="md-close">Close</button></div></div>
+      <input id="gd-q" class="inp" type="search" placeholder="Find in the guide, for example acting, leave or roll call" value="${esc(S.guideQ || '')}" aria-label="Find in the guide" />
+      <div class="gd-cols">
+        <nav class="gd-nav" aria-label="Guide contents">${secs.map(s => `<div class="gd-s" data-sec="${esc(s)}">${esc(s)}</div>${all.filter(g => g[1] === s).map(g => `<button type="button" class="lnk" data-guide="${esc(g[0])}" aria-current="${open === g[0]}">${esc(g[2])}</button>`).join('')}`).join('')}</nav>
+        <div class="gd-main">${secs.map(s => `<h3 class="gd-h" data-sec="${esc(s)}">${esc(s)}</h3>${all.filter(g => g[1] === s).map(guideArticle).join('')}`).join('')}<p class="muted" id="gd-none" hidden>Nothing in the guide matches. Try another word.</p></div>
+      </div>
+    </div></div>`; };

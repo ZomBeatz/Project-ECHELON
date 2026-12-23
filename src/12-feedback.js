@@ -41,7 +41,7 @@
         ${isAdmin() ? `<div class="row"><select class="sel" data-fbst="${x.Id}" style="width:auto" aria-label="Status">${FB_ST.map(s => `<option ${s === (x.Status || 'New') ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
           <input class="inp" data-fbrep="${x.Id}" style="flex:1;min-width:200px" placeholder="Reply (the sender sees it here)" value="${esc(x.Reply || '')}" aria-label="Reply" /><button type="button" class="btn sm" data-fbsave="${x.Id}">Save</button></div>` : ''}
       </div>`;
-    return `<div class="ch"><div><h2 style="font-size:21px">Suggestions</h2><div class="muted">Report a problem, ask for a feature or ask a question. ${isAdmin() ? 'You are an admin, so you see everyone\'s and can reply.' : 'Only you and the site admins see what you send.'}</div></div></div>
+    return `<div class="ch"><div><h2 style="font-size:21px">Suggestions</h2>${isAdmin() ? '' : '<div class="muted">Only you and the admins see what you send.</div>'}</div></div>
       <div class="cols2"><div class="stk">
         <div class="card"><h3>Send a suggestion</h3>
           <div class="fg"><div class="f"><label for="fb-kind">Type</label><select id="fb-kind" class="sel">${FB_KINDS.map(k => `<option>${k}</option>`).join('')}</select></div>

@@ -21,9 +21,9 @@
     if (!fs.length) return '';
     const lanes = [...new Set(fs.map(f => f.lane))];
     // On the queue it is one line that opens up; on Overview it shows in full.
-    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}. Tasks in ${lanes.length > 1 ? 'these lanes' : 'this lane'} move up on your dashboard.</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
+    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
     return `<div class="focus fcs">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)} focus: ${esc(f.lane)}</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}
-      <div class="fcfoot"><span>${esc(lanes.join(' and '))} tasks move up on dashboards while this is on.</span>${can ? '<button type="button" class="btn sm" data-act="focusEd">Change focus</button>' : ''}</div></div>`;
+      ${can ? '<div class="fcfoot"><span></span><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div>`;
   };
   const scoreItem = (it) => {
     let s = 0, d = daysLeft(it.DueDate);
@@ -136,19 +136,22 @@
     const mineG = new Set(myGroups().map(g => num(g.Id)));
     const poHit = (S.gposts || []).filter(p => mineG.has(num(p.GroupId)) && has(p.Body, p.AuthorName)).sort((a, b) => String(b.CreatedAt).localeCompare(String(a.CreatedAt))).slice(0, 20);
     const aHit = (S.absences || []).filter(a => num(a.MemberId) === num(S.me.Id) && has(a.Title, a.Kind, a.Note)).slice(0, 20);
-    const total = tHit.length + wHit.length + pHit.length + gHit.length + poHit.length + aHit.length;
+    // Help and how to: the parts of the guide that match, so "acting" or "leave" finds how to do it and opens the page.
+    const hHit = guideHits(S.q).slice(0, 6);
+    const total = tHit.length + wHit.length + pHit.length + gHit.length + poHit.length + aHit.length + hHit.length;
     const sec = (title, n, rows) => n ? `<div class="sres"><h4>${title} (${n})</h4>${rows}</div>` : '';
     const row = (left, right = '') => `<div class="ch sr-row"><div class="grow">${left}</div>${right ? `<div>${right}</div>` : ''}</div>`;
     const gName = (id) => ((S.groups || []).find(g => num(g.Id) === num(id)) || {}).Title || 'Group';
     return `<div class="solo"><div class="card">
       <div class="ch"><h3>Search results for "${esc(S.q)}" (${total})</h3><button type="button" class="btn sm" id="srch-clr">Clear search</button></div>
+      ${hHit.length ? `<div class="sres sr-help"><h4>Help and how to (${hHit.length})</h4>${hHit.map(g => row(`<button type="button" class="lnk" data-guideshow="${esc(g[0])}">${hl(g[2])}</button> <span class="muted">${esc(g[1])}</span><div class="muted sr-snip">${esc(String(g[5].find(l => !/^[-!]/.test(l)) || '').replace(/^\d+\. /, '').replace(/^(.{140}\S*)\s.+$/, '$1...'))}</div>`, `<button type="button" class="btn sm" data-guideshow="${esc(g[0])}">Show me</button>${guideGo(g)}`)).join('')}</div>` : ''}
       ${sec('Tasks', tHit.length, tHit.map(t => row(`<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${hl(t.Title)}</button>${unreadDot(t.Id)} <span class="muted">${hl(t.OwnerName)}</span>${has(t.Details) && !has(t.Title) ? `<div class="muted sr-snip">${snip(t.Details)}</div>` : ''}`, t.Status === 'Done' ? '<span class="chip t-grn">Done</span>' : chipFor(t))).join(''))}
       ${sec('People', pHit.length, pHit.map(m => row(`${canProfile(m) ? `<button type="button" class="lnk" data-act="prof" data-id="${m.Id}">${hl(m.Title)}</button>` : `<b>${hl(m.Title)}</b>`} <span class="muted">${hl(unitTitle(m.UnitId))}</span>`, m.Email ? `<a class="muted" href="mailto:${esc(m.Email)}">${hl(m.Email)}</a>` : '')).join(''))}
       ${sec('Groups', gHit.length, gHit.map(g => row(`<button type="button" class="lnk" data-gopen="${g.Id}">${hl(g.Title)}</button>${g.Description ? ` <span class="muted">${snip(g.Description) || esc(String(g.Description).slice(0, 90))}</span>` : ''}`, inGrp(g.Id) ? '<span class="chip">Member</span>' : '')).join(''))}
       ${sec('Group posts', poHit.length, poHit.map(p => row(`<button type="button" class="lnk" data-gopen="${p.GroupId}">${esc(gName(p.GroupId))}</button> <span class="muted">${hl(p.AuthorName)}</span><div class="sr-snip">${snip(p.Body) || esc(String(p.Body).slice(0, 120))}</div>`)).join(''))}
       ${sec('Watch items', wHit.length, wHit.map(w => row(`<span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${hl(w.Title)}</strong></button> <span class="muted">${hl(w.Note)}</span>`)).join(''))}
       ${sec('Your calendar', aHit.length, aHit.map(a => row(`<button type="button" class="lnk" data-nav="schedule">${hl(a.Title || a.Kind)}</button> <span class="muted">${esc(fmtDay(a.StartDate))}${a.EndDate && a.EndDate !== a.StartDate ? ' to ' + esc(fmtDay(a.EndDate)) : ''}</span>`)).join(''))}
-      ${total ? '' : '<div class="muted">Nothing matches. Search looks at tasks, people, groups, posts in your groups, watch items and your own calendar.</div>'}
+      ${total ? '' : '<div class="muted">Nothing matches. Search looks at tasks, people, groups, posts in your groups, watch items, your own calendar and the guide.</div>'}
     </div></div>`;
   };
 
@@ -207,7 +210,6 @@
 
     // The quick start sits right under Do this next on a first login, and the weekly check-in waits until it is done.
     const qs = tourCard();
-    const upHint = `Your leads' priorities first, then your own order. Use the arrows to change it.${canHandOut() ? ' More has Start, Hand out and Later.' : ' More has Start and Later.'}`;
     const calm = !!P().calm, shown = calm && !S.showAllQ ? rest.slice(0, 4) : rest;
     const listHtml = rest.length ? `<ol class="ql">${shown.map((it, i) => {
       const r = it._type === 'task' ? rollupOf(it.id) : null;
@@ -225,7 +227,7 @@
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
       ${ownerCard()}${hero}${qs}${focus}${prioStrip()}${qs ? '' : ckCard()}${leadStrip()}
-      <div class="card" id="q-list-card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">${esc(upHint)}</span>`}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
+      <div class="card" id="q-list-card"><div class="ch"><h3>Up next (${rest.length})</h3></div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}

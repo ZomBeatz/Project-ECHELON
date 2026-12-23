@@ -24,9 +24,11 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/11-teamupd.js` | Update from a roster: a lead's GenAI prompt for their own people (`tuPrompt`), the preview of changes (`tuPlan`), saving with fresh reads (`tuSave`) and Undo for 24 hours (`tuUndo`) |
 | `src/11-recall.js` | Recall and alerts (Ech_Recalls, Ech_RecallReplies): the red bar (`rcBar`), the board, starting one, `rcPoll` (every minute and when the tab comes back) |
 | `src/12-groups.js` | Groups, posts, replies, Take it on |
+| `src/12-aiedit.js` | Ask AI changes: the AI's suggested changes (`aiSplit`, `aiPlan`) checked against what the person may change, the list to tick (`aiPlanHtml`), saving with Undo (`aiSavePlan`), and live recalls in the summary (`aiRecallText`) |
 | `src/12-checkin.js` | Workload check-in, a test feature an admin turns on (Ech_CheckIns): the weekly Good, Busy or Too much card (`ckCard`), what Echelon counts (`ckPlate`), each person's usual week (`ckUsual`), the lead's view (`ckLeadCard`, `ckLeadLine`) and the Admin switch (`ckAdmCard`) |
 | `src/12-feedback.js` | Feedback tab (Ech_Feedback): send, admins read, mark and reply (`renderFeedback`, `fbNew`) |
 | `src/12-news.js` | New for you list on My queue (`newsItems`, `newsCard`), unread dots (`unreadDot`, `newsRead`) |
+| `src/13-guide.js` | The full guide (`GUIDE`: every article, who sees it, where it opens), Help > Full guide (`guideModal`) and what search finds (`guideHits`). `scripts/build-guide.js` builds tools/echelon-guide.html from it |
 | `src/13-help.js` | Help window (`helpModal`, glossary), keyboard and screen reader support (`a11yBefore`/`a11yAfter`, menu arrows, `/` and `?`, `announce`) |
 | `src/13-shell.js` | `navFor`, `render` (top bar), `logUpdate`, write helpers |
 | `src/14-events.js` | `wireEvents` (all click handlers) and boot |

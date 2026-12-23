@@ -5,6 +5,8 @@ const R = path.join(__dirname, '..'), S = (f) => fs.readFileSync(path.join(R, 's
 const js = fs.readdirSync(path.join(R, 'src')).filter(f => /^\d\d-.*\.js$/.test(f)).sort();
 const out = '<style>\n' + S('style.css') + '</style>\n' + S('mount.html') + '<script>\n' + js.map(S).join('') + '</script>\n';
 fs.writeFileSync(path.join(R, 'echelon.html'), out);
+// The guide page is built from the same list as Help > Full guide.
+require('./build-guide.js')();
 // loader.js: the same loader as loader.html, as a file. For sites where SharePoint's script policy blocks script typed into the
 // Script Editor web part: put loader.js in a site library and point a script tag at it (docs/GO-LIVE.md). Built from loader.html so they never differ.
 const loader = fs.readFileSync(path.join(R, 'loader.html'), 'utf8'), body = (loader.match(/<script>\n?([\s\S]*?)<\/script>/) || [])[1];

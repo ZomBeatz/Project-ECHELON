@@ -60,7 +60,7 @@
     if (sel) return renderGrpPage(sel);
     const mine = myGroups(), reqs = grpRequests(), q = String(S.gq || '').toLowerCase().trim();
     const others = (S.groups || []).filter(g => grpLive(g) && !inGrp(g.Id) && grpVisible(g) && (!q || `${g.Title} ${g.Description || ''}`.toLowerCase().includes(q))).sort((a, b) => grpIn(b.Id).length - grpIn(a.Id).length || byTitle(a, b));
-    return `<div class="ch"><div><h2 style="font-size:21px">Groups</h2><div class="muted">Clubs, councils, committees and short projects that cross teams. Public groups anyone can join. Private groups you ask to join.</div></div><button type="button" class="btn pri" data-gact="new">Start a group</button></div>
+    return `<div class="ch"><div><h2 style="font-size:21px">Groups</h2></div><button type="button" class="btn pri" data-gact="new">Start a group</button></div>
       ${reqs.length ? `<div class="card"><h3>Waiting for you (${reqs.length})</h3>${reqs.map(r => reqRow(r, true)).join('')}</div>` : ''}
       <div class="card"><h3>My groups (${mine.length})</h3>${mine.length ? `<div class="ggrid">${mine.map(g => grpCard(g, (myGm(g.Id) || {}).Role === 'Owner' ? '<span class="chip">Owner</span>' : '')).join('')}</div>` : '<div class="muted">You are not in any groups yet. Find one below, or start one.</div>'}</div>
       <div class="card"><div class="ch"><h3>Find a group</h3><input id="g-q" class="inp" style="max-width:260px" placeholder="Search groups" value="${esc(S.gq || '')}" aria-label="Search groups" /></div>
