@@ -60,7 +60,8 @@
     Ech_Feedback: { Kind: 'T', Details: 'M', FromName: 'T', FromEmail: 'T', Status: 'T', Reply: 'M', RepliedBy: 'T' },
     Ech_Shared: { Config: 'M' },
     Ech_CheckIns: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Week: 'T', Feel: 'T', Plate: 'N', Done: 'N', Due: 'N', Overdue: 'N', DaysHere: 'N', WorkDays: 'N', CreatedAt: 'T' },
-    Ech_AIRequests: { Kind: 'T', Prompt: 'M', Status: 'T', Answer: 'M', AskedById: 'N', AskedByName: 'T', AskedAt: 'T', HasCUI: 'B', Model: 'T', CreditsUsed: 'N', CreditsLeft: 'N', RequestId: 'T', Error: 'M', KeyWarning: 'T', AnsweredAt: 'T' }
+    Ech_AIRequests: { Kind: 'T', Prompt: 'M', Status: 'T', Answer: 'M', AskedById: 'N', AskedByName: 'T', AskedAt: 'T', HasCUI: 'B', Model: 'T', CreditsUsed: 'N', CreditsLeft: 'N', RequestId: 'T', Error: 'M', KeyWarning: 'T', AnsweredAt: 'T' },
+    Ech_CompDays: { MemberId: 'N', MemberName: 'T', UnitId: 'N', EarnedOn: 'T', Days: 'N', Reason: 'T', UseBy: 'T', AddedBy: 'T' }
   };
   // Lists that grow every day. Echelon asks them only for what changed since the last read (Modified ge ...).
   // Past 5000 items SharePoint refuses that unless Modified is indexed, so the checker adds the index.

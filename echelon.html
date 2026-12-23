@@ -184,7 +184,7 @@
 #ech .calbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 #ech .cal-lbl{font-size:19px;margin:0 0 0 6px}
 #ech .calcard{padding:0;overflow:hidden;gap:0}#ech .calcard .legend{padding:10px 14px;border-top:1px solid var(--line)}
-#ech .ev-Appointment{--ec:#d97706}#ech .ev-Busy{--ec:#64748b}#ech .ev-Leave{--ec:#2563eb}#ech .ev-Pass{--ec:#0891b2}#ech .ev-TDY{--ec:#7c3aed}#ech .ev-Deployed{--ec:#7f1d1d}#ech .ev-Training{--ec:#9333ea}#ech .ev-Quarters{--ec:#dc2626}#ech .ev-Other{--ec:#6b7280}
+#ech .ev-Appointment{--ec:#d97706}#ech .ev-Busy{--ec:#64748b}#ech .ev-Leave{--ec:#2563eb}#ech .ev-Pass{--ec:#0891b2}#ech .ev-Compday{--ec:#059669}#ech #cp-card{display:flex;flex-direction:column;gap:10px}#ech .cp-h{margin:6px 0 0;font-size:13px;color:var(--sub);text-transform:uppercase;letter-spacing:.04em}#ech .cp-neg{color:var(--redInk)}#ech .cp-used{display:flex;flex-direction:column;gap:5px}#ech .modal .cp-tiles{margin:4px 0}#ech .ev-TDY{--ec:#7c3aed}#ech .ev-Deployed{--ec:#7f1d1d}#ech .ev-Training{--ec:#9333ea}#ech .ev-Quarters{--ec:#dc2626}#ech .ev-Other{--ec:#6b7280}
 #ech .lg{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--ec)}
 #ech .tg{--hw:58px;overflow-x:auto}
 #ech .tg-head,#ech .tg-all,#ech .tg-body{display:grid;grid-template-columns:var(--hw) repeat(var(--cols),minmax(110px,1fr))}
@@ -664,7 +664,7 @@
     units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
     tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
     marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
-    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training', shared: 'Ech_Shared', checkins: 'Ech_CheckIns', aireq: 'Ech_AIRequests'
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training', shared: 'Ech_Shared', checkins: 'Ech_CheckIns', aireq: 'Ech_AIRequests', comp: 'Ech_CompDays'
   };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -885,7 +885,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.68'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.70'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1206,8 +1206,8 @@
      In between, lists that grow every day (tasks, updates, roll call...) ask SharePoint only for items
      modified since the last read and merge them in by Id. If SharePoint refuses the filter (a list over
      5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
-  const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training', 'checkins', 'aireq'];
-  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared', 'checkins', 'aireq'];
+  const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training', 'checkins', 'aireq', 'comp'];
+  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared', 'checkins', 'aireq', 'comp'];
   const FULL_EVERY = 30 * 60000;
   const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
   // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock
@@ -3473,6 +3473,7 @@ OUTPUT: only the JSON below`); };
     if (S.modal.type === 'merge') return renderMergeModal();
     if (S.modal.type === 'accCol' || S.modal.type === 'accWait') return renderAccSetModal();
     if (S.modal.type === 'away') return renderAwayModal();
+    if (S.modal.type === 'comp') return renderComp();
     if (S.modal.type === 'bd') return renderBreakdown();
     if (S.modal.type === 'dlg') return renderDlgModal();
     if (S.modal.type === 'look') return renderLook();
@@ -4878,7 +4879,7 @@ OUTPUT: only the JSON below`); };
   /* ===================== Calendar (Ech_Absences) =====================
      Leave, appointments and anything else people put in. Day, work week and list views.
      Outlook: import an .ics file saved from Outlook, and download entries as .ics to add them to Outlook. */
-  const CAL_KINDS = ['Appointment', 'Busy', 'Leave', 'Pass', 'TDY', 'Deployed', 'Quarters', 'Training', 'Other'];
+  const CAL_KINDS = ['Appointment', 'Busy', 'Leave', 'Pass', 'Comp day', 'TDY', 'Deployed', 'Quarters', 'Training', 'Other'];
   /* Long TDY or deployment with a guessed return month. It is a calendar entry that ends on the last day of that month,
      marked "Back around". A week before, the person and their leads are asked: back, or snooze two weeks or a month. */
   const EST = /^Back around /;
@@ -4904,6 +4905,7 @@ OUTPUT: only the JSON below`); };
       <div class="f"><label for="aw-note">Note (where, no classified locations)</label><input id="aw-note" class="inp" maxlength="150" /></div>
       <div class="row"><button type="button" class="btn pri" id="aw-save">Save</button></div></div></div>`; };
   const CAL_LBL = { Busy: 'Busy / meeting' };
+  const evK = (k) => esc(String(k || '').replace(/[^A-Za-z]/g, '')); // a kind as a CSS class: Comp day is ev-Compday
   const isAwayKind = (k) => !['Appointment', 'Busy'].includes(k);
   const toMin = (t) => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? num(m[1]) * 60 + num(m[2]) : null; };
   const hhmm = (min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
@@ -4921,7 +4923,7 @@ OUTPUT: only the JSON below`); };
       return { a, s, e, l: startOf(a) < days[s], r: endOf(a) > days[e] }; }).filter(x => x.s >= 0 && x.e >= x.s).sort((x, y) => x.s - y.s || (y.e - y.s) - (x.e - x.s));
     const lanes = []; items.forEach(x => { let i = lanes.findIndex(end => end < x.s); if (i < 0) { i = lanes.length; lanes.push(-1); } lanes[i] = x.e; x.lane = i; });
     return { bars: items, lanes: lanes.length }; };
-  const barHtml = (x, col0, label) => `<button type="button" class="ad bar ev-${esc(x.a.Kind)} ${x.l ? 'cl' : ''} ${x.r ? 'cr' : ''}" data-ev="${x.a.Id}" data-evday="${x.a._day || ''}" style="grid-column:${col0 + x.s} / span ${x.e - x.s + 1};grid-row:${x.lane + 1}" title="${esc(label)}: ${esc(fmtDay(startOf(x.a)))}${endOf(x.a) !== startOf(x.a) ? ' to ' + esc(fmtDay(endOf(x.a))) : ''}">${x.l ? '‹ ' : ''}${esc(label)}${x.r ? ' ›' : ''}</button>`;
+  const barHtml = (x, col0, label) => `<button type="button" class="ad bar ev-${evK(x.a.Kind)} ${x.l ? 'cl' : ''} ${x.r ? 'cr' : ''}" data-ev="${x.a.Id}" data-evday="${x.a._day || ''}" style="grid-column:${col0 + x.s} / span ${x.e - x.s + 1};grid-row:${x.lane + 1}" title="${esc(label)}: ${esc(fmtDay(startOf(x.a)))}${endOf(x.a) !== startOf(x.a) ? ' to ' + esc(fmtDay(endOf(x.a))) : ''}">${x.l ? '‹ ' : ''}${esc(label)}${x.r ? ' ›' : ''}</button>`;
   const H0 = 6, H1 = 18, PXH = 46;
   const timeGrid = (cols, sb) => {
     // cols: [{ key, head, allDay: html, events: [abs], due: [tasks] }]
@@ -4937,10 +4939,10 @@ OUTPUT: only the JSON below`); };
       <div class="tg-body" style="height:${hours.length * PXH}px"><div class="tg-hours">${hours.map(m => `<div style="height:${PXH}px">${time12(hhmm(m))}</div>`).join('')}</div>
         ${cols.map(c => `<div class="tg-col">${hours.map(() => `<div class="tg-slot" style="height:${PXH}px"></div>`).join('')}
           ${c.today && nowMin >= lo && nowMin < hi ? `<div class="tg-now" style="top:${(nowMin - lo) / 60 * PXH}px"></div>` : ''}
-          ${place(c.events).map(x => `<button type="button" class="tg-ev ev-${esc(x.a.Kind)}" data-ev="${x.a.Id}" data-evday="${x.a._day || ''}" style="top:${(x.s - lo) / 60 * PXH}px;height:${Math.max(20, (x.e - x.s) / 60 * PXH - 2)}px;left:calc(${x.lane / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px)"><b>${esc(time12(x.a.StartTime))}${x.a.EndTime ? '-' + esc(time12(x.a.EndTime)) : ''}</b> ${esc(c.who ? c.who(x.a) : evLabel(x.a, true))}</button>`).join('')}</div>`).join('')}
+          ${place(c.events).map(x => `<button type="button" class="tg-ev ev-${evK(x.a.Kind)}" data-ev="${x.a.Id}" data-evday="${x.a._day || ''}" style="top:${(x.s - lo) / 60 * PXH}px;height:${Math.max(20, (x.e - x.s) / 60 * PXH - 2)}px;left:calc(${x.lane / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px)"><b>${esc(time12(x.a.StartTime))}${x.a.EndTime ? '-' + esc(time12(x.a.EndTime)) : ''}</b> ${esc(c.who ? c.who(x.a) : evLabel(x.a, true))}</button>`).join('')}</div>`).join('')}
       </div></div>`;
   };
-  const allDayChips = (list, mine) => list.filter(a => !a.StartTime).map(a => `<button type="button" class="ad ev-${esc(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}">${esc(mine ? evLabel(a, true) : `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}`)}</button>`).join('');
+  const allDayChips = (list, mine) => list.filter(a => !a.StartTime).map(a => `<button type="button" class="ad ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}">${esc(mine ? evLabel(a, true) : `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}`)}</button>`).join('');
   const dueChips = (tasks) => tasks.map(t => `<button type="button" class="ad due" data-act="openModal" data-id="${t.Id}" title="Due">${dot(t)} ${esc(t.Title)}</button>`).join('');
   const calPeople = () => isLead() ? [S.me, ...everyoneBelow()] : [S.me];
   const renderCalDay = (day, team) => {
@@ -4960,7 +4962,7 @@ OUTPUT: only the JSON below`); };
     const ppl = calPeople(), rows = ppl.filter(m => days.some(d => absOn(m.Id, d).length));
     return `<div class="wk-team"><div class="wk-row wk-h"><div></div>${days.map(d => `<div class="${d === todayStr() ? 'today' : ''}">${head(d)}</div>`).join('')}</div>
       ${rows.map(m => { const sb = spanBars(S.absences.filter(a => num(a.MemberId) === num(m.Id)), days), L = sb.lanes;
-        return `<div class="wk-row"><div class="wk-who" style="grid-row:1 / span ${L + 1}">${esc(m.Title)}</div>${sb.bars.map(x => barHtml(x, 2, x.a.Note && !x.a.Source ? `${CAL_LBL[x.a.Kind] || x.a.Kind}: ${x.a.Note}` : (CAL_LBL[x.a.Kind] || x.a.Kind))).join('')}${days.map((d, di) => { const ev = evsFor(m.Id, d).filter(a => a.StartTime); return `<div class="wk-cell" style="grid-column:${di + 2};grid-row:1 / span ${L + 1};${L ? `padding-top:${L * 25 + 7}px` : ''}">${ev.map(a => `<button type="button" class="ad ev-${esc(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}">${a.StartTime ? esc(time12(a.StartTime)) + ' ' : ''}${esc(CAL_LBL[a.Kind] || a.Kind)}</button>`).join('')}</div>`; }).join('')}</div>`; }).join('') || '<div class="muted" style="padding:12px">Nobody has anything this week.</div>'}
+        return `<div class="wk-row"><div class="wk-who" style="grid-row:1 / span ${L + 1}">${esc(m.Title)}</div>${sb.bars.map(x => barHtml(x, 2, x.a.Note && !x.a.Source ? `${CAL_LBL[x.a.Kind] || x.a.Kind}: ${x.a.Note}` : (CAL_LBL[x.a.Kind] || x.a.Kind))).join('')}${days.map((d, di) => { const ev = evsFor(m.Id, d).filter(a => a.StartTime); return `<div class="wk-cell" style="grid-column:${di + 2};grid-row:1 / span ${L + 1};${L ? `padding-top:${L * 25 + 7}px` : ''}">${ev.map(a => `<button type="button" class="ad ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}">${a.StartTime ? esc(time12(a.StartTime)) + ' ' : ''}${esc(CAL_LBL[a.Kind] || a.Kind)}</button>`).join('')}</div>`; }).join('')}</div>`; }).join('') || '<div class="muted" style="padding:12px">Nobody has anything this week.</div>'}
       <div class="wk-row wk-f"><div>Available</div>${days.map(d => { const n = ppl.filter(m => !awayFull(m.Id, d)).length; return `<div class="${n / ppl.length < 0.75 ? 'low' : ''}">${n}/${ppl.length}</div>`; }).join('')}</div></div>`;
   };
   const renderCalList = (team) => {
@@ -4968,7 +4970,7 @@ OUTPUT: only the JSON below`); };
     const list = S.absences.filter(a => ids.has(num(a.MemberId)) && endOf(a) >= todayStr() && startOf(a) <= until).sort(byStart);
     const by = {}; list.forEach(a => { const k = startOf(a) < todayStr() ? todayStr() : startOf(a); (by[k] = by[k] || []).push(a); });
     return `<div class="clist">${Object.keys(by).sort().map(d => `<div class="cl-day"><div class="cl-date"><b>${parseDay(d).getDate()}</b><span>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short' }))}</span></div><div class="cl-items">
-      ${by[d].map(a => `<button type="button" class="cl-it ev-${esc(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(team && num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
+      ${by[d].map(a => `<button type="button" class="cl-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(team && num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
   };
   const renderSchedule = () => {
     if (S.missingLists.has(L.absences)) return `<div class="solo"><div class="card"><h3>Calendar</h3><div class="focus" style="font-size:13px">The Ech_Absences list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
@@ -4980,9 +4982,9 @@ OUTPUT: only the JSON below`); };
         <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}
           <div class="seg">${[['day', 'Day'], ...(narrow ? [] : [['week', 'Work week']]), ['list', 'List']].map(([k, l]) => `<button type="button" data-calview="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>
           <button type="button" class="btn" data-act="awayNew">TDY or deployed</button><button type="button" class="btn" data-act="calOutlook">Outlook</button><button type="button" class="btn pri" data-act="evNew">Add</button></div></div>
-      ${lvCard()}
+      ${lvCard()}${cpCard()}
       <div class="card calcard">${view === 'day' ? renderCalDay(day, team) : view === 'week' ? renderCalWeek(day, team) : renderCalList(team)}
-        <div class="legend">${CAL_KINDS.map(k => `<span><i class="lg ev-${k}"></i>${esc(CAL_LBL[k] || k)}</span>`).join('')}<span><i class="sd sd-todo"></i>Task due</span></div></div>`;
+        <div class="legend">${CAL_KINDS.map(k => `<span><i class="lg ev-${evK(k)}"></i>${esc(CAL_LBL[k] || k)}</span>`).join('')}<span><i class="sd sd-todo"></i>Task due</span></div></div>`;
   };
   // Add or edit one entry.
   const renderEv = () => {
@@ -4993,7 +4995,7 @@ OUTPUT: only the JSON below`); };
       <div class="ch"><h3>${a ? (can ? 'Edit' : '') + ' ' + esc(a.MemberName) : 'Add to the calendar'}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       ${a && a.Source ? `<div class="muted" style="font-size:12px">Brought in from ${esc(a.Source)}.${a._ext ? ' It updates from there; change it in that calendar.' : ''}</div>` : ''}
       <div class="fg">
-        ${ppl.length > 1 && !a ? `<div class="f"><label for="ev-who">For</label><select id="ev-who" class="sel">${ppl.map(m => `<option value="${m.Id}">${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ''}</option>`).join('')}</select></div>` : ''}
+        ${ppl.length > 1 && !a ? `<div class="f"><label for="ev-who">For</label><select id="ev-who" class="sel">${ppl.map(m => `<option value="${m.Id}" ${num(m.Id) === num(S.modal.who) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ''}</option>`).join('')}</select></div>` : ''}
         <div class="f"><label for="ev-kind">What</label><select id="ev-kind" class="sel" ${can ? '' : 'disabled'}>${CAL_KINDS.map(k => `<option value="${k}" ${kind === k ? 'selected' : ''}>${esc(CAL_LBL[k] || k)}</option>`).join('')}</select></div>
       </div>
       <div class="f"><label for="ev-note">Title or note</label><input id="ev-note" class="inp" maxlength="200" value="${esc(a ? (mine || !a.Source ? a.Note || '' : '') : '')}" placeholder="Optional. Everyone in Echelon can read this, so leave out medical details." ${can ? '' : 'disabled'} /></div>
@@ -5146,15 +5148,100 @@ OUTPUT: only the JSON below`); };
     const name = d === todayStr() ? 'Today' : d === addDays(1) ? 'Tomorrow' : parseDay(d).toLocaleDateString(undefined, { weekday: 'long' });
     return `<section class="wdg myday"><header><span class="wk">My calendar</span><div class="wtools vis"><button type="button" class="wt" data-qday="-1" aria-label="Previous day">‹</button><button type="button" class="wt" data-qday="0">Today</button><button type="button" class="wt" data-qday="1" aria-label="Next day">›</button></div></header>
       <h4 class="wt-title">${esc(name)} <span class="muted" style="font-weight:500">${esc(parseDay(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</span></h4>
-      <div class="wb">${ev.map(a => `<button type="button" class="md-it ev-${esc(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${a.StartTime ? esc(time12(a.StartTime)) : 'All day'}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}
+      <div class="wb">${ev.map(a => `<button type="button" class="md-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${a.StartTime ? esc(time12(a.StartTime)) : 'All day'}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}
         ${due.map(t => `<button type="button" class="md-it due" data-act="openModal" data-id="${t.Id}"><span>Due</span><b>${esc(t.Title)}</b></button>`).join('')}
         ${!ev.length && !due.length ? '<div class="muted">Nothing on the calendar.</div>' : ''}
         ${up.length ? `<div class="wsub" style="margin-top:6px">Coming up</div>${up.map(a => `<button type="button" class="md-it up" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${esc(parseDay(startOf(a)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }))}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}` : ''}
         <div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-act="evNew">Add</button><button type="button" class="btn sm" data-act="goto" data-view="schedule">Open calendar</button></div></div></section>`;
   };
 
+  /* ===================== Comp days (Ech_CompDays) =====================
+     A lead adds the comp days someone earned: when, how many, why, and an optional use-by date. Using one is a Calendar
+     entry of kind Comp day. A full-day entry counts each work day in it; an entry with times counts half a day, or a whole
+     day at 6 hours or more. Days used come off the earned days that run out first. Earned days past their use-by date drop off.
+     The person sees their own; leads see the people under them (canProfile). */
+  const COMP = 'Comp day';
+  const cpOn = () => !S.missingLists.has(L.comp);
+  const cpN = (n) => String(Math.round(num(n) * 2) / 2);
+  const cpDays = (n) => `${cpN(n)} ${Math.abs(num(n)) === 1 ? 'day' : 'days'}`;
+  const cpMember = (mid) => (S.allMembers || S.members).find(m => num(m.Id) === num(mid));
+  const cpCan = (m) => !!m && (isLead() || isAdmin()) && canProfile(m); // may add or remove earned days for m
+  const cpSees = (m) => !!m && (num(m.Id) === num(S.me.Id) || canProfile(m));
+  const cpGrants = (mid) => (S.comp || []).filter(r => num(r.MemberId) === num(mid));
+  // What each Comp day entry uses, a day at a time. alt: { skip: entry id left out, add: an entry not saved yet }.
+  const cpUses = (mid, alt) => {
+    const m = cpMember(mid), uid = m ? num(m.UnitId) : 0, out = [];
+    const list = (S.absences || []).filter(a => a.Kind === COMP && !a._ext && num(a.MemberId) === num(mid) && !(alt && alt.skip && num(a.Id) === num(alt.skip)));
+    if (alt && alt.add) list.push(alt.add);
+    for (const a of list) {
+      if (a.StartTime) { const s = toMin(a.StartTime), e = toMin(a.EndTime), h = s !== null && e !== null && e > s ? (e - s) / 60 : 4; out.push({ day: startOf(a), n: h >= 6 ? 1 : 0.5, a }); continue; }
+      let d = startOf(a); const end = endOf(a) < d ? d : endOf(a);
+      for (let i = 0; i < 92 && d <= end; i++, d = shiftDay(d, 1)) if (isWorkDay(uid, d)) out.push({ day: d, n: 1, a });
+    }
+    return out.sort((x, y) => x.day.localeCompare(y.day));
+  };
+  const cpCalc = (mid, alt) => {
+    const today = todayStr();
+    const grants = cpGrants(mid).map(r => { const d = Math.max(0, num(r.Days)); return { r, on: String(r.EarnedOn || '').slice(0, 10), by: String(r.UseBy || '').slice(0, 10), days: d, left: d }; })
+      .sort((a, b) => (a.by || '9999').localeCompare(b.by || '9999') || a.on.localeCompare(b.on) || num(a.r.Id) - num(b.r.Id));
+    const uses = cpUses(mid, alt); let over = 0;
+    for (const u of uses) {
+      let need = u.n;
+      for (const g of grants) { if (need <= 0) break; if (g.left <= 0 || (g.by && g.by < u.day)) continue; const t = Math.min(g.left, need); g.left -= t; need -= t; }
+      over += need;
+    }
+    const sum = (l, f) => l.reduce((a, x) => a + f(x), 0), live = grants.filter(g => !g.by || g.by >= today);
+    const soon = live.filter(g => g.by && g.left > 0).sort((a, b) => a.by.localeCompare(b.by))[0] || null;
+    return { grants, uses, over, earned: sum(grants, g => g.days), used: sum(uses.filter(u => u.day <= today), u => u.n), planned: sum(uses.filter(u => u.day > today), u => u.n),
+      lapsed: sum(grants.filter(g => g.by && g.by < today), g => g.left), left: sum(live, g => g.left) - over, soon };
+  };
+  const cpHas = (c) => c.grants.length > 0 || c.uses.length > 0;
+  const cpTiles = (c) => `<div class="tiles cp-tiles"><div class="tile"><b class="${c.left < 0 ? 'cp-neg' : ''}">${cpN(c.left)}</b><span>Left</span></div><div class="tile"><b>${cpN(c.earned)}</b><span>Earned</span></div><div class="tile"><b>${cpN(c.used)}</b><span>Used</span></div>${c.planned ? `<div class="tile"><b>${cpN(c.planned)}</b><span>On the calendar</span></div>` : ''}${c.lapsed ? `<div class="tile"><b>${cpN(c.lapsed)}</b><span>Ran out</span></div>` : ''}</div>`;
+  const cpSoon = (c) => c.soon ? `<div class="muted cp-soon" style="font-size:13px">${esc(cpDays(c.soon.left))} to use by ${esc(fmtDay(c.soon.by))}</div>` : '';
+  const cpPeople = () => S.members.filter(m => cpSees(m) && num(m.Id) !== num(S.me.Id)).sort(byLastName);
+  // The Comp days card on the Calendar.
+  const cpCard = () => {
+    if (!cpOn()) return isAdmin() ? `<div class="card" id="cp-card"><h3>Comp days</h3><div class="focus" style="font-size:13px">The ${L.comp} list is not on this site yet. Open Admin, then the list checker, and press Add what's missing.</div></div>` : '';
+    const mine = cpCalc(S.me.Id), lead = isLead() || isAdmin(), rows = lead ? cpPeople().map(m => ({ m, c: cpCalc(m.Id) })).filter(x => cpHas(x.c)) : [];
+    if (!cpHas(mine) && !lead) return '';
+    return `<div class="card" id="cp-card"><div class="ch"><h3>Comp days</h3><div class="row">${lead && cpPeople().some(cpCan) ? '<button type="button" class="btn sm" data-act="cpAdd">Add earned</button>' : ''}${cpHas(mine) ? `<button type="button" class="btn sm" data-cpuse="${num(S.me.Id)}">Use one</button><button type="button" class="btn sm" data-cpwho="${num(S.me.Id)}">History</button>` : ''}</div></div>
+      ${cpHas(mine) ? cpTiles(mine) + cpSoon(mine) : ''}
+      ${lead ? (rows.length ? `${cpHas(mine) ? '<h4 class="cp-h">Your people</h4>' : ''}<div class="tscroll"><table class="tt cp-t"><thead><tr><th>Person</th><th>Earned</th><th>Used</th><th>Left</th><th>Use by</th></tr></thead><tbody>
+        ${rows.map(({ m, c }) => `<tr><td><button type="button" class="lnk" data-cpwho="${num(m.Id)}">${esc(m.Title)}</button></td><td>${cpN(c.earned)}</td><td>${cpN(c.used + c.planned)}</td><td>${c.left < 0 ? `<span class="chip t-red">${cpN(c.left)}</span>` : `<b>${cpN(c.left)}</b>`}</td><td>${c.soon ? `${esc(fmtDay(c.soon.by))} <span class="muted">(${esc(cpN(c.soon.left))})</span>` : '<span class="muted">-</span>'}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="muted" style="font-size:13px">No comp days on record for your people.</div>`) : ''}</div>`;
+  };
+  // One person's comp days, or the form to add earned days (S.modal.add).
+  const renderComp = () => {
+    const md = S.modal, close = '<button type="button" class="btn sm" id="md-close">Close</button>';
+    if (md.add) {
+      const ppl = cpPeople().filter(cpCan), sel = num(md.mid) || (ppl[0] ? num(ppl[0].Id) : 0);
+      return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Add comp days earned"><div class="ch"><h3>Add comp days earned</h3>${close}</div>
+        ${ppl.length ? `<div class="fg"><div class="f"><label for="cp-who">Who</label><select id="cp-who" class="sel">${ppl.map(m => `<option value="${m.Id}" ${num(m.Id) === sel ? 'selected' : ''}>${esc(m.Title)}</option>`).join('')}</select></div>
+          <div class="f"><label for="cp-on">Earned on</label><input id="cp-on" type="date" class="inp" value="${todayStr()}" /></div>
+          <div class="f"><label for="cp-days">Days</label><input id="cp-days" type="number" class="inp" min="0.5" max="30" step="0.5" value="1" /></div>
+          <div class="f"><label for="cp-by">Use by (optional)</label><input id="cp-by" type="date" class="inp" /></div></div>
+          <div class="f"><label for="cp-why">What for</label><input id="cp-why" class="inp" maxlength="150" placeholder="Worked the weekend exercise" /></div>
+          <div class="row"><button type="button" class="btn pri" id="cp-save">Add</button></div>` : '<div class="muted">Nobody under you to add comp days for.</div>'}</div></div>`;
+    }
+    const m = cpMember(md.mid); if (!m || !cpSees(m)) return '';
+    const c = cpCalc(m.Id), can = cpCan(m), me = num(m.Id) === num(S.me.Id), today = todayStr();
+    const gRow = (g) => `<tr><td>${esc(fmtDay(g.on))}</td><td>${cpN(g.days)}</td><td>${esc(g.r.Reason || '')}</td><td>${g.by ? `${esc(fmtDay(g.by))}${g.by < today ? (g.left > 0 ? ' <span class="chip t-amb">ran out</span>' : '') : ''}` : '<span class="muted">-</span>'}</td><td>${cpN(g.left)}</td><td>${can ? `<button type="button" class="lnk" data-cpdel="${g.r.Id}">Remove</button>` : ''}</td></tr>`;
+    const byEntry = []; c.uses.forEach(u => { const k = `${u.a.Id}|${u.a._day || ''}`, x = byEntry.find(y => y.k === k); if (x) { x.n += u.n; x.last = u.day; } else byEntry.push({ k, a: u.a, n: u.n, first: u.day, last: u.day }); });
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Comp days for ${esc(m.Title)}"><div class="ch"><h3>Comp days: ${esc(me ? 'you' : m.Title)}</h3>${close}</div>
+      ${cpTiles(c)}${cpSoon(c)}
+      <h4 class="cp-h">Earned</h4>${c.grants.length ? `<div class="tscroll"><table class="tt cp-t" id="cp-earned"><thead><tr><th>Earned</th><th>Days</th><th>What for</th><th>Use by</th><th>Left</th><th></th></tr></thead><tbody>${c.grants.slice().sort((a, b) => b.on.localeCompare(a.on)).map(gRow).join('')}</tbody></table></div>` : '<div class="muted" style="font-size:13px">None yet.</div>'}
+      <h4 class="cp-h">Used</h4>${byEntry.length ? `<div class="cp-used" id="cp-used">${byEntry.reverse().map(x => `<button type="button" class="cl-it ev-${evK(COMP)}" data-ev="${x.a.Id || ''}" ${x.a.Id ? '' : 'disabled'}><b>${esc(fmtDay(x.first))}${x.last !== x.first ? ' to ' + esc(fmtDay(x.last)) : ''}</b> <span>${esc(cpDays(x.n))}</span>${x.first > today ? ' <span class="muted">coming up</span>' : ''}</button>`).join('')}</div>` : '<div class="muted" style="font-size:13px">None yet.</div>'}
+      <div class="row">${can ? `<button type="button" class="btn" data-act="cpAdd" data-id="${m.Id}">Add earned</button>` : ''}<button type="button" class="btn pri" data-cpuse="${m.Id}">Put a comp day on the calendar</button></div></div></div>`;
+  };
+  // Before saving a Comp day entry: true means go ahead. Asks first when it uses more than is left.
+  const cpOk = (who, body, skip) => {
+    if (!cpOn() || !who || body.Kind !== COMP) return true;
+    const before = cpCalc(who.Id, { skip }), after = cpCalc(who.Id, { skip, add: body }), need = cpUses(who.Id, { add: body }).filter(u => u.a === body).reduce((a, u) => a + u.n, 0);
+    if (after.over <= before.over) return true;
+    return confirm(`${num(who.Id) === num(S.me.Id) ? 'You have' : who.Title + ' has'} ${cpDays(Math.max(0, before.left))} of comp left, and this uses ${cpDays(need)}. Save it anyway?`);
+  };
   /* ===================== Accountability ===================== */
-  const ACCT_OUT = ['Leave', 'Pass', 'TDY', 'Deployed', 'Sick call', 'Quarters', 'Appointment', 'Training', 'Other'];
+  const ACCT_OUT = ['Leave', 'Pass', 'Comp day', 'TDY', 'Deployed', 'Sick call', 'Quarters', 'Appointment', 'Training', 'Other'];
   // Reasons someone is out, per roll call. Leads and admins change them in Team settings; the calendar's types always stay usable.
   const outsFor = (uid) => { const o = (unitCfg(uid).acct || {}).outs; return Array.isArray(o) && o.length ? o : ACCT_OUT; };
   // Named takers: people a lead picks to take roll call for a team, even if they do not lead it (acct.takers in the team's settings).
@@ -7064,11 +7151,19 @@ The person checks every change before anything is saved, so never say a change i
     // Calendar
     ['cal', 'Calendar', 'Put leave or an appointment in', 'all', 'calendar leave appointment tdy pass out of office add',
       ['1. Open Calendar and press Add.',
-        '2. Pick the kind (Leave, TDY, Appointment, Pass and so on), the dates and, for part of a day, the times.',
+        '2. Pick the kind (Leave, TDY, Appointment, Pass, Comp day and so on), the dates and, for part of a day, the times.',
         '3. Save. Others see that you are out, never why.',
         'Leads can add time away for someone under them. Times are 24-hour: type 0730 or 1630.'], 'schedule'],
     ['tdy', 'Calendar', 'Long TDY or deployment', 'all', 'tdy deployed deployment return back now',
       ['Use TDY or deployed and pick the month they are back around. A week before, you and their leads are asked: Back now, 2 more weeks, or 1 more month. If the person holds a lead seat, their boss gets a task to name someone to cover it.'], 'schedule'],
+    ['comp', 'Calendar', 'Comp days', 'all', 'comp time compensatory day off earned used left balance use by pass',
+      ['The Comp days card on the Calendar shows how many you earned, used and have left, and the next use-by date. History lists each one.',
+        '1. To take one, press Use one on the Comp days card, or press Add and pick Comp day.',
+        '2. Pick the dates. A full day counts each work day in it. Part of a day counts half a day, or a whole day at 6 hours or more.',
+        '3. Save. If it uses more than you have left, Echelon asks first.',
+        'Leads: press Add earned, then pick who, the day it was earned, how many days, what for and a use-by date if there is one. The card lists your people with what they have left. Click a name to see their history or remove a wrong entry.',
+        '! Days used come off the earned days that run out first. Earned days past their use-by date drop off.',
+        '! Admins: the first time, open the list checker and press Add what\'s missing to make the Ech_CompDays list.'], 'schedule'],
     ['cal-feed', 'Calendar', 'Link an org box calendar', 'lead', 'ics outlook org box shared calendar feed link',
       ['In Team settings, link a shared calendar by its .ics address. Echelon reads it at most every 15 minutes and puts each appointment on the right person\'s calendar. Titles stay hidden unless the team turns on Show titles, because they can hold medical details.'], null],
 
@@ -7992,6 +8087,7 @@ The person checks every change before anything is saved, so never say a change i
       if (act === 'calOutlook') { S.modal = { type: 'outlook' }; render(); return; }
       if (act === 'snooze') { S.modal = { type: 'snooze', key: b.dataset.key, title: b.dataset.title }; render(); return; }
       if (act === 'acctPrint') { S.modal = { type: 'acctPrint', uid: id, day: S.acctDay || todayStr() }; render(); return; }
+      if (act === 'cpAdd') { S.modal = { type: 'comp', add: true, mid: id || 0 }; render(); return; }
       if (act === 'awayNew') { S.modal = { type: 'away', mid: id || num(S.me.Id) }; render(); return; }
       if (act === 'tset') { S.modal = { type: 'tset', id }; render(); return; }
       if (act === 'tuOpen') { S.tu = { uid: S.recScope || S.mpScope || 0 }; S.modal = { type: 'teamupd' }; render(); return; }
@@ -9047,6 +9143,7 @@ The person checks every change before anything is saved, so never say a change i
       const who = a ? (S.allMembers.find(m => num(m.Id) === num(a.MemberId)) || S.me) : (S.members.find(m => num(m.Id) === num($('ev-who') ? $('ev-who').value : S.me.Id)) || S.me);
       const body = absBody(who);
       if (!lvOk(who, body.StartDate, body.EndDate, body.Kind, !body.StartTime, a ? a.Id : 0)) return;
+      if (!cpOk(who, body, a ? a.Id : 0)) return;
       const ab = a ? Object.assign({}, a, body) : await spCreate(L.absences, body);
       if (a) await spUpdate(L.absences, a.Id, body);
       const cv = await coverAsk(who, ab);
@@ -9056,6 +9153,21 @@ The person checks every change before anything is saved, so never say a change i
     on('ev-skip', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id) && !x._occ), r = repOf(a); if (!r) return;
       r.x = [...new Set((r.x || []).filter(d => d >= shiftDay(todayStr(), -62)).concat([btn.dataset.day]))].slice(-40); await spUpdate(L.absences, a.Id, { Repeat: JSON.stringify(r) });
       S.modal = null; S.acctD = null; await loadAll(); toast(`Skipped ${fmtDay(btn.dataset.day)}. The rest stay.`); });
+    // Comp days (Calendar card and its window)
+    root.querySelectorAll('[data-cpwho]').forEach(b => b.onclick = () => { S.modal = { type: 'comp', mid: num(b.dataset.cpwho) }; render(); });
+    root.querySelectorAll('[data-cpuse]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', kind: COMP, allDay: true, who: num(b.dataset.cpuse), day: S.calDay && S.calDay > todayStr() ? S.calDay : todayStr() }; render(); });
+    on('cp-save', async () => {
+      const m = S.members.find(x => num(x.Id) === num($('cp-who').value)), days = Math.round(num($('cp-days').value) * 2) / 2, on0 = $('cp-on').value, by = $('cp-by').value;
+      if (!m || !cpCan(m)) return toast('Pick someone under you');
+      if (!(days > 0) || days > 30) return toast('Days goes from 0.5 to 30');
+      if (!on0) return toast('Pick the day it was earned');
+      if (by && by < on0) return toast('Use by is before the day it was earned');
+      await spCreate(L.comp, { Title: `${m.Title}: ${cpDays(days)} comp`.slice(0, 250), MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), EarnedOn: on0, Days: days, Reason: $('cp-why').value.trim().slice(0, 150), UseBy: by, AddedBy: asWho() });
+      S.modal = { type: 'comp', mid: num(m.Id) }; await loadAll(); toast(`Added ${cpDays(days)} for ${m.Title}`);
+    });
+    root.querySelectorAll('[data-cpdel]').forEach(b => b.onclick = () => run(async () => { const r = (S.comp || []).find(x => num(x.Id) === num(b.dataset.cpdel)); if (!r || !cpCan(cpMember(r.MemberId))) return;
+      if (!confirm(`Remove ${cpDays(r.Days)} earned ${fmtDay(r.EarnedOn)} for ${r.MemberName}?`)) return;
+      await spRecycle(L.comp, r.Id, 'Remove comp days'); S.comp = (S.comp || []).filter(x => num(x.Id) !== num(r.Id)); await loadAll(); toast('Removed'); }, b));
     on('ev-del', async (btn) => { await spRecycle(L.absences, num(btn.dataset.id), 'Remove from calendar'); S.modal = null; S.acctD = null; await loadAll(); toast('Removed'); });
     on('ev-ics', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id)); download(`echelon-${a.Id}.ics`, icsFor([a]), 'text/calendar'); toast('Open the file to add it to Outlook'); });
     if ($('ics-titles')) $('ics-titles').onchange = () => { S.modal.titles = $('ics-titles').checked; };
