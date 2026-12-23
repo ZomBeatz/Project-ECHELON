@@ -3,6 +3,17 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.72 (2026-12-23)
+- + New, reworked for handing out work. It asks what you are sending (a task, a question, a checklist or a big goal), then what needs doing, who gets it and when, in numbered steps.
+- Who gets it: One person, Teams or Everyone. Teams is new on + New: each team's supervisor gets a piece for their team and can pass it on, due back a work day before yours, and you keep one task that shows every team. Before, that took making the task for yourself and then Hand out.
+- One person has quick picks: Me, then the people right under you with the most room who are not off that day. Picking someone who is over a full plate or off on the due date shows a warning and who has more room.
+- Due date shortcuts: Tomorrow, Friday, In a week and In 2 weeks (a day off moves back to the work day before).
+- A line above the button says exactly what will happen, and the button says it too: Add to my dashboard, Send to SSgt Calloway, Send to 5 teams, Send to 12 people.
+- Saved sends on + New: Start from one you saved, and Save this for next time (with a repeat) for Teams and Everyone. They are the same saved hand-downs Hand out uses.
+- Switching between choices keeps the title, details, priority and a due date you picked.
+- Opened: the first time the person a task was given to opens it, the task says Opened and when. Until then the one who gave it sees Not opened yet on the task and under What you handed out.
+- The guide, Help and the quick start say how it works now.
+
 ## v0.0.71 (2026-12-22)
 - Admin > Settings, reworked. It was one long page of 19 cards; now a menu on the left has Overview, People and access, Features, Ask AI, Links and tools, Updates, and Backup and data. A number beside a section means something in it needs a look. On phones the menu is a drop-down. All settings still shows every card on one page.
 - Overview says what needs a look, worst first, each with a button that goes to it: access problems, others who can read the lists, too few admins, roster gaps, missing lists or columns, a new version, an old backup, lists getting full, the GenAI.mil key, and suggestions to read. Below that: how many people opened Echelon, what is turned on, and recent changes.

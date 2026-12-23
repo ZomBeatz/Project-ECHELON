@@ -732,6 +732,23 @@
 #ech #who-out{display:flex;flex-direction:column;gap:10px}#ech #who-out:empty{display:none}#ech .adm .acc-t{width:100%}#ech .adm .acc-t td:first-child{width:34%}
 #ech .adm summary,#ech .adm .lnk{color:var(--accInk)}#ech .adm .adm-ok summary{color:var(--sub)}
 @media (max-width:600px){#ech #adm-tiles .otile:last-child:nth-child(odd){grid-column:1/-1}}
+/* New: what, who, when, then a line that says what will happen */
+#ech .nt-page .ntk-what{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+#ech .nt-page .ntk-what .ntk-b{padding:9px 12px}
+#ech .nt-step{display:grid;gap:8px;padding:4px 0 12px;border-bottom:1px solid var(--line);margin-bottom:10px}
+#ech .nt-step .dlg-sh label{font-weight:600;font-size:inherit;margin:0}
+#ech .ntk-who{margin:0;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+#ech .ntk-who .ntk-b{padding:9px 12px}
+#ech .nt-picks,#ech .nt-dq{gap:6px;flex-wrap:wrap;margin:2px 0 6px}
+#ech .nt-dq{margin:6px 0 0}
+#ech .nt-pick .muted{margin-left:6px;font-size:11.5px}
+#ech .nt-pick[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset;background:var(--accT)}
+#ech .nt-warn:empty{display:none}
+#ech .nt-warn.on{margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--amb);color:var(--ambInk);border:1px solid var(--ambL);font-size:13px}
+#ech .nt-sum:empty{display:none}
+#ech .nt-sum{margin:8px 0;padding:8px 12px;border-left:3px solid var(--acc);background:var(--soft);border-radius:6px;font-size:13.5px}
+#ech .nt-tpl{gap:8px;margin-bottom:10px}
+#ech .seen{font-size:12px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -973,7 +990,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.71'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.72'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1669,41 +1686,73 @@
   const ownFar = (m, keep = 0) => { const d = directsOf(); return !!d.length && num(m.Id) !== num(S.me.Id) && num(m.Id) !== num(keep) && !d.some(x => num(x.Id) === num(m.Id)); };
   const farAttr = (m, keep) => ownFar(m, keep) ? ` data-far="1" ${ownAll() ? '' : 'hidden'}` : '';
   const ownToggle = (id) => directsOf().length ? `<label class="row muted" style="font-size:12px;gap:4px"><input type="checkbox" id="${id}" data-ownall="1" ${ownAll() ? 'checked' : ''} /> Show everyone under me</label>` : '';
+  // Due-date shortcuts on New: tomorrow, this Friday (next if it is Friday or later), a week, two weeks. Days off move back a work day.
+  const dueQuick = () => { const t = parseDay(todayStr()), fri = new Date(t); fri.setDate(t.getDate() + (((5 - t.getDay()) + 7) % 7 || 7));
+    const u = num((S.me || {}).UnitId), wd = (d) => !u || isWorkDay(u, d) ? d : prevWorkDay(u, d);
+    return [['Tomorrow', dueDefault(1)], ['Friday', wd(localISO(fri))], ['In a week', dueDefault(7)], ['In 2 weeks', dueDefault(14)]]; };
+  // Quick picks for one person: you, then the people right under you with the most room who are not off that day.
+  const ntPicks = (due) => { const wl = workload(), util = (m) => ((wl.people.find(x => num(x.m.Id) === num(m.Id)) || {}).util || 0);
+    const tier = nextTier().map(x => x.m).filter(m => !awayFull(m.Id, due || todayStr())).sort((a, b) => util(a) - util(b)).slice(0, 3);
+    return [S.me].concat(tier).filter(m => m && num(m.Id)); };
+  // Teams on New: each team under you, sent to its supervisor (or the first person on it), the same as Hand out.
+  const ntTeamRows = (tpl) => teamsUnder().map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))).sort(byRank), wl = workload();
+    const on = ppl.length && (!tpl || tpl.includes(num(k.Id)));
+    return `<label class="dlg-trow nt-trow" data-uid="${k.Id}"><input type="checkbox" class="nt-tk" ${on ? 'checked' : ppl.length ? '' : 'disabled'} aria-label="Include ${esc(k.Title)}" /><b>${esc(k.Title)}</b><span class="muted">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span>
+      <span class="row" style="gap:4px;margin-left:auto"><span class="muted" style="font-size:12px">goes to</span><select class="sel nt-tw" style="width:auto" aria-label="Who gets it for ${esc(k.Title)}">${ppl.map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (supervisor)' : ''}${esc(loadLabel(wl, x.Id))}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></span></label>`; }).join('');
   const renderNew = () => {
     const mems = scopedMembers().slice().sort((a, b) => String(a.TeamName + a.Title).localeCompare(b.TeamName + b.Title));
     const wlN = workload();
     // You are first and picked, so a task never lands on whoever happens to sort first.
     const meFirst = [...mems.filter(m => num(m.Id) === num(S.me.Id)), ...mems.filter(m => num(m.Id) !== num(S.me.Id))];
-    const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m)} ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
+    const K = S.ntKeep || {}, pick = num(K.owner) || num(S.me.Id);
+    const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m, pick)} ${num(m.Id) === pick ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
     const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).sort((a, b) => String(a.Title).localeCompare(String(b.Title))).map(t => `<option value="${t.Id}">${esc(t.Title)} (${esc(String(t.OwnerName || 'nobody yet').replace(/ \(testing as .*\)$/, ''))}${t.DueDate ? ', due ' + esc(fmtDay(t.DueDate).replace(/^\w+, /, '')) : ''})</option>`).join('');
-    // Pick what you need first: each choice shows only the boxes it uses. Less-used settings sit under More options.
-    const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on my teams', 'All of them, or the teams you pick. Each person gets their own copy (like Complete CBTs)'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
-    const k0 = S.newKind && kinds.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List';
+    // First what you are making, then (for a task) who gets it. Each choice shows only the boxes it uses. Less-used settings sit under More options.
+    const canTeams = teamsUnder().length > 0;
+    const whats = [['Task', 'A task', 'Something to get done'], ['RFI', 'A question', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
+    const whos = [['Task', 'One person', 'You, or someone under you'], ...(canTeams ? [['Teams', 'Teams', 'Each supervisor gets it and passes it on to their people']] : []), ['Mass', isNCOIC() ? 'Everyone' : 'Everyone on my teams', 'Each person gets their own copy (like Complete CBTs)']];
+    const all = whats.concat(whos);
+    const k0 = S.newKind && all.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List', teams = k0 === 'Teams';
+    const w0 = ['Task', 'Mass', 'Teams'].includes(k0) ? 'Task' : k0, taskish = w0 === 'Task';
     const show = (on) => on ? '' : ' style="display:none"';
-    return `<div class="solo nt-page"><div class="ch"><div><h2 style="font-size:21px">New</h2><div class="muted">What do you need?</div></div></div>
-      <div class="ntk" role="radiogroup" aria-label="What do you need">${kinds.map(([k, l, d]) => `<button type="button" class="ntk-b" role="radio" data-ntkind="${k}" aria-checked="${k === k0}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
+    const tpls = taskish ? handTpls() : [], tplOn = tpls.find(x => x.id === K.tpl);
+    const due0 = K.due || (teams ? dueDefault(7) : dueDefault(3));
+    return `<div class="solo nt-page"><div class="ch"><div><h2 style="font-size:21px">New</h2><div class="muted">What are you sending?</div></div></div>
+      <div class="ntk ntk-what" role="radiogroup" aria-label="What are you sending">${whats.map(([k, l, d]) => `<button type="button" class="ntk-b" role="radio" data-ntkind="${k}" aria-checked="${k === w0}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
       <div class="card" id="nt-card"${show(!list)}>
         <input type="hidden" id="nt-kind" value="${list ? 'Task' : k0}" />
-        <div class="f"><label for="nt-title" id="nt-title-lbl">${k0 === 'RFI' ? 'Question' : k0 === 'Intent' ? 'Goal' : 'What needs doing'}</label><input id="nt-title" class="inp" maxlength="250" placeholder="${k0 === 'RFI' ? 'e.g. Can you work the Saturday detail?' : 'Short and actionable'}" /></div>
-        <div class="fg">
-          <div class="f" id="nt-owner-wrap"${show(!multi)}><label for="nt-owner">Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
+        ${tpls.length ? `<div class="row nt-tpl"><label for="nt-use" class="muted" style="font-size:13px">Start from one you saved</label><select id="nt-use" class="sel" style="width:auto"><option value="">Pick one</option>${tpls.map(x => `<option value="${esc(x.id)}" ${tplOn && tplOn.id === x.id ? 'selected' : ''}>${esc(x.name)}${x.every ? ` (${esc(HAND_EVERY.find(([k]) => k === x.every)[1].toLowerCase())})` : ''}</option>`).join('')}</select></div>` : ''}
+        <div class="nt-step"><div class="dlg-sh"><span class="dlg-n">1</span> <label for="nt-title" id="nt-title-lbl">${k0 === 'RFI' ? 'Question' : k0 === 'Intent' ? 'Goal' : 'What needs doing'}</label></div><input id="nt-title" class="inp" maxlength="250" value="${esc(K.title || '')}" placeholder="${k0 === 'RFI' ? 'e.g. Can you work the Saturday detail?' : 'Short and actionable, like Turn in leave forms for the holiday block'}" /></div>
+        <div class="nt-step"><div class="dlg-sh"><span class="dlg-n">2</span> Who gets it</div>
+          ${taskish ? `<div class="ntk ntk-who" role="radiogroup" aria-label="Who gets it">${whos.map(([k, l, d]) => `<button type="button" class="ntk-b" role="radio" data-ntkind="${k}" aria-checked="${k === k0}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>` : ''}
+          <div class="f" id="nt-owner-wrap"${show(!multi && !teams)}><label for="nt-owner">Who does it</label>
+            <div class="row nt-picks" role="group" aria-label="Quick picks">${ntPicks(due0).map(m => `<button type="button" class="btn sm nt-pick" data-ntpick="${m.Id}" aria-pressed="${num(m.Id) === pick}">${num(m.Id) === num(S.me.Id) ? 'Me' : esc(m.Title)}${num(m.Id) === num(S.me.Id) ? '' : `<span class="muted">${esc((wlN.people.find(x => num(x.m.Id) === num(m.Id)) || { util: 0 }).util)}%</span>`}</button>`).join('')}</div>
+            <select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}<div class="nt-warn" id="nt-warn" role="status"></div></div>
+          <div id="nt-teams-wrap"${show(teams)}>${teams ? `<div class="muted" style="font-size:12.5px">Each team's supervisor gets it for their team and can pass it on to their people. You keep one task that shows how every team is doing.</div><div class="dlg-tlist" id="nt-tlist">${ntTeamRows(tplOn && tplOn.ch === 'teams' ? tplOn.teams : null)}</div>` : ''}</div>
           <div class="f" id="nt-team-wrap"${show(multi)}><label for="nt-team">Send to</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
-          <div class="f"><label for="nt-due">Due</label><input id="nt-due" type="date" class="inp" value="${dueDefault(3)}" /></div>
-          <div class="f"><label for="nt-prio">Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+          <div id="nt-aud-wrap"${show(multi)}>${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
         </div>
-        <div id="nt-aud-wrap"${show(multi)}>${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
+        <div class="nt-step"><div class="dlg-sh"><span class="dlg-n">3</span> When</div>
+          <div class="fg">
+            <div class="f"><label for="nt-due">${teams ? 'Your due date' : 'Due'}</label><input id="nt-due" type="date" class="inp" value="${esc(due0)}" /><div class="row nt-dq" role="group" aria-label="Due date shortcuts">${dueQuick().map(([l, d]) => `<button type="button" class="btn sm" data-ntdue="${d}">${l}</button>`).join('')}</div></div>
+            <div class="f"><label for="nt-prio">Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === (K.prio || 'Normal') ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+          </div></div>
         <div class="f" id="nt-opts-wrap"${show(k0 === 'RFI')}><label for="nt-opts">Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
-        <div class="f"><label for="nt-det" id="nt-det-lbl">Details (optional)</label><textarea id="nt-det" placeholder="Context, links, or what done looks like"></textarea></div>
+        <div class="f"><label for="nt-det" id="nt-det-lbl">Details (optional)</label><textarea id="nt-det" placeholder="Intent, what done looks like, links, who to call">${esc(K.det || '')}</textarea></div>
         <label class="row" style="font-size:13px;"><input type="checkbox" id="nt-cui" /> Contains CUI</label>
         <details class="nt-more" id="nt-more"><summary>More options</summary><div class="fg" style="margin-top:8px">
           <div class="f"><label for="nt-lane">Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
           <div class="f"><label for="nt-eff" title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select><span class="muted" style="font-size:12px">1 is about an hour, 3 a day, 8 a week.</span></div>
           <div class="f"><label for="nt-parent">Part of a bigger task</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
-          <div class="f" id="nt-seat-wrap"${show(!multi)}><label for="nt-seat">Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
+          <div class="f" id="nt-seat-wrap"${show(!multi && !teams)}><label for="nt-seat">Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
           <div class="row" style="margin-top:6px">${isNCOIC() ? `<label class="row" style="font-size:13px;" title="Marks it as a commander or NCOIC priority, so it sorts higher everywhere"><input type="checkbox" id="nt-cc" /> CC / NCOIC priority</label>` : ''}
           <label class="row" style="font-size:13px;" title="Shows it on the leaders' Team Overview"><input type="checkbox" id="nt-pin" /> Pin to the Team Overview</label></div></details>
-        <div class="row"><button type="button" id="nt-save" class="btn pri">${k0 === 'RFI' ? 'Send question' : multi ? 'Send to the team' : 'Create'}</button><span class="muted" id="nt-prog"></span></div>
+        ${teams || k0 === 'Mass' ? `<details class="dlg-save" id="nt-tplbox"${tplOn ? ' open' : ''}><summary>Save this for next time</summary><div class="fg"><div class="f"><label for="nt-tpl">Name</label><input id="nt-tpl" class="inp" maxlength="80" placeholder="e.g. Monthly CBT push" value="${esc(tplOn ? tplOn.name : '')}" /></div>
+          <div class="f"><label for="nt-every">Repeat</label><select id="nt-every" class="sel">${HAND_EVERY.map(([k, l]) => `<option value="${k}" ${((tplOn && tplOn.every) || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+          <div class="muted" style="font-size:12px">With a repeat, it shows on your dashboard when it is due again, and one press sends it to the same ${teams ? 'teams' : 'people'}.</div></details>` : ''}
+        <div class="nt-sum" id="nt-sum" role="status"></div>
+        <div class="row"><button type="button" id="nt-save" class="btn pri">${k0 === 'RFI' ? 'Send question' : multi ? 'Send to the team' : teams ? 'Send to the teams' : 'Create'}</button><span class="muted" id="nt-prog"></span></div>
       </div>
 
       <div class="card" id="nc-card"${show(list)}>
@@ -4237,7 +4286,7 @@ OUTPUT: only the JSON below`); };
     return `<div class="veil" id="ech-veil"><div class="modal mdl${editing ? ' editing' : ''}" role="dialog" aria-label="Task">
       <div class="ch"><h3>${esc(t.Title)}</h3><div class="row">${!isQ && canEdit ? `<button type="button" class="btn sm ${editing ? 'pri' : ''}" id="md-edit" aria-pressed="${editing}">${editing ? 'Stop editing' : 'Edit'}</button>` : ''}<button type="button" class="btn sm" id="md-close">Close</button></div></div>
       ${parent ? `<div class="muted">Part of: <button type="button" class="lnk" data-act="openModal" data-id="${parent.Id}">${esc(parent.Title)}</button></div>` : ''}
-      <div class="row">${chipFor(t)}<span class="chip">${esc(t.Status)}</span><span class="muted">${ownerOf(t)}</span></div>
+      <div class="row">${chipFor(t)}<span class="chip">${esc(t.Status)}</span><span class="muted">${ownerOf(t)}</span>${seenChip(t)}</div>
       ${t.Status === 'Blocked' ? `<div class="focus" style="font-size:13px"><b>Blocked:</b> ${blockNote(t) ? esc(blockNote(t)) : 'No reason given. Add a note below saying what it is waiting on.'}</div>` : ''}
       ${roll ? `<div class="lr"><strong>Handed out</strong><div class="bar"><i style="width:${roll.pct}%"></i></div><span>${roll.done} of ${roll.total} done${roll.total > kids.length ? ', including teams below' : ''}</span></div>` : ''}
       ${t.Details ? `<div class="md-read md-det">${esc(t.Details)}</div>` : ''}${snowRow(t)}
@@ -4343,6 +4392,21 @@ OUTPUT: only the JSON below`); };
     await spUpdate(L.tasks, p.Id, Object.assign({ OwnerMemberId: num(m.Id), OwnerName: m.Title, UnitId: num(m.UnitId), TeamName: m.TeamName || '', AssignedSeatId: 0 }, due ? { DueDate: due } : {}, note ? { Details: withNote(p, note) } : {}, dlgCols()));
     await logUpdate(p.Id, 'Delegated', `${asWho()} passed it to ${m.Title}${note ? ': ' + note : ''}`);
   };
+  /* Opened: the first time the person a task was given to opens it, a short "Opened" note goes on the task, so whoever gave it knows it landed. */
+  const OPENED = 'Opened', GIVE_RX = /^(Created|Delegated|Reassigned)$/;
+  const ownsTask = (t) => !!t && (num(t.AssignedSeatId) ? mySeatIds().has(num(t.AssignedSeatId)) : num(t.OwnerMemberId) === num(S.me && S.me.Id));
+  const upAt = (u) => String(u.CreatedAt || u.Created || '');
+  // The newest "gave it to you" note on the task, when someone other than the owner wrote it.
+  const givenNote = (t) => { if (!t) return null; const own = String(t.OwnerName || ''); const g = updsOf(num(t.Id)).filter(u => GIVE_RX.test(u.Title || '') && String(u.AuthorName || '') !== own && !String(u.AuthorName || '').startsWith(own + ' (')).sort((a, b) => upAt(a).localeCompare(upAt(b))).pop();
+    return g || null; };
+  const openedNote = (t) => { const g = givenNote(t); if (!g) return null; return updsOf(num(t.Id)).filter(u => u.Title === OPENED && upAt(u) >= upAt(g)).sort((a, b) => upAt(a).localeCompare(upAt(b)))[0] || null; };
+  const markOpened = (t) => { if (!t || !S.me || !ownsTask(t) || !isOpen(t.Status)) return; const g = givenNote(t); if (!g || byMe(g.AuthorName) || openedNote(t)) return;
+    const u = { Title: OPENED, TaskId: num(t.Id), AuthorName: asWho(), Note: '', CreatedAt: new Date().toISOString() };
+    S.updates = (S.updates || []).concat([Object.assign({ Id: 0 }, u)]);
+    spCreate(L.updates, u).catch(() => {}); };
+  // For whoever gave it: "Opened" with when, or "Not opened yet" while it sits untouched.
+  const seenTxt = (t) => { if (!t || ownsTask(t) || !givenNote(t)) return ''; const o = openedNote(t); return o ? `Opened ${agoTxt(upAt(o))}` : t.Status === 'Open' ? 'Not opened yet' : ''; };
+  const seenChip = (t) => { const x = seenTxt(t); return x ? `<span class="chip seen ${x === 'Not opened yet' ? 't-amb' : ''}" title="${x === 'Not opened yet' ? 'They have not opened it in Echelon yet' : 'When they first opened it'}">${esc(x)}</span>` : ''; };
   const withNote = (p, note) => note ? `${note}\n\n${p.Details || ''}`.trim() : (p.Details || '');
 
   /* Saved hand-downs (unit setting "handTpl"): the lines, who gets them, and an optional repeat. The lead who saved one sees it here and on their dashboard when it is due again. */
@@ -4421,7 +4485,7 @@ OUTPUT: only the JSON below`); };
   const workOf = (m) => S.tasks.filter(t => t.Kind !== 'Personal' && t.Status !== 'Cancelled' && (num(t.AssignedSeatId) ? num((holderOf(t.AssignedSeatId) || {}).Id) === num(m.Id) : num(t.OwnerMemberId) === num(m.Id)));
   const done7 = (t) => t.Status === 'Done' && daysLeft(doneOn(t)) !== null && daysLeft(doneOn(t)) >= -6;
   const dueTxt = (t) => { const d = daysLeft(t.DueDate); return d === null ? '' : d < 0 ? `${-d}d late` : d === 0 ? 'today' : d === 1 ? 'tomorrow' : fmtDay(t.DueDate).replace(/^\w+, /, ''); };
-  const tchip = (t) => `<button type="button" class="tchip st-${stOf(t)}" data-act="openModal" data-id="${t.Id}" title="${esc(t.Title)}${t.DueDate ? ' (due ' + esc(fmtDay(t.DueDate)) + ')' : ''}">${dot(t)}<span>${num(t.PriorityRank) ? `<b>#${num(t.PriorityRank)}</b> ` : ''}${esc(t.Title)}</span>${t.Status !== 'Done' && t.DueDate ? `<em>${esc(dueTxt(t))}</em>` : ''}</button>`;
+  const tchip = (t) => `<button type="button" class="tchip st-${stOf(t)}" data-act="openModal" data-id="${t.Id}" title="${esc(t.Title)}${t.DueDate ? ' (due ' + esc(fmtDay(t.DueDate)) + ')' : ''}${seenTxt(t) ? '. ' + esc(seenTxt(t)) : ''}">${dot(t)}<span>${num(t.PriorityRank) ? `<b>#${num(t.PriorityRank)}</b> ` : ''}${esc(t.Title)}</span>${t.Status !== 'Done' && t.DueDate ? `<em>${esc(dueTxt(t))}</em>` : ''}</button>`;
   // Tasks that came down to me (or my seat) and are not handed out yet.
   const myIncoming = () => {
     const seats = mySeatIds();
@@ -4516,7 +4580,7 @@ OUTPUT: only the JSON below`); };
     const card = (x) => {
       const t = x.t, c = x.c, tot = c.done + c.doing + c.todo + c.blocked + c.late, pct = tot ? Math.round(c.done / tot * 100) : 0, open = S.tcardOpen.has(num(t.Id));
       const pills = (x.whole ? [t] : x.kids).map(k => { const sub = tree(k).map(y => y.k), r = sub.length ? counts(sub) : null;
-        return `<button type="button" class="apill st-${stOf(k)}" data-act="openModal" data-id="${k.Id}" title="${esc(k.Title)}">${dot(k)}<b>${esc(k.OwnerName || '')}</b>${x.whole ? '' : `<span>${esc(shortOf(k.Title, t.Title))}</span>`}${r ? `<em>${r.done}/${sub.length} with their people</em>` : ''}${unreadDot(k.Id)}</button>`; }).join('');
+        return `<button type="button" class="apill st-${stOf(k)}" data-act="openModal" data-id="${k.Id}" title="${esc(k.Title)}">${dot(k)}<b>${esc(k.OwnerName || '')}</b>${x.whole ? '' : `<span>${esc(shortOf(k.Title, t.Title))}</span>`}${r ? `<em>${r.done}/${sub.length} with their people</em>` : seenTxt(k) === 'Not opened yet' ? '<em class="seen">not opened yet</em>' : ''}${unreadDot(k.Id)}</button>`; }).join('');
       return `<div class="tcard ${c.late ? 'has-late' : ''}">
         <div class="ch"><div class="grow"><button type="button" class="lnk tc-title" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button>${unreadDot(t.Id)}
           <div class="row" style="margin-top:2px">${t.DueDate ? `<span class="chip ${isLate(t) ? 't-red' : ''}">Due ${esc(fmtDay(t.DueDate))}</span>` : ''}${x.whole ? `<span class="muted">Passed to ${esc(t.OwnerName)}</span>` : ''}${fromOf(t) && !x.whole ? `<span class="muted">from ${esc(fromOf(t))}</span>` : ''}${countTxt(c)}</div></div>
@@ -5361,7 +5425,7 @@ OUTPUT: only the JSON below`); };
     ...(ckOn() ? [['Tell your supervisor how the week felt', 'Once a week a card asks how your workload was: Good, Busy or Too much. Only your supervisors see your answer.', '']] : [])];
   const QS_L = () => [['Your own work is on top', 'Do this next is the one thing to do now, same as for everyone. Press Done when it is finished, or Details to start it, leave a note or mark It is blocked.', 'top'],
     ['Work that comes down to you says who sent it', 'Those rows say From and have a Hand out button that passes it to your people. If it is yours to do, do it and press Done. Team, Tasks, Needs you lists everything waiting on you, and Keep it there takes one off the list.', 'needs'],
-    ['To give someone new work, press + New', 'Pick For one person, type what needs doing and choose who does it. Each name shows how loaded they are, so pick someone marked Available.', 'new'],
+    ['To give someone new work, press + New', 'Type what needs doing, then pick One person and choose who does it. The names under it are the people with the most room. Teams sends it through your supervisors.', 'new'],
     ['Check on your people once a day', 'The strip above Up next shows what is waiting on you, what is overdue and who has too much. Team, Overview lists each overdue or blocked task and who owns it. Team, Workload shows who has room.', 'overview'],
     ['Plan around time off', 'Leave and appointments for you and your people are on the Calendar. Hand work to someone who is here.', 'schedule'],
     ...(everyoneBelow().length > nextTier().length ? [['See every team, not just your level', 'Overview starts on My level: you and the leads right under you. The line under its numbers shows what is overdue across every team under you, and Everyone below shows all of it.', 'all']] : [])];
@@ -7770,20 +7834,29 @@ The person checks every change before anything is saved, so never say a change i
 
     // Tasks
     ['new-task', 'Making tasks', 'Give someone a task', 'all', 'new create assign task person plus',
-      ['1. Press + New at the top.',
-        '2. Pick For one person.',
-        '3. Write a title, pick who does it, a due date and a priority. Each name shows how loaded that person is.',
-        '4. Press Create. The message says where it went and where to track it.',
-        'Lane, size (points) and Part of a bigger task are under More options. Who does it lists you and the people directly under you; tick Show everyone under me to reach further down.'], 'new'],
+      ['1. Press + New at the top. A task is picked.',
+        '2. Write what needs doing.',
+        '3. Under Who gets it, pick One person, then press Me or one of the names under it (the people right under you with the most room), or pick anyone from the list. Each name shows how loaded that person is, and a note warns you if they are overloaded or off on the due date.',
+        '4. Pick a due date (Tomorrow, Friday, In a week and In 2 weeks fill it in) and a priority.',
+        '5. Read the line above the button: it says who gets it and when. Press Send. The button names who it goes to.',
+        'Lane, size (points) and Part of a bigger task are under More options. Who does it lists you and the people directly under you; tick Show everyone under me to reach further down.',
+        'When they first open it, the task says Opened and when. Until then it says Not opened yet on the task and under What you handed out.'], 'new'],
     ['seat-task', 'Making tasks', 'Give a task to a seat instead of a person', 'lead', 'seat position follows holder',
       ['On + New, pick Give it to a seat instead. The task goes to whoever holds that seat, and follows the seat if the person changes or someone is acting in it.'], 'new'],
     ['team-task', 'Making tasks', 'Send one thing to everyone (team task)', 'lead', 'everyone all team cbt everybody copy each',
-      ['1. Press + New and pick For everyone on my teams.',
+      ['1. Press + New, then under Who gets it pick Everyone.',
         '2. Send to starts on All my teams. Pick Some of my teams to tick teams one by one.',
         '3. Untick types of people (Active duty, Guard/Reserve, Civilian, Contractor) or open Choose people to leave someone out.',
-        '4. Press Create. Each person gets their own copy, and you see who is done.'], 'new'],
+        '4. Press Send. Each person gets their own copy, and you see who is done.',
+        'Save this for next time keeps who it went to, with a repeat if you want one.'], 'new'],
+    ['teams-task', 'Making tasks', 'Send a task down through your supervisors', 'lead', 'teams supervisors cascade push down tasker flight section',
+      ['1. Press + New, write what needs doing, then under Who gets it pick Teams. You see this when you have teams under you.',
+        '2. Each team you lead is ticked, with its supervisor beside it. Untick a team, or pick someone else on it.',
+        '3. Set your due date. Each supervisor gets it due a work day before yours, so you have time to check it.',
+        '4. Press Send. You keep one task that shows every team, and each supervisor can hand it on to their people.',
+        'Save this for next time keeps the teams, with a repeat (every week, month, 3 months or year). When it is due again, it shows on your dashboard and one press sends it.'], 'new'],
     ['rfi', 'Making tasks', 'Ask a team a question (RFI)', 'lead', 'question rfi poll ask request for information',
-      ['Press + New, pick A question for a team, write the question and the answers to pick from. Each person picks an answer, and you see the results by team.'], 'new'],
+      ['Press + New, pick A question, write the question and the answers to pick from. Each person picks an answer, and you see the results by team.'], 'new'],
     ['checklist', 'Making tasks', 'Make a checklist for a team', 'lead', 'checklist inprocessing items tick',
       ['Press + New and pick A checklist. Add the items everyone has to do (for example in-processing). Each person ticks off their own items, and progress shows by person and by team.'], 'new'],
     ['goal', 'Making tasks', 'Push a big goal down (Intent)', 'lead', 'intent big goal end state ncoic commander',
@@ -8044,9 +8117,9 @@ The person checks every change before anything is saved, so never say a change i
     ['Put leave or an appointment in', 'Calendar, then Add. Others see that you are out, never why.'],
     ['Log something I did that was not a task', 'My log, Log an accomplishment.'],
     ['Find my supervisor and team', 'The round menu at the top right, My team.']];
-  const HOW_L = [['Give someone a new task', '+ New, For one person. Each name shows how loaded they are.'],
+  const HOW_L = [['Give someone a new task', '+ New, then One person. The names under it have the most room.'], ['Send a task down through my supervisors', '+ New, then Teams. Each supervisor gets it due a work day before you.'],
     ['Pass on work that came down to me', 'Press Hand out on the row that says From. Team, Tasks, Needs you lists all of it.'],
-    ['Send one thing to everyone', '+ New, For everyone on my teams. Each person gets their own copy.'],
+    ['Send one thing to everyone', '+ New, then Everyone. Each person gets their own copy.'],
     ['See who is buried or has room', 'Team, Workload. Suggested moves shows what to shift and to whom.'],
     ['Follow up on late work', 'Team, Overview, Needs attention. Open a task to comment or see its whole timeline.'],
     ['See every team under me', 'Team, Overview, Everyone below.'],
@@ -8533,7 +8606,7 @@ The person checks every change before anything is saved, so never say a change i
   };
 
   const wireEvents = () => {
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; { const tt = g === 'status' && tabOfView(S.view); if (tt && tt[2]) lastSub()['sub:' + tt[0]] = S.view; } S.q = ''; S.modal = null; if (b.dataset.admcard) S.admGoTo = b.dataset.admcard; render(); });
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') { S.newKind = null; S.ntKeep = null; } const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; { const tt = g === 'status' && tabOfView(S.view); if (tt && tt[2]) lastSub()['sub:' + tt[0]] = S.view; } S.q = ''; S.modal = null; if (b.dataset.admcard) S.admGoTo = b.dataset.admcard; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('rec-scope')) $('rec-scope').onchange = () => { teamScopeSet(num($('rec-scope').value)); render(); };
     if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
@@ -8794,7 +8867,7 @@ The person checks every change before anything is saved, so never say a change i
 
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const act = b.dataset.act, id = num(b.dataset.id), type = b.dataset.type;
-      if (act === 'openModal') { newsRead(id); S.verOpen = 0; S.ver = null; S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
+      if (act === 'openModal') { newsRead(id); markOpened(S.tasks.find(x => num(x.Id) === id)); S.verOpen = 0; S.ver = null; S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
       if (act === 'goto') { S.view = b.dataset.view; S.modal = null; render(); return; }
       if (act === 'gotoImport') { S.view = 'org'; S.orgTab = 'import'; S.modal = null; render(); return; }
       if (act === 'wlAll') { ui.depth = 'all'; saveUi(); S.view = 'workload'; S.modal = null; render(); return; }
@@ -8952,17 +9025,73 @@ The person checks every change before anything is saved, so never say a change i
     root.querySelectorAll('[data-ownall]').forEach(b => b.onchange = () => { try { localStorage.setItem('ech-ownall', b.checked ? '1' : '0'); } catch (e) {}
       root.querySelectorAll('option[data-far]').forEach(o => { o.hidden = !b.checked; }); });
     // New: pick what you need. Redraws the page for that choice and keeps the title typed so far.
-    root.querySelectorAll('[data-ntkind]').forEach(b => b.onclick = () => { const t = ($('nt-title') || {}).value || ''; S.newKind = b.dataset.ntkind; render(); const f = $(S.newKind === 'List' ? 'nc-title' : 'nt-title'); if (f) { if (t && S.newKind !== 'List') f.value = t; f.focus(); } });
+    // What you typed so far rides along when you switch what it is or who gets it.
+    const ntKeep = (extra) => { const v = (id) => ($(id) || {}).value || ''; return Object.assign({ title: v('nt-title'), det: v('nt-det'), prio: v('nt-prio'), due: ($('nt-due') || {}).dataset && $('nt-due').dataset.touched ? v('nt-due') : '', owner: v('nt-owner'), tpl: (S.ntKeep || {}).tpl || '' }, extra || {}); };
+    root.querySelectorAll('[data-ntkind]').forEach(b => b.onclick = () => { const t = ($('nt-title') || {}).value || ''; S.ntKeep = ntKeep(); S.newKind = b.dataset.ntkind; render(); const f = $(S.newKind === 'List' ? 'nc-title' : 'nt-title'); if (f) { if (t && S.newKind !== 'List') f.value = t; f.focus(); } });
+    if ($('nt-card')) {
+      const ntMem = (id) => S.members.find(x => num(x.Id) === num(id));
+      const own = $('nt-owner'), due = $('nt-due'), wl = workload(), utilOf = (id) => ((wl.people.find(x => num(x.m.Id) === num(id)) || {}).util || 0);
+      // A person picked who is overloaded or off on the due date gets a plain warning under the box.
+      const ntWarn = () => { const w = $('nt-warn'); if (!w || !own) return; const m = ntMem(own.value), d = (due && due.value) || todayStr();
+        if (!m || num(m.Id) === num(S.me.Id)) { w.textContent = ''; return; }
+        const off = awayFull(m.Id, d), u = utilOf(m.Id), roomy = ntPicks(d).filter(x => num(x.Id) !== num(S.me.Id) && num(x.Id) !== num(m.Id))[0];
+        w.textContent = off ? `${m.Title} is off on ${fmtDay(d)} (${awayLabel(off)}).${roomy ? ` ${roomy.Title} has more room.` : ''}` : u > 110 ? `${m.Title} is at ${u}%, more than a full plate.${roomy ? ` ${roomy.Title} is at ${utilOf(roomy.Id)}%.` : ''}` : '';
+        w.className = 'nt-warn' + (w.textContent ? ' on' : ''); };
+      // The line above the button says exactly what will happen, and the button says it too.
+      const ntSum = () => { const sum = $('nt-sum'), btn = $('nt-save'); if (!sum || !btn) return; const kind = $('nt-kind').value, d = (due && due.value) || '', when = d ? `, due ${fmtDay(d)}` : '';
+        let line = '', lbl = '';
+        if (kind === 'Teams') { const rows = [...root.querySelectorAll('.nt-trow')].filter(r => r.querySelector('.nt-tk').checked), n = rows.length, back = d && daysTo(d) > 1 ? prevWorkDay(num(S.me.UnitId), d) : d;
+          line = n ? `${n} team ${n === 1 ? 'supervisor gets' : 'supervisors each get'} it for their team, due back to you ${back ? fmtDay(back) : 'when you set'}${back && back !== d ? ', a work day before yours' : ''}. You keep one task that shows how every team is doing.` : 'Tick at least one team.';
+          lbl = n ? `Send to ${n} ${n === 1 ? 'team' : 'teams'}` : 'Send to the teams'; }
+        else if (kind === 'Mass' || kind === 'RFI') { const n = root.querySelectorAll('[data-audp][data-pfx="nt"]:checked').length;
+          line = n ? `${n} ${n === 1 ? 'person gets' : 'people each get'} their own ${kind === 'RFI' ? 'copy of the question with answer buttons' : 'copy'}${when}. You follow it on Team, Tasks.` : 'Pick at least one person.';
+          lbl = kind === 'RFI' ? `Send question to ${n} ${n === 1 ? 'person' : 'people'}` : `Send to ${n} ${n === 1 ? 'person' : 'people'}`; }
+        else { const seat = num(($('nt-seat') || {}).value), m = ntMem(own && own.value);
+          if (seat) { line = `It goes to the seat ${seatTitle(seat)}${when}, and follows whoever fills it.`; lbl = 'Send to the seat'; }
+          else if (!m || num(m.Id) === num(S.me.Id)) { line = `It goes on your dashboard${when}.`; lbl = 'Add to my dashboard'; }
+          else { line = `${m.Title} sees it under New for you and on their dashboard${when}. You can follow it on Team, Tasks, and you will see when they open it.`; lbl = `Send to ${m.Title}`; } }
+        sum.textContent = line; btn.textContent = lbl; };
+      const ntAll = () => { ntWarn(); ntSum(); root.querySelectorAll('[data-ntpick]').forEach(x => x.setAttribute('aria-pressed', String(own && x.dataset.ntpick === own.value))); };
+      $('nt-card').addEventListener('change', ntAll); $('nt-card').addEventListener('input', (e) => { if (e.target && e.target.id === 'nt-title') return; ntAll(); });
+      if (due) due.addEventListener('change', () => { due.dataset.touched = '1'; });
+      root.querySelectorAll('[data-ntpick]').forEach(b => b.onclick = () => { if (!own) return; const o = own.querySelector(`option[value="${b.dataset.ntpick}"]`); if (o) o.hidden = false; own.value = b.dataset.ntpick; own.dispatchEvent(new Event('change', { bubbles: true })); });
+      root.querySelectorAll('[data-ntdue]').forEach(b => b.onclick = () => { if (!due) return; due.value = b.dataset.ntdue; due.dataset.touched = '1'; due.dispatchEvent(new Event('change', { bubbles: true })); });
+      // Start from a saved one: fills the title, who gets it and the due date, then you change what you like.
+      const use = $('nt-use'); if (use) use.onchange = () => { const t = handTpls().find(x => x.id === use.value); if (!t) return;
+        S.ntKeep = ntKeep({ title: (t.lines && t.lines[0]) || t.name, tpl: t.id, due: dueDefault(num(t.dueIn) || 7), det: t.note || ($('nt-det') || {}).value || '' });
+        S.newKind = t.ch === 'teams' ? (teamsUnder().length ? 'Teams' : 'Task') : t.ch === 'each' || t.ch === 'all' ? 'Mass' : 'Task'; render(); };
+      const K = S.ntKeep || {}, tpl = K.tpl && handTpls().find(x => x.id === K.tpl);
+      if (tpl && !K.applied && $('nt-kind').value === 'Mass' && tpl.ch === 'each' && (tpl.people || []).length) { K.applied = true; const want = new Set(tpl.people.map(num));
+        const sel = $('nt-team'); if (sel && [...sel.options].some(o => o.value === '__all') && sel.value !== '__all') { sel.value = '__all'; $('nt-aud').outerHTML = audBox('nt', '__all'); wireAud(); }
+        root.querySelectorAll('[data-audp][data-pfx="nt"]').forEach(x => { x.checked = want.has(num(x.dataset.audp)); }); audCount('nt'); }
+      ntAll();
+    }
 
     on('nt-save', async () => {
       const title = $('nt-title').value.trim(); if (!title) return fieldErr('nt-title', 'Enter a title');
-      const kind = $('nt-kind').value, seatId = (kind === 'Mass' || kind === 'RFI') ? 0 : num($('nt-seat')?.value); // a hidden seat box never routes a team send
+      const kind = $('nt-kind').value, seatId = (kind === 'Mass' || kind === 'RFI' || kind === 'Teams') ? 0 : num($('nt-seat')?.value); // a hidden seat box never routes a team send
       const base = {
-        Title: title, Kind: kind, Lane: $('nt-lane').value, Priority: $('nt-prio').value, Status: 'Open',
+        Title: title, Kind: kind === 'Teams' ? 'Task' : kind, Lane: $('nt-lane').value, Priority: $('nt-prio').value, Status: 'Open',
         DueDate: $('nt-due').value, Details: $('nt-det').value, Effort: num($('nt-eff').value) || 2,
         ParentTaskId: num($('nt-parent').value), AnswerOptions: kind === 'RFI' ? $('nt-opts').value : '',
         IsCCPriority: !!$('nt-cc')?.checked, IsCUI: !!$('nt-cui')?.checked, IsPinned: !!$('nt-pin')?.checked, CompletedAt: ''
       };
+      // Saved for next time (and maybe on a repeat), the same as a saved hand-down.
+      const keepTpl = async (o) => { const tn = (($('nt-tpl') || {}).value || '').trim(); if (!tn) return ''; const ev = ($('nt-every') || {}).value || '';
+        await handTplSave(Object.assign({ name: tn.slice(0, 80), lines: tn === title ? [] : [title], every: ev, next: ev ? handNext(todayStr(), ev) : '', dueIn: Math.max(1, daysTo(base.DueDate) || 7), note: base.Details || '' }, o)); return `. Saved as "${tn.slice(0, 80)}"`; };
+      // Teams: you keep one task, and each team's supervisor gets a piece of it, due back a work day before yours.
+      if (kind === 'Teams') {
+        const rows = [...root.querySelectorAll('.nt-trow')].filter(r => r.querySelector('.nt-tk').checked); if (!rows.length) return toast('Pick at least one team');
+        const to = rows.map(r => memById(r.querySelector('.nt-tw').value)); if (to.some(m => !m)) return toast('A team you picked has nobody to send it to');
+        const tt = rows.map(r => r.querySelector('b').textContent), uid = num(S.me.UnitId);
+        const p = await spCreate(L.tasks, Object.assign({}, base, { OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, AssignedSeatId: 0, UnitId: uid, TeamName: S.me.TeamName || '' }));
+        if (!p || !p.Id) return toast('Could not create it. Try again.');
+        await logUpdate(p.Id, 'Created', `by ${S.me.Title}`);
+        const back = base.DueDate && daysTo(base.DueDate) > 1 ? prevWorkDay(uid, base.DueDate) : base.DueDate;
+        let msg = await handSend(p, { ch: 'teams', lines: [title], typed: false, to, tt, due: back, note: '', btn: $('nt-save') });
+        msg += await keepTpl({ ch: 'teams', teams: rows.map(r => num(r.dataset.uid)), people: [] });
+        S.ntKeep = null; S.view = 'board'; await loadAll(); return toast(`${msg}. Track it on Team, Tasks.`);
+      }
       const who = (kind === 'Mass' || kind === 'RFI') ? audPicked('nt', $('nt-team').value) : [S.members.find(m => num(m.Id) === num($('nt-owner').value))].filter(Boolean);
       if (!who.length) return toast('Pick at least one person');
       if ((kind === 'Mass' || kind === 'RFI') && hasCol(S.tasks, 'BroadcastId')) base.BroadcastId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -8971,7 +9100,9 @@ The person checks every change before anything is saved, so never say a change i
         if (t && t.Id) await logUpdate(t.Id, 'Created', `by ${S.me.Title}`);
       }, 4, (d, n) => { const p = $('nt-prog'); if (p) p.textContent = `Sending ${d}/${n}...`; });
       // Say where it went, so nobody wonders whether it was sent.
-      toast(who.length > 1 ? `Sent to ${who.length} people. Track it on Team, Tasks.` : seatId ? `Sent to ${seatTitle(seatId)}. Track it on Team, Tasks.` : num(who[0].Id) === num(S.me.Id) ? 'Created. It is on your dashboard.' : `Sent to ${who[0].Title}. Track it on Team, Tasks.`);
+      const saved = kind === 'Mass' ? await keepTpl({ ch: who.length === audience('__all').length && $('nt-team').value === '__all' ? 'all' : 'each', teams: [], people: who.map(m => num(m.Id)) }) : '';
+      S.ntKeep = null;
+      toast(who.length > 1 ? `Sent to ${who.length} people${saved}. Track it on Team, Tasks.` : seatId ? `Sent to ${seatTitle(seatId)}. Track it on Team, Tasks.` : num(who[0].Id) === num(S.me.Id) ? 'Created. It is on your dashboard.' : `Sent to ${who[0].Title}. Track it on Team, Tasks.`);
       S.view = who.length > 1 ? 'board' : 'queue'; await loadAll();
     });
 
@@ -9550,7 +9681,7 @@ The person checks every change before anything is saved, so never say a change i
       if (g === 'list') return scrollTo('#q-list-card');
       if (g === 'needs') { S.view = 'delegate'; S.dlgView = 'people'; S.dlgF = 'all'; render(); return; }
       if (g === 'all') { ui.depth = 'all'; saveUi(); S.view = 'overview'; render(); return; }
-      if (g === 'new') S.newKind = null;
+      if (g === 'new') { S.newKind = null; S.ntKeep = null; }
       S.view = g; render(); };
     // Help and the round menu open the quick start again, from step 1.
     root.querySelectorAll('[data-qs-open]').forEach(b => b.onclick = () => { S.qsOpen = true; S.tourOff = false; S.tourStep = 0; S.modal = null; S.view = 'queue'; try { localStorage.removeItem('ech-qs-later'); } catch (e) {} render(); setTimeout(() => { const c = root.querySelector('#qs-card'); if (c) c.scrollIntoView({ block: 'center' }); }, 50); });

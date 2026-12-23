@@ -56,9 +56,9 @@
     ['Put leave or an appointment in', 'Calendar, then Add. Others see that you are out, never why.'],
     ['Log something I did that was not a task', 'My log, Log an accomplishment.'],
     ['Find my supervisor and team', 'The round menu at the top right, My team.']];
-  const HOW_L = [['Give someone a new task', '+ New, For one person. Each name shows how loaded they are.'],
+  const HOW_L = [['Give someone a new task', '+ New, then One person. The names under it have the most room.'], ['Send a task down through my supervisors', '+ New, then Teams. Each supervisor gets it due a work day before you.'],
     ['Pass on work that came down to me', 'Press Hand out on the row that says From. Team, Tasks, Needs you lists all of it.'],
-    ['Send one thing to everyone', '+ New, For everyone on my teams. Each person gets their own copy.'],
+    ['Send one thing to everyone', '+ New, then Everyone. Each person gets their own copy.'],
     ['See who is buried or has room', 'Team, Workload. Suggested moves shows what to shift and to whom.'],
     ['Follow up on late work', 'Team, Overview, Needs attention. Open a task to comment or see its whole timeline.'],
     ['See every team under me', 'Team, Overview, Everyone below.'],

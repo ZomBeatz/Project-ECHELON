@@ -134,7 +134,7 @@
     return `<div class="veil" id="ech-veil"><div class="modal mdl${editing ? ' editing' : ''}" role="dialog" aria-label="Task">
       <div class="ch"><h3>${esc(t.Title)}</h3><div class="row">${!isQ && canEdit ? `<button type="button" class="btn sm ${editing ? 'pri' : ''}" id="md-edit" aria-pressed="${editing}">${editing ? 'Stop editing' : 'Edit'}</button>` : ''}<button type="button" class="btn sm" id="md-close">Close</button></div></div>
       ${parent ? `<div class="muted">Part of: <button type="button" class="lnk" data-act="openModal" data-id="${parent.Id}">${esc(parent.Title)}</button></div>` : ''}
-      <div class="row">${chipFor(t)}<span class="chip">${esc(t.Status)}</span><span class="muted">${ownerOf(t)}</span></div>
+      <div class="row">${chipFor(t)}<span class="chip">${esc(t.Status)}</span><span class="muted">${ownerOf(t)}</span>${seenChip(t)}</div>
       ${t.Status === 'Blocked' ? `<div class="focus" style="font-size:13px"><b>Blocked:</b> ${blockNote(t) ? esc(blockNote(t)) : 'No reason given. Add a note below saying what it is waiting on.'}</div>` : ''}
       ${roll ? `<div class="lr"><strong>Handed out</strong><div class="bar"><i style="width:${roll.pct}%"></i></div><span>${roll.done} of ${roll.total} done${roll.total > kids.length ? ', including teams below' : ''}</span></div>` : ''}
       ${t.Details ? `<div class="md-read md-det">${esc(t.Details)}</div>` : ''}${snowRow(t)}
