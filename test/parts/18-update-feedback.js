@@ -64,11 +64,11 @@ module.exports = async (h) => {
   ok(await pg.inputValue('#nt-owner') === String(who.Id) || (await pg.$eval('#nt-owner', s => s.selectedOptions[0].textContent)).includes(last), 'find box: Enter picks the match');
   await pg.uncheck('#nt-ownall').catch(() => {});
 
-  // ----- Org chart: a team far bigger than its sister teams gets its own row -----
+  // ----- Org chart: a team far bigger than its sister teams does not squeeze them -----
   const MEMS = mock.lists.Ech_Members.items, base = MEMS.reduce((n, m) => Math.max(n, m.Id), 0);
   for (let i = 1; i <= 16; i++) MEMS.push({ Id: base + i, Title: `Amn Temp${i}`, Email: `temp${i}@us.af.mil`, UnitId: units.ta.Id, TeamName: 'Team A', RoleLevel: 'Member' });
   await as(people.morgan.Email); await tab('org');
-  ok(!!(await pg.$(`.okids-big > ${boxOf(units.ta.Id)}`)), 'org chart: a much bigger team gets its own row under the small ones');
+  ok(await pg.$$eval(`.okids > .obox`, bs => bs.every(b => b.getBoundingClientRect().width >= 200)), 'org chart: next to a much bigger team, the small ones keep their width');
   mock.lists.Ech_Members.items = MEMS.filter(m => m.Id <= base);
 
   // ----- Supervisor tips in Help -----

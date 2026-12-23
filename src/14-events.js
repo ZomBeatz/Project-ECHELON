@@ -228,7 +228,7 @@
     root.querySelectorAll('details[data-pbk]').forEach(d => d.ontoggle = () => { S.pbSt = S.pbSt || {}; S.pbSt[d.dataset.pbk] = d.open; });
     // A site owner not on the roster adds themselves.
     on('own-join', async () => { const rec = await joinRoster($('own-team').value); S.acc = null; await loadAll(); toast(rec ? `You are on the roster in ${rec.TeamName}` : 'You are already on the roster'); });
-    on('own-hide', async () => { ui.ownerHide = true; saveUi(); render(); toast('Hidden. People and teams > People can add you any time.'); });
+    on('own-hide', async () => { ui.ownerHide = true; saveUi(); render(); toast('Hidden. Org chart can add you any time.'); });
     if ($('ech-theme')) $('ech-theme').onclick = () => { ui.dark = !ui.dark; saveUi(); render(); };
     if ($('ech-full')) $('ech-full').onclick = () => { ui.full = !ui.full; saveUi(); render(); };
     const srch = $('ech-srch');
@@ -284,7 +284,22 @@
       if (act === 'moveP') { S.modal = { type: 'move', id }; render(); return; }
       if (act === 'gotoBoard') { S.view = 'board'; S.boardKey = b.dataset.key; render(); return; }
       if (act === 'orgTab') { S.orgTab = b.dataset.tab; S.orgEdit = false; render(); return; }
-      if (act === 'person') { S.modal = { type: 'person', id }; render(); return; }
+      if (act === 'person') {
+        if (S.orgPick && b.closest('.ochartc')) { S.orgPick.has(id) ? S.orgPick.delete(id) : S.orgPick.add(id); render(); return; }
+        S.modal = { type: planOn() && b.closest('.ochartc, .opanel') ? 'omove' : 'person', id }; render(); return; }
+      // Org chart: Structure, the numbers on top, placing people, the plan's list, proposals, merge and split
+      if (act === 'osel') { S.orgSel = id; S.modal = null; render(); const t = root.querySelector('.omain'); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start' }); return; }
+      if (act === 'otog') { const sh = treeShut(); sh.has(id) ? sh.delete(id) : sh.add(id); treeSave(); render(); return; }
+      if (act === 'ofocus') { S.orgSel = b.dataset.f || (typeof S.orgSel === 'string' ? 0 : S.orgSel); render(); return; }
+      if (act === 'oplace') { S.placeId = id; render(); return; }
+      if (act === 'oput') { const to = b.dataset.to ? num(b.dataset.to) : num(($('op-to') || {}).value); const m = S.allMembers.find(x => num(x.Id) === id); if (!m || !to) return;
+        run(async () => { if (await orgDo({ t: 'move', id, to }, `Placed ${m.Title} in ${unitTitle(to)}`)) S.placeId = 0; }); return; }
+      if (act === 'opdel') { if (!S.plan) return; S.plan.ops.splice(num(b.dataset.i), 1); planSave(); render(); return; }
+      if (act === 'oprops') { S.modal = { type: 'oprops' }; render(); return; }
+      if (act === 'popen') { propOpen(b.dataset.id); return; }
+      if (act === 'pdel') { if (confirm('Delete this proposal for everyone?')) run(() => propDel(b.dataset.id)); return; }
+      if (act === 'shapeSub') { S.modal.sub = b.dataset.sub; render(); return; }
+      if (act === 'shapeMore') { S.modal.names = [...root.querySelectorAll('[id^=sp-n]')].map(x => x.value); S.modal.parts = Math.min(6, (S.modal.parts || 2) + 1); render(); return; }
       if (act === 'delegate') { S.modal = { type: 'dlg', id, mode: b.dataset.mode || 'simple' }; render(); return; }
       if (act === 'dlgMode') { S.modal.mode = b.dataset.mode; S.modal.seeded = false; render(); return; }
       if (act === 'dlgChoice' || act === 'dlgLine' || act === 'dlgLineX') { const ls = [...root.querySelectorAll('.dlg-line')].map(x => x.value); if (ls.length) S.modal.lines = ls;
@@ -298,6 +313,7 @@
       if (act === 'seat') { S.modal = { type: 'seat', id }; render(); return; }
       if (act === 'addTo') { S.modal = { type: 'addTo', id, mode: id ? 'person' : 'unit' }; S.gal = []; S.galQ = ''; S.galNote = ''; render(); setTimeout(() => { const f = $('gal-q') || $('at-name'); if (f) f.focus(); }, 0); return; }
       if (act === 'addMode') { S.modal.mode = b.dataset.mode; render(); return; }
+      if (act === 'incNew' && planOn()) { toast('Add people after your plan. Plans change teams, leads and positions.'); return; }
       if (act === 'incNew') { S.modal = { type: 'incNew', id }; render(); setTimeout(() => { const f = $('in-name'); if (f) f.focus(); }, 30); return; }
       if (act === 'setLead') { S.modal = { type: 'addTo', id, mode: 'lead' }; render(); return; }
       if (act === 'ocol') { S.collapsed.has(id) ? S.collapsed.delete(id) : S.collapsed.add(id); ocSave(); render(); return; }
@@ -573,17 +589,53 @@
     if (pplQ) pplQ.oninput = () => { const q = pplQ.value.trim().toLowerCase(); root.querySelectorAll('.prow').forEach(c => { c.style.display = !q || c.dataset.q.includes(q) ? '' : 'none'; });
       // Folded teams hold no rows to filter: open them all, then filter again.
       if (q && [...S.collapsed].some(x => typeof x === 'number')) { const v = pplQ.value; S.collapsed.clear(); ocSave(); render(); const n = $('ppl-q'); if (n) { n.value = v; n.focus(); n.dispatchEvent(new Event('input')); } } };
-    root.querySelectorAll('.prow').forEach(c => { c.ondragstart = (e) => { e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; }; });
+    root.querySelectorAll('.prow').forEach(c => { c.ondragstart = (e) => { e.stopPropagation(); e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; }; });
+    root.querySelectorAll('[data-tdrag]').forEach(c => { c.ondragstart = (e) => { if (e.target.closest && e.target.closest('.prow')) return; e.dataTransfer.setData('text/plain', 't' + c.dataset.tdrag); e.dataTransfer.effectAllowed = 'move'; }; });
     root.querySelectorAll('[data-drop]').forEach(col => {
       col.ondragover = (e) => { e.preventDefault(); e.stopPropagation(); col.classList.add('over'); };
       col.ondragleave = (e) => { e.stopPropagation(); col.classList.remove('over'); };
       col.ondrop = (e) => {
         e.preventDefault(); e.stopPropagation(); col.classList.remove('over');
-        const id = num(e.dataTransfer.getData('text/plain')), unit = num(col.dataset.drop), m = S.allMembers.find(x => num(x.Id) === id && !x.DepartedOn); // incoming people too
-        if (!m || !unit || num(m.UnitId) === unit) return;
-        run(async () => { const r = await saveMember(id, { UnitId: unit }); await loadAll(); if (r) toast(`${r.title} moved to ${r.team}`); });
+        const raw = e.dataTransfer.getData('text/plain'), unit = num(col.dataset.drop); if (!unit) return;
+        if (raw[0] === 't') { // a team dropped on a team: it now reports there
+          const tid = num(raw.slice(1)), t = planView(() => S.units.find(x => num(x.Id) === tid)); if (!t || tid === unit || num(t.ParentUnitId) === unit) return;
+          return run(() => orgDo({ t: 'unit', id: tid, parent: unit }, `Moved ${t.Title} under ${planView(() => unitTitle(unit))}`)); }
+        const id = num(raw), m = S.allMembers.find(x => num(x.Id) === id && !x.DepartedOn); // incoming people too
+        if (!m) return; const cur = planView(() => num((S.allMembers.find(x => num(x.Id) === id) || {}).UnitId)); if (cur === unit) return;
+        run(() => orgDo({ t: 'move', id, to: unit }, `${m.Title} moved to ${planView(() => unitTitle(unit))}`));
       };
     });
+    // Org chart toolbar, plan bar and selecting several people
+    if ($('org-pick')) $('org-pick').onclick = () => { S.orgPick = S.orgPick ? null : new Set(); render(); };
+    on('pick-clear', () => { S.orgPick = null; render(); });
+    on('pick-go', async (btn) => { const to = num($('pick-to').value), ids = [...(S.orgPick || [])]; if (!to || !ids.length) return;
+      const ops = ids.map(id => ({ t: 'move', id, to })), n = ids.length;
+      if (await orgDo(ops, `Moved ${n} ${n === 1 ? 'person' : 'people'} to ${planView(() => unitTitle(to))}`, { btn })) { S.orgPick = null; render(); } });
+    on('org-undo', () => orgUndo());
+    if ($('org-plan')) $('org-plan').onclick = planStart;
+    on('plan-go', async (btn) => { btn.disabled = true; await planApply(btn); });
+    on('plan-share', () => planShare());
+    if ($('plan-back')) $('plan-back').onclick = () => { if (S.plan && S.plan.ops.length) { S.plan.ops.pop(); planSave(); render(); toast('Took the last change out of the plan'); } };
+    if ($('plan-drop')) $('plan-drop').onclick = () => { if (S.plan.ops.length && !confirm(`Throw away this plan and its ${S.plan.ops.length} change${S.plan.ops.length === 1 ? '' : 's'}? Nothing was saved, so nothing changes.`)) return; S.plan = null; planSave(); render(); toast(S.plan === null ? 'Plan thrown away' : ''); };
+    if ($('plan-name')) $('plan-name').onchange = () => { if (S.plan) { S.plan.name = $('plan-name').value.trim().slice(0, 80); planSave(); } };
+    // Find: people and teams anywhere in your area, not just the open team
+    if (pplQ) { const fill = () => { const q = pplQ.value.trim().toLowerCase(), box = $('ofind'); if (!box) return; if (q.length < 2) { box.innerHTML = ''; return; }
+        const hits = planView(() => { const ids = new Set(S.units.filter(u => inOrg(u.Id)).map(u => num(u.Id)));
+          const ts = S.units.filter(u => ids.has(num(u.Id)) && u.Title.toLowerCase().includes(q)).slice(0, 6).map(u => `<button type="button" class="chip t-blue" data-act="osel" data-id="${u.Id}">${esc(u.Title)}</button>`);
+          const ps = S.allMembers.filter(m => !m.DepartedOn && (ids.has(num(m.UnitId)) || !orgScope()) && `${m.Title} ${m.Email || ''}`.toLowerCase().includes(q)).slice(0, 8).map(m => `<span class="chip"><button type="button" class="lnk" data-act="person" data-id="${m.Id}">${esc(m.Title)}</button>${num(m.UnitId) && unitTitle(m.UnitId) ? ` in <button type="button" class="lnk" data-act="osel" data-id="${m.UnitId}">${esc(unitTitle(m.UnitId))}</button>` : ' not placed yet'}</span>`);
+          return ts.concat(ps); });
+        box.innerHTML = hits.length ? `<div class="row" style="flex-wrap:wrap;gap:6px">${hits.join('')}</div>` : '<div class="muted" style="font-size:13px">No person or team by that name.</div>';
+        box.querySelectorAll('[data-act]').forEach(x => x.onclick = () => { const id = num(x.dataset.id); if (x.dataset.act === 'osel') { S.orgSel = id; pplQ.value = ''; render(); } else { S.modal = { type: planOn() ? 'omove' : 'person', id }; render(); } }); };
+      pplQ.addEventListener('input', fill); }
+    // Merge, split, a level above, and moving someone inside a plan
+    on('om-merge', async (btn) => { const into = num($('om-into').value), u = S.units.find(x => num(x.Id) === num(btn.dataset.id)); if (!into) return;
+      await orgDo({ t: 'merge', id: num(btn.dataset.id), into, dep: !!($('om-dep') && $('om-dep').checked) }, `Merged ${planView(() => unitTitle(btn.dataset.id))} into ${planView(() => unitTitle(into))}`, { btn }); });
+    on('sp-go', async (btn) => { const op = splitOp(btn.dataset.id); if (!op) return toast('Name at least one new team, or untick Keep to break it up');
+      const nm = planView(() => unitTitle(btn.dataset.id)); await orgDo(op, op.keep ? `Made ${op.parts.map(p => p.name).join(', ')} out of ${nm}` : op.parts.length ? `Split ${nm}` : `Broke up ${nm}`, { btn }); });
+    on('lv-go', async (btn) => { const name = $('lv-name').value.trim().slice(0, 100); if (!name) return fieldErr('lv-name', 'Enter a name');
+      const w = [num(btn.dataset.id), ...[...root.querySelectorAll('.lv-with:checked')].map(c => num(c.value))];
+      await orgDo({ t: 'wrap', id: num(btn.dataset.id), newId: tmpId(), name, with: w, lead: num($('lv-lead').value) }, `Added ${name} above ${planView(() => unitTitle(btn.dataset.id))}`, { btn }); });
+    on('om-go', async (btn) => { const to = num($('om-unit').value), id = num(btn.dataset.id); await orgDo({ t: 'move', id, to }); });
 
     on('in-save', async () => {
       const name = $('in-name').value.trim().replace(/\s+/g, ' ').slice(0, 100), email = $('in-email').value.trim().toLowerCase(), uid = num($('in-unit').value), arr = $('in-arr').value, afsc = $('in-afsc').value.trim().toUpperCase().slice(0, 12);
@@ -610,13 +662,16 @@
       $('pm-name').value = g.name; $('pm-galnote').textContent = `GAL: ${g.display}`;
     });
     on('pm-save', async (btn) => {
-      const id = num(btn.dataset.id), sv = $('pm-seat').value;
+      const id = num(btn.dataset.id), sv = $('pm-seat').value, oldU = num((S.allMembers.find(x => num(x.Id) === id) || {}).UnitId);
       const r = await saveMember(id, { Title: $('pm-name').value, Email: $('pm-email').value, UnitId: num($('pm-unit').value), Capacity: $('pm-cap').value, MemberType: $('pm-type') ? $('pm-type').value : '', ...($('pm-other') ? { OtherInfo: otherSave($('pm-other').value) } : {}), ...Object.fromEntries(PFIELDS.filter(([c]) => $('pm-' + c)).map(([c]) => [c, $('pm-' + c).value.trim()])) });
       if (!r) return;
       if (r.newEmail) { await accessAdd(r.newEmail); S.acc = null; } // incoming person got their email: give them access
-      if (sv[0] === 'u') { await loadAll(); await setLead(num(sv.slice(1)), id, 'lead'); }
-      else if (num(sv)) { await loadAll(); const p = S.positions.find(x => num(x.Id) === num(sv)); await setPrimary(num(sv), id, p.Title, p.UnitId); }
-      S.modal = null; await loadAll(); toast(`${r.title} saved`);
+      const recs = r.moved ? [{ k: 'move', id, to: oldU }] : []; // the team and lead parts of the save can be undone from the org chart
+      if (sv[0] === 'u') { await loadAll(); const uid = num(sv.slice(1)), st = leadSeats(uid)[0], was = st ? primaryIn(S.assignments, st.Id) : 0; await setLead(uid, id, 'lead');
+        await loadAll(); const s2 = leadSeats(uid)[0]; if (s2 && was !== id) recs.push(st ? { k: 'holder', seat: num(s2.Id), to: was } : { k: 'newSeat', id: num(s2.Id) }); }
+      else if (num(sv)) { await loadAll(); const p = S.positions.find(x => num(x.Id) === num(sv)), was = primaryIn(S.assignments, sv); await setPrimary(num(sv), id, p.Title, p.UnitId); if (was !== id) recs.push({ k: 'holder', seat: num(sv), to: was }); }
+      undoPush(`the team change for ${r.title}`, recs);
+      S.modal = null; await loadAll(); toast(`${r.title} saved`, recs.length ? () => orgUndo() : null);
     });
     if ($('pm-leave')) $('pm-leave').onclick = () => { const b = $('pm-leave-box'); b.style.display = b.style.display === 'none' ? '' : 'none'; };
     on('pm-leave-go', async (btn) => markDeparted(num(btn.dataset.id), num($('pm-heir').value)));
@@ -630,49 +685,45 @@
     if ($('org-cancel')) $('org-cancel').onclick = () => { S.orgTab = 'people'; render(); toast('Changes discarded'); };
     // "+" on a team
     on('at-unit-go', async () => {
-      const name = $('at-name').value.trim(), pid = num(S.modal.id);
-      if (!name) return toast('Enter a team name');
-      if (S.units.some(u => u.Title.toLowerCase() === name.toLowerCase())) return toast(`There is already a team called ${name}`);
-      const nu = await spCreate(L.units, { Title: name, ParentUnitId: pid, SortOrder: S.units.length + 1 });
-      const ld = num($('at-sub-lead').value);
-      if (ld && nu && nu.Id) { S.units.push(Object.assign({}, nu, { Title: name })); await setLead(num(nu.Id), ld, 'lead'); }
-      S.modal = null; S.collapsed.delete(pid); await loadAll(); toast(`Added ${name}`);
+      const pid = num(S.modal.id), names = [...new Set($('at-name').value.split(/[\n;]/).map(x => x.trim().slice(0, 100)).filter(Boolean))];
+      if (!names.length) return toast('Enter a team name');
+      const taken = names.find(n => planView(() => S.units.some(u => u.Title.toLowerCase() === n.toLowerCase()))); if (taken) return toast(`There is already a team called ${taken}`);
+      const ld = num($('at-sub-lead').value), ops = names.map((name, i) => ({ t: 'addUnit', id: tmpId(), name, parent: pid, lead: i ? 0 : ld }));
+      if (await orgDo(ops, names.length === 1 ? `Added ${names[0]}` : `Added ${names.length} teams`)) S.collapsed.delete(pid);
     });
     on('at-lead-go', async () => {
       const uid = num(S.modal.id), l = num($('at-lead').value), d = num($('at-dep').value);
       if (l && l === d) return toast('Pick different people for lead and deputy');
-      await setLead(uid, l, 'lead'); await setLead(uid, d, 'deputy');
-      S.modal = null; await loadAll(); toast('Lead saved');
+      await orgDo([{ t: 'lead', uid, which: 'lead', member: l }, { t: 'lead', uid, which: 'deputy', member: d }], 'Lead saved', { done: 'Lead saved' });
     });
     on('at-team-go', async () => {
       const id = num(S.modal.id), name = $('at-tname').value.trim(), parent = num($('at-tparent').value);
       if (!name) return toast('Enter a team name');
-      if (S.units.some(u => num(u.Id) !== id && u.Title.toLowerCase() === name.toLowerCase())) return toast(`There is already a team called ${name}`);
-      if (parent && subtreeIds(id).includes(parent)) return toast('A team cannot report to a team under it');
-      await saveUnit(id, { Title: name, ParentUnitId: parent });
-      S.modal = null; await loadAll(); toast(`${name} saved`);
+      if (planView(() => S.units.some(u => num(u.Id) !== id && u.Title.toLowerCase() === name.toLowerCase()))) return toast(`There is already a team called ${name}`);
+      if (parent && planView(() => subtreeIds(id).includes(parent))) return toast('A team cannot report to a team under it');
+      await orgDo({ t: 'unit', id, name, parent }, `${name} saved`, { done: `${name} saved` });
     });
     on('at-del', async (btn) => {
-      if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.classList.add('pri'); btn.textContent = 'Click again to delete'; return; }
-      const u = S.units.find(x => num(x.Id) === num(btn.dataset.id));
-      if (await deleteUnit(num(btn.dataset.id))) { S.modal = null; await loadAll(); toast(`${u.Title} deleted`); }
+      const u = planView(() => S.units.find(x => num(x.Id) === num(btn.dataset.id))); if (!u) return;
+      if (!num(u.ParentUnitId) && planView(() => S.members.some(m => num(m.UnitId) === num(u.Id)) || S.units.some(k => num(k.ParentUnitId) === num(u.Id)))) return toast(`${u.Title} is a top team. Move its people and teams out first.`);
+      if (!planOn() && !btn.dataset.armed) { btn.dataset.armed = '1'; btn.classList.add('pri'); btn.textContent = 'Click again to delete'; return; }
+      await orgDo({ t: 'delUnit', id: num(u.Id) }, `${u.Title} deleted`, { done: `${u.Title} deleted` });
     });
     on('st-del', async (btn) => {
-      if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.classList.add('pri'); btn.textContent = 'Click again to delete'; return; }
-      await deleteSeat(num(btn.dataset.id)); S.modal = null; await loadAll(); toast('Position deleted');
+      if (!planOn() && !btn.dataset.armed) { btn.dataset.armed = '1'; btn.classList.add('pri'); btn.textContent = 'Click again to delete'; return; }
+      await orgDo({ t: 'delSeat', id: num(btn.dataset.id) }, 'Position deleted', { done: 'Position deleted' });
     });
     on('at-seat-go', async () => {
-      const title = $('at-seat').value.trim(), uid = num(S.modal.id), holder = num($('at-holder').value), lead = false;
+      const title = $('at-seat').value.trim(), uid = num(S.modal.id), holder = num($('at-holder').value);
       if (!title) return fieldErr('at-seat', 'Enter a title');
-      const np = await spCreate(L.positions, { Title: title, UnitId: uid, SeatType: lead ? 'Lead' : 'Duty', IsLead: lead });
-      if (np && np.Id && holder) await setPrimary(num(np.Id), holder, title, uid);
-      S.modal = null; await loadAll(); toast(`Added seat ${title}`);
+      await orgDo({ t: 'addSeat', id: tmpId(), title, unit: uid, holder }, `Added seat ${title}`, { done: `Added seat ${title}` });
     });
     on('st-save', async (btn) => {
       const id = num(btn.dataset.id), title = $('st-title').value.trim();
       if (!title) return toast('Enter a seat title');
-      await saveSeat(id, { Title: title, UnitId: num($('st-unit').value), IsLead: $('st-lead').checked || $('st-tl').checked, SeatType: $('st-tl').checked ? 'TeamLead' : $('st-lead').checked ? 'Lead' : 'Duty', holder: num($('st-holder').value) });
-      S.modal = null; await loadAll(); toast(`${title} saved`);
+      const isLead = $('st-lead').checked || $('st-tl').checked;
+      await orgDo({ t: 'seat', id, title, unit: num($('st-unit').value), isLead, type: $('st-tl').checked ? 'TeamLead' : isLead ? 'Lead' : 'Duty', holder: num($('st-holder').value) }, `${title} saved`, { done: `${title} saved`, quiet: true });
+      if (S.modal) { S.modal = null; render(); }
     });
     // Import roster
     // Update from a roster (Team > People)

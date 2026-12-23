@@ -1,6 +1,6 @@
 # Roster import: GenAI.mil prompt
 
-The copy in Echelon (People and teams > Import) also lists your team names, so people on a gains or inbound list land on the right team. Echelon adds your team names when you copy it there.
+The copy in Echelon (Org chart > Import a roster) also lists your team names, so people on a gains or inbound list land on the right team. Echelon adds your team names when you copy it there.
 
 Copy everything in the box into GenAI.mil, then attach or paste your roster or personnel product (alpha roster, recall roster, org chart, UMD, gains and losses, DEROS report, or part of one) under it. Paste the JSON answer into Echelon > Work center > Import roster. The same prompt has a Copy button on that screen.
 

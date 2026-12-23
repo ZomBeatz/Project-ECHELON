@@ -10,7 +10,7 @@
     ['Recall', 'A lead asks everyone in a team and the teams under it to say where they are (or, for an alert, to confirm they read it). A red bar stays on every page until you answer. Leads see who answered on Accountability, Recall.'],
     ['My log', 'Your record of finished work and wins, ready for the WAR (weekly activity report) and your evaluation.'],
     ['Suggestions', 'Report a problem, ask for a feature or ask a question. Only you and the Echelon admins see what you send.'],
-    ['People and teams', 'For leads who set things up: the org chart, teams, seats, the roster import and team settings.']
+    ['Org chart', 'For leads who set things up: the org chart, teams, seats, the roster import and team settings.']
   ];
   const HELP_WORDS = [
     ['Task', 'One piece of work for one person, or for a seat.'],

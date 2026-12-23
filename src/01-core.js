@@ -439,7 +439,7 @@
      Ech_Shared (one item, Config JSON) that everyone can save in: calls logged to offices, the work center focus and shop priorities.
      Until something is saved there, the old values in Ech_Settings are shown. Nothing that decides who is an admin or where code
      comes from is ever read from Ech_Shared. */
-  const SHARED_KEYS = ['offCalls', 'focus', 'prios'];
+  const SHARED_KEYS = ['offCalls', 'focus', 'prios', 'orgPlans'];
   const sharedCfg = () => { let c = {}; try { c = JSON.parse((S.shared && S.shared.Config) || '{}') || {}; } catch (e) { c = {}; } const o = {}; SHARED_KEYS.forEach(k => { if (k in c) o[k] = c[k]; }); return o; };
   const sharedOn = () => !S.missingLists.has(L.shared);
   const wcOffCalls = () => { const c = sharedCfg(); return Object.assign({}, c.offCalls && typeof c.offCalls === 'object' ? c.offCalls : (orgCfg().offCalls || {})); };
@@ -595,7 +595,8 @@
   };
   // Something was removed (recycled) here: drop it from the cache now. Removals by others show at the next full read.
   const forget = (list, id) => { const k = Object.keys(L).find(x => L[x] === list); if (k && sync[k]) sync[k].rows.delete(num(id)); };
-  const spRecycle = async (list, id, what) => { await write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})/recycle()`, {}, null, what || 'Remove'); forget(list, id); };
+  // Returns the recycle bin item's id, so Undo can restore it (org chart).
+  const spRecycle = async (list, id, what) => { const r = await write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})/recycle()`, {}, null, what || 'Remove'); forget(list, id); return (r && (r.value || (r.d && r.d.Recycle))) || ''; };
 
   // Picks up what others saved, every 2 minutes and when the tab comes back.
   // Skipped while a pop-up is open, something is being saved, or anything on the page has been typed in or ticked.

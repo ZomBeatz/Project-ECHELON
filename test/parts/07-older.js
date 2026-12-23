@@ -34,7 +34,7 @@ module.exports = async (h) => {
   ok(/NCOIC/.test(await pg.textContent('.e-who')) && !/App admin/.test(await pg.textContent('.e-who')), 'header: NCOIC and app admin are separate labels');
   await tab('org');
   const orgTxt = await pg.textContent('main');
-  ok(/Your area/.test(orgTxt) && /Team A/.test(orgTxt) && !/Flight HQ/.test(orgTxt) && !(await pg.$('[data-tab=import]')), 'NCOIC sees only their area, no import or table tools');
+  ok(/in your area/.test(orgTxt) && /Team A/.test(orgTxt) && !/Flight HQ/.test(orgTxt) && !(await pg.$('[data-tab=import]')), 'NCOIC sees only their area, no import or table tools');
   await pg.click(`[data-act=addTo][data-id="${units.wc.Id}"]`); await pg.click('[data-act=addMode][data-mode=team]');
   ok(await pg.isDisabled('#at-tparent') && !(await pg.$('#at-del')), 'NCOIC cannot move or delete the top of their area');
   await pg.click('#md-close');

@@ -12,7 +12,8 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/02-queue.js` | Scoring, focus (`focusList`, `focusHtml`), `actionBtns`, `renderSearch`, `renderQueue`, `renderNew` |
 | `src/03-status.js` | Status board, Overview (`drillHtml`), timelines (`taskTrail`), Workload, Coverage |
 | `src/04-records-import.js` | Roster import of records: duties, accounts, feedback, training, other info (`impRec`, `recPlan`, `recApply`), several answers at once (`jsonBlocks`) |
-| `src/04-workcenter.js` | GAL lookup, Work center setup, roster import |
+| `src/04-workcenter.js` | GAL lookup, the Org chart (`renderOrg`, `renderChart`, + on a team `renderAddTo`, seat window, Table), roster import |
+| `src/04-workplan.js` | Org chart changes: ops played onto copies (`orgView`, `planView`), what to write (`orgDiff`, `orgApply`), Undo for 24 hours (`undoPush`, `orgUndo`, restores from the recycle bin), Plan a change and proposals (`S.plan`, `planApply`, Ech_Shared `orgPlans`), merge and split, level above, the Structure outline (`treeHtml`), placing new people (`placeFor`). Every org chart change goes through `orgDo` |
 | `src/05-admin.js` | Admin tab, rank check, archive (`archPlan`), who can open Echelon (`accCheck`, `accFix`, `accAuto`) |
 | `src/06-log-modals.js` | My log, `renderModal` dispatch, task modal |
 | `src/07-team.js` | Chain of command, delegation, Tasks page (`renderDelegate`), priorities, team board, widgets (`widgetHtml`), goals (`goalsFor`) |
