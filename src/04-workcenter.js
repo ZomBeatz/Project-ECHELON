@@ -42,10 +42,12 @@
   const ROLES = ['Member', 'Supervisor', 'NCOIC'];
 
   const renderOrg = () => {
-    const tabs = orgScope() ? [['people', 'Org chart']] : [['people', 'Org chart'], ['structure', 'Edit as table'], ['import', 'Import roster']];
+    if (S.plan === undefined) S.plan = planLoad();
+    const tabs = orgScope() ? [['people', 'Chart']] : [['people', 'Chart'], ['structure', 'Table'], ['import', 'Import a roster']];
     if (orgScope()) S.orgTab = 'people';
-    const seg = `<div class="seg" role="tablist" aria-label="People and teams">${tabs.map(([k, l]) => `<button type="button" role="tab" data-act="orgTab" data-tab="${k}" aria-selected="${S.orgTab === k}">${l}</button>`).join('')}</div>`;
-    return `<div class="ch"><h2 style="font-size:21px">People and teams</h2>${seg}</div>` + ({ people: renderChart, structure: renderStructure, import: renderImport, settings: renderOrgSettings }[S.orgTab] || renderChart)();
+    const seg = `<div class="seg" role="tablist" aria-label="Org chart">${tabs.map(([k, l]) => `<button type="button" role="tab" data-act="orgTab" data-tab="${k}" aria-selected="${S.orgTab === k}">${l}</button>`).join('')}</div>`;
+    const pane = S.orgTab === 'import' ? renderImport : S.orgTab === 'structure' ? renderStructure : renderChart;
+    return `<div class="ch"><h2 style="font-size:21px">Org chart</h2>${seg}</div>` + (S.orgTab === 'import' ? pane() : planView(() => planBar() + pane()));
   };
 
   const galHits = () => `${S.galNote ? `<div class="muted">${esc(S.galNote)}</div>` : ''}` + S.gal.map((g, i) => {
@@ -61,33 +63,39 @@
   const isIncoming = (m) => !!m && !m.DepartedOn && (!String(m.Email || '').trim() || String(m.ArrivalDate || '').slice(0, 10) > todayStr());
   const incomingIn = (uid) => S.allMembers.filter(m => isIncoming(m) && num(m.UnitId) === num(uid)).sort(byRank);
   const incSub = (m) => [String(m.ArrivalDate || '').slice(0, 10) > todayStr() ? `Arrives ${fmtDay(m.ArrivalDate)}` : '', !String(m.Email || '').trim() ? 'Not in the GAL yet' : '', m.AFSC || ''].filter(Boolean).join(' · ');
-  // Org chart: each team is a box with its seats on top, its people below, and its sub-teams inside it.
-  // A big roster opens folded below the top two levels (squadron and flights), and the chart remembers what you opened or closed.
   const ocSave = () => { try { localStorage.setItem('ech-oc', JSON.stringify([...S.collapsed].filter(x => typeof x === 'number'))); } catch (e) {} };
   const ocInit = () => { if (S.ocDone) return; S.ocDone = true;
-    try { const v = JSON.parse(localStorage.getItem('ech-oc') || 'null'); if (Array.isArray(v)) { v.forEach(x => S.collapsed.add(num(x))); return; } } catch (e) {}
-    if (S.members.length < 60) return;
-    const depth = (u) => { let d = 0, x = u; while (x && num(x.ParentUnitId) && d < 20) { x = S.units.find(k => num(k.Id) === num(x.ParentUnitId)); d++; } return d; };
-    S.units.forEach(u => { if (depth(u) >= 1 && S.units.some(k => num(k.ParentUnitId) === num(u.Id))) S.collapsed.add(num(u.Id)); }); };
+    try { const v = JSON.parse(localStorage.getItem('ech-oc') || 'null'); if (Array.isArray(v)) v.forEach(x => S.collapsed.add(num(x))); } catch (e) {} };
+  // Org chart: Structure (every team, on the left) and the team you pick (on the right). In the team, each sub-team is a box with its
+  // seats on top and its people below; on a big roster, teams two levels down show as small cards you open.
   const renderChart = () => {
     ocInit();
-    const wl = workload(), live = activeAssignments(), depCol = hasCol(S.allMembers, 'DepartedOn');
-    const ids = new Set(S.units.filter(u => inOrg(u.Id)).map(u => num(u.Id))), scoped = !!orgScope();
+    const wl = workload(), live = activeAssignments(), depCol = hasCol(S.allMembers, 'DepartedOn'), R = S.planReal || S, V = S.planV;
+    const ids = new Set(S.units.filter(u => inOrg(u.Id) || (V && V.fresh.has(num(u.Id)))).map(u => num(u.Id))), scoped = !!orgScope(), big = S.members.length >= 60;
     const kidsOf = (pid) => S.units.filter(u => num(u.ParentUnitId) === num(pid) && num(u.Id) !== num(pid)).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b));
     const roots = S.units.filter(u => ids.has(num(u.Id)) && (!num(u.ParentUnitId) || !ids.has(num(u.ParentUnitId)))).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b));
     const subtree = (uid) => { const out = [num(uid)]; for (let i = 0; i < out.length; i++) kidsOf(out[i]).forEach(k => out.push(num(k.Id))); return out; };
-    const prow = (m, sub) => {
-      const p = wl.people.find(x => num(x.m.Id) === num(m.Id)), r = roleOf(m);
+    const cntIn = (members, uid) => { const st = subtree(uid); return members.filter(m => st.includes(num(m.UnitId))).length; };
+    const realTitle = (id) => (R.units.find(u => num(u.Id) === num(id)) || {}).Title || 'Not placed yet';
+    const leadName = (uid) => { const s = leadSeats(uid)[0], a = s && live.find(x => num(x.PositionId) === num(s.Id) && x.AssignType === 'Primary'), m = a && S.members.find(x => num(x.Id) === num(a.MemberId)); return m ? m.Title : ''; };
+    const prow = (m, sub, inSeat) => {
+      const p = wl.people.find(x => num(x.m.Id) === num(m.Id)), r = roleOf(m), picked = S.orgPick && S.orgPick.has(num(m.Id)), was = V && V.moved.has(num(m.Id)) ? V.moved.get(num(m.Id)) : null;
       const q = `${m.Title} ${m.Email} ${r} ${sub || ''}`.toLowerCase();
-      return `<button type="button" class="prow ocrow ${isCivOrCtr(m) ? 'civ' : ''}" draggable="true" data-act="person" data-id="${m.Id}" data-q="${esc(q)}" aria-label="Edit ${esc(m.Title)}">
+      return `<button type="button" class="prow ocrow ${isCivOrCtr(m) ? 'civ' : ''} ${picked ? 'picked' : ''} ${was != null ? 'chg' : ''}" draggable="true" data-act="person" data-id="${m.Id}" data-q="${esc(q)}" ${S.orgPick ? `aria-pressed="${!!picked}"` : ''} aria-label="${S.orgPick ? 'Select' : planOn() ? 'Move' : 'Edit'} ${esc(m.Title)}">
         <span class="dot" style="background:${p ? p.band.color : 'transparent'}" ${p ? `title="${p.band.label} ${p.util}%"` : 'aria-hidden="true"'}></span>
-        <span class="grow">${esc(m.Title)}${sub ? `<span class="muted" style="display:block;font-size:11px">${esc(sub)}</span>` : ''}</span>
-        ${r !== 'Member' && !sub ? `<span class="chip t-blue">${esc(roleName(m))}</span>` : ''}
+        <span class="grow">${esc(m.Title)}${sub ? `<span class="muted" style="display:block;font-size:11px">${esc(sub)}</span>` : ''}${was != null ? `<span class="ofrom">from ${esc(realTitle(was))}</span>` : ''}</span>
+        ${r !== 'Member' && !sub && !inSeat ? `<span class="chip t-blue">${esc(roleName(m))}</span>` : ''}
         ${p ? `<span class="muted pct">${p.util}%</span>` : ''}</button>`;
     };
-    // Wider boxes for teams with more teams under them, so a lead of 4 teams gets more room than a lead of 1.
-    const leaves = (id) => { const k = kidsOf(id); return k.length ? k.reduce((n, x) => n + leaves(x.Id), 0) : 1; };
-    const box = (u, grow) => {
+    const hdrCount = (u) => { const n = cntIn(S.members, u.Id), was = V && !isTmp(u.Id) ? (() => { const st = (() => { const out = [num(u.Id)]; for (let i = 0; i < out.length; i++) R.units.filter(k => num(k.ParentUnitId) === out[i] && num(k.Id) !== out[i]).forEach(k => out.push(num(k.Id))); return out; })(); return R.members.filter(m => st.includes(num(m.UnitId))).length; })() : n;
+      return `${n} ${n === 1 ? 'person' : 'people'}${was !== n ? ` (was ${was})` : ''}`; };
+    const compact = (u) => { const k = kidsOf(u.Id), T = wl.teams.find(x => x.team === u.Title), l = leadName(u.Id);
+      return `<div class="obox ocard ${V && V.fresh.has(num(u.Id)) ? 'onew' : ''}" data-drop="${u.Id}">
+        <div class="obox-h"><button type="button" class="lnk grow" data-act="osel" data-id="${u.Id}" title="Open ${esc(u.Title)}"><strong>${esc(u.Title)}</strong></button><span class="oh-sub">${hdrCount(u)}</span>
+          <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" aria-label="Add to or change ${esc(u.Title)}">+</button></div>
+        <div class="obox-b"><div>${l ? `<span class="muted">Lead</span> ${esc(l)}` : '<span class="nolead">No lead</span>'}</div><div class="muted" style="font-size:12px">${[k.length ? `${k.length} ${k.length === 1 ? 'team' : 'teams'} under it` : '', T ? T.band.label : ''].filter(Boolean).join(' · ')}</div></div></div>`; };
+    const box = (u, lvl) => {
+      if (big && lvl >= 2) return compact(u);
       const held = new Set(), leads = leadSeats(u.Id), duty = S.positions.filter(p => num(p.UnitId) === num(u.Id) && !yes(p.IsLead)).sort(byTitle);
       const auto = (p) => /^(Lead|Deputy), /.test(p.Title);
       const seatRow = (p, label) => {
@@ -96,50 +104,73 @@
         here.forEach(a => held.add(num(a.MemberId)));
         const who = (a) => S.members.find(m => num(m.Id) === num(a.MemberId));
         return `<div class="srow"><button type="button" class="lnk sl" data-act="seat" data-id="${p.Id}" title="${esc(p.Title)}">${esc(label)}${label === 'Lead' || label === 'Deputy' || label === 'Team lead' ? (auto(p) ? '' : ` · ${esc(p.Title)}`) : ''}</button>
-          ${pr && who(pr) ? prow(who(pr)) : `<button type="button" class="vacant" data-act="seat" data-id="${p.Id}">Vacant, click to fill</button>`}
+          ${pr && who(pr) ? prow(who(pr), '', true) : `<button type="button" class="vacant" data-act="seat" data-id="${p.Id}">Vacant, click to fill</button>`}
           ${cover.filter(who).map(a => prow(who(a), `${a.AssignType}${a.EndDate ? ' until ' + fmtDay(a.EndDate) : ''}`)).join('')}</div>`;
       };
       const seatHtml = (leads.length ? leads.map((p, i) => seatRow(p, isTL(p) ? 'Team lead' : i ? 'Deputy' : 'Lead')).join('') : `<button type="button" class="vacant" data-act="setLead" data-id="${u.Id}">No lead yet, click to set one</button>`)
         + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
       const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id)) && !isIncoming(m)).sort(byRank), inc = incomingIn(u.Id);
       const incHtml = !inc.length ? '' : `<div class="oinc"><div class="oinc-h"><span>Incoming${inc.length ? ` (${inc.length})` : ''}</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</div>${inc.map(m => prow(m, incSub(m))).join('')}</div>`;
-      const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id));
-      // A team far bigger than its sister teams gets its own row under them, so the small ones are not squeezed beside it.
-      const kidRows = (ks) => {
-        const n = ks.map(k => S.members.filter(m => subtree(k.Id).includes(num(m.UnitId))).length), med = n.slice().sort((a, b) => a - b)[Math.floor((n.length - 1) / 2)];
-        const big = ks.filter((k, i) => ks.length > 1 && n[i] >= 12 && n[i] > 4 * Math.max(1, med) && !S.collapsed.has(num(k.Id)));
-        if (!big.length || big.length === ks.length) return `<div class="okids">${ks.map(k => box(k, leaves(k.Id))).join('')}</div>`;
-        return `<div class="okids">${ks.filter(k => !big.includes(k)).map(k => box(k, leaves(k.Id))).join('')}</div><div class="okids okids-big">${big.map(k => box(k, 0)).join('')}</div>`;
-      };
-      const all = S.members.filter(m => subtree(u.Id).includes(num(m.UnitId))).length;
-      const T = wl.teams.find(x => x.team === u.Title);
-      return `<div class="obox" data-drop="${u.Id}"${grow ? ` style="flex:${grow} 1 ${Math.min(grow, 4) * 240}px"` : ''}>
+      const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id)), T = wl.teams.find(x => x.team === u.Title);
+      return `<div class="obox ${V && V.fresh.has(num(u.Id)) ? 'onew' : ''} ${lvl ? '' : 'otop'}" data-drop="${u.Id}">
         <div class="obox-h">
           <button type="button" class="otog" data-act="ocol" data-id="${u.Id}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(u.Title)}">${shut ? '▸' : '▾'}</button>
-          <strong class="grow">${esc(u.Title)}</strong>
-          <span class="oh-sub">${all} ${all === 1 ? 'person' : 'people'}${T ? ` · ${T.band.label}` : ''}</span>
-          <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a sub-team, or a seat to ${esc(u.Title)}" aria-label="Add to or change ${esc(u.Title)}">+ Add or change</button>
+          ${lvl ? `<button type="button" class="lnk grow oname" data-act="osel" data-id="${u.Id}" title="Open ${esc(u.Title)} on its own"><strong>${esc(u.Title)}</strong></button>` : `<strong class="grow">${esc(u.Title)}</strong>`}
+          <span class="oh-sub">${hdrCount(u)}${T ? ` · ${T.band.label}` : ''}</span>
+          <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a team under it or a level above it, set its lead, or rename, move, merge or split it" aria-label="Add to or change ${esc(u.Title)}">+ Add or change</button>
         </div>
-        ${shut ? '' : `<div class="obox-b">${seatHtml}${people.map(m => prow(m)).join('')}${!people.length && !held.size ? '<div class="muted" style="font-size:12px">No one here yet. Use + to add people or drag them here.</div>' : ''}${incHtml}</div>
-        ${kids.length ? kidRows(kids) : ''}`}
+        ${shut ? '' : `<div class="obox-b">${!lvl && ids.has(num(u.ParentUnitId)) ? `<div class="muted" style="font-size:12px">Reports to <button type="button" class="lnk" data-act="osel" data-id="${u.ParentUnitId}">${esc(unitTitle(u.ParentUnitId))}</button></div>` : ''}${seatHtml}${people.map(m => prow(m)).join('')}${!people.length && !held.size ? '<div class="muted" style="font-size:12px">No one here yet. Use + to add people or drag them here.</div>' : ''}${incHtml}</div>
+        ${kids.length ? `<div class="okids">${kids.map(k => box(k, lvl + 1)).join('')}</div>` : ''}`}
       </div>`;
     };
     const lost = scoped ? [] : S.members.filter(m => !ids.has(num(m.UnitId)) && !isIncoming(m)).sort(byRank);
     const pool = scoped ? [] : S.allMembers.filter(m => isIncoming(m) && !ids.has(num(m.UnitId))).sort(byRank);
     const gone = S.allMembers.filter(m => m.DepartedOn && (!scoped || ids.has(num(m.UnitId)))).sort(byRank);
+    // The numbers a commander looks for first. Each one opens its list.
+    const day = (d) => String(d || '').slice(0, 10), area = S.members.filter(m => ids.has(num(m.UnitId)));
+    const noLead = S.units.filter(u => ids.has(num(u.Id)) && !leadName(u.Id));
+    const arr = S.allMembers.filter(m => !m.DepartedOn && (ids.has(num(m.UnitId)) || (!scoped && !ids.has(num(m.UnitId)))) && day(m.ArrivalDate) > todayStr() && day(m.ArrivalDate) <= addDays(60)).sort((a, b) => day(a.ArrivalDate).localeCompare(day(b.ArrivalDate)));
+    const leaveOn = (m) => [day(m.DEROS), day(m.SepDate)].filter(d => d && d >= todayStr()).sort()[0] || '';
+    const leave = area.filter(m => leaveOn(m) && leaveOn(m) <= addDays(90)).sort((a, b) => leaveOn(a).localeCompare(leaveOn(b)));
+    const unplaced = pool.concat(lost);
+    const focus = typeof S.orgSel === 'string' ? S.orgSel : '';
+    let sel = focus ? 0 : num(S.orgSel); if (!sel || !ids.has(sel)) sel = num(roots[0] && roots[0].Id);
+    const selU = S.units.find(u => num(u.Id) === sel);
+    const tile = (k, n, label, warn) => `<button type="button" class="otile ${warn && n ? 'warn' : ''}" data-act="ofocus" data-f="${k}" ${k ? `aria-pressed="${focus === k}"` : ''}><b>${n}</b><span>${label}</span></button>`;
+    const strip = `<div class="ostrip">${tile('', area.length, scoped ? 'People in your area' : 'People on teams')}${tile('', ids.size, ids.size === 1 ? 'Team' : 'Teams')}${tile('nolead', noLead.length, noLead.length === 1 ? 'Team with no lead' : 'Teams with no lead', true)}${scoped ? '' : tile('place', unplaced.length, 'Not placed yet', true)}${tile('arr', arr.length, 'Arriving in 60 days')}${tile('leave', leave.length, 'Leaving in 90 days')}</div>`;
+    const back = '<button type="button" class="btn sm" data-act="ofocus" data-f="">Back to the chart</button>';
+    const plist = (title, rows) => `<div class="opanel"><div class="oph"><span class="grow">${title}</span>${back}</div><div class="opb">${rows.join('') || '<div class="muted">Nobody right now.</div>'}</div></div>`;
+    const pline = (m, note) => `<div class="olist"><button type="button" class="lnk" data-act="person" data-id="${m.Id}">${esc(m.Title)}</button><span class="muted grow">${esc(num(m.UnitId) && unitTitle(m.UnitId) ? unitTitle(m.UnitId) : 'Not placed yet')}</span><span>${esc(note)}</span></div>`;
+    const focusHtml = focus === 'place' ? `<div class="opanel"><div class="oph"><span class="grow">Not placed yet (${unplaced.length})</span>${back}</div><div class="opb">${placeHtml(unplaced)}</div></div>`
+      : focus === 'nolead' ? plist(`Teams with no lead (${noLead.length})`, noLead.map(u => `<div class="olist"><button type="button" class="lnk" data-act="osel" data-id="${u.Id}">${esc(u.Title)}</button><span class="muted grow">${esc(pathOf(u.Id))}</span><button type="button" class="btn sm" data-act="setLead" data-id="${u.Id}">Set a lead</button></div>`))
+      : focus === 'arr' ? plist(`Arriving in 60 days (${arr.length})`, arr.map(m => pline(m, `Arrives ${fmtDay(m.ArrivalDate)}`)))
+      : focus === 'leave' ? plist(`Leaving in 90 days (${leave.length})`, leave.map(m => pline(m, `${leaveOn(m) === day(m.DEROS) ? 'DEROS' : 'Separates'} ${fmtDay(leaveOn(m))}`))) : '';
+    const props = orgProps(), u0 = undoLast(), picked = S.orgPick ? [...S.orgPick].map(id => S.allMembers.find(m => num(m.Id) === id)).filter(Boolean) : [];
+    const bulk = !S.orgPick ? '' : `<div class="bulk"><b>${picked.length} selected</b><span class="grow muted">${picked.length ? esc(picked.slice(0, 4).map(m => m.Title).join(', ') + (picked.length > 4 ? ` and ${picked.length - 4} more` : '')) : 'Click people to select them, in any team.'}</span>
+      <label for="pick-to" class="muted">Move to</label><select id="pick-to" class="sel" style="width:auto;min-width:200px">${unitOptsFor(sel)}</select>
+      <button type="button" class="btn sm pri" id="pick-go" ${picked.length ? '' : 'disabled'}>Move ${picked.length || ''}</button><button type="button" class="btn sm" id="pick-clear">Done selecting</button></div>`;
+    const poolBox = scoped || !roots.length ? '' : `<div class="obox oinc-pool"><div class="obox-h"><strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong>${unplaced.length ? '<button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button>' : ''}<button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button></div>
+          ${pool.length ? `<div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('')}</div>` : ''}</div>`;
     return `
-      <div class="card">
-        <div class="ch"><h3>${scoped ? 'Your area' : 'Roster'} (${scoped ? S.members.filter(m => ids.has(num(m.UnitId))).length : S.members.length})</h3>
-          <div class="row"><input id="ppl-q" class="inp" style="width:200px" placeholder="Filter by name, role, seat" aria-label="Filter roster" />
-            <button type="button" class="btn sm" data-act="ocolAll">${S.collapsed.size ? 'Expand all' : 'Collapse all'}</button>
-            ${scoped ? '' : '<button type="button" class="btn sm" id="gal-check">Check names against the GAL</button>'}
-            ${roots.length || scoped ? '' : '<button type="button" class="btn sm pri" data-act="addTo" data-id="0">+ Add the first team</button>'}</div></div>
-        <div class="muted">Press <b>+ Add or change</b> on a team to add people, set its lead, add a team under it, or rename or delete it. Press anyone's name to edit them or move them, or drag them to another team. Leads (and anyone covering for them) can see and assign work for their team and every team under it.</div>
+      <div class="card ochartc">
+        <div class="otools"><input id="ppl-q" class="inp" style="width:240px" placeholder="Find a person or team" aria-label="Find a person or team" />
+          <span class="grow"></span>
+          <button type="button" class="btn sm" id="org-pick" aria-pressed="${!!S.orgPick}">${S.orgPick ? 'Done selecting' : 'Select people'}</button>
+          <button type="button" class="btn sm" id="org-undo" ${u0 && !planOn() ? '' : 'disabled'} title="${u0 ? esc('Undo: ' + u0.label) : 'Nothing to undo'}">Undo${u0 && !planOn() ? '' : ''}</button>
+          ${planOn() ? '' : '<button type="button" class="btn sm" id="org-plan" title="Try a reorganization without saving anything">Plan a change</button>'}
+          ${props.length ? `<button type="button" class="btn sm" data-act="oprops">Proposals (${props.length})</button>` : ''}
+          <button type="button" class="btn sm" data-act="ocolAll">${S.collapsed.size ? 'Expand all' : 'Collapse all'}</button>
+          ${scoped ? '' : '<button type="button" class="btn sm" id="gal-check">Check names against the GAL</button>'}
+          ${scoped ? '' : `<button type="button" class="btn sm ${roots.length ? '' : 'pri'}" data-act="addTo" data-id="0">${roots.length ? '+ New top team' : '+ Add the first team'}</button>`}</div>
+        <div id="ofind" aria-live="polite"></div>
+        ${strip}${bulk}
         <div id="galfix-res" aria-live="polite">${galFixes()}</div>
-        ${scoped || !roots.length ? '' : `<div class="obox oinc-pool"><div class="obox-h"><strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong><button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button></div>
-          <div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('') || '<div class="muted" style="font-size:12px">Gains not in the GAL yet, or not given to a section yet, wait here. Add them, then drag each one to a section.</div>'}</div></div>`}
-        <div class="ochart">${roots.map(r => box(r)).join('') || '<div class="muted">No teams yet. Add one, or import a recall roster.</div>'}</div>
-        ${lost.length ? `<div class="obox" style="margin-top:10px"><div class="obox-h"><strong>Not on a team (${lost.length})</strong></div><div class="obox-b">${lost.map(m => prow(m)).join('')}</div></div>` : ''}
+        <div class="ocols">
+          <div class="oside"><div class="opanel"><div class="oph">Structure${V ? ' (planned)' : ''}</div><div class="opb otree">${treeHtml(roots, kidsOf, (id) => cntIn(S.members, id), focus ? 0 : sel) || '<div class="muted">No teams yet.</div>'}
+            ${scoped ? '' : `<div class="otn-x"><button type="button" class="lnk" data-act="ofocus" data-f="place">Not placed yet (${unplaced.length})</button></div>`}</div></div>${planList()}</div>
+          <div class="omain">${focus ? focusHtml : `${poolBox}<div class="ochart">${selU ? box(selU, 0) : '<div class="muted">No teams yet. Add one, or import a recall roster.</div>'}</div>
+            ${lost.length ? `<div class="obox" style="margin-top:10px"><div class="obox-h"><strong class="grow">Not on a team (${lost.length})</strong><button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button></div><div class="obox-b">${lost.map(m => prow(m)).join('')}</div></div>` : ''}`}</div>
+        </div>
       </div>
       ${gone.length ? `<details class="card"><summary><strong>Departed (${gone.length})</strong></summary>${gone.map(m => `<div class="ch" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(m.Title)} <span class="muted">${esc(m.Email)}, left ${esc(fmtDay(m.DepartedOn))}</span></span><button type="button" class="btn sm" data-act="restore" data-id="${m.Id}">Restore</button></div>`).join('')}</details>` : ''}
       ${depCol ? '' : '<div class="muted">To mark people as departed, add the DepartedOn column with ?app=Echelon-Lists.</div>'}`;
@@ -158,8 +189,9 @@
   // "+" on a team: add people from the GAL, a sub-team, or a seat.
   const renderAddTo = () => {
     const u = S.units.find(x => num(x.Id) === num(S.modal.id)), uname = u ? u.Title : 'the top level';
-    const mode = u ? (S.modal.mode || 'person') : 'unit', myTop = !!(u && orgScope() && !orgScope().has(num(u.ParentUnitId)));
-    const tabs = u ? [['person', 'People'], ['lead', 'Lead'], ['unit', 'Team under it'], ['team', 'Rename or delete']] : [['unit', 'Team']];
+    const myTop = !!(u && orgScope() && !orgScope().has(num(u.ParentUnitId)));
+    const tabs = u ? [...(planOn() ? [] : [['person', 'People']]), ['lead', 'Lead'], ['unit', 'Teams under it'], ['level', 'Level above'], ['team', 'Rename or move'], ...(myTop ? [] : [['shape', 'Merge or split']])] : [['unit', 'Team']];
+    const mode = u ? (tabs.some(([k]) => k === S.modal.mode) ? S.modal.mode : tabs[0][0]) : 'unit';
     const lp = (i) => { const st = u && leadSeats(u.Id)[i]; const a = st && activeAssignments().find(x => num(x.PositionId) === num(st.Id) && x.AssignType === 'Primary'); return num(a && a.MemberId); };
     const body = mode === 'person' ? `
         <div class="row"><input id="gal-q" class="inp grow" style="min-width:200px" placeholder="Type a last name or email (3+ letters)" value="${esc(S.galQ)}" aria-label="Search the GAL" autocomplete="off" /></div>
@@ -183,7 +215,7 @@
           <div class="f"><label for="at-lead">Lead of ${esc(uname)}</label><select id="at-lead" class="sel">${holderOpts(lp(0)).replace('(Vacant)', '(No lead)')}</select></div>
           <div class="f"><label for="at-dep">Deputy (optional)</label><select id="at-dep" class="sel">${holderOpts(lp(1)).replace('(Vacant)', '(No deputy)')}</select></div>
         </div>
-        <div><button type="button" id="at-lead-go" class="btn pri">Save lead</button></div>
+        <div><button type="button" id="at-lead-go" class="btn pri">${planOn() ? 'Add to my plan' : 'Save lead'}</button></div>
         <details><summary>Add a duty position (optional)</summary>
           <div class="muted" style="margin-top:6px">For a job that work can be assigned to, like "Help Desk" or "Unit Training Manager". Tasks given to it follow whoever holds it. It gives no lead rights.</div>
           <div class="fg">
@@ -192,21 +224,23 @@
           </div>
           <div style="margin-top:6px"><button type="button" id="at-seat-go" class="btn sm">Add duty position</button></div>
         </details>`
+      : mode === 'level' ? levelHtml(u)
+      : mode === 'shape' ? shapeHtml(u)
       : mode === 'unit' ? `
         <div class="fg">
-          <div class="f"><label for="at-name">${u ? `New team under ${esc(uname)}` : 'Top-level team name'}</label><input id="at-name" class="inp" maxlength="100" placeholder="e.g. Imaging" /></div>
-          <div class="f"><label for="at-sub-lead">Its lead (optional)</label><select id="at-sub-lead" class="sel">${holderOpts(0).replace('(Vacant)', '(Set later)')}</select></div>
+          <div class="f"><label for="at-name">${u ? `New teams under ${esc(uname)}, one per line` : 'Top-level team name'}</label>${u ? '<textarea id="at-name" style="height:62px" placeholder="e.g. Imaging"></textarea>' : '<input id="at-name" class="inp" maxlength="100" placeholder="e.g. Operations Flight" />'}</div>
+          <div class="f"><label for="at-sub-lead">Lead (optional, for one new team)</label><select id="at-sub-lead" class="sel">${holderOpts(0).replace('(Vacant)', '(Set later)')}</select></div>
         </div>
-        <div><button type="button" id="at-unit-go" class="btn pri">Add team</button></div>`
+        <div><button type="button" id="at-unit-go" class="btn pri">${planOn() ? 'Add to my plan' : 'Add'}</button></div>`
       : `
         <div class="fg">
           <div class="f"><label for="at-tname">Team name</label><input id="at-tname" class="inp" maxlength="100" value="${esc(uname)}" /></div>
           <div class="f"><label for="at-tparent">Reports to</label>${myTop ? `<select id="at-tparent" class="sel" disabled><option value="${num(u.ParentUnitId)}">${esc(u.ParentUnitId ? unitTitle(u.ParentUnitId) : '(Top level)')}</option></select>` : `<select id="at-tparent" class="sel">${unitOptsFor(u.ParentUnitId, true, u.Id)}</select>`}</div>
         </div>
         ${myTop ? '<div class="muted" style="font-size:13px">This is the top of your area. Only a site owner can move or delete it.</div>' : ''}
-        <div><button type="button" id="at-team-go" class="btn pri">Save</button></div>
+        <div><button type="button" id="at-team-go" class="btn pri">${planOn() ? 'Add to my plan' : 'Save'}</button></div>
         ${myTop ? '' : `<div class="card" style="background:var(--soft)"><b>Delete ${esc(uname)}</b>
-          <div class="muted">${u.ParentUnitId ? `Its ${S.members.filter(m => num(m.UnitId) === num(u.Id)).length} people, ${kidUnits(u.Id).length} teams under it, and open team tasks move up to ${esc(unitTitle(u.ParentUnitId))}. Its lead and duty positions are deleted. The team goes to the site recycle bin.` : 'This is a top team. It can only be deleted once it has no people or teams in it.'}</div>
+          <div class="muted">${u.ParentUnitId ? `Its ${S.members.filter(m => num(m.UnitId) === num(u.Id)).length} people, ${kidUnits(u.Id).length} teams under it, and open team tasks move up to ${esc(unitTitle(u.ParentUnitId))}. Its lead and duty positions are removed. ${planOn() ? 'This happens when you make the plan.' : 'Undo puts it all back.'}` : 'This is a top team. It can only be deleted once it has no people or teams in it.'}</div>
           <div><button type="button" id="at-del" class="btn sm" data-id="${u.Id}">Delete team</button></div></div>`}`;
     return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(uname)}">
       <div class="ch"><h3>${esc(uname)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
@@ -241,8 +275,12 @@
     const live = activeAssignments();
     const primaryOf = (pid) => live.find(a => num(a.PositionId) === num(pid) && a.AssignType === 'Primary');
     const depth = (u) => { let d = 0, p = num(u.ParentUnitId); while (p && d < 20) { d++; p = num((S.units.find(x => num(x.Id) === p) || {}).ParentUnitId); } return d; };
+    // In the order of the org chart, each team indented under the one it reports to.
+    const order = []; const walk = (pid, seen) => S.units.filter(u => num(u.ParentUnitId) === num(pid) && !seen.has(num(u.Id))).sort((a, b) => num(a.SortOrder) - num(b.SortOrder) || byTitle(a, b)).forEach(u => { seen.add(num(u.Id)); order.push(u); walk(u.Id, seen); });
+    { const seen = new Set(); S.units.filter(u => !num(u.ParentUnitId) || !S.units.some(x => num(x.Id) === num(u.ParentUnitId))).sort(byTitle).forEach(u => { if (!seen.has(num(u.Id))) { seen.add(num(u.Id)); order.push(u); walk(u.Id, seen); } }); S.units.forEach(u => { if (!seen.has(num(u.Id))) order.push(u); }); }
+    const pos = new Map(order.map((u, i) => [num(u.Id), i]));
     const unitRow = (u) => `<tr data-unit="${u.Id}">
-      <td><input class="inp" data-f="Title" value="${esc(u.Title)}" aria-label="Team name" /></td>
+      <td style="padding-left:${9 + Math.min(depth(u), 6) * 18}px"><input class="inp" data-f="Title" value="${esc(u.Title)}" aria-label="Team name" /></td>
       <td><select class="sel" data-f="ParentUnitId" aria-label="Reports to">${unitOptsFor(u.ParentUnitId, true, u.Id)}</select></td>
       <td class="muted">${S.members.filter(m => num(m.UnitId) === num(u.Id)).length} people</td></tr>`;
     const seatRow = (p) => { const pr = primaryOf(p.Id); return `<tr data-seat="${p.Id}">
@@ -252,14 +290,14 @@
       <td><select class="sel" data-f="_holder" aria-label="Primary holder">${holderOpts(pr && pr.MemberId)}</select></td></tr>`; };
     return `<div class="card">
         <div class="ch"><h3>Teams</h3><button type="button" class="btn sm" id="org-add-unit">+ Add team</button></div>
-        <div class="scroll"><table><thead><tr><th>Name</th><th>Reports to</th><th></th></tr></thead><tbody id="org-units">${S.units.map(unitRow).join('')}</tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>Name</th><th>Reports to</th><th></th></tr></thead><tbody id="org-units">${order.map(unitRow).join('')}</tbody></table></div>
       </div>
       <div class="card">
         <div class="ch"><h3>Seats</h3><button type="button" class="btn sm" id="org-add-seat">+ Add seat</button></div>
         <div class="muted">Changing a holder ends the old Primary and starts the new one today. A new team can get seats after you save it.</div>
-        <div class="scroll"><table><thead><tr><th>Seat</th><th>Team</th><th>Lead</th><th>Primary holder</th></tr></thead><tbody id="org-seats">${S.positions.map(seatRow).join('')}</tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>Seat</th><th>Team</th><th>Lead</th><th>Primary holder</th></tr></thead><tbody id="org-seats">${S.positions.slice().sort((a, b) => (pos.get(num(a.UnitId)) ?? 999) - (pos.get(num(b.UnitId)) ?? 999) || (yes(b.IsLead) ? 1 : 0) - (yes(a.IsLead) ? 1 : 0) || num(a.Id) - num(b.Id)).map(seatRow).join('')}</tbody></table></div>
       </div>
-      <div class="donebar"><span class="muted">Edit anything above. Nothing is saved until you press Done editing.</span><span class="row"><button type="button" class="btn" id="org-cancel">Cancel</button><button type="button" class="btn pri" id="org-done">Done editing</button></span></div>`;
+      <div class="donebar"><span class="muted">${planOn() ? 'Edit anything above. Done editing adds your edits to the plan.' : 'Edit anything above. Nothing is saved until you press Done editing, and Undo puts it back.'}</span><span class="row"><button type="button" class="btn" id="org-cancel">Cancel</button><button type="button" class="btn pri" id="org-done">Done editing</button></span></div>`;
   };
 
   /* ===== Import a recall or alpha roster (JSON made by GenAI.mil from the prompt below) ===== */
