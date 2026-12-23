@@ -342,7 +342,8 @@
           const a = S.assignments.find(x => num(x.Id) === id), prim = a && a.AssignType === 'Primary';
           if (prim && !confirm(`Take ${a.MemberName} out of ${a.PositionName}? The seat is empty until someone else holds it, and work sent to the seat waits there.`)) return;
           const was = a ? (a.EndDate || '') : '';
-          await spUpdate(L.assignments, id, { EndDate: addDays(-1) });
+          // Coverage that has not started yet is cancelled: its end goes before its start, so it never counts.
+          await spUpdate(L.assignments, id, { EndDate: a && asgStart(a) > todayStr() ? shiftDay(asgStart(a), -1) : addDays(-1) });
           await loadAll(); toast(prim ? `${a.MemberName} is out of ${a.PositionName}` : 'Coverage ended', async () => { await spUpdate(L.assignments, id, { EndDate: was }); await loadAll(); toast('Put back'); });
         } else if (act === 'cycleRag') {
           const w = S.watch.find(x => num(x.Id) === id), ord = ['Green', 'Amber', 'Red'];
@@ -484,15 +485,29 @@
     // Cover a seat: the button stays off until someone is picked, then names who and which seat.
     const cvLabel = () => { const b = $('cv-add'); if (!b) return; const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
       b.disabled = !p || !m; b.textContent = !p || !m ? 'Pick who acts first' : typ === 'Primary' ? `Make ${m.Title} the holder of ${p.Title}` : `${typ === 'Acting' ? 'Cover' : 'Temp fill'} ${p.Title} with ${m.Title}`; };
-    if ($('cv-mem')) { $('cv-mem').onchange = cvLabel; $('cv-type').onchange = cvLabel; $('cv-pos').onchange = () => { S.covPre = { pos: num($('cv-pos').value), end: $('cv-end').value }; render(); }; cvLabel(); }
-    root.querySelectorAll('[data-covit]').forEach(b => b.onclick = () => { S.covPre = { pos: num(b.dataset.covit), end: b.dataset.end }; render(); const f = $('cov-form'); if (f) { f.scrollIntoView({ block: 'center' }); const m = $('cv-mem'); if (m) m.focus(); } });
+    if ($('cv-mem')) { $('cv-mem').onchange = cvLabel; $('cv-type').onchange = cvLabel; $('cv-pos').onchange = () => { S.covPre = { pos: num($('cv-pos').value), start: $('cv-start').value, end: $('cv-end').value }; render(); }; cvLabel(); }
+    // From a seat's window on the org chart: open Coverage with that seat picked.
+    root.querySelectorAll('[data-seatcover]').forEach(b => b.onclick = () => { S.covPre = { pos: num(b.dataset.seatcover) }; S.modal = null; S.view = 'coverage'; render(); const m = $('cv-mem'); if (m) m.focus(); });
+    root.querySelectorAll('[data-covit]').forEach(b => b.onclick = () => { S.covPre = { pos: num(b.dataset.covit), start: b.dataset.start, end: b.dataset.end }; render(); const f = $('cov-form'); if (f) { f.scrollIntoView({ block: 'center' }); const m = $('cv-mem'); if (m) m.focus(); } });
     on('cv-add', async () => {
       const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
       if (!p || !m) return toast('Pick who acts first');
       if (typ === 'Primary' && !confirm(`Make ${m.Title} the holder of ${p.Title}? Work sent to this seat goes to them from now on.`)) return;
-      await spCreate(L.assignments, { Title: `${p.Title} ${typ}`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: typ, EndDate: typ === 'Primary' ? '' : $('cv-end').value });
-      if (typ !== 'Primary') await coverDone(p, m); S.covPre = null; toast(typ === 'Primary' ? `${m.Title} now holds ${p.Title}` : `${m.Title} covers ${p.Title} until ${fmtDay($('cv-end').value)}`); await loadAll();
+      const st = typ === 'Primary' ? '' : ($('cv-start') ? $('cv-start').value : ''), en = typ === 'Primary' ? '' : $('cv-end').value, later = st > todayStr();
+      if (en && st && en < st) return toast('Until has to be on or after From');
+      // Coverage that starts later needs the StartDate column (the list checker adds it on an older site).
+      if (later && S.assignments.length && !hasCol(S.assignments, 'StartDate')) return toast('Open the list checker (Admin) to add StartDate to Ech_Assignments, then set coverage ahead of time');
+      await spCreate(L.assignments, Object.assign({ Title: `${p.Title} ${typ}`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: typ, EndDate: en }, later ? { StartDate: st } : {}));
+      if (typ !== 'Primary') await coverDone(p, m); S.covPre = null; toast(typ === 'Primary' ? `${m.Title} now holds ${p.Title}` : later ? `${m.Title} covers ${p.Title} from ${fmtDay(st)} until ${fmtDay(en)}` : `${m.Title} covers ${p.Title} until ${fmtDay(en)}`); await loadAll();
     });
+    // Change how long someone covers a seat, right in the table.
+    root.querySelectorAll('[data-cvend]').forEach(inp => inp.onchange = () => run(async () => {
+      const a = S.assignments.find(x => num(x.Id) === num(inp.dataset.cvend)); if (!a) return;
+      const v = inp.value, st = asgStart(a);
+      if (!v) return toast('Pick an end date, or press End');
+      if (st && v < st) { inp.value = String(a.EndDate || '').slice(0, 10); return toast('The end has to be on or after the start'); }
+      await spUpdate(L.assignments, a.Id, { EndDate: v }); await loadAll(); toast(`${a.MemberName} covers ${a.PositionName} until ${fmtDay(v)}`);
+    }));
 
     on('nm-add', async () => {
       const name = $('nm-name').value.trim(), email = $('nm-email').value.trim().toLowerCase();
@@ -915,6 +930,18 @@
     if ($('q-more')) $('q-more').onclick = () => { S.showAllQ = !S.showAllQ; render(); };
     if ($('ech-skip')) $('ech-skip').onclick = () => { const m = $('ech-main'); if (m) m.focus(); };
     wireAi();
+    // The full guide: open it (at an article), find in it without redrawing, jump from the contents, and open the page an article is about.
+    root.querySelectorAll('[data-guideopen],[data-guideshow]').forEach(b => b.onclick = () => { S.guideQ = ''; S.guideOpen = b.dataset.guideshow || ''; S.modal = { type: 'guide' }; render(); });
+    root.querySelectorAll('[data-helptab]').forEach(b => b.onclick = () => { S.modal = { type: 'help' }; render(); });
+    root.querySelectorAll('[data-guide]').forEach(b => b.onclick = () => { const a = $('gd-' + b.dataset.guide); if (a) { a.scrollIntoView({ block: 'start' }); root.querySelectorAll('[data-guide]').forEach(x => x.setAttribute('aria-current', String(x === b))); } });
+    root.querySelectorAll('[data-guidemodal]').forEach(b => b.onclick = () => { const m = b.dataset.guidemodal; S.q = ''; if (m === 'look') S.prefDraft = Object.assign({}, prefs); if (m === 'ai') { S.aiSetup = false; S.aiErr = ''; } S.modal = { type: m }; render(); });
+    if ($('gd-q')) { const q = $('gd-q'), apply = () => { S.guideQ = q.value; const hits = q.value.trim() ? new Set(guideHits(q.value).map(g => g[0])) : null;
+        root.querySelectorAll('.gd-a').forEach(a => { a.hidden = !!hits && !hits.has(a.id.slice(3)); });
+        root.querySelectorAll('[data-guide]').forEach(x => { x.hidden = !!hits && !hits.has(x.dataset.guide); });
+        root.querySelectorAll('.gd-h,.gd-s').forEach(h => { const sec = h.dataset.sec; h.hidden = !!hits && !GUIDE.some(g => g[1] === sec && hits.has(g[0])); });
+        const none = $('gd-none'); if (none) none.hidden = !hits || hits.size > 0; };
+      q.oninput = apply; if (q.value) apply();
+      if (S.guideOpen) { const a = $('gd-' + S.guideOpen); if (a) setTimeout(() => a.scrollIntoView({ block: 'start' }), 0); } else setTimeout(() => q.focus(), 0); }
     ['ech-help', 'ech-help-top'].forEach(k => { if ($(k)) $(k).onclick = () => { S.modal = { type: 'help' }; render(); }; });
     if ($('hp-close')) $('hp-close').onclick = () => { S.modal = null; render(); };
     const mver = $('md-ver');

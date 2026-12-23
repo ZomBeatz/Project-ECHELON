@@ -532,3 +532,114 @@
 #ech .ts-foot{position:sticky;bottom:-1px;background:var(--panel);padding:10px 0 4px;display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);margin-top:10px}
 #ech .ts-jump.seg button{padding:6px 11px}
 #ech .modal.tu{max-width:980px;width:min(980px,96vw)}#ech .tu-t tr.off td{opacity:.65}
+
+/* ===== Navy and steel: the default look (v0.0.68). Personal looks still override the colors. ===== */
+#ech{--bg:#eceff3;--panel:#fff;--ink:#18212c;--sub:#5a6573;--line:#d5dbe2;--soft:#f3f5f8;--acc:#24476f;--accFg:#fff;--accT:#e3e9f1;--accInk:#1b3552;--navy:#151d27;--steel:#8fb0d6;--rad:4px;--bd:#c5ccd5;
+  font:13.5px/1.5 "Inter","Segoe UI",system-ui,sans-serif;border-radius:6px}
+#ech h1,#ech h2,#ech h3,#ech h4{font-weight:600;letter-spacing:-.005em}
+#ech h3{font-size:15px}
+/* Top bar: flat, tabs run the full height with a thin steel line under the open one */
+#ech .e-top{background:var(--navy);padding:0 16px;gap:0 12px;min-height:50px}
+#ech .e-brand{font-size:15px;letter-spacing:.1em;font-weight:700}
+#ech .e-nav{gap:0;align-self:stretch}
+#ech .e-nav button{border-radius:0;min-height:50px;padding:0 9px;font-weight:500;color:#aab4c1;border-bottom:2px solid transparent;border-top:2px solid transparent}
+#ech .e-nav button:hover{background:rgba(255,255,255,.05);color:#fff}
+#ech .e-nav button[aria-current="page"]{background:none;color:#fff;border-bottom-color:var(--steel)}
+#ech.navink .e-nav button[aria-current="page"]{color:var(--navInk);border-bottom-color:var(--navInk)}
+#ech .e-srch,#ech .e-hat{height:30px;border-radius:3px;background:color-mix(in srgb,var(--navy) 86%,#fff);border-color:color-mix(in srgb,var(--navy) 75%,#fff)}
+#ech .e-head.stuck{box-shadow:0 1px 0 rgba(0,0,0,.35)}
+/* Page */
+#ech main{padding:18px clamp(12px,2.2vw,28px) 28px;gap:16px}
+#ech .cols,#ech .stk,#ech .qside{gap:16px}
+/* Panels: square-ish, one hairline border, no shadow, a header band */
+#ech .card{border-radius:var(--rad);padding:14px 16px;gap:10px;box-shadow:none}
+#ech .card>.ch:first-child{margin:-14px -16px 2px;padding:9px 16px;min-height:42px;border-bottom:1px solid var(--line);background:var(--soft);border-radius:var(--rad) var(--rad) 0 0}
+#ech .card>.ch:first-child h3{font-size:14px}
+#ech .muted{color:var(--sub)}
+/* Do this next: a plain panel with a navy rule on top, no side stripe, no colored glow */
+#ech .next{border:1px solid var(--line);border-top:3px solid var(--acc);border-radius:var(--rad);box-shadow:none;padding:16px 18px;gap:9px}
+#ech .nlab{font-size:12.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--sub)}
+#ech .nt{font-size:clamp(19px,2vw,23px);font-weight:600}
+/* No small all-caps labels anywhere */
+#ech .sl,#ech .rc-h,#ech .wg-sub,#ech .wk,#ech .phead,#ech .combo-g,#ech .sidehead,#ech .oinc-h{text-transform:none;letter-spacing:0}
+#ech .sidehead{font-size:13px;font-weight:600;color:var(--ink)}
+#ech .rc-h,#ech .wg-sub{font-size:12.5px;font-weight:600}
+/* Buttons, fields, tags */
+#ech .btn{min-height:32px;padding:0 12px;border-radius:3px;border-color:var(--bd);font-weight:600;font-size:13px}
+#ech .btn:hover{border-color:var(--acc);background:var(--soft)}
+#ech .btn.pri:hover{background:color-mix(in srgb,var(--acc) 88%,#000)}
+#ech .btn.sm{min-height:27px;padding:0 9px;font-size:12px}
+#ech .inp,#ech .sel,#ech textarea{height:32px;border-radius:3px;border-color:var(--bd);font-size:13.5px}
+#ech .chip{border-radius:2px;font-weight:600;padding:1px 7px;font-size:11.5px}
+#ech .num{border-radius:3px;width:22px;height:22px;font-size:11.5px}
+/* Tabs inside a page: underlined, not pills */
+#ech .seg{border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;gap:2px}
+#ech .seg button{padding:8px 12px;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--sub);font-weight:500}
+#ech .seg button:hover{color:var(--ink)}
+#ech .seg button[aria-selected="true"]{background:none;color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+/* Numbers */
+#ech .tiles{gap:1px;border:1px solid var(--line);border-radius:var(--rad);background:var(--line);overflow:hidden}
+#ech .tile{border:0;border-radius:0;padding:12px 16px;box-shadow:none;background:var(--panel)}
+#ech .tile b{font-size:24px;font-weight:600}
+#ech .tile.bad,#ech .tile.warn{border-color:var(--line)}
+/* Lists and tables */
+#ech .ql li{padding:8px 0}
+#ech th{font-weight:600;font-size:12px;color:var(--sub);background:var(--soft)}
+#ech th,#ech td{padding:7px 10px}
+/* Notes and banners: plain boxes, no side stripes */
+#ech .focus{border-radius:var(--rad)}
+#ech .gpost.urg{border-left:0;padding-left:0}
+#ech .alertc,#ech .needs,#ech .tcard.has-late,#ech .tour,#ech .kudos,#ech .recap,#ech .ccard,#ech .iunit{border-left-width:1px}
+#ech .iunit{border-left:0;padding-left:0}
+#ech .ev{border-left:0;padding-left:0}
+/* Calendar items: a small color square instead of a side stripe */
+#ech .cl-it,#ech .md-it{border-left:0;border-radius:3px;background:var(--soft);position:relative;padding-left:22px}
+#ech .cl-it::before,#ech .md-it::before{content:'';position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:1px;background:var(--ec,#94a3b8)}
+#ech .md-it::before{top:13px;margin-top:0}
+#ech .tg-ev,#ech .ad{border-left:0;border:1px solid color-mix(in srgb,var(--ec,#94a3b8) 45%,transparent);border-radius:3px}
+/* Windows */
+#ech .modal{border-radius:6px;box-shadow:0 10px 30px rgba(15,23,42,.22)}
+#ech .veil{background:rgba(15,20,28,.5)}
+#ech .qbanner{padding:2px 0}
+#ech .qbanner .qb-title{font-size:20px;font-weight:600}
+#ech .nbadge{border-radius:3px}
+#ech .bar{border-radius:2px}
+#ech .gcard,#ech .pcard,#ech .tcol,#ech .obox,#ech .seat,#ech .prow,#ech .opt,#ech .qsw,#ech .wtp{border-radius:var(--rad)}
+#ech .obox{border-top-width:1px}
+#ech .obox-h{border-radius:var(--rad) var(--rad) 0 0}
+#ech .tour.qs,#ech .tour.slim{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--rad)}
+#ech .tour.qs .qs-foot{color:var(--sub);opacity:1}
+#ech.dark{--bd:#3a4554}
+/* Phones keep the logo without the word, as before */
+@media (max-width:480px){#ech .e-brand{font-size:0;letter-spacing:0}#ech .e-top{gap:8px}#ech .e-nav button{min-height:40px}}
+/* Full guide */
+#ech .modal.gd{width:min(1060px,100%);max-width:1060px;gap:10px}
+#ech .gd-cols{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;min-height:0}
+#ech .gd-nav{display:flex;flex-direction:column;gap:1px;max-height:66vh;overflow:auto;padding-right:6px;border-right:1px solid var(--line)}
+#ech .gd-nav .lnk{font-weight:500;font-size:13px;padding:3px 6px;border-radius:3px;color:var(--ink)}
+#ech .gd-nav .lnk:hover,#ech .gd-nav .lnk[aria-current="true"]{background:var(--accT);color:var(--accInk)}
+#ech .gd-s{font-size:12.5px;font-weight:600;color:var(--sub);margin:10px 0 3px 6px}
+#ech .gd-s:first-child{margin-top:0}
+#ech .gd-main{max-height:66vh;overflow:auto;padding-right:6px;scroll-padding-top:6px}
+#ech .gd-h{font-size:17px;margin:18px 0 6px;padding-top:10px;border-top:1px solid var(--line)}
+#ech .gd-h:first-child{margin-top:0;border-top:0;padding-top:0}
+#ech .gd-a{padding:8px 0 10px;border-bottom:1px solid var(--line)}
+#ech .gd-a h4{font-size:14.5px}
+#ech .gd-a p{margin:6px 0}
+#ech .gd-a ol,#ech .gd-a ul{margin:6px 0;padding-left:22px;display:flex;flex-direction:column;gap:3px}
+#ech .gd-tip{background:var(--soft);border:1px solid var(--line);border-radius:var(--rad);padding:7px 10px}
+#ech [hidden]{display:none!important}
+#ech .sr-help .sr-row .muted{font-size:12.5px}
+@media (max-width:760px){#ech .gd-cols{grid-template-columns:1fr}#ech .gd-nav{display:none}#ech .gd-main{max-height:none}}
+/* Second row of page tabs: smaller text links with a line under the open one */
+#ech .subseg{border:0;gap:14px;margin:-6px 0 2px}
+#ech .subseg button{padding:4px 0;border:0;border-radius:0;background:none;border-bottom:2px solid transparent;font-size:13px;color:var(--sub)}
+#ech .subseg button[aria-selected="true"]{border-color:var(--acc);color:var(--ink);font-weight:600}
+/* Ask AI suggested changes */
+#ech .ai-plan{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:var(--rad);padding:10px 12px;margin:4px 0 10px;background:var(--soft)}
+#ech .ai-ch{display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line);font-size:13px;cursor:pointer}
+#ech .ai-ch input{margin-top:3px}
+#ech .ai-ch.no{opacity:.65;cursor:default}
+#ech .ai-ch .grow{display:flex;flex-direction:column;gap:1px}
+#ech .ai-l{color:var(--ink)}#ech .ai-l s{color:var(--sub)}
+#ech .ai-why{color:var(--redInk);font-size:12.5px}

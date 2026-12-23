@@ -228,8 +228,8 @@
       </div>
       <label class="row" style="font-size:13px"><input type="checkbox" id="st-lead" ${yes(p.IsLead) ? 'checked' : ''} /> Lead position (can see and assign work for this team and the teams under it)</label>
       <label class="row" style="font-size:13px;margin-left:22px"><input type="checkbox" id="st-tl" ${isTL(p) ? 'checked' : ''} /> Team lead only, not a supervisor (for example a SrA without ALS). They hand out work, but their people's supervisor stays the next lead up.</label>
-      <div class="muted">For leave or TDY cover, use the Coverage tab.</div>
-      ${live.filter(a => a.AssignType !== 'Primary').map(a => `<div class="muted">${esc(a.AssignType)}: ${esc(a.MemberName)}${a.EndDate ? ' until ' + esc(fmtDay(a.EndDate)) : ''}</div>`).join('')}
+      ${live.concat(upcomingAssignments().filter(a => num(a.PositionId) === num(p.Id))).filter(a => a.AssignType !== 'Primary').map(a => `<div class="row" style="font-size:13px"><span class="chip t-amb">${esc(a.AssignType)}</span><span class="grow">${esc(a.MemberName)}${asgStart(a) > todayStr() ? ' from ' + esc(fmtDay(asgStart(a))) : ''}${a.EndDate ? ' until ' + esc(fmtDay(a.EndDate)) : ', no end date'}</span><button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">${asgStart(a) > todayStr() ? 'Cancel' : 'End'}</button></div>`).join('')}
+      <div><button type="button" class="btn sm" data-seatcover="${p.Id}">Someone covers this seat</button></div>
       <div class="row"><button type="button" class="btn pri" id="st-save" data-id="${p.Id}">Save</button><button type="button" class="btn" id="st-del" data-id="${p.Id}">Delete position</button>
         <span class="muted">${S.tasks.filter(t => isOpen(t.Status) && num(t.AssignedSeatId) === num(p.Id)).length} open tasks go to whoever holds it.</span></div>
     </div></div>`;

@@ -533,6 +533,117 @@
 #ech .ts-foot{position:sticky;bottom:-1px;background:var(--panel);padding:10px 0 4px;display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);margin-top:10px}
 #ech .ts-jump.seg button{padding:6px 11px}
 #ech .modal.tu{max-width:980px;width:min(980px,96vw)}#ech .tu-t tr.off td{opacity:.65}
+
+/* ===== Navy and steel: the default look (v0.0.68). Personal looks still override the colors. ===== */
+#ech{--bg:#eceff3;--panel:#fff;--ink:#18212c;--sub:#5a6573;--line:#d5dbe2;--soft:#f3f5f8;--acc:#24476f;--accFg:#fff;--accT:#e3e9f1;--accInk:#1b3552;--navy:#151d27;--steel:#8fb0d6;--rad:4px;--bd:#c5ccd5;
+  font:13.5px/1.5 "Inter","Segoe UI",system-ui,sans-serif;border-radius:6px}
+#ech h1,#ech h2,#ech h3,#ech h4{font-weight:600;letter-spacing:-.005em}
+#ech h3{font-size:15px}
+/* Top bar: flat, tabs run the full height with a thin steel line under the open one */
+#ech .e-top{background:var(--navy);padding:0 16px;gap:0 12px;min-height:50px}
+#ech .e-brand{font-size:15px;letter-spacing:.1em;font-weight:700}
+#ech .e-nav{gap:0;align-self:stretch}
+#ech .e-nav button{border-radius:0;min-height:50px;padding:0 9px;font-weight:500;color:#aab4c1;border-bottom:2px solid transparent;border-top:2px solid transparent}
+#ech .e-nav button:hover{background:rgba(255,255,255,.05);color:#fff}
+#ech .e-nav button[aria-current="page"]{background:none;color:#fff;border-bottom-color:var(--steel)}
+#ech.navink .e-nav button[aria-current="page"]{color:var(--navInk);border-bottom-color:var(--navInk)}
+#ech .e-srch,#ech .e-hat{height:30px;border-radius:3px;background:color-mix(in srgb,var(--navy) 86%,#fff);border-color:color-mix(in srgb,var(--navy) 75%,#fff)}
+#ech .e-head.stuck{box-shadow:0 1px 0 rgba(0,0,0,.35)}
+/* Page */
+#ech main{padding:18px clamp(12px,2.2vw,28px) 28px;gap:16px}
+#ech .cols,#ech .stk,#ech .qside{gap:16px}
+/* Panels: square-ish, one hairline border, no shadow, a header band */
+#ech .card{border-radius:var(--rad);padding:14px 16px;gap:10px;box-shadow:none}
+#ech .card>.ch:first-child{margin:-14px -16px 2px;padding:9px 16px;min-height:42px;border-bottom:1px solid var(--line);background:var(--soft);border-radius:var(--rad) var(--rad) 0 0}
+#ech .card>.ch:first-child h3{font-size:14px}
+#ech .muted{color:var(--sub)}
+/* Do this next: a plain panel with a navy rule on top, no side stripe, no colored glow */
+#ech .next{border:1px solid var(--line);border-top:3px solid var(--acc);border-radius:var(--rad);box-shadow:none;padding:16px 18px;gap:9px}
+#ech .nlab{font-size:12.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--sub)}
+#ech .nt{font-size:clamp(19px,2vw,23px);font-weight:600}
+/* No small all-caps labels anywhere */
+#ech .sl,#ech .rc-h,#ech .wg-sub,#ech .wk,#ech .phead,#ech .combo-g,#ech .sidehead,#ech .oinc-h{text-transform:none;letter-spacing:0}
+#ech .sidehead{font-size:13px;font-weight:600;color:var(--ink)}
+#ech .rc-h,#ech .wg-sub{font-size:12.5px;font-weight:600}
+/* Buttons, fields, tags */
+#ech .btn{min-height:32px;padding:0 12px;border-radius:3px;border-color:var(--bd);font-weight:600;font-size:13px}
+#ech .btn:hover{border-color:var(--acc);background:var(--soft)}
+#ech .btn.pri:hover{background:color-mix(in srgb,var(--acc) 88%,#000)}
+#ech .btn.sm{min-height:27px;padding:0 9px;font-size:12px}
+#ech .inp,#ech .sel,#ech textarea{height:32px;border-radius:3px;border-color:var(--bd);font-size:13.5px}
+#ech .chip{border-radius:2px;font-weight:600;padding:1px 7px;font-size:11.5px}
+#ech .num{border-radius:3px;width:22px;height:22px;font-size:11.5px}
+/* Tabs inside a page: underlined, not pills */
+#ech .seg{border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;gap:2px}
+#ech .seg button{padding:8px 12px;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--sub);font-weight:500}
+#ech .seg button:hover{color:var(--ink)}
+#ech .seg button[aria-selected="true"]{background:none;color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+/* Numbers */
+#ech .tiles{gap:1px;border:1px solid var(--line);border-radius:var(--rad);background:var(--line);overflow:hidden}
+#ech .tile{border:0;border-radius:0;padding:12px 16px;box-shadow:none;background:var(--panel)}
+#ech .tile b{font-size:24px;font-weight:600}
+#ech .tile.bad,#ech .tile.warn{border-color:var(--line)}
+/* Lists and tables */
+#ech .ql li{padding:8px 0}
+#ech th{font-weight:600;font-size:12px;color:var(--sub);background:var(--soft)}
+#ech th,#ech td{padding:7px 10px}
+/* Notes and banners: plain boxes, no side stripes */
+#ech .focus{border-radius:var(--rad)}
+#ech .gpost.urg{border-left:0;padding-left:0}
+#ech .alertc,#ech .needs,#ech .tcard.has-late,#ech .tour,#ech .kudos,#ech .recap,#ech .ccard,#ech .iunit{border-left-width:1px}
+#ech .iunit{border-left:0;padding-left:0}
+#ech .ev{border-left:0;padding-left:0}
+/* Calendar items: a small color square instead of a side stripe */
+#ech .cl-it,#ech .md-it{border-left:0;border-radius:3px;background:var(--soft);position:relative;padding-left:22px}
+#ech .cl-it::before,#ech .md-it::before{content:'';position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:1px;background:var(--ec,#94a3b8)}
+#ech .md-it::before{top:13px;margin-top:0}
+#ech .tg-ev,#ech .ad{border-left:0;border:1px solid color-mix(in srgb,var(--ec,#94a3b8) 45%,transparent);border-radius:3px}
+/* Windows */
+#ech .modal{border-radius:6px;box-shadow:0 10px 30px rgba(15,23,42,.22)}
+#ech .veil{background:rgba(15,20,28,.5)}
+#ech .qbanner{padding:2px 0}
+#ech .qbanner .qb-title{font-size:20px;font-weight:600}
+#ech .nbadge{border-radius:3px}
+#ech .bar{border-radius:2px}
+#ech .gcard,#ech .pcard,#ech .tcol,#ech .obox,#ech .seat,#ech .prow,#ech .opt,#ech .qsw,#ech .wtp{border-radius:var(--rad)}
+#ech .obox{border-top-width:1px}
+#ech .obox-h{border-radius:var(--rad) var(--rad) 0 0}
+#ech .tour.qs,#ech .tour.slim{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--rad)}
+#ech .tour.qs .qs-foot{color:var(--sub);opacity:1}
+#ech.dark{--bd:#3a4554}
+/* Phones keep the logo without the word, as before */
+@media (max-width:480px){#ech .e-brand{font-size:0;letter-spacing:0}#ech .e-top{gap:8px}#ech .e-nav button{min-height:40px}}
+/* Full guide */
+#ech .modal.gd{width:min(1060px,100%);max-width:1060px;gap:10px}
+#ech .gd-cols{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;min-height:0}
+#ech .gd-nav{display:flex;flex-direction:column;gap:1px;max-height:66vh;overflow:auto;padding-right:6px;border-right:1px solid var(--line)}
+#ech .gd-nav .lnk{font-weight:500;font-size:13px;padding:3px 6px;border-radius:3px;color:var(--ink)}
+#ech .gd-nav .lnk:hover,#ech .gd-nav .lnk[aria-current="true"]{background:var(--accT);color:var(--accInk)}
+#ech .gd-s{font-size:12.5px;font-weight:600;color:var(--sub);margin:10px 0 3px 6px}
+#ech .gd-s:first-child{margin-top:0}
+#ech .gd-main{max-height:66vh;overflow:auto;padding-right:6px;scroll-padding-top:6px}
+#ech .gd-h{font-size:17px;margin:18px 0 6px;padding-top:10px;border-top:1px solid var(--line)}
+#ech .gd-h:first-child{margin-top:0;border-top:0;padding-top:0}
+#ech .gd-a{padding:8px 0 10px;border-bottom:1px solid var(--line)}
+#ech .gd-a h4{font-size:14.5px}
+#ech .gd-a p{margin:6px 0}
+#ech .gd-a ol,#ech .gd-a ul{margin:6px 0;padding-left:22px;display:flex;flex-direction:column;gap:3px}
+#ech .gd-tip{background:var(--soft);border:1px solid var(--line);border-radius:var(--rad);padding:7px 10px}
+#ech [hidden]{display:none!important}
+#ech .sr-help .sr-row .muted{font-size:12.5px}
+@media (max-width:760px){#ech .gd-cols{grid-template-columns:1fr}#ech .gd-nav{display:none}#ech .gd-main{max-height:none}}
+/* Second row of page tabs: smaller text links with a line under the open one */
+#ech .subseg{border:0;gap:14px;margin:-6px 0 2px}
+#ech .subseg button{padding:4px 0;border:0;border-radius:0;background:none;border-bottom:2px solid transparent;font-size:13px;color:var(--sub)}
+#ech .subseg button[aria-selected="true"]{border-color:var(--acc);color:var(--ink);font-weight:600}
+/* Ask AI suggested changes */
+#ech .ai-plan{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:var(--rad);padding:10px 12px;margin:4px 0 10px;background:var(--soft)}
+#ech .ai-ch{display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line);font-size:13px;cursor:pointer}
+#ech .ai-ch input{margin-top:3px}
+#ech .ai-ch.no{opacity:.65;cursor:default}
+#ech .ai-ch .grow{display:flex;flex-direction:column;gap:1px}
+#ech .ai-l{color:var(--ink)}#ech .ai-l s{color:var(--sub)}
+#ech .ai-why{color:var(--redInk);font-size:12.5px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -774,7 +885,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.67'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.68'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -833,7 +944,13 @@
   };
 
   /* ===== Roles, Hats & Scope ===== */
-  const activeAssignments = () => S.assignments.filter(a => !a.EndDate || String(a.EndDate).slice(0, 10) >= todayStr());
+  // A seat assignment counts from its StartDate (blank = already started) to its EndDate (blank = no end).
+  const asgStart = (a) => String((a && a.StartDate) || '').slice(0, 10);
+  const activeAssignments = () => S.assignments.filter(a => (!a.EndDate || String(a.EndDate).slice(0, 10) >= todayStr()) && (!asgStart(a) || asgStart(a) <= todayStr()));
+  // Coverage set up ahead of time: starts after today and has not been ended.
+  // Coverage that runs now or is set up for later: what a seat holder's time away is checked against.
+  const coverAssignments = () => activeAssignments().concat(upcomingAssignments());
+  const upcomingAssignments = () => S.assignments.filter(a => asgStart(a) > todayStr() && (!a.EndDate || String(a.EndDate).slice(0, 10) >= asgStart(a)));
   const myAssignments = () => activeAssignments().filter(a => num(a.MemberId) === num(S.me?.Id));
   // Seats whose work is mine right now: only when I am the one covering it (Temp Fill, then Acting, then Primary), so two people never both own it.
   const mySeatIds = () => new Set(myAssignments().filter(a => (S.hat === 'all' || String(a.PositionId) === String(S.hat)) && seatHolder(a.PositionId) === num(S.me.Id)).map(a => num(a.PositionId)));
@@ -1212,9 +1329,9 @@
     if (!fs.length) return '';
     const lanes = [...new Set(fs.map(f => f.lane))];
     // On the queue it is one line that opens up; on Overview it shows in full.
-    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}. Tasks in ${lanes.length > 1 ? 'these lanes' : 'this lane'} move up on your dashboard.</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
+    if (slim) return `<div class="focus fstrip"><details><summary><b>Focus: ${esc(lanes.join(', '))}</b> <span class="fsm">${esc(fs.map(f => f.who).join(', '))}</span></summary><div class="fcs-b">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)}:</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}${can ? '<div><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div></details></div>`;
     return `<div class="focus fcs">${fs.map(f => `<div class="fc1"><strong>${esc(f.who)} focus: ${esc(f.lane)}</strong>${f.note ? `<span>${esc(f.note)}</span>` : ''}${f.until ? `<span class="chip">Until ${esc(fmtDay(f.until))}</span>` : ''}${f.by ? `<span class="fcby">Set by ${esc(f.by)}</span>` : ''}</div>`).join('')}
-      <div class="fcfoot"><span>${esc(lanes.join(' and '))} tasks move up on dashboards while this is on.</span>${can ? '<button type="button" class="btn sm" data-act="focusEd">Change focus</button>' : ''}</div></div>`;
+      ${can ? '<div class="fcfoot"><span></span><button type="button" class="btn sm" data-act="focusEd">Change focus</button></div>' : ''}</div>`;
   };
   const scoreItem = (it) => {
     let s = 0, d = daysLeft(it.DueDate);
@@ -1327,19 +1444,22 @@
     const mineG = new Set(myGroups().map(g => num(g.Id)));
     const poHit = (S.gposts || []).filter(p => mineG.has(num(p.GroupId)) && has(p.Body, p.AuthorName)).sort((a, b) => String(b.CreatedAt).localeCompare(String(a.CreatedAt))).slice(0, 20);
     const aHit = (S.absences || []).filter(a => num(a.MemberId) === num(S.me.Id) && has(a.Title, a.Kind, a.Note)).slice(0, 20);
-    const total = tHit.length + wHit.length + pHit.length + gHit.length + poHit.length + aHit.length;
+    // Help and how to: the parts of the guide that match, so "acting" or "leave" finds how to do it and opens the page.
+    const hHit = guideHits(S.q).slice(0, 6);
+    const total = tHit.length + wHit.length + pHit.length + gHit.length + poHit.length + aHit.length + hHit.length;
     const sec = (title, n, rows) => n ? `<div class="sres"><h4>${title} (${n})</h4>${rows}</div>` : '';
     const row = (left, right = '') => `<div class="ch sr-row"><div class="grow">${left}</div>${right ? `<div>${right}</div>` : ''}</div>`;
     const gName = (id) => ((S.groups || []).find(g => num(g.Id) === num(id)) || {}).Title || 'Group';
     return `<div class="solo"><div class="card">
       <div class="ch"><h3>Search results for "${esc(S.q)}" (${total})</h3><button type="button" class="btn sm" id="srch-clr">Clear search</button></div>
+      ${hHit.length ? `<div class="sres sr-help"><h4>Help and how to (${hHit.length})</h4>${hHit.map(g => row(`<button type="button" class="lnk" data-guideshow="${esc(g[0])}">${hl(g[2])}</button> <span class="muted">${esc(g[1])}</span><div class="muted sr-snip">${esc(String(g[5].find(l => !/^[-!]/.test(l)) || '').replace(/^\d+\. /, '').replace(/^(.{140}\S*)\s.+$/, '$1...'))}</div>`, `<button type="button" class="btn sm" data-guideshow="${esc(g[0])}">Show me</button>${guideGo(g)}`)).join('')}</div>` : ''}
       ${sec('Tasks', tHit.length, tHit.map(t => row(`<button type="button" class="lnk" data-act="openModal" data-id="${t.Id}">${hl(t.Title)}</button>${unreadDot(t.Id)} <span class="muted">${hl(t.OwnerName)}</span>${has(t.Details) && !has(t.Title) ? `<div class="muted sr-snip">${snip(t.Details)}</div>` : ''}`, t.Status === 'Done' ? '<span class="chip t-grn">Done</span>' : chipFor(t))).join(''))}
       ${sec('People', pHit.length, pHit.map(m => row(`${canProfile(m) ? `<button type="button" class="lnk" data-act="prof" data-id="${m.Id}">${hl(m.Title)}</button>` : `<b>${hl(m.Title)}</b>`} <span class="muted">${hl(unitTitle(m.UnitId))}</span>`, m.Email ? `<a class="muted" href="mailto:${esc(m.Email)}">${hl(m.Email)}</a>` : '')).join(''))}
       ${sec('Groups', gHit.length, gHit.map(g => row(`<button type="button" class="lnk" data-gopen="${g.Id}">${hl(g.Title)}</button>${g.Description ? ` <span class="muted">${snip(g.Description) || esc(String(g.Description).slice(0, 90))}</span>` : ''}`, inGrp(g.Id) ? '<span class="chip">Member</span>' : '')).join(''))}
       ${sec('Group posts', poHit.length, poHit.map(p => row(`<button type="button" class="lnk" data-gopen="${p.GroupId}">${esc(gName(p.GroupId))}</button> <span class="muted">${hl(p.AuthorName)}</span><div class="sr-snip">${snip(p.Body) || esc(String(p.Body).slice(0, 120))}</div>`)).join(''))}
       ${sec('Watch items', wHit.length, wHit.map(w => row(`<span class="rag rag-${esc(w.Severity)}"></span> <button type="button" class="lnk" data-act="watch" data-id="${w.Id}"><strong>${hl(w.Title)}</strong></button> <span class="muted">${hl(w.Note)}</span>`)).join(''))}
       ${sec('Your calendar', aHit.length, aHit.map(a => row(`<button type="button" class="lnk" data-nav="schedule">${hl(a.Title || a.Kind)}</button> <span class="muted">${esc(fmtDay(a.StartDate))}${a.EndDate && a.EndDate !== a.StartDate ? ' to ' + esc(fmtDay(a.EndDate)) : ''}</span>`)).join(''))}
-      ${total ? '' : '<div class="muted">Nothing matches. Search looks at tasks, people, groups, posts in your groups, watch items and your own calendar.</div>'}
+      ${total ? '' : '<div class="muted">Nothing matches. Search looks at tasks, people, groups, posts in your groups, watch items, your own calendar and the guide.</div>'}
     </div></div>`;
   };
 
@@ -1398,7 +1518,6 @@
 
     // The quick start sits right under Do this next on a first login, and the weekly check-in waits until it is done.
     const qs = tourCard();
-    const upHint = `Your leads' priorities first, then your own order. Use the arrows to change it.${canHandOut() ? ' More has Start, Hand out and Later.' : ' More has Start and Later.'}`;
     const calm = !!P().calm, shown = calm && !S.showAllQ ? rest.slice(0, 4) : rest;
     const listHtml = rest.length ? `<ol class="ql">${shown.map((it, i) => {
       const r = it._type === 'task' ? rollupOf(it.id) : null;
@@ -1416,7 +1535,7 @@
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
       ${ownerCard()}${hero}${qs}${focus}${prioStrip()}${qs ? '' : ckCard()}${leadStrip()}
-      <div class="card" id="q-list-card"><div class="ch"><h3>Up next (${rest.length})</h3>${calm ? '' : `<span class="muted">${esc(upHint)}</span>`}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
+      <div class="card" id="q-list-card"><div class="ch"><h3>Up next (${rest.length})</h3></div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
@@ -1665,7 +1784,7 @@
       <button type="button" id="bk-apply" class="btn sm pri">Apply to selected</button></div>`;
 
     return `
-      <div class="ch"><div><h2 style="font-size:21px">All open tasks</h2><div class="muted">Checklists, team tasks and questions first, then every open task, so you can change several at once. ${lv ? 'You, your team and the leads right under you, plus work you handed out.' : 'Every team under you.'}</div></div>${depthSeg()}</div>
+      <div class="ch"><div><h2 style="font-size:21px">All open tasks</h2></div>${depthSeg()}</div>
       ${cards}${detail}
       <div class="card">
         <div class="ch"><h3>Open tasks (${open.length})</h3><select id="sb-lane" class="sel" style="width:auto;">${['All', ...LANES].map(l => `<option ${S.boardLane === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -1789,7 +1908,7 @@
     const pinned = S.tasks.filter(t => t.IsPinned && isOpen(t.Status) && atLevel(t, lv)).slice(0, 5);
 
     return `
-      <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}<button type="button" class="btn" data-nav="snapshot" title="One page for a staff meeting, ready to print">Print snapshot</button></div></div>
+      <div class="ch"><div><h2 style="font-size:21px">Overview</h2>${lv ? '' : `<div class="muted">${esc(scopeLabel())}</div>`}</div><div class="row">${depthSeg()}${winSel()}<button type="button" class="btn" data-nav="snapshot" title="One page for a staff meeting, ready to print">Print snapshot</button></div></div>
       ${focusHtml() || (focusTargets().length ? '<div class="row"><button type="button" class="btn sm" data-act="focusEd">Set a focus</button><span class="muted" style="font-size:12.5px">Tell your people what to put first for a while. Tasks in that lane move up on their dashboards.</span></div>' : '')}
       <div class="tiles">
         ${tile(open.length, 'Open tasks', '', 'open')}${tile(overdue.length, 'Overdue', 'bad', 'overdue')}${tile(blocked.length, 'Blocked', 'bad', 'blocked')}
@@ -1799,8 +1918,7 @@
       ${lv && (lateAll.length > overdue.length || blkAll.length > blocked.length) ? `<div class="focus lv-all" id="ov-all-line"><span>These numbers are for your level. Every team under you has <b>${lateAll.length} overdue</b> and <b>${blkAll.length} blocked</b>, out of ${openAll.length} open.</span><button type="button" class="btn sm" data-depth="all">See every team</button></div>` : ''}
       ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant, openall: openAll, overdueall: lateAll, blockedall: blkAll }) : ''}
       <div class="card"><div class="ch"><h3>Teams</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Open workload</button></div>
-        <div class="scroll"><table class="ov-teams"><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div>
-        <div class="muted">Load counts effort points on open tasks (${esc(WINDOWS[S.wlWin].toLowerCase())}) against weekly capacity.</div></div>
+        <div class="scroll"><table class="ov-teams"><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div></div>
       <div class="cols">
         <div class="stk">
           <div class="card"><h3>Big goals and big tasks (${intents.length})</h3>${intentHtml}</div>
@@ -1868,22 +1986,28 @@
   const seatsOut = (days) => { const live = activeAssignments(), last = addDays(days || 14), out = [];
     covSeats().forEach(p => { live.filter(a => num(a.PositionId) === num(p.Id) && a.AssignType === 'Primary').forEach(a => {
       S.absences.filter(x => num(x.MemberId) === num(a.MemberId) && fullDay(x) && endOf(x) >= todayStr() && startOf(x) <= last).sort(byStart).forEach(x => {
-        const cover = live.find(c => num(c.PositionId) === num(p.Id) && c.AssignType !== 'Primary' && num(c.MemberId) !== num(a.MemberId) && (!c.EndDate || String(c.EndDate).slice(0, 10) >= endOf(x)));
+        const cover = coverAssignments().find(c => num(c.PositionId) === num(p.Id) && c.AssignType !== 'Primary' && num(c.MemberId) !== num(a.MemberId) && (!c.EndDate || String(c.EndDate).slice(0, 10) >= endOf(x)) && (!asgStart(c) || asgStart(c) <= startOf(x)));
         out.push({ p, a, x, cover }); }); }); });
     return out; };
   const renderCoverage = () => {
-    const live = activeAssignments().filter(a => adminView() || inScope(unitTitle(a.UnitId)) || num(a.MemberId) === num(S.me.Id));
+    // Older assignments may have no UnitId: use the seat's team then, so a lead can still see and end them.
+    const seen = (a) => adminView() || inScope(unitTitle(num(a.UnitId) || num((S.positions.find(p => num(p.Id) === num(a.PositionId)) || {}).UnitId))) || num(a.MemberId) === num(S.me.Id);
+    const live = activeAssignments().filter(seen), ahead = upcomingAssignments().filter(seen);
     const myPrimary = myAssignments().filter(a => a.AssignType === 'Primary');
     const outs = seatsOut(), pre = S.covPre || {};
     const outRows = outs.map(o => `<tr><td><strong>${esc(o.p.Title)}</strong></td><td>${esc(o.a.MemberName)}</td><td>${esc(o.x.Kind)}, ${esc(fmtDay(startOf(o.x)))}${endOf(o.x) !== startOf(o.x) ? ' to ' + esc(fmtDay(endOf(o.x))) : ''}</td>
       <td>${o.cover ? `<span class="chip t-grn">${esc(o.cover.MemberName)}</span>` : '<span class="chip t-red">Nobody</span>'}</td>
-      <td>${o.cover ? '' : `<button type="button" class="btn sm pri" data-covit="${o.p.Id}" data-end="${esc(endOf(o.x))}">Cover it</button>`}</td></tr>`).join('');
-    const rows = live.map(a => `<tr>
+      <td>${o.cover ? '' : `<button type="button" class="btn sm pri" data-covit="${o.p.Id}" data-start="${esc(startOf(o.x))}" data-end="${esc(endOf(o.x))}">Cover it</button>`}</td></tr>`).join('');
+    // Acting and Temp Fill rows: the end date can be changed in place, and End or Cancel stops it.
+    const covRow = (a, later) => `<tr>
       <td><strong>${esc(a.PositionName)}</strong></td><td>${esc(a.MemberName)}</td>
       <td><span class="chip ${a.AssignType === 'Primary' ? 't-blue' : 't-amb'}">${esc(a.AssignType)}</span></td>
-      <td>${a.EndDate ? esc(fmtDay(a.EndDate)) : 'Indefinite'}</td>
-      <td>${a.AssignType !== 'Primary' ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">End</button>` : isNCOIC() || adminView() ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}" data-primary="1" title="Ask before taking ${esc(a.MemberName)} out of this seat">Take out of seat</button>` : ''}</td>
-    </tr>`).join('') || `<tr><td colspan="5" class="muted">No seats assigned yet.</td></tr>`;
+      <td>${asgStart(a) ? esc(fmtDay(asgStart(a))) : ''}</td>
+      <td>${a.AssignType === 'Primary' ? (a.EndDate ? esc(fmtDay(a.EndDate)) : 'No end') : `<input type="date" class="inp cv-until" data-cvend="${a.Id}" value="${esc(String(a.EndDate || '').slice(0, 10))}" aria-label="${esc(a.MemberName)} covers ${esc(a.PositionName)} until" style="width:150px;height:30px" />`}</td>
+      <td>${a.AssignType !== 'Primary' ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">${later ? 'Cancel' : 'End'}</button>` : isNCOIC() || adminView() ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}" data-primary="1" title="Ask before taking ${esc(a.MemberName)} out of this seat">Take out of seat</button>` : ''}</td>
+    </tr>`;
+    const rows = live.map(a => covRow(a)).join('') || `<tr><td colspan="6" class="muted">No seats assigned yet.</td></tr>`;
+    const aheadRows = ahead.sort((a, b) => asgStart(a).localeCompare(asgStart(b))).map(a => covRow(a, true)).join('');
     const seats = covSeats();
     const vacant = seats.filter(p => !live.some(a => num(a.PositionId) === num(p.Id)));
     const pos0 = num(pre.pos) || num((myPrimary[0] || {}).PositionId) || num((seats[0] || {}).Id);
@@ -1898,7 +2022,7 @@
     const others = S.members.filter(m => !near.has(num(m.UnitId)) && !inScope(m.TeamName)).sort(byRank);
     const memOpts = `<option value="">Pick who acts...</option>${mine.length ? `<optgroup label="${esc(seat ? unitTitle(seat.UnitId) : 'This team')} and the teams under it">${mine.map(opt).join('')}</optgroup>` : ''}${rest.length ? `<optgroup label="Elsewhere in your area">${rest.map(opt).join('')}</optgroup>` : ''}${others.length ? `<optgroup label="Everyone else">${others.map(m => `<option value="${m.Id}">${esc(m.Title)}</option>`).join('')}</optgroup>` : ''}`;
     return `<div class="stk cov">
-        <div class="ch"><div><h2 style="font-size:21px">Coverage</h2><div class="muted">Who holds each seat, and who acts while the holder is out. Echelon reads the Calendar for the next 14 days.</div></div></div>
+        <div class="ch"><h2 style="font-size:21px">Coverage</h2></div>
         <div class="card" id="cov-out"><h3>Seats with the holder out (${outs.length})</h3>
           ${outs.length ? `<div class="scroll"><table><thead><tr><th>Seat</th><th>Holder</th><th>Out</th><th>Acting</th><th></th></tr></thead><tbody>${outRows}</tbody></table></div>` : '<div class="muted">No seat holder is out in the next 14 days.</div>'}
           ${vacant.length ? `<div class="focus" style="font-size:13px">Vacant: ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}</div>
@@ -1907,12 +2031,15 @@
             <div class="f"><label for="cv-pos">Seat</label><select id="cv-pos" class="sel">${posOpts}</select></div>
             <div class="f"><label for="cv-mem">Who acts</label><select id="cv-mem" class="sel">${memOpts}</select></div>
             <div class="f"><label for="cv-type">Type</label><select id="cv-type" class="sel"><option>Acting</option><option>Temp Fill</option>${isNCOIC() || adminView() ? '<option value="Primary">Primary (new holder)</option>' : ''}</select></div>
+            <div class="f"><label for="cv-start">From</label><input id="cv-start" type="date" class="inp" value="${esc(pre.start && pre.start > todayStr() ? pre.start : todayStr())}" min="${esc(todayStr())}" /></div>
             <div class="f"><label for="cv-end">Until</label><input id="cv-end" type="date" class="inp" value="${esc(end)}" /></div>
           </div>
-          <div class="row"><button type="button" id="cv-add" class="btn pri" disabled>Pick who acts first</button><span class="muted" style="font-size:12.5px">The button names who and which seat before you press it.</span></div>
+          <div class="row"><button type="button" id="cv-add" class="btn pri" disabled>Pick who acts first</button></div>
         </div>
-        <div class="card"><h3>Who holds each seat</h3>
-          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Ends</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${aheadRows ? `<div class="card" id="cov-ahead"><h3>Coming up (${ahead.length})</h3>
+          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Starts</th><th>Until</th><th></th></tr></thead><tbody>${aheadRows}</tbody></table></div></div>` : ''}
+        <div class="card" id="cov-now"><h3>Who holds each seat</h3>
+          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Started</th><th>Until</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
         </div>
     </div>`;
   };
@@ -2262,8 +2389,8 @@
       </div>
       <label class="row" style="font-size:13px"><input type="checkbox" id="st-lead" ${yes(p.IsLead) ? 'checked' : ''} /> Lead position (can see and assign work for this team and the teams under it)</label>
       <label class="row" style="font-size:13px;margin-left:22px"><input type="checkbox" id="st-tl" ${isTL(p) ? 'checked' : ''} /> Team lead only, not a supervisor (for example a SrA without ALS). They hand out work, but their people's supervisor stays the next lead up.</label>
-      <div class="muted">For leave or TDY cover, use the Coverage tab.</div>
-      ${live.filter(a => a.AssignType !== 'Primary').map(a => `<div class="muted">${esc(a.AssignType)}: ${esc(a.MemberName)}${a.EndDate ? ' until ' + esc(fmtDay(a.EndDate)) : ''}</div>`).join('')}
+      ${live.concat(upcomingAssignments().filter(a => num(a.PositionId) === num(p.Id))).filter(a => a.AssignType !== 'Primary').map(a => `<div class="row" style="font-size:13px"><span class="chip t-amb">${esc(a.AssignType)}</span><span class="grow">${esc(a.MemberName)}${asgStart(a) > todayStr() ? ' from ' + esc(fmtDay(asgStart(a))) : ''}${a.EndDate ? ' until ' + esc(fmtDay(a.EndDate)) : ', no end date'}</span><button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">${asgStart(a) > todayStr() ? 'Cancel' : 'End'}</button></div>`).join('')}
+      <div><button type="button" class="btn sm" data-seatcover="${p.Id}">Someone covers this seat</button></div>
       <div class="row"><button type="button" class="btn pri" id="st-save" data-id="${p.Id}">Save</button><button type="button" class="btn" id="st-del" data-id="${p.Id}">Delete position</button>
         <span class="muted">${S.tasks.filter(t => isOpen(t.Status) && num(t.AssignedSeatId) === num(p.Id)).length} open tasks go to whoever holds it.</span></div>
     </div></div>`;
@@ -3296,7 +3423,7 @@ OUTPUT: only the JSON below`); };
     const led = ledLog();
 
     return `<div class="solo">
-      <div class="ch"><div><h2 style="font-size:21px">My log</h2><div class="muted">Your record of finished work, impact and personal records.</div></div></div>
+      <div class="ch"><div><h2 style="font-size:21px">My log</h2></div></div>
       ${S.logWeek ? recapCard(true) : ''}${myRecordsCard()}
       <div class="card">
         <h3>Log an accomplishment</h3>
@@ -3312,7 +3439,7 @@ OUTPUT: only the JSON below`); };
       </div>
       <div class="card">
         <div class="ch">
-          <div><h3>Accomplishments (${done.length})</h3><div class="muted" style="font-size:13px">Everything you finished in these dates, with its impact. Use it for awards, feedback and evaluations.</div></div>
+          <div><h3>Accomplishments (${done.length})</h3></div>
           <div class="row"><button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
@@ -3336,6 +3463,7 @@ OUTPUT: only the JSON below`); };
   const renderModal = () => {
     if (!S.modal) return '';
     if (S.modal.type === 'help') return helpModal();
+    if (S.modal.type === 'guide') return guideModal();
     if (S.modal.type === 'ai') return renderAi();
     if (S.modal.type === 'watch') return renderWatchModal();
     if (S.modal.type === 'person') return renderPersonModal();
@@ -4728,7 +4856,7 @@ OUTPUT: only the JSON below`); };
       .map(x => S.positions.find(p => num(p.Id) === num(x.PositionId))).filter(p => p && yes(p.IsLead)).map(p => [num(p.Id), p])).values()];
     let n = 0;
     for (const p of seats) {
-      const covered = activeAssignments().some(x => num(x.PositionId) === num(p.Id) && num(x.MemberId) !== num(who.Id) && ['Acting', 'Temp Fill'].includes(x.AssignType) && (!x.EndDate || String(x.EndDate).slice(0, 10) >= startOf(a)));
+      const covered = coverAssignments().some(x => num(x.PositionId) === num(p.Id) && num(x.MemberId) !== num(who.Id) && ['Acting', 'Temp Fill'].includes(x.AssignType) && (!x.EndDate || String(x.EndDate).slice(0, 10) >= startOf(a)) && (!asgStart(x) || asgStart(x) <= endOf(a)));
       const title = `${COVER_T}${p.Title}: ${who.Title} ${a.Kind}, ${rangeTxt(a)}`.slice(0, 250);
       if (covered || S.tasks.some(t => isOpen(t.Status) && t.Title === title)) continue;
       const d = shiftDay(startOf(a), -1), due = d < todayStr() ? todayStr() : d;
@@ -5251,7 +5379,7 @@ OUTPUT: only the JSON below`); };
       const n0 = c(0), out90 = w.filter(m => leaving.includes(m) && String(m.DEROS).slice(0, 10) <= in90).length, in90n = w.filter(m => coming.includes(m) && arrOf(m) <= in90).length;
       const dv = (n) => n === n0 ? `${n}` : `${n} <span class="${n < n0 ? 'dn' : 'up'}">${n < n0 ? '' : '+'}${n - n0}</span>`;
       return `<tr><td><b>${esc(g.title)}</b></td><td>${n0}</td><td>${dv(c(90))}</td><td>${dv(c(182))}</td><td>${dv(c(365))}</td><td class="${out90 ? 'bad' : ''}">${out90 || '-'}</td><td>${in90n || '-'}</td></tr>`; };
-    return `<div class="ch"><div><h2 style="font-size:21px">Manpower</h2><div class="muted">Who was here, who is here and who is coming and going. Built from arrival dates, DEROS and departures on each person.</div></div>${tuButton() ? `<div class="row">${tuButton()}</div>` : ''}
+    return `<div class="ch"><div><h2 style="font-size:21px">Manpower</h2></div>${tuButton() ? `<div class="row">${tuButton()}</div>` : ''}
         <div class="row">${nameSortSel()}<select id="mp-scope" class="sel" style="width:auto" aria-label="Team">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select></div></div>
       <div class="tiles"><div class="tile"><b>${now.length}</b><span>Here now</span></div><div class="tile"><b>${at(-12)}</b><span>A year ago</span></div><div class="tile ${at(6) < now.length * 0.85 ? 'bad' : ''}"><b>${at(6)}</b><span>In 6 months</span></div><div class="tile ${at(12) < now.length * 0.85 ? 'bad' : ''}"><b>${at(12)}</b><span>In 12 months</span></div><div class="tile"><b>${leaving.filter(m => String(m.DEROS).slice(0, 10) <= in90).length} / ${coming.filter(m => arrOf(m) <= in90).length}</b><span>Leaving / arriving, 90 days</span></div></div>
       <div class="card"><div class="ch"><h3>Headcount by month</h3><span class="muted">Past is solid, future is from DEROS and known arrivals. Stacked by team.</span></div>
@@ -5459,7 +5587,7 @@ OUTPUT: only the JSON below`); };
 
   const renderRecall = () => {
     const seg = `<div class="seg"><button type="button" data-actab="take" aria-selected="false">Roll call</button><button type="button" data-actab="trends" aria-selected="false">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="true">Recall</button></div>`;
-    const head = `<div class="ch"><div><h2 style="font-size:21px">Recall and alerts</h2><div class="muted">Reach everyone under you fast, see who answered, and follow up on who didn't.</div></div><div class="row">${recallLink()}${seg}</div></div>`;
+    const head = `<div class="ch"><div><h2 style="font-size:21px">Recall and alerts</h2></div><div class="row">${recallLink()}${seg}</div></div>`;
     if (!rcOn()) return `${head}<div class="solo"><div class="card"><h3>Recall</h3><div class="focus" style="font-size:13px">The Ech_Recalls and Ech_RecallReplies lists are not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to run the list checker.'}</div></div></div>`;
     const live = rcLive().filter(rcSees), past = (S.recalls || []).filter(r => r.EndedAt && rcSees(r)).sort((a, b) => num(b.Id) - num(a.Id)).slice(0, 5);
     const pick = S.rcOpen && (S.recalls || []).find(r => num(r.Id) === num(S.rcOpen) && rcSees(r));
@@ -5671,7 +5799,7 @@ OUTPUT: only the JSON below`); };
     const scopes = scopeOpts(), sc = scopes.some(x => num(x.u.Id) === num(S.recScope)) ? num(S.recScope) : num((scopes[0] || { u: {} }).u.Id);
     S.recSc = sc; const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training' }[tab];
     const ids = new Set(subtreeIds(sc)), ppl = S.members.filter(m => ids.has(num(m.UnitId)) && (canRec(m) || num(m.Id) === num(S.me.Id))).sort(byRank);
-    const head = `<div class="ch"><div><h2 style="font-size:21px">Records</h2><div class="muted">Accounts, feedback sessions, additional duties and upgrade training for the people under you. Only supervisors over a person and admins change them; people see their own on My log.</div></div>
+    const head = `<div class="ch"><div><h2 style="font-size:21px">Records</h2></div>
       <div class="row">${tuButton()}${nameSortSel()}<select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
       <div class="seg rec-seg">${[['accounts', 'Accounts'], ['perf', 'Feedback'], ['duties', 'Additional duties'], ['training', 'Training']].map(([k, l]) => `<button type="button" data-rtab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div></div></div>`;
     if (!recOn(need)) return head + `<div class="card"><div class="focus" style="font-size:13px">The ${esc(L[need])} list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div>`;
@@ -5979,7 +6107,7 @@ Here is the product:
   /* ===================== Ask AI (browser-level link to your GenAI) =====================
      Each person connects their own GenAI: the address, model and key stay in THIS browser's
      localStorage, under their own sign-in. Nothing goes in a list, a backup or an export.
-     The AI only answers. It gets a short summary of what this person can already see in Echelon,
+     The AI answers, and can suggest changes the person ticks and saves themselves (12-aiedit.js). It gets a short summary of what this person can already see in Echelon,
      and they can read exactly what will be sent before it goes. Profile notes, Records and
      contact details are never sent. */
   const aiKey = () => 'ech-ai:' + String((S.realMe || S.me || {}).Email || 'me').toLowerCase();
@@ -5989,7 +6117,7 @@ Here is the product:
   // An address that already ends in /chat/completions is used as is; otherwise that path is added.
   const aiEndpoint = (url) => { const u = String(url || '').trim().replace(/\/+$/, ''); return /\/chat\/completions$/i.test(u) ? u : u + '/chat/completions'; };
   // CUI tasks are left out unless the person ticks them for this conversation.
-  const aiPick = () => Object.assign({ mine: true, gave: true, team: isLead(), roll: true, cal: true, cui: false }, S.aiPick || {});
+  const aiPick = () => Object.assign({ mine: true, gave: true, team: isLead(), roll: true, recall: isLead(), cal: true, cui: false }, S.aiPick || {});
   // Admins can set the one GenAI address everyone may use (Admin > Ask AI, kept in Ech_Settings, which only admins can change).
   const aiFixed = () => { const u = String(orgCfg().aiUrl || '').trim(); return /^https:\/\/[^\s"'<>`\\]+$/i.test(u) ? u : ''; };
   const aiAllowed = (url) => !aiFixed() || aiEndpoint(url).toLowerCase() === aiEndpoint(aiFixed()).toLowerCase();
@@ -6024,7 +6152,7 @@ Here is the product:
     if (aiUsed() >= aiCap()) { S.aiErr = `You have asked ${aiCap()} questions in the last 24 hours, the most this site allows. Try again later.`; render(); return; }
     const ctx = aiContext(), me = S.realMe || S.me;
     const hist = (S.aiChat || []).slice(-6).flatMap(x => [{ role: 'user', content: x.q }, { role: 'assistant', content: x.a }]);
-    const sys = { role: 'system', content: AI_SYS + '\n\n' + ctx.text }, ask = { role: 'user', content: q };
+    const sys = { role: 'system', content: aiSys() + '\n\n' + ctx.text }, ask = { role: 'user', content: q };
     let prompt = JSON.stringify([sys, ...hist, ask]);
     if (prompt.length > AI_MAX_PROMPT) prompt = JSON.stringify([sys, ask]); // drop the earlier turns first
     if (prompt.length > AI_MAX_PROMPT) { S.aiErr = 'That is too much to send at once. Untick some of the boxes above (your teams\' tasks is the biggest) and ask again.'; render(); return; }
@@ -6035,7 +6163,7 @@ Here is the product:
       const r = await aiPoll(it.Id);
       if (r) Object.assign(it, r);
       if (!r) S.aiErr = 'No answer after 3 minutes. The unit relay (a Power Automate flow) may be off or failing. Your question is saved; let your Echelon admin know.';
-      else if (r.Status === 'Done' && String(r.Answer || '').trim()) { (S.aiChat = S.aiChat || []).push({ q, a: String(r.Answer).trim() }); S.aiQ = ''; }
+      else if (r.Status === 'Done' && String(r.Answer || '').trim()) { aiPush(q, String(r.Answer).trim()); S.aiQ = ''; }
       else if (r.Status === 'Limited') S.aiErr = r.Error || 'The unit has used its GenAI.mil limit for now. Try again later.';
       else S.aiErr = `GenAI.mil could not answer: ${r.Error || 'no details came back'}${r.RequestId ? ` (request id ${r.RequestId}, for a support ticket)` : ''}`;
     } catch (e) {
@@ -6077,7 +6205,7 @@ Here is the product:
 
   const aiTaskLine = (t, who) => {
     const d = daysLeft(t.DueDate);
-    return `- ${t.Title}${t.IsCUI ? ' [CUI]' : ''}${who ? ' | ' + who : ''} | ${t.Status || 'Open'} | ${t.Priority || 'Normal'}${t.Lane ? ' | ' + t.Lane : ''}${t.DueDate ? ` | due ${localDay(t.DueDate)}${d != null ? (d < 0 ? ` (${-d} days late)` : d === 0 ? ' (today)' : ` (in ${d} days)`) : ''}` : ''}`;
+    return `- [T${t.Id}] ${t.Title}${t.IsCUI ? ' [CUI]' : ''}${who ? ' | ' + who : ''} | ${t.Status || 'Open'} | ${t.Priority || 'Normal'}${t.Lane ? ' | ' + t.Lane : ''}${t.DueDate ? ` | due ${localDay(t.DueDate)}${d != null ? (d < 0 ? ` (${-d} days late)` : d === 0 ? ' (today)' : ` (in ${d} days)`) : ''}` : ''}`;
   };
   // The summary that goes to the AI. Only open work, titles and dates, no task details or notes.
   const aiContext = (p) => {
@@ -6108,6 +6236,7 @@ Here is the product:
         ids.forEach(uid => { const s = rollStatus(uid, day); out.push(`Roll call ${unitTitle(uid) || 'team'}: ${s.taken ? 'taken' : 'not taken yet'}, ${s.roster.length} people, ${s.present} present, ${s.late} late, ${s.out} out, ${s.notHere} not here, ${s.none} not marked.`); });
       }
     }
+    if (p.recall) out.push(...aiRecallText());
     if (p.cal && S.absences) {
       const end = addDays(14), who = isLead() ? new Set(scopedMembers().map(m => num(m.Id)).concat(num(me.Id))) : new Set([num(me.Id)]);
       const l = S.absences.filter(a => who.has(num(a.MemberId)) && endOf(a) >= day && startOf(a) <= end).sort(byStart).slice(0, 80);
@@ -6116,7 +6245,8 @@ Here is the product:
     }
     return { text: out.join('\n'), cui };
   };
-  const AI_SYS = 'You help a member of a military work center use Echelon, their task and team app. Answer only from the summary you are given and say when it does not hold the answer. You cannot change anything in Echelon: if asked to, explain the steps the person can take. Be short and plain. Use 24-hour time.';
+  const AI_SYS = 'You help a member of a military work center use Echelon, their task and team app. Answer only from the summary you are given and say when it does not hold the answer. Be short and plain. Use 24-hour time.';
+  const aiSys = () => AI_SYS + AI_EDIT_SYS; // the change rules live in 12-aiedit.js
 
   // Pull the answer out of the common reply shapes (OpenAI style first).
   const aiText = (j) => {
@@ -6133,7 +6263,7 @@ Here is the product:
     if (!aiAllowed(c.url)) { S.aiErr = `Your Echelon admins only allow ${aiFixed()}. Open Settings to switch to it.`; render(); return; }
     const ctx = aiContext();
     const hist = (S.aiChat || []).slice(-6).flatMap(x => [{ role: 'user', content: x.q }, { role: 'assistant', content: x.a }]);
-    const body = { model: c.model || 'default', messages: [{ role: 'system', content: AI_SYS + '\n\n' + ctx.text }, ...hist, { role: 'user', content: q }] };
+    const body = { model: c.model || 'default', messages: [{ role: 'system', content: aiSys() + '\n\n' + ctx.text }, ...hist, { role: 'user', content: q }] };
     S.aiBusy = true; S.aiErr = ''; render();
     try {
       const r = await fetch(aiEndpoint(c.url), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: JSON.stringify(body) });
@@ -6142,7 +6272,7 @@ Here is the product:
       let j = null; try { j = JSON.parse(raw); } catch (e) {}
       const a = aiText(j) || (j ? '' : raw);
       if (!a) throw new Error('The AI answered, but Echelon could not find the text in its reply: ' + raw.slice(0, 600));
-      (S.aiChat = S.aiChat || []).push({ q, a: String(a).trim() });
+      aiPush(q, String(a).trim());
       S.aiQ = '';
     } catch (e) {
       const m = String(e && e.message || e);
@@ -6156,7 +6286,7 @@ Here is the product:
     const head = `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Ask AI"><div class="ch"><h3>Ask AI</h3><button type="button" class="btn sm" id="md-close">Close</button></div>`;
     if (!relay && (!c || S.aiSetup)) {
       const v = c || {};
-      return head + `<div class="muted" style="font-size:13px">Connect your own GenAI. The address, model and key are kept only in this browser, under your sign-in. They are never saved to SharePoint, a backup or an export. Disconnect removes them. The AI can only answer; it cannot change anything.</div>
+      return head + `<div class="muted" style="font-size:13px">Connect your own GenAI. The address, model and key are kept only in this browser, under your sign-in. They are never saved to SharePoint, a backup or an export. Disconnect removes them. The AI can suggest changes, and nothing saves until you tick them and press Save.</div>
         <div class="f"><label for="ai-url">GenAI address</label><input id="ai-url" class="inp" maxlength="300" placeholder="https://your-genai/api/v1" value="${esc(aiFixed() || v.url || '')}" ${aiFixed() ? 'readonly aria-readonly="true"' : ''} /></div>
         ${aiFixed() ? '<div class="muted" id="ai-fixed" style="font-size:12px">Your Echelon admins set this address. It is the only one Ask AI can use on this site.</div>' : ''}
         <div class="muted" style="font-size:12px">Echelon sends to the address plus /chat/completions (the common OpenAI style), unless the address already ends with it.</div>
@@ -6166,16 +6296,16 @@ Here is the product:
     }
     const p = aiPick(), ctx = aiContext(p);
     const box = (k, l) => `<label class="opt"><input type="checkbox" data-aipick="${k}" ${p[k] ? 'checked' : ''}/> ${l}</label>`;
-    const chat = (S.aiChat || []).map(x => `<div class="ai-q"><b>You:</b> ${esc(x.q)}</div><div class="ai-a">${esc(x.a).replace(/\n/g, '<br>')}</div>`).join('');
+    const chat = (S.aiChat || []).map((x, k) => `<div class="ai-q"><b>You:</b> ${esc(x.q)}</div>${x.a ? `<div class="ai-a">${esc(x.a).replace(/\n/g, '<br>')}</div>` : ''}${aiPlanHtml(x, k)}`).join('');
     const used = relay ? aiUsed() : 0, warn = relay && isAdmin() && aiLatest() && aiLatest().KeyWarning;
-    return head + (relay ? `<div class="muted" style="font-size:13px" id="ai-relay">Asks GenAI.mil through your unit's relay. Your question and the summary below are saved in ${L.aireq}, where only you and the site owners can read them, and removed after a week. The AI can only answer. ${used} of ${aiCap()} questions used in the last 24 hours.</div>${warn ? `<div class="focus" style="font-size:13px">${esc(aiLatest().KeyWarning)}</div>` : ''}` : `<div class="muted" style="font-size:13px">Connected to ${esc(c.url)}${c.model ? ' (' + esc(c.model) + ')' : ''}. The AI only sees the summary below and can only answer.</div>`) + `
-      <div class="row" style="flex-wrap:wrap">${box('mine', 'My tasks')}${box('gave', 'Tasks I handed out')}${isLead() ? box('team', 'My teams\' tasks') : ''}${box('roll', 'Roll call')}${box('cal', 'Calendar')}${box('cui', 'CUI tasks')}</div>
+    return head + (relay ? `<div class="muted" style="font-size:13px" id="ai-relay">Asks GenAI.mil through your unit's relay. Your question and the summary below are saved in ${L.aireq}, where only you and the site owners can read them, and removed after a week. The AI can suggest changes; nothing saves until you tick them. ${used} of ${aiCap()} questions used in the last 24 hours.</div>${warn ? `<div class="focus" style="font-size:13px">${esc(aiLatest().KeyWarning)}</div>` : ''}` : `<div class="muted" style="font-size:13px">Connected to ${esc(c.url)}${c.model ? ' (' + esc(c.model) + ')' : ''}. The AI only sees the summary below and can only answer.</div>`) + `
+      <div class="row" style="flex-wrap:wrap">${box('mine', 'My tasks')}${box('gave', 'Tasks I handed out')}${isLead() ? box('team', 'My teams\' tasks') : ''}${box('roll', 'Roll call')}${isLead() && rcOn() ? box('recall', 'Recalls') : ''}${box('cal', 'Calendar')}${box('cui', 'CUI tasks')}</div>
       ${ctx.cui ? `<div class="muted" style="font-size:12px">${ctx.cui} CUI task${ctx.cui === 1 ? '' : 's'} included (titles only). Only use a GenAI that is approved for CUI.</div>` : '<div class="muted" style="font-size:12px">CUI tasks are left out. Tick CUI tasks only if this GenAI is approved for CUI.</div>'}
       ${!relay && !aiAllowed(c.url) ? `<div class="focus" id="ai-notok" style="font-size:13px">Your Echelon admins only allow ${esc(aiFixed())}. Open Settings to switch to it.</div>` : ''}
-      <details class="ai-prev"><summary>See exactly what will be sent</summary><pre id="ai-ctx" style="white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px">${esc(AI_SYS + '\n\n' + ctx.text)}</pre></details>
+      <details class="ai-prev"><summary>See exactly what will be sent</summary><pre id="ai-ctx" style="white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px">${esc(aiSys() + '\n\n' + ctx.text)}</pre></details>
       ${chat ? `<div class="ai-chat" aria-live="polite">${chat}</div>` : ''}
       ${S.aiErr ? `<div class="err" role="alert" id="ai-err" style="color:#b00020;font-size:13px;white-space:pre-wrap">${esc(S.aiErr)}</div>` : ''}
-      <div class="f"><label for="ai-q">Your question</label><textarea id="ai-q" placeholder="What is due this week? Who on my team is overloaded?">${esc(S.aiQ || '')}</textarea></div>
+      <div class="f"><label for="ai-q">Your question</label><textarea id="ai-q" placeholder="What is due this week? Move my CBT task to Friday.">${esc(S.aiQ || '')}</textarea></div>
       ${S.aiBusy && relay ? '<div class="muted" id="ai-wait" role="status">Waiting for GenAI.mil... 0s</div>' : ''}
       <div class="row"><button type="button" class="btn pri" id="ai-ask" ${S.aiBusy ? 'disabled' : ''}>${S.aiBusy ? 'Asking...' : 'Ask'}</button>
       ${chat ? '<button type="button" class="btn" id="ai-clear">Start over</button>' : ''}
@@ -6183,7 +6313,7 @@ Here is the product:
   };
 
   const wireAi = () => {
-    wireAiAdm(); wireTuAi();
+    wireAiAdm(); wireTuAi(); wireAiEdit();
     if ($('ech-ai')) $('ech-ai').onclick = () => { S.modal = { type: 'ai' }; S.aiSetup = false; S.aiErr = ''; render(); };
     if (!S.modal || S.modal.type !== 'ai') return;
     const q = $('ai-q'); if (q) q.oninput = () => { S.aiQ = q.value; };
@@ -6199,6 +6329,110 @@ Here is the product:
     if ($('ai-clear')) $('ai-clear').onclick = () => { S.aiChat = []; S.aiErr = ''; render(); };
     root.querySelectorAll('[data-aipick]').forEach(b => b.onchange = () => { S.aiPick = Object.assign(aiPick(), { [b.dataset.aipick]: b.checked }); render(); });
     if ($('ai-ask')) $('ai-ask').onclick = () => { const v = ($('ai-q').value || '').trim(); if (!v) { toast('Type a question first'); return; } S.aiQ = v; aiAsk(v); };
+  };
+  /* ===================== Ask AI changes: GenAI suggests, the person ticks and saves =====================
+     Each task in the summary carries a key like [T123], and each person on a live recall a key like [M45].
+     The AI may end its answer with a ```json block {"echelon_changes": [...]}. Echelon reads it, checks each change against
+     what this person may change themselves, and shows a list to tick. Nothing saves until they press Save the ticked changes,
+     and Undo puts task changes back. The AI never writes to a list itself, so the relay and the flow stay read only. */
+  const AI_EDIT_SYS = `
+You can also suggest changes. Do this only when the person asks you to change something. Write one or two plain sentences saying what you suggest, then end your answer with one block exactly like this:
+\`\`\`json
+{"echelon_changes": [{"task": "T123", "due": "2026-12-31", "priority": "High", "status": "In Progress", "title": "New title", "comment": "Text to add as a comment"}]}
+\`\`\`
+Rules: use only task keys from the summary. Put in only the fields that change. due is YYYY-MM-DD. status is one of Open, In Progress, Blocked, Done, Cancelled. priority is one of Urgent, High, Normal, Low. A Blocked status needs a comment saying what it waits on.
+For a recall or alert in the summary, a lead can mark someone who answered another way: {"recall": "R7", "member": "M45", "answer": "Accounted for", "note": "Reached by phone"}. answer is one of the answers listed for that recall.
+The person checks every change before anything is saved, so never say a change is done.`;
+  const aiRefNum = (v, p) => { const m = String(v == null ? '' : v).match(new RegExp('^\\s*' + p + '?\\s*(\\d+)\\s*$', 'i')); return m ? num(m[1]) : 0; };
+  // Pull the block out of the answer. Anything that does not parse is left in the text so nothing is lost.
+  const aiSplit = (a) => {
+    const re = /```(?:json)?\s*(\{[\s\S]*?"echelon_changes"[\s\S]*?\})\s*```/i, m = String(a || '').match(re);
+    if (!m) return { text: String(a || '').trim(), raw: null };
+    let j = null; try { j = JSON.parse(m[1]); } catch (e) { return { text: String(a).trim(), raw: null }; }
+    return { text: String(a).replace(m[0], '').trim(), raw: Array.isArray(j && j.echelon_changes) ? j.echelon_changes.slice(0, 40) : null };
+  };
+  // What this person may change on a task: the same rules as the task window.
+  const aiTaskRights = (t) => {
+    const mine = num(t.OwnerMemberId) === num(S.me.Id) || mySeatIds().has(num(t.AssignedSeatId));
+    const boss = (isLead() && inScope(t.TeamName)) || testOn(), gave = num(t.DelegatedById) === num(S.me.Id) && !mine;
+    return { edit: (mine || boss || gave) && canSeeTask(t) && t.Kind !== 'RFI', boss };
+  };
+  const AI_ST = ['Open', 'In Progress', 'Blocked', 'Done', 'Cancelled'];
+  const aiFix = (v, list) => list.find(x => x.toLowerCase() === String(v || '').trim().toLowerCase()) || '';
+  // Turn the AI's list into rows to tick. Rows that break a rule stay in the list, unticked and greyed, with the reason.
+  const aiPlan = (raw) => (raw || []).map((c, i) => {
+    const row = { i, tick: false, ok: false, why: '', lines: [] };
+    if (c && c.recall != null) {
+      const r = (S.recalls || []).find(x => num(x.Id) === aiRefNum(c.recall, 'R')), m = r && S.allMembers.find(x => num(x.Id) === aiRefNum(c.member, 'M'));
+      row.kind = 'recall'; row.rid = r && r.Id; row.mid = m && m.Id; row.title = r ? `${rcKind(r)}: ${r.Title}` : 'A recall';
+      const ans = r ? aiFix(c.answer, RC_ANS[rcKind(r)]) : '', cur = r && m ? rcReply(r, m.Id) : null;
+      row.lines.push(['Answer for ' + (m ? m.Title : 'someone'), cur ? cur.Status : 'No answer yet', ans || String(c.answer || '')]);
+      row.answer = ans; row.note = String(c.note || '').slice(0, 250);
+      row.why = !r ? 'That recall is not in Echelon' : r.EndedAt ? 'That recall has ended' : !m ? 'That person is not in Echelon' : !rcSees(r) || !rcMyPeople(r).some(x => num(x.Id) === num(m.Id)) ? 'Only their leads can mark them' : !ans ? 'Not an answer this recall takes' : cur && cur.Status === ans ? 'Already their answer' : '';
+      row.ok = !row.why; row.tick = row.ok; return row;
+    }
+    const t = taskById(aiRefNum(c && c.task, 'T')); row.kind = 'task'; row.tid = t && t.Id; row.title = t ? t.Title : 'A task';
+    if (!t) { row.why = 'That task is not in Echelon'; return row; }
+    const rt = aiTaskRights(t); if (!rt.edit) { row.why = 'You cannot change this task'; return row; }
+    const body = {}, bad = [];
+    if (c.title != null && String(c.title).trim() && String(c.title).trim() !== t.Title) { body.Title = String(c.title).trim().slice(0, 250); row.lines.push(['Title', t.Title, body.Title]); }
+    if (c.due != null) { const d = String(c.due).slice(0, 10), par = num(t.ParentTaskId) ? taskById(t.ParentTaskId) : null;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) bad.push('the due date is not a date');
+      else if (par && par.DueDate && d > String(par.DueDate).slice(0, 10)) bad.push(`the due date can't be after the bigger task's (${fmtDay(par.DueDate)})`);
+      else if (d !== String(t.DueDate || '').slice(0, 10)) { body.DueDate = d; row.lines.push(['Due', t.DueDate ? fmtDay(t.DueDate) : 'none', fmtDay(d)]); } }
+    if (c.priority != null) { const p = aiFix(c.priority, PRIOS); if (!p) bad.push('that priority is not one Echelon has'); else if (!rt.boss) bad.push('only the task\'s leads change priority'); else if (p !== t.Priority) { body.Priority = p; row.lines.push(['Priority', t.Priority || 'Normal', p]); } }
+    if (c.status != null) { const s = aiFix(c.status, AI_ST); if (!s) bad.push('that status is not one Echelon has'); else if (s === 'Cancelled' && !rt.boss) bad.push('only the task\'s leads cancel it');
+      else if ((s === 'Blocked' || s === 'Cancelled') && !String(c.comment || '').trim()) bad.push(`it needs a note saying why it is ${s.toLowerCase()}`); else if (s !== t.Status) { body.Status = s; row.lines.push(['Status', t.Status || 'Open', s]); } }
+    if (c.comment != null && String(c.comment).trim()) { row.comment = String(c.comment).trim().slice(0, 1000); row.lines.push(['Comment', '', row.comment]); }
+    row.body = body; row.why = bad.length ? 'Not saved: ' + bad.join(', ') : !row.lines.length ? 'Nothing would change' : '';
+    row.ok = !row.why; row.tick = row.ok; return row;
+  });
+  const aiPush = (q, a) => { const sp = aiSplit(a), plan = sp.raw ? aiPlan(sp.raw) : null; (S.aiChat = S.aiChat || []).push({ q, a: sp.text || (plan ? 'Here is what I suggest.' : ''), plan }); };
+  const aiPlanHtml = (x, k) => { if (!x.plan) return '';
+    if (!x.plan.length) return '<div class="muted ai-plan">No changes came back.</div>';
+    const n = x.plan.filter(r => r.ok && r.tick).length;
+    return `<div class="ai-plan" id="ai-plan-${k}"><div class="ch"><b>Suggested changes (${x.plan.length})</b>${x.saved ? `<span class="chip t-grn">${esc(x.saved)}</span>` : ''}</div>
+      ${x.plan.map(r => `<label class="ai-ch ${r.ok ? '' : 'no'}"><input type="checkbox" data-aitick="${k}:${r.i}" ${r.ok && r.tick && !x.saved ? 'checked' : ''} ${r.ok && !x.saved ? '' : 'disabled'} />
+        <span class="grow"><b>${esc(r.title)}</b>${r.lines.map(([f, a, b]) => `<span class="ai-l">${esc(f)}: ${a ? `<s>${esc(a)}</s> ` : ''}${esc(b)}</span>`).join('')}${r.why ? `<span class="ai-why">${esc(r.why)}</span>` : ''}</span></label>`).join('')}
+      ${x.saved ? '' : `<div class="row"><button type="button" class="btn pri sm" data-aisave="${k}" ${n ? '' : 'disabled'}>Save the ticked changes (${n})</button><button type="button" class="btn sm" data-aidrop="${k}">Not these</button></div>`}</div>`; };
+  // Save the ticked rows. Each task is read fresh first, so a change someone made a minute ago is kept, and Undo puts every task back.
+  const aiSavePlan = async (k) => {
+    const x = (S.aiChat || [])[k]; if (!x || !x.plan || x.saved) return;
+    const rows = x.plan.filter(r => r.ok && r.tick), undo = []; let done = 0, fail = 0;
+    for (const r of rows) {
+      try {
+        if (r.kind === 'task') {
+          if (Object.keys(r.body).length) {
+            const body = Object.assign({}, r.body); if ('Status' in body) body.CompletedAt = body.Status === 'Done' ? new Date().toISOString() : '';
+            const t = taskById(r.tid), back = {}; Object.keys(body).forEach(f => { back[f] = t[f] ?? ''; });
+            await spUpdate(L.tasks, r.tid, body); undo.push([r.tid, back]);
+            await logUpdate(r.tid, 'Status' in body ? `Status: ${body.Status}` : 'Edited', `With Ask AI: ${r.lines.filter(l => l[0] !== 'Comment').map(([f, a, b]) => `${f}: ${a || 'none'} to ${b}`).join('; ')}${r.comment ? '. Note: ' + r.comment : ''}`);
+          }
+          if (r.comment && !Object.keys(r.body).length) await spCreate(L.updates, { Title: COMMENT, TaskId: num(r.tid), AuthorName: asWho(), Note: r.comment, CreatedAt: new Date().toISOString() });
+        } else {
+          const rc = (S.recalls || []).find(y => num(y.Id) === num(r.rid)), m = S.allMembers.find(y => num(y.Id) === num(r.mid));
+          await rcAnswer(rc, m, r.answer, r.note, `${S.me.Title} (Ask AI)`);
+        }
+        done++;
+      } catch (e) { fail++; }
+    }
+    x.saved = fail ? `${done} saved, ${fail} did not save` : `${done} saved`;
+    await loadAll();
+    toast(fail ? `${done} saved. ${fail} could not be saved; try them in the task itself.` : `${done} ${done === 1 ? 'change' : 'changes'} saved`, undo.length ? async () => { for (const [id, back] of undo) await spUpdate(L.tasks, id, back); x.saved = 'Put back'; await loadAll(); toast('Put back'); } : null);
+  };
+  // For leads: live recalls in their area, with who has not answered, so the AI can say who to chase or suggest marking someone.
+  const aiRecallText = () => {
+    if (!rcOn() || !isLead()) return [];
+    const out = [];
+    rcLive().filter(rcSees).slice(0, 5).forEach(r => { const ppl = rcMyPeople(r), c = rcCount(r, ppl);
+      out.push('', `${rcKind(r)} [R${r.Id}] "${r.Title}" for ${rcWhere(r)}, started ${rcTime(r.StartedAt)}. Answers it takes: ${RC_ANS[rcKind(r)].join(', ')}. ${ppl.length} people: ${Object.entries(c).filter(([s]) => s !== 'none').map(([s, n]) => `${n} ${s}`).join(', ') || 'no answers yet'}, ${c.none} not answered.`);
+      ppl.slice(0, 120).forEach(m => { const a = rcReply(r, m.Id); out.push(`- [M${m.Id}] ${m.Title}, ${m.TeamName || ''}: ${a ? a.Status + (a.Note ? ' (' + String(a.Note).slice(0, 80) + ')' : '') : 'not answered'}`); }); });
+    return out;
+  };
+  const wireAiEdit = () => {
+    root.querySelectorAll('[data-aitick]').forEach(b => b.onchange = () => { const [k, i] = b.dataset.aitick.split(':').map(num), x = (S.aiChat || [])[k]; if (x && x.plan && x.plan[i]) x.plan[i].tick = b.checked; render(); });
+    root.querySelectorAll('[data-aisave]').forEach(b => b.onclick = () => run(() => aiSavePlan(num(b.dataset.aisave)), b));
+    root.querySelectorAll('[data-aidrop]').forEach(b => b.onclick = () => { const x = (S.aiChat || [])[num(b.dataset.aidrop)]; if (x) x.saved = 'Not saved'; render(); });
   };
   /* ===================== Roster files through GenAI.mil (test feature) =====================
      With the GenAI.mil relay on and Admin > Turn roster files on, Update from a roster takes a file (CSV, TSV, text or Excel .xlsx)
@@ -6447,7 +6681,7 @@ Here is the product:
         ${isAdmin() ? `<div class="row"><select class="sel" data-fbst="${x.Id}" style="width:auto" aria-label="Status">${FB_ST.map(s => `<option ${s === (x.Status || 'New') ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
           <input class="inp" data-fbrep="${x.Id}" style="flex:1;min-width:200px" placeholder="Reply (the sender sees it here)" value="${esc(x.Reply || '')}" aria-label="Reply" /><button type="button" class="btn sm" data-fbsave="${x.Id}">Save</button></div>` : ''}
       </div>`;
-    return `<div class="ch"><div><h2 style="font-size:21px">Suggestions</h2><div class="muted">Report a problem, ask for a feature or ask a question. ${isAdmin() ? 'You are an admin, so you see everyone\'s and can reply.' : 'Only you and the site admins see what you send.'}</div></div></div>
+    return `<div class="ch"><div><h2 style="font-size:21px">Suggestions</h2>${isAdmin() ? '' : '<div class="muted">Only you and the admins see what you send.</div>'}</div></div>
       <div class="cols2"><div class="stk">
         <div class="card"><h3>Send a suggestion</h3>
           <div class="fg"><div class="f"><label for="fb-kind">Type</label><select id="fb-kind" class="sel">${FB_KINDS.map(k => `<option>${k}</option>`).join('')}</select></div>
@@ -6520,7 +6754,7 @@ Here is the product:
     if (sel) return renderGrpPage(sel);
     const mine = myGroups(), reqs = grpRequests(), q = String(S.gq || '').toLowerCase().trim();
     const others = (S.groups || []).filter(g => grpLive(g) && !inGrp(g.Id) && grpVisible(g) && (!q || `${g.Title} ${g.Description || ''}`.toLowerCase().includes(q))).sort((a, b) => grpIn(b.Id).length - grpIn(a.Id).length || byTitle(a, b));
-    return `<div class="ch"><div><h2 style="font-size:21px">Groups</h2><div class="muted">Clubs, councils, committees and short projects that cross teams. Public groups anyone can join. Private groups you ask to join.</div></div><button type="button" class="btn pri" data-gact="new">Start a group</button></div>
+    return `<div class="ch"><div><h2 style="font-size:21px">Groups</h2></div><button type="button" class="btn pri" data-gact="new">Start a group</button></div>
       ${reqs.length ? `<div class="card"><h3>Waiting for you (${reqs.length})</h3>${reqs.map(r => reqRow(r, true)).join('')}</div>` : ''}
       <div class="card"><h3>My groups (${mine.length})</h3>${mine.length ? `<div class="ggrid">${mine.map(g => grpCard(g, (myGm(g.Id) || {}).Role === 'Owner' ? '<span class="chip">Owner</span>' : '')).join('')}</div>` : '<div class="muted">You are not in any groups yet. Find one below, or start one.</div>'}</div>
       <div class="card"><div class="ch"><h3>Find a group</h3><input id="g-q" class="inp" style="max-width:260px" placeholder="Search groups" value="${esc(S.gq || '')}" aria-label="Search groups" /></div>
@@ -6670,6 +6904,261 @@ Here is the product:
   };
   const newsSeen = () => { const id = num(S.me.Id), at = new Date().toISOString(); try { sessionStorage.setItem('ech-since-' + id, at); } catch (e) {} S._ns = { id, at }; S.newsAll = false; };
 
+  // ----- The full guide: every part of Echelon, step by step. Help > Full guide shows it, and search finds it. -----
+  /* Each article: [id, section, title, who, extra search words, body, where it opens]. who: all, lead (anyone with people under them),
+     admin (Echelon admins). Body lines: plain text is a paragraph, "1. " is a numbered step, "- " is a point, "! " is a tip.
+     The last field is a page (data-nav) or "m:" plus a window to open. tools/echelon-guide.html is built from this list too. */
+  const GUIDE = [
+    // Getting started
+    ['start', 'Getting started', 'What Echelon is', 'all', 'about overview intro first day new',
+      ['Echelon is your work center\'s tasks, calendar, roll call and records on one SharePoint page. Everything is saved in SharePoint lists on this site and nothing leaves it.',
+        'What you see depends on where you sit on the org chart. People with nobody under them see My dashboard, Calendar, My log and Suggestions. Anyone who leads people also gets Team. Echelon admins also get Admin.',
+        '! Press ? on any page for help, and / to search everything, including this guide.'], 'queue'],
+    ['first-login', 'Getting started', 'Your first login', 'all', 'welcome quick start tour onboarding not on roster',
+      ['The first time you open Echelon, a short quick start walks you through the parts you will use. Next step moves on, Show me points at the part on the page, and Skip closes it.',
+        'If Echelon says you are not on the roster, your supervisor or an Echelon admin has to add you. Copy email gives them the address to add.',
+        '1. Open the Echelon page on your SharePoint site.',
+        '2. Follow the quick start, or press Skip.',
+        '3. To see it again later, open Help (?) and press Start the quick start again, or pick Quick start in the round menu at the top right.'], 'm:help'],
+    ['menu', 'Getting started', 'The round menu (top right)', 'all', 'profile avatar account dark mode look my team sign',
+      ['The round button with your initial at the top right holds things you use less often: My team, Customize (your look), dark mode, Ask AI, the quick start and help.',
+        'If you hold more than one seat (dual-hatted), a hat picker next to search lets you look at Echelon as one seat or all of them.'], null],
+    ['search', 'Getting started', 'Search', 'all', 'find look up slash where is how do i',
+      ['The search box at the top finds tasks, people, groups, posts in your groups, watch items, your own calendar, and the parts of this guide that match. Results show as you type.',
+        '1. Press / or click the search box.',
+        '2. Type a word, a name or what you want to do, like "acting" or "leave".',
+        '3. Under Help and how to, press Show me to read the steps, or Go there to open that page.',
+        'Clear search, or Esc, takes you back.'], null],
+    ['keys', 'Getting started', 'Keyboard and screen readers', 'all', 'shortcut keyboard accessibility a11y screen reader tab esc',
+      ['- / searches everything.', '- ? opens help.', '- Esc closes a window or menu.', '- Arrow keys move through an open menu, and Tab stays inside an open window.',
+        'Messages like Saved are read out by screen readers, and every window says what it is.'], null],
+    ['privacy', 'Getting started', 'What not to put in Echelon', 'all', 'cui pii phi classified medical privacy rules banner',
+      ['No classified information, no PHI (medical details) and no passwords. Keep PII to what the task needs. The banner at the top of every page says what the site is marked for, and it always shows.',
+        'Profile notes and feedback sessions are private to whoever wrote them and the admins. Tasks can be marked CUI, and Ask AI leaves CUI tasks out unless you tick them.'], null],
+
+    // My dashboard
+    ['dash', 'My dashboard', 'How your dashboard is laid out', 'all', 'home main page queue up next order',
+      ['My dashboard is your work, one thing at a time, from top to bottom:',
+        '- Do this next: the one thing to do now.',
+        '- Up next: the rest of your open work, in order, with a box to add a to-do for yourself.',
+        '- For leads, Your people at a glance: work waiting on you to hand out, overdue work with your people, and who has too much.',
+        '- New for you, your calendar, your groups and any cards your team pinned.',
+        'The order is your leads\' priorities first, then your own order, then due dates.'], 'queue'],
+    ['do-next', 'My dashboard', 'Work a task: Done, Start, Details', 'all', 'finish complete done start begin open task',
+      ['1. Press Start when you begin, so your lead sees it is moving.',
+        '2. Press Done when it is finished.',
+        '3. On the message that shows after Done, press Add to weekly report and write one line on what changed because of it. Those lines fill your weekly recap and the WAR.',
+        'Details opens the whole task: what it is, who sent it, comments, steps, its history and who can open it.'], 'queue'],
+    ['blocked', 'My dashboard', 'Say you are stuck (It is blocked)', 'all', 'stuck waiting blocked help cannot',
+      ['1. Open the task with Details.',
+        '2. Press It is blocked and say what you are waiting on.',
+        'Your lead sees it on their Overview and New for you, and the task stays on your dashboard until it moves again.'], 'queue'],
+    ['comment', 'My dashboard', 'Talk about a task (comments)', 'all', 'comment note message reply tell supervisor',
+      ['1. Open the task with Details.',
+        '2. Write in Comment and press Add.',
+        'Everyone who can open the task sees it, and it shows in their New for you list.'], 'queue'],
+    ['todo', 'My dashboard', 'Add a to-do for yourself', 'all', 'personal todo reminder own task self',
+      ['Type in the box at the top of Up next, pick a date if you want one, and press Add or Enter. It is yours alone and does not count toward your workload.'], 'queue'],
+    ['order', 'My dashboard', 'Change your own order and snooze', 'all', 'reorder arrows move up down later snooze hide',
+      ['- The arrows on each Up next row move it up or down. This only changes your own order; work your leads put first stays first.',
+        '- More, then Later, hides a task until a day you pick (snooze).',
+        '- More also has Start, and Hand out if you can pass work on.'], 'queue'],
+    ['news', 'My dashboard', 'New for you and blue dots', 'all', 'notifications unread dot new',
+      ['New for you lists what other people did to your work since your last visit: new tasks, comments, hand-offs and replies. A blue dot marks a task you have not opened since it changed.'], 'queue'],
+    ['customize', 'My dashboard', 'Customize your look', 'all', 'theme colors background font dark mode banner title motto look studio',
+      ['Customize on your dashboard (or in the round menu) opens the look studio. It only changes your own screen.',
+        '- Pick a ready-made look, or set colors, fonts, size, corners, card style and a background.',
+        '- Give your dashboard a title and a motto.',
+        '- Share gives a theme code others can paste to get the same look.',
+        'The classification banner always shows, whatever the look does.'], 'm:look'],
+
+    // Tasks
+    ['new-task', 'Making tasks', 'Give someone a task', 'all', 'new create assign task person plus',
+      ['1. Press + New at the top.',
+        '2. Pick For one person.',
+        '3. Write a title, pick who does it, a due date and a priority. Each name shows how loaded that person is.',
+        '4. Press Create. The message says where it went and where to track it.',
+        'Lane, size (points) and Part of a bigger task are under More options. Who does it lists you and the people directly under you; tick Show everyone under me to reach further down.'], 'new'],
+    ['seat-task', 'Making tasks', 'Give a task to a seat instead of a person', 'lead', 'seat position follows holder',
+      ['On + New, pick Give it to a seat instead. The task goes to whoever holds that seat, and follows the seat if the person changes or someone is acting in it.'], 'new'],
+    ['team-task', 'Making tasks', 'Send one thing to everyone (team task)', 'lead', 'everyone all team cbt everybody copy each',
+      ['1. Press + New and pick For everyone on my teams.',
+        '2. Send to starts on All my teams. Pick Some of my teams to tick teams one by one.',
+        '3. Untick types of people (Active duty, Guard/Reserve, Civilian, Contractor) or open Choose people to leave someone out.',
+        '4. Press Create. Each person gets their own copy, and you see who is done.'], 'new'],
+    ['rfi', 'Making tasks', 'Ask a team a question (RFI)', 'lead', 'question rfi poll ask request for information',
+      ['Press + New, pick A question for a team, write the question and the answers to pick from. Each person picks an answer, and you see the results by team.'], 'new'],
+    ['checklist', 'Making tasks', 'Make a checklist for a team', 'lead', 'checklist inprocessing items tick',
+      ['Press + New and pick A checklist. Add the items everyone has to do (for example in-processing). Each person ticks off their own items, and progress shows by person and by team.'], 'new'],
+    ['goal', 'Making tasks', 'Push a big goal down (Intent)', 'lead', 'intent big goal end state ncoic commander',
+      ['NCOICs and up can pick A big goal on + New: the goal and the end state you want. It gets handed out in pieces to the people below, and shows the combined progress.'], 'new'],
+    ['hand-out', 'Making tasks', 'Hand out work that came to you', 'lead', 'hand out delegate pass down give teams people',
+      ['1. On a task, press Hand out (on the row that says From, or in More).',
+        '2. Pick who gets it: Teams (each team\'s supervisor gets it), People, or One person. Nobody is ticked until you tick them, and each person shows how loaded they are.',
+        '3. Write what needs to get done, one line per task, or leave it blank to send the task as it is.',
+        '4. Pick when it is due back to you and press Hand it out.',
+        'Your task stays on your dashboard and shows their progress. Saved hand-downs keep what you sent by name, with an optional repeat (weekly, monthly, every 3 months or yearly).'], 'delegate'],
+    ['pieces', 'Making tasks', 'Hand out in pieces', 'lead', 'split break down pieces subtask parts',
+      ['Hand out in pieces (under Advanced in Hand out) turns one task into different pieces for different people. The task shows how many pieces are done, including teams below.'], 'delegate'],
+    ['steps', 'Making tasks', 'Steps inside a task', 'all', 'steps checklist inside own subtasks',
+      ['Steps are your own to-do items inside a task (Details). They do not go to anyone else. To give part of a task to someone, use Hand out.'], null],
+    ['who-sees', 'Making tasks', 'Who can open a task', 'all', 'privacy permission see visible who can',
+      ['A task can be opened by the person it is for, whoever handed it out, the leads of its team and every team above, and admins with admin tools on. Teammates do not see each other\'s tasks. Each task says who can open it.'], null],
+    ['priorities', 'Making tasks', 'Set priorities for your people', 'lead', 'priority order top priority focus rank',
+      ['Team > Tasks, then Your people. Use the arrows to put tasks in the order your people should work them. Everyone under you sees the same order at the top of their dashboard. Top priority (commander or NCOIC) goes above everything.'], 'delegate'],
+    ['focus', 'Making tasks', 'Focus a lane for a while', 'lead', 'focus lane training readiness until',
+      ['Focus moves one lane (for example Training) up on everyone\'s dashboard until a date you pick, with a note saying why. Set it from the Focus bar on the dashboard.'], 'queue'],
+
+    // Team
+    ['overview', 'Team', 'Overview: what needs you', 'lead', 'overview counts overdue blocked red amber',
+      ['Team > Overview shows counts that need attention: overdue, blocked, people overloaded, seats with nobody covering. Every count is clickable and opens the tasks behind it. My level shows your teams; Everyone below shows every team under you. Pinned tasks and watch items sit here too.'], 'overview'],
+    ['snapshot', 'Team', 'Print a snapshot for a staff meeting', 'lead', 'snapshot print staff meeting slides one page',
+      ['Team > Overview, Print snapshot. One page per team: people, accounts current, checklists done, feedback current, training checks, today\'s roll call and overdue work. Click a team to go one level down. Print makes a clean sheet with the banner.'], 'snapshot'],
+    ['tasks-page', 'Team', 'Team > Tasks', 'lead', 'tasks your people all open tasks bulk edit',
+      ['- Your people: each person\'s open work, what is waiting on you to hand out, and the priorities order.',
+        '- All open tasks: every open task in your area in one table, with bulk edit and team checklists.'], 'delegate'],
+    ['workload', 'Team', 'Workload: who is buried and who has room', 'lead', 'workload points capacity overloaded suggested moves',
+      ['Team > Workload shows each person\'s open work in points against what they can carry. Amber and red mean near or over. Suggested moves shows what to shift and to whom. If the workload check-in is on, each person also shows Has room, Busy or Too much.'], 'workload'],
+    ['checkin', 'Team', 'Weekly workload check-in', 'all', 'check in good busy too much weekly',
+      ['When an admin turns it on, everyone gets a card once a week: How was your workload this week? Good, Busy or Too much. After 3 answers Echelon learns each person\'s usual week, and leads see who is Busy or Too much on Workload.'], 'queue'],
+    ['board', 'Team', 'Team board: news, goals and rewards', 'lead', 'board widgets goals rewards countdown news pin',
+      ['Team > Board holds widgets: news, goals, countdowns, links, checklists and rewards. Goals and rewards can count linked tasks or group sign-ups by themselves. Pin a widget to show it on everyone\'s My dashboard.'], 'team'],
+    ['war', 'Team', 'WAR (weekly activity report)', 'lead', 'war weekly report activity impact',
+      ['Team > WAR builds the weekly activity report from the lines people add after Done. Leads see who has put nothing in this week, the percent for each team, and can copy a reminder.'], 'war'],
+    ['records', 'Team', 'Records: accounts, feedback, duties, training', 'lead', 'records accounts feedback duties training sipr nipr',
+      ['Team > People > Records keeps four things for the people under you:',
+        '- Accounts: one column per account type, with status (Active, Waiting on me, Waiting on an office, Expired, Not needed) and last login.',
+        '- Feedback: the type and date of each session. Nothing said in the session goes in.',
+        '- Additional duties: start, expected end and whether the letter is on file.',
+        '- Upgrade training: level, months in training, CDCs, core tasks and the last check.',
+        'Who to follow up with sits above the table. People see their own records on My log.'], 'records'],
+    ['manpower', 'Team', 'Manpower: arrivals, DEROS and positions', 'lead', 'manpower deros arrivals pcs position number umd aefi',
+      ['Team > People > Manpower shows arrivals, people leaving (DEROS, separation), position numbers and AEFI balance by team.'], 'manpower'],
+    ['coverage', 'Team', 'Acting and temp fills (Coverage)', 'lead', 'acting temp fill cover coverage leave tdy out of office deputy fill in access stand in hand off',
+      ['Coverage gives someone your seat (or any seat you lead) for set dates. While it runs, they see and assign work for that seat\'s team and the teams under it, the same as the holder. They only get that one seat, not your other seats.',
+        '1. Team > People > Coverage, or click the seat on People and teams and press Someone covers this seat.',
+        '2. Pick the seat and who acts. People from that seat\'s team come first, with their week.',
+        '3. Pick Acting or Temp Fill, then From and Until. From can be a later date, so you can set it up before you leave.',
+        '4. Press the button, which names who and which seat.',
+        'Coming up lists coverage that has not started yet, with Cancel. Who holds each seat lists what runs now: change Until right in the table, or press End.',
+        '! Seats with the holder out lists everyone out in the next 14 days with nobody covering, with Cover it.'], 'coverage'],
+    ['team-settings', 'Team', 'Team settings', 'lead', 'team settings work days days off roll call accounts areas alerts calendar feed leave rules',
+      ['Team settings (at the end of every Team page bar) holds a team\'s setup, one part at a time:',
+        '- Work days, days off and days you are working anyway. Federal holidays count as days off.',
+        '- Roll call: on or off, at a time or for the day, who is left out, who else can take it.',
+        '- Accounts the team tracks, and the offices accounts wait on.',
+        '- Areas: turn off Groups, Accountability, Records, WAR, Team board or Coverage for the team.',
+        '- Leave rules, the alert time, linked calendars and the weekly recap day.',
+        'Teams under yours use the same settings unless they set their own.'], null],
+    ['leave-rules', 'Team', 'Leave rules', 'lead', 'leave rules minimum manning supervisor duty',
+      ['Team settings > Leave rules: keep at least so many people at work each work day, with at least one supervisor or team lead, and keep someone for an additional duty. Saving leave that breaks a rule shows a warning first. Leads see a Leave rules card on the Calendar with every short day in the next 60 days.'], 'schedule'],
+
+    // Calendar
+    ['cal', 'Calendar', 'Put leave or an appointment in', 'all', 'calendar leave appointment tdy pass out of office add',
+      ['1. Open Calendar and press Add.',
+        '2. Pick the kind (Leave, TDY, Appointment, Pass and so on), the dates and, for part of a day, the times.',
+        '3. Save. Others see that you are out, never why.',
+        'Leads can add time away for someone under them. Times are 24-hour: type 0730 or 1630.'], 'schedule'],
+    ['tdy', 'Calendar', 'Long TDY or deployment', 'all', 'tdy deployed deployment return back now',
+      ['Use TDY or deployed and pick the month they are back around. A week before, you and their leads are asked: Back now, 2 more weeks, or 1 more month. If the person holds a lead seat, their boss gets a task to name someone to cover it.'], 'schedule'],
+    ['cal-feed', 'Calendar', 'Link an org box calendar', 'lead', 'ics outlook org box shared calendar feed link',
+      ['In Team settings, link a shared calendar by its .ics address. Echelon reads it at most every 15 minutes and puts each appointment on the right person\'s calendar. Titles stay hidden unless the team turns on Show titles, because they can hold medical details.'], null],
+
+    // Accountability
+    ['acct', 'Accountability', 'Take roll call', 'lead', 'roll call accountability present late out not here',
+      ['1. Open Accountability.',
+        '2. Mark each person Present, Late, Out (with a reason) or Not here. People already out on the Calendar fill in by themselves.',
+        '3. The counts stay in view as you scroll. After the alert time, leads see who is still not accounted for.',
+        'Print sheet gives a paper roll call with boxes and signature lines.'], 'acct'],
+    ['recall', 'Accountability', 'Start a recall or an alert', 'lead', 'recall alert emergency where are you red bar',
+      ['1. Accountability, Recall.',
+        '2. Pick the team (and the teams under it) or one building, write the message and start it.',
+        '3. Everyone it reaches gets a red bar on every page until they answer. You see answers come in live and can mark people who answered another way.'], 'acct'],
+
+    // Groups
+    ['groups', 'Groups', 'Groups, posts and Take it on', 'all', 'group booster club committee post reply take it on join',
+      ['Groups cut across teams: a committee, a project, a booster club or a help board. Post notes and reply. A post can ask for help with spots to fill; Take it on turns it into a task on your dashboard. Anyone can ask to join an open group.'], 'groups'],
+
+    // My log
+    ['log', 'My log', 'My log and your records', 'all', 'my log accomplishments epb award bullets records',
+      ['My log lists what you finished, your weekly recap and your own records (accounts, feedback dates, duties, training). Log an accomplishment adds a win that was not a task, with a category for your evaluation or award package.'], 'log'],
+    ['my-accounts', 'My log', 'Keep your own accounts current', 'all', 'account login logged in today status waiting',
+      ['On My log, pick each account\'s status, press Logged in today, or set an earlier date. A reminder shows on your dashboard a week before a login is due.'], 'log'],
+
+    // Ask AI
+    ['ai', 'Ask AI', 'Ask AI about your work', 'all', 'ai genai gemini chat assistant question',
+      ['Ask AI (round menu) answers questions about your own open work, like what is due this week. A preview shows exactly what is sent first: open task titles and dates you pick, never details, notes or records. CUI tasks stay out unless you tick CUI tasks.'], 'm:ai'],
+    ['ai-edits', 'Ask AI', 'Let Ask AI suggest changes', 'all', 'ai edit change update api genai propose apply',
+      ['Ask Ask AI to change your work, for example "move my CBT task to Friday" or "mark the network diagram done". It answers with a list of suggested changes to your own tasks.',
+        '1. Read each change: the task, what it is now and what it would be.',
+        '2. Untick any you do not want.',
+        '3. Press Save the ticked changes. Nothing changes until you do, and Undo puts them back.',
+        'It can only change tasks you could change yourself: due date, priority, status, title and adding a comment.'], 'm:ai'],
+    ['ai-roster', 'Ask AI', 'Update records from a roster with GenAI', 'lead', 'roster update genai prompt records manpower import',
+      ['Team > People > Records or Manpower, Update from a roster. Copy the prompt (it names only your own people), paste GenAI\'s answer, and check each change beside what Echelon has before you save. With the relay on, Send to GenAI.mil sends a CSV, Excel or text file for you. Undo works for 24 hours.'], 'records'],
+    ['ai-recall', 'Ask AI', 'Use Ask AI during a recall', 'lead', 'recall alert genai who has not answered chase mark answered',
+      ['With a recall or alert going, leads can tick Recalls in Ask AI. The AI then sees each live recall in your area: who answered what, and who has not answered yet.',
+        '- Ask "who on Team B has not answered?" or "who is en route?".',
+        '- Ask it to mark someone you reached by phone, like "mark SrA Lindqvist accounted for, reached by phone". It shows the change to tick, and the board says it was marked by you with Ask AI.',
+        'Only names, teams and answers are sent, never phone numbers or addresses.'], 'acct'],
+
+    // People and teams (setup)
+    ['org', 'People and teams', 'The org chart', 'lead', 'org chart teams seats people structure drag',
+      ['People and teams shows the org chart: teams, seats (lead, deputy, team lead, duty positions) and people. Drag people between teams. + Add or change on a team adds people from the GAL, a team under it, or a seat. Click a seat to rename it, change who holds it, or see and end who is covering it.'], 'org'],
+    ['seats', 'People and teams', 'Seats, leads and dual-hatting', 'lead', 'seat position lead deputy dual hat hats',
+      ['A seat is a job, like team lead or deputy. A lead seat can see and assign work for its team and the teams under it. One person can hold several seats (dual-hatted) and switch hats next to search. Work given to a seat follows whoever holds it.'], 'org'],
+    ['incoming', 'People and teams', 'Incoming people (gains)', 'lead', 'incoming gains inbound not here yet arrival',
+      ['Each team has an Incoming spot for people not here yet, by rank and name, with no GAL account needed. They stay off roll call and task pickers until they arrive and have an email.'], 'org'],
+    ['import', 'People and teams', 'Import a roster', 'lead', 'import roster alpha recall genai json',
+      ['1. Copy the GenAI prompt on the import screen.',
+        '2. In GenAI.mil, paste it and attach your alpha roster, recall roster, gains list or other product.',
+        '3. Paste the answer back and check the preview. Untick anything you do not want.',
+        'Everyone is looked up in the GAL. Importing again updates what is there and never makes duplicates or deletes anything.'], 'org'],
+
+    // Admin
+    ['admin-access', 'Admin', 'Who can open Echelon', 'admin', 'access permissions fix access group echelon users lists',
+      ['Admin > Who can open Echelon checks the Echelon Users group, the page, the app and every list, and Fix access sets what is missing. It also shows which lists someone else can still read or change.'], 'admin'],
+    ['admin-admins', 'Admin', 'Choose the admins', 'admin', 'admins echelon admins group site owners',
+      ['Admin > Echelon admins. Set up the Echelon Admins group; once it has someone in it, only the people in it are admins. If it is ever empty, site owners are admins again.'], 'admin'],
+    ['admin-update', 'Admin', 'Update Echelon', 'admin', 'update now version new pieces list checker',
+      ['Admin > Updates: Check for updates, then Update now installs the new version for everyone. Then open the list checker to add any new lists or columns. Update by hand lists each piece to paste if Update now cannot reach the site.'], 'admin'],
+    ['admin-relay', 'Admin', 'Turn on Ask AI through GenAI.mil', 'admin', 'relay genai power automate flow key stark api',
+      ['GenAI.mil refuses calls from a web page, so Echelon uses a relay: Ask AI saves each question in Ech_AIRequests, and a Power Automate flow that holds the key sends it and writes the answer back. Admin > Ask AI through GenAI.mil has the switch, the daily limit per person and the setup steps. docs/genai-relay.md has the full walkthrough.'], 'admin'],
+    ['admin-test', 'Admin', 'Test mode and admin tools', 'admin', 'test mode view as role admin tools',
+      ['Admin tools on shows everything in every team. Test mode lets you view Echelon as a role or as one person; anything you save still goes to the real lists.'], 'admin'],
+
+    // Suggestions
+    ['suggest', 'Suggestions', 'Send a suggestion or report a problem', 'all', 'feedback bug idea question suggestion',
+      ['The Suggestions tab sends a problem, an idea or a question to the Echelon admins. Only you and the admins see it, and their reply shows under it.'], 'feedback']
+  ];
+  const GUIDE_SECTIONS = [...new Set(GUIDE.map(g => g[1]))];
+  const guideFor = () => GUIDE.filter(g => g[3] === 'all' || (g[3] === 'lead' && (isLead() || adminView())) || (g[3] === 'admin' && adminView()));
+  const guideText = (g) => [g[2], g[4]].concat(g[5]).join(' ').toLowerCase();
+  // Search: every word typed has to be in the article. Title matches come first.
+  const guideHits = (q) => { const w = String(q || '').toLowerCase().split(/\s+/).filter(x => x.length > 1); if (!w.length) return [];
+    return guideFor().filter(g => w.every(x => guideText(g).includes(x))).sort((a, b) => w.filter(x => b[2].toLowerCase().includes(x)).length - w.filter(x => a[2].toLowerCase().includes(x)).length); };
+  // A page someone can open right now (the nav, the Team pages, the round menu, or Admin).
+  const guideCanGo = (v) => { if (!v) return false; if (v.startsWith('m:')) return true;
+    const nav = navFor(); return nav.some(([k]) => k === v) || statusSubs().some(([k]) => k === v) || menuViews().some(([k]) => k === v) || setupSubs().some(([k]) => k === v) || (v === 'new' && isLead()) || (v === 'admin' && adminView()); };
+  const guideGo = (g) => guideCanGo(g[6]) ? (g[6].startsWith('m:') ? `<button type="button" class="btn sm" data-guidemodal="${esc(g[6].slice(2))}">Go there</button>` : `<button type="button" class="btn sm" data-nav="${esc(g[6])}" data-guidego="1">Go there</button>`) : '';
+  const guideBody = (lines) => { let out = '', ol = '', ul = '';
+    const flush = () => { if (ol) out += `<ol>${ol}</ol>`; if (ul) out += `<ul>${ul}</ul>`; ol = ul = ''; };
+    lines.forEach(l => { const m = l.match(/^(\d+)\. (.*)$/);
+      if (m) { if (ul) flush(); ol += `<li>${esc(m[2])}</li>`; }
+      else if (l.startsWith('- ')) { if (ol) flush(); ul += `<li>${esc(l.slice(2))}</li>`; }
+      else { flush(); out += l.startsWith('! ') ? `<p class="gd-tip">${esc(l.slice(2))}</p>` : `<p>${esc(l)}</p>`; } });
+    flush(); return out; };
+  const guideArticle = (g) => `<article class="gd-a" id="gd-${esc(g[0])}"><div class="ch"><h4>${esc(g[2])}</h4>${guideGo(g)}</div>${guideBody(g[5])}</article>`;
+  // Help > Full guide: contents on the left, every article you can use, and a find box that narrows both as you type.
+  const guideModal = () => { const all = guideFor(), open = S.guideOpen, secs = GUIDE_SECTIONS.filter(s => all.some(g => g[1] === s));
+    return `<div class="veil" id="ech-veil"><div class="modal wide gd">
+      <div class="ch"><h3>Echelon guide</h3><div class="row"><button type="button" class="btn sm" data-helptab="how">Quick help</button><button type="button" class="btn sm" id="md-close">Close</button></div></div>
+      <input id="gd-q" class="inp" type="search" placeholder="Find in the guide, for example acting, leave or roll call" value="${esc(S.guideQ || '')}" aria-label="Find in the guide" />
+      <div class="gd-cols">
+        <nav class="gd-nav" aria-label="Guide contents">${secs.map(s => `<div class="gd-s" data-sec="${esc(s)}">${esc(s)}</div>${all.filter(g => g[1] === s).map(g => `<button type="button" class="lnk" data-guide="${esc(g[0])}" aria-current="${open === g[0]}">${esc(g[2])}</button>`).join('')}`).join('')}</nav>
+        <div class="gd-main">${secs.map(s => `<h3 class="gd-h" data-sec="${esc(s)}">${esc(s)}</h3>${all.filter(g => g[1] === s).map(guideArticle).join('')}`).join('')}<p class="muted" id="gd-none" hidden>Nothing in the guide matches. Try another word.</p></div>
+      </div>
+    </div></div>`; };
   // ----- Help: how Echelon works and what its words mean (user menu, or press ?) -----
   const HELP_PAGES = [
     ['My dashboard', 'Your work, one thing at a time. Do this next is the most important open item: your leads\' priorities first, then your own order. New for you lists what others did to your work since your last visit, and a blue dot marks tasks you have not opened since.'],
@@ -6736,7 +7225,7 @@ Here is the product:
     ['See every team under me', 'Team, Overview, Everyone below.'],
     ['Finish my own work', 'My dashboard, same as everyone: Done on the top card.']];
   const helpModal = () => `<div class="veil" id="ech-veil"><div class="modal help">
-      <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row">${S.guideId ? `<a class="btn sm pri" href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener" id="hp-guide">Open the full guide</a>` : ''}${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
+      <div class="ch"><h3 id="hp-h">How Echelon works</h3><div class="row"><button type="button" class="btn sm pri" data-guideopen="1" id="hp-full">Full guide</button>${S.guideId ? `<a class="btn sm" href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener" id="hp-guide">Guide page</a>` : ''}${fbUrl() ? `<a class="btn sm" href="${esc(fbUrl())}" target="_blank" rel="noopener">Send feedback</a>` : ''}<button type="button" class="btn sm" id="hp-close">Close</button></div></div>
       <div class="ch" style="margin:4px 0 6px"><h4 style="margin:0">How do I...</h4>${S.me && num(S.me.Id) && !testPerson() ? '<button type="button" class="btn sm pri" data-qs-open="1" id="hp-qs">Start the quick start again</button>' : ''}</div>
       <dl class="hp-dl hp-how">${(isLead() ? HOW_L : HOW_W).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <h4>Where things are</h4>
@@ -7559,7 +8048,8 @@ Here is the product:
           const a = S.assignments.find(x => num(x.Id) === id), prim = a && a.AssignType === 'Primary';
           if (prim && !confirm(`Take ${a.MemberName} out of ${a.PositionName}? The seat is empty until someone else holds it, and work sent to the seat waits there.`)) return;
           const was = a ? (a.EndDate || '') : '';
-          await spUpdate(L.assignments, id, { EndDate: addDays(-1) });
+          // Coverage that has not started yet is cancelled: its end goes before its start, so it never counts.
+          await spUpdate(L.assignments, id, { EndDate: a && asgStart(a) > todayStr() ? shiftDay(asgStart(a), -1) : addDays(-1) });
           await loadAll(); toast(prim ? `${a.MemberName} is out of ${a.PositionName}` : 'Coverage ended', async () => { await spUpdate(L.assignments, id, { EndDate: was }); await loadAll(); toast('Put back'); });
         } else if (act === 'cycleRag') {
           const w = S.watch.find(x => num(x.Id) === id), ord = ['Green', 'Amber', 'Red'];
@@ -7701,15 +8191,29 @@ Here is the product:
     // Cover a seat: the button stays off until someone is picked, then names who and which seat.
     const cvLabel = () => { const b = $('cv-add'); if (!b) return; const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
       b.disabled = !p || !m; b.textContent = !p || !m ? 'Pick who acts first' : typ === 'Primary' ? `Make ${m.Title} the holder of ${p.Title}` : `${typ === 'Acting' ? 'Cover' : 'Temp fill'} ${p.Title} with ${m.Title}`; };
-    if ($('cv-mem')) { $('cv-mem').onchange = cvLabel; $('cv-type').onchange = cvLabel; $('cv-pos').onchange = () => { S.covPre = { pos: num($('cv-pos').value), end: $('cv-end').value }; render(); }; cvLabel(); }
-    root.querySelectorAll('[data-covit]').forEach(b => b.onclick = () => { S.covPre = { pos: num(b.dataset.covit), end: b.dataset.end }; render(); const f = $('cov-form'); if (f) { f.scrollIntoView({ block: 'center' }); const m = $('cv-mem'); if (m) m.focus(); } });
+    if ($('cv-mem')) { $('cv-mem').onchange = cvLabel; $('cv-type').onchange = cvLabel; $('cv-pos').onchange = () => { S.covPre = { pos: num($('cv-pos').value), start: $('cv-start').value, end: $('cv-end').value }; render(); }; cvLabel(); }
+    // From a seat's window on the org chart: open Coverage with that seat picked.
+    root.querySelectorAll('[data-seatcover]').forEach(b => b.onclick = () => { S.covPre = { pos: num(b.dataset.seatcover) }; S.modal = null; S.view = 'coverage'; render(); const m = $('cv-mem'); if (m) m.focus(); });
+    root.querySelectorAll('[data-covit]').forEach(b => b.onclick = () => { S.covPre = { pos: num(b.dataset.covit), start: b.dataset.start, end: b.dataset.end }; render(); const f = $('cov-form'); if (f) { f.scrollIntoView({ block: 'center' }); const m = $('cv-mem'); if (m) m.focus(); } });
     on('cv-add', async () => {
       const p = S.positions.find(x => num(x.Id) === num($('cv-pos').value)), m = S.members.find(x => num(x.Id) === num($('cv-mem').value)), typ = $('cv-type').value;
       if (!p || !m) return toast('Pick who acts first');
       if (typ === 'Primary' && !confirm(`Make ${m.Title} the holder of ${p.Title}? Work sent to this seat goes to them from now on.`)) return;
-      await spCreate(L.assignments, { Title: `${p.Title} ${typ}`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: typ, EndDate: typ === 'Primary' ? '' : $('cv-end').value });
-      if (typ !== 'Primary') await coverDone(p, m); S.covPre = null; toast(typ === 'Primary' ? `${m.Title} now holds ${p.Title}` : `${m.Title} covers ${p.Title} until ${fmtDay($('cv-end').value)}`); await loadAll();
+      const st = typ === 'Primary' ? '' : ($('cv-start') ? $('cv-start').value : ''), en = typ === 'Primary' ? '' : $('cv-end').value, later = st > todayStr();
+      if (en && st && en < st) return toast('Until has to be on or after From');
+      // Coverage that starts later needs the StartDate column (the list checker adds it on an older site).
+      if (later && S.assignments.length && !hasCol(S.assignments, 'StartDate')) return toast('Open the list checker (Admin) to add StartDate to Ech_Assignments, then set coverage ahead of time');
+      await spCreate(L.assignments, Object.assign({ Title: `${p.Title} ${typ}`, PositionId: num(p.Id), PositionName: p.Title, UnitId: num(p.UnitId), MemberId: num(m.Id), MemberName: m.Title, AssignType: typ, EndDate: en }, later ? { StartDate: st } : {}));
+      if (typ !== 'Primary') await coverDone(p, m); S.covPre = null; toast(typ === 'Primary' ? `${m.Title} now holds ${p.Title}` : later ? `${m.Title} covers ${p.Title} from ${fmtDay(st)} until ${fmtDay(en)}` : `${m.Title} covers ${p.Title} until ${fmtDay(en)}`); await loadAll();
     });
+    // Change how long someone covers a seat, right in the table.
+    root.querySelectorAll('[data-cvend]').forEach(inp => inp.onchange = () => run(async () => {
+      const a = S.assignments.find(x => num(x.Id) === num(inp.dataset.cvend)); if (!a) return;
+      const v = inp.value, st = asgStart(a);
+      if (!v) return toast('Pick an end date, or press End');
+      if (st && v < st) { inp.value = String(a.EndDate || '').slice(0, 10); return toast('The end has to be on or after the start'); }
+      await spUpdate(L.assignments, a.Id, { EndDate: v }); await loadAll(); toast(`${a.MemberName} covers ${a.PositionName} until ${fmtDay(v)}`);
+    }));
 
     on('nm-add', async () => {
       const name = $('nm-name').value.trim(), email = $('nm-email').value.trim().toLowerCase();
@@ -8132,6 +8636,18 @@ Here is the product:
     if ($('q-more')) $('q-more').onclick = () => { S.showAllQ = !S.showAllQ; render(); };
     if ($('ech-skip')) $('ech-skip').onclick = () => { const m = $('ech-main'); if (m) m.focus(); };
     wireAi();
+    // The full guide: open it (at an article), find in it without redrawing, jump from the contents, and open the page an article is about.
+    root.querySelectorAll('[data-guideopen],[data-guideshow]').forEach(b => b.onclick = () => { S.guideQ = ''; S.guideOpen = b.dataset.guideshow || ''; S.modal = { type: 'guide' }; render(); });
+    root.querySelectorAll('[data-helptab]').forEach(b => b.onclick = () => { S.modal = { type: 'help' }; render(); });
+    root.querySelectorAll('[data-guide]').forEach(b => b.onclick = () => { const a = $('gd-' + b.dataset.guide); if (a) { a.scrollIntoView({ block: 'start' }); root.querySelectorAll('[data-guide]').forEach(x => x.setAttribute('aria-current', String(x === b))); } });
+    root.querySelectorAll('[data-guidemodal]').forEach(b => b.onclick = () => { const m = b.dataset.guidemodal; S.q = ''; if (m === 'look') S.prefDraft = Object.assign({}, prefs); if (m === 'ai') { S.aiSetup = false; S.aiErr = ''; } S.modal = { type: m }; render(); });
+    if ($('gd-q')) { const q = $('gd-q'), apply = () => { S.guideQ = q.value; const hits = q.value.trim() ? new Set(guideHits(q.value).map(g => g[0])) : null;
+        root.querySelectorAll('.gd-a').forEach(a => { a.hidden = !!hits && !hits.has(a.id.slice(3)); });
+        root.querySelectorAll('[data-guide]').forEach(x => { x.hidden = !!hits && !hits.has(x.dataset.guide); });
+        root.querySelectorAll('.gd-h,.gd-s').forEach(h => { const sec = h.dataset.sec; h.hidden = !!hits && !GUIDE.some(g => g[1] === sec && hits.has(g[0])); });
+        const none = $('gd-none'); if (none) none.hidden = !hits || hits.size > 0; };
+      q.oninput = apply; if (q.value) apply();
+      if (S.guideOpen) { const a = $('gd-' + S.guideOpen); if (a) setTimeout(() => a.scrollIntoView({ block: 'start' }), 0); } else setTimeout(() => q.focus(), 0); }
     ['ech-help', 'ech-help-top'].forEach(k => { if ($(k)) $(k).onclick = () => { S.modal = { type: 'help' }; render(); }; });
     if ($('hp-close')) $('hp-close').onclick = () => { S.modal = null; render(); };
     const mver = $('md-ver');

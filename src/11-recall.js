@@ -101,7 +101,7 @@
 
   const renderRecall = () => {
     const seg = `<div class="seg"><button type="button" data-actab="take" aria-selected="false">Roll call</button><button type="button" data-actab="trends" aria-selected="false">Trends and forecast</button><button type="button" data-actab="recall" aria-selected="true">Recall</button></div>`;
-    const head = `<div class="ch"><div><h2 style="font-size:21px">Recall and alerts</h2><div class="muted">Reach everyone under you fast, see who answered, and follow up on who didn't.</div></div><div class="row">${recallLink()}${seg}</div></div>`;
+    const head = `<div class="ch"><div><h2 style="font-size:21px">Recall and alerts</h2></div><div class="row">${recallLink()}${seg}</div></div>`;
     if (!rcOn()) return `${head}<div class="solo"><div class="card"><h3>Recall</h3><div class="focus" style="font-size:13px">The Ech_Recalls and Ech_RecallReplies lists are not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to run the list checker.'}</div></div></div>`;
     const live = rcLive().filter(rcSees), past = (S.recalls || []).filter(r => r.EndedAt && rcSees(r)).sort((a, b) => num(b.Id) - num(a.Id)).slice(0, 5);
     const pick = S.rcOpen && (S.recalls || []).find(r => num(r.Id) === num(S.rcOpen) && rcSees(r));

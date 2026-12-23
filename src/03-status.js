@@ -149,7 +149,7 @@
       <button type="button" id="bk-apply" class="btn sm pri">Apply to selected</button></div>`;
 
     return `
-      <div class="ch"><div><h2 style="font-size:21px">All open tasks</h2><div class="muted">Checklists, team tasks and questions first, then every open task, so you can change several at once. ${lv ? 'You, your team and the leads right under you, plus work you handed out.' : 'Every team under you.'}</div></div>${depthSeg()}</div>
+      <div class="ch"><div><h2 style="font-size:21px">All open tasks</h2></div>${depthSeg()}</div>
       ${cards}${detail}
       <div class="card">
         <div class="ch"><h3>Open tasks (${open.length})</h3><select id="sb-lane" class="sel" style="width:auto;">${['All', ...LANES].map(l => `<option ${S.boardLane === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -273,7 +273,7 @@
     const pinned = S.tasks.filter(t => t.IsPinned && isOpen(t.Status) && atLevel(t, lv)).slice(0, 5);
 
     return `
-      <div class="ch"><div><h2 style="font-size:21px">Overview</h2><div class="muted">${lv ? 'You, your team and the leads right under you, plus work you handed out' : esc(scopeLabel())}</div></div><div class="row">${depthSeg()}${winSel()}<button type="button" class="btn" data-nav="snapshot" title="One page for a staff meeting, ready to print">Print snapshot</button></div></div>
+      <div class="ch"><div><h2 style="font-size:21px">Overview</h2>${lv ? '' : `<div class="muted">${esc(scopeLabel())}</div>`}</div><div class="row">${depthSeg()}${winSel()}<button type="button" class="btn" data-nav="snapshot" title="One page for a staff meeting, ready to print">Print snapshot</button></div></div>
       ${focusHtml() || (focusTargets().length ? '<div class="row"><button type="button" class="btn sm" data-act="focusEd">Set a focus</button><span class="muted" style="font-size:12.5px">Tell your people what to put first for a while. Tasks in that lane move up on their dashboards.</span></div>' : '')}
       <div class="tiles">
         ${tile(open.length, 'Open tasks', '', 'open')}${tile(overdue.length, 'Overdue', 'bad', 'overdue')}${tile(blocked.length, 'Blocked', 'bad', 'blocked')}
@@ -283,8 +283,7 @@
       ${lv && (lateAll.length > overdue.length || blkAll.length > blocked.length) ? `<div class="focus lv-all" id="ov-all-line"><span>These numbers are for your level. Every team under you has <b>${lateAll.length} overdue</b> and <b>${blkAll.length} blocked</b>, out of ${openAll.length} open.</span><button type="button" class="btn sm" data-depth="all">See every team</button></div>` : ''}
       ${S.drill ? drillHtml(S.drill, { open, overdue, blocked, due3, done: doneWk, over, room, vacant, openall: openAll, overdueall: lateAll, blockedall: blkAll }) : ''}
       <div class="card"><div class="ch"><h3>Teams</h3><button type="button" class="btn sm" data-act="goto" data-view="workload">Open workload</button></div>
-        <div class="scroll"><table class="ov-teams"><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div>
-        <div class="muted">Load counts effort points on open tasks (${esc(WINDOWS[S.wlWin].toLowerCase())}) against weekly capacity.</div></div>
+        <div class="scroll"><table class="ov-teams"><thead><tr><th>Team</th><th>Open</th><th>Overdue</th><th>Blocked</th><th>Load</th><th>Points</th><th>Band</th></tr></thead><tbody>${teamRows}</tbody></table></div></div>
       <div class="cols">
         <div class="stk">
           <div class="card"><h3>Big goals and big tasks (${intents.length})</h3>${intentHtml}</div>
@@ -352,22 +351,28 @@
   const seatsOut = (days) => { const live = activeAssignments(), last = addDays(days || 14), out = [];
     covSeats().forEach(p => { live.filter(a => num(a.PositionId) === num(p.Id) && a.AssignType === 'Primary').forEach(a => {
       S.absences.filter(x => num(x.MemberId) === num(a.MemberId) && fullDay(x) && endOf(x) >= todayStr() && startOf(x) <= last).sort(byStart).forEach(x => {
-        const cover = live.find(c => num(c.PositionId) === num(p.Id) && c.AssignType !== 'Primary' && num(c.MemberId) !== num(a.MemberId) && (!c.EndDate || String(c.EndDate).slice(0, 10) >= endOf(x)));
+        const cover = coverAssignments().find(c => num(c.PositionId) === num(p.Id) && c.AssignType !== 'Primary' && num(c.MemberId) !== num(a.MemberId) && (!c.EndDate || String(c.EndDate).slice(0, 10) >= endOf(x)) && (!asgStart(c) || asgStart(c) <= startOf(x)));
         out.push({ p, a, x, cover }); }); }); });
     return out; };
   const renderCoverage = () => {
-    const live = activeAssignments().filter(a => adminView() || inScope(unitTitle(a.UnitId)) || num(a.MemberId) === num(S.me.Id));
+    // Older assignments may have no UnitId: use the seat's team then, so a lead can still see and end them.
+    const seen = (a) => adminView() || inScope(unitTitle(num(a.UnitId) || num((S.positions.find(p => num(p.Id) === num(a.PositionId)) || {}).UnitId))) || num(a.MemberId) === num(S.me.Id);
+    const live = activeAssignments().filter(seen), ahead = upcomingAssignments().filter(seen);
     const myPrimary = myAssignments().filter(a => a.AssignType === 'Primary');
     const outs = seatsOut(), pre = S.covPre || {};
     const outRows = outs.map(o => `<tr><td><strong>${esc(o.p.Title)}</strong></td><td>${esc(o.a.MemberName)}</td><td>${esc(o.x.Kind)}, ${esc(fmtDay(startOf(o.x)))}${endOf(o.x) !== startOf(o.x) ? ' to ' + esc(fmtDay(endOf(o.x))) : ''}</td>
       <td>${o.cover ? `<span class="chip t-grn">${esc(o.cover.MemberName)}</span>` : '<span class="chip t-red">Nobody</span>'}</td>
-      <td>${o.cover ? '' : `<button type="button" class="btn sm pri" data-covit="${o.p.Id}" data-end="${esc(endOf(o.x))}">Cover it</button>`}</td></tr>`).join('');
-    const rows = live.map(a => `<tr>
+      <td>${o.cover ? '' : `<button type="button" class="btn sm pri" data-covit="${o.p.Id}" data-start="${esc(startOf(o.x))}" data-end="${esc(endOf(o.x))}">Cover it</button>`}</td></tr>`).join('');
+    // Acting and Temp Fill rows: the end date can be changed in place, and End or Cancel stops it.
+    const covRow = (a, later) => `<tr>
       <td><strong>${esc(a.PositionName)}</strong></td><td>${esc(a.MemberName)}</td>
       <td><span class="chip ${a.AssignType === 'Primary' ? 't-blue' : 't-amb'}">${esc(a.AssignType)}</span></td>
-      <td>${a.EndDate ? esc(fmtDay(a.EndDate)) : 'Indefinite'}</td>
-      <td>${a.AssignType !== 'Primary' ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">End</button>` : isNCOIC() || adminView() ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}" data-primary="1" title="Ask before taking ${esc(a.MemberName)} out of this seat">Take out of seat</button>` : ''}</td>
-    </tr>`).join('') || `<tr><td colspan="5" class="muted">No seats assigned yet.</td></tr>`;
+      <td>${asgStart(a) ? esc(fmtDay(asgStart(a))) : ''}</td>
+      <td>${a.AssignType === 'Primary' ? (a.EndDate ? esc(fmtDay(a.EndDate)) : 'No end') : `<input type="date" class="inp cv-until" data-cvend="${a.Id}" value="${esc(String(a.EndDate || '').slice(0, 10))}" aria-label="${esc(a.MemberName)} covers ${esc(a.PositionName)} until" style="width:150px;height:30px" />`}</td>
+      <td>${a.AssignType !== 'Primary' ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}">${later ? 'Cancel' : 'End'}</button>` : isNCOIC() || adminView() ? `<button type="button" class="btn sm" data-act="endCover" data-id="${a.Id}" data-primary="1" title="Ask before taking ${esc(a.MemberName)} out of this seat">Take out of seat</button>` : ''}</td>
+    </tr>`;
+    const rows = live.map(a => covRow(a)).join('') || `<tr><td colspan="6" class="muted">No seats assigned yet.</td></tr>`;
+    const aheadRows = ahead.sort((a, b) => asgStart(a).localeCompare(asgStart(b))).map(a => covRow(a, true)).join('');
     const seats = covSeats();
     const vacant = seats.filter(p => !live.some(a => num(a.PositionId) === num(p.Id)));
     const pos0 = num(pre.pos) || num((myPrimary[0] || {}).PositionId) || num((seats[0] || {}).Id);
@@ -382,7 +387,7 @@
     const others = S.members.filter(m => !near.has(num(m.UnitId)) && !inScope(m.TeamName)).sort(byRank);
     const memOpts = `<option value="">Pick who acts...</option>${mine.length ? `<optgroup label="${esc(seat ? unitTitle(seat.UnitId) : 'This team')} and the teams under it">${mine.map(opt).join('')}</optgroup>` : ''}${rest.length ? `<optgroup label="Elsewhere in your area">${rest.map(opt).join('')}</optgroup>` : ''}${others.length ? `<optgroup label="Everyone else">${others.map(m => `<option value="${m.Id}">${esc(m.Title)}</option>`).join('')}</optgroup>` : ''}`;
     return `<div class="stk cov">
-        <div class="ch"><div><h2 style="font-size:21px">Coverage</h2><div class="muted">Who holds each seat, and who acts while the holder is out. Echelon reads the Calendar for the next 14 days.</div></div></div>
+        <div class="ch"><h2 style="font-size:21px">Coverage</h2></div>
         <div class="card" id="cov-out"><h3>Seats with the holder out (${outs.length})</h3>
           ${outs.length ? `<div class="scroll"><table><thead><tr><th>Seat</th><th>Holder</th><th>Out</th><th>Acting</th><th></th></tr></thead><tbody>${outRows}</tbody></table></div>` : '<div class="muted">No seat holder is out in the next 14 days.</div>'}
           ${vacant.length ? `<div class="focus" style="font-size:13px">Vacant: ${vacant.map(v => esc(v.Title)).join(', ')}</div>` : ''}</div>
@@ -391,12 +396,15 @@
             <div class="f"><label for="cv-pos">Seat</label><select id="cv-pos" class="sel">${posOpts}</select></div>
             <div class="f"><label for="cv-mem">Who acts</label><select id="cv-mem" class="sel">${memOpts}</select></div>
             <div class="f"><label for="cv-type">Type</label><select id="cv-type" class="sel"><option>Acting</option><option>Temp Fill</option>${isNCOIC() || adminView() ? '<option value="Primary">Primary (new holder)</option>' : ''}</select></div>
+            <div class="f"><label for="cv-start">From</label><input id="cv-start" type="date" class="inp" value="${esc(pre.start && pre.start > todayStr() ? pre.start : todayStr())}" min="${esc(todayStr())}" /></div>
             <div class="f"><label for="cv-end">Until</label><input id="cv-end" type="date" class="inp" value="${esc(end)}" /></div>
           </div>
-          <div class="row"><button type="button" id="cv-add" class="btn pri" disabled>Pick who acts first</button><span class="muted" style="font-size:12.5px">The button names who and which seat before you press it.</span></div>
+          <div class="row"><button type="button" id="cv-add" class="btn pri" disabled>Pick who acts first</button></div>
         </div>
-        <div class="card"><h3>Who holds each seat</h3>
-          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Ends</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${aheadRows ? `<div class="card" id="cov-ahead"><h3>Coming up (${ahead.length})</h3>
+          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Starts</th><th>Until</th><th></th></tr></thead><tbody>${aheadRows}</tbody></table></div></div>` : ''}
+        <div class="card" id="cov-now"><h3>Who holds each seat</h3>
+          <div class="scroll"><table><thead><tr><th>Seat</th><th>Member</th><th>Type</th><th>Started</th><th>Until</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
         </div>
     </div>`;
   };

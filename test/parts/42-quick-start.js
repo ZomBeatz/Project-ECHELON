@@ -18,7 +18,7 @@ module.exports = async (h) => {
   ok(await pg.$eval('#qs-card', e => !!e.previousElementSibling && e.previousElementSibling.classList.contains('next')), 'quick start: it sits right under Do this next');
   ok(/Your supervisor is \S+/.test(await qs()), 'quick start: it names their supervisor');
   ok(!(await pg.$('#ck-card')), 'quick start: the weekly check-in waits until it is done');
-  ok(!/Hand out/.test(await pg.textContent('#q-list-card .ch')), 'Up next: the hint for a worker does not mention Hand out');
+  ok(!/Hand out|Use the arrows/.test(await pg.textContent('#q-list-card .ch')), 'Up next: no line explaining how it works for a worker');
   await pg.click('#tour-next'); ok(/Step 2 of/.test(await qs()) && !!(await pg.$('#qs-back')), 'quick start: Next step, and Back from step 2');
   await pg.click('#qs-back'); ok(/Step 1 of/.test(await qs()), 'quick start: Back goes to the step before');
   await pg.click('#tour-next'); await pg.click('#tour-next'); await pg.click('#qs-show'); await idle();
@@ -46,7 +46,7 @@ module.exports = async (h) => {
   const row = `.qmain li:has([data-id="${came.Id}"])`;
   ok(new RegExp('From ' + mem(people.morgan).Title).test(await pg.textContent(row).catch(() => '')), 'dashboard: work that came down says who sent it');
   ok(await pg.isVisible(`${row} > .row > [data-act=delegate], ${row} .row > button[data-act=delegate]`).catch(() => false), 'dashboard: Hand out is in sight on work that came down, not inside More');
-  ok(/Hand out/.test(await pg.textContent('#q-list-card .ch')), 'Up next: the hint for a lead mentions Hand out');
+  ok(!/Use the arrows/.test(await pg.textContent('#q-list-card .ch')), 'Up next: no line explaining how it works, for a lead either');
   await pg.click('#tour-next'); await pg.click('#qs-show'); await idle();
   ok(/Needs you/.test(await pg.textContent('main')), 'quick start: Show me on the hand-down step opens Needs you');
   await pg.click('.e-nav [data-nav=queue]'); await idle(); await pg.click('#tour-skip'); await idle();

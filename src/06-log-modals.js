@@ -21,7 +21,7 @@
     const led = ledLog();
 
     return `<div class="solo">
-      <div class="ch"><div><h2 style="font-size:21px">My log</h2><div class="muted">Your record of finished work, impact and personal records.</div></div></div>
+      <div class="ch"><div><h2 style="font-size:21px">My log</h2></div></div>
       ${S.logWeek ? recapCard(true) : ''}${myRecordsCard()}
       <div class="card">
         <h3>Log an accomplishment</h3>
@@ -37,7 +37,7 @@
       </div>
       <div class="card">
         <div class="ch">
-          <div><h3>Accomplishments (${done.length})</h3><div class="muted" style="font-size:13px">Everything you finished in these dates, with its impact. Use it for awards, feedback and evaluations.</div></div>
+          <div><h3>Accomplishments (${done.length})</h3></div>
           <div class="row"><button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
@@ -61,6 +61,7 @@
   const renderModal = () => {
     if (!S.modal) return '';
     if (S.modal.type === 'help') return helpModal();
+    if (S.modal.type === 'guide') return guideModal();
     if (S.modal.type === 'ai') return renderAi();
     if (S.modal.type === 'watch') return renderWatchModal();
     if (S.modal.type === 'person') return renderPersonModal();
