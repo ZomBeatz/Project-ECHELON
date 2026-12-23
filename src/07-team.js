@@ -101,7 +101,7 @@
     return `<div class="veil" id="ech-veil"><div class="modal wide" role="dialog" aria-label="Hand out">
       <div class="ch"><h3>Hand out: ${esc(t.Title)}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
       <div class="row">${chipFor(Object.assign({ _type: 'task', id: t.Id }, t))}${fromOf(t) ? `<span class="muted">From ${esc(fromOf(t))}</span>` : ''}</div>
-      ${!tier.length ? '<div class="focus">You have nobody under you yet. Set yourself as a team lead on the People and teams tab.</div>' : ''}
+      ${!tier.length ? '<div class="focus">You have nobody under you yet. Set yourself as a team lead on the Org chart tab.</div>' : ''}
       <div class="seg"><button type="button" data-act="dlgMode" data-mode="simple" aria-selected="${mode === 'simple'}">Simple</button><button type="button" data-act="dlgMode" data-mode="adv" aria-selected="${mode === 'adv'}">Advanced</button></div>
       ${mode === 'simple' ? simple : advanced}
     </div></div>`;
@@ -209,7 +209,7 @@
       return !q || String(m.Title).toLowerCase().includes(q) || w.some(t => isOpen(t.Status) && String(t.Title).toLowerCase().includes(q));
     };
     const groups = teams.map(g => Object.assign({}, g, { ppl: g.ppl.filter(keep) })).filter(g => g.ppl.length);
-    if (!teams.some(g => g.ppl.length)) return '<div class="card"><div class="muted">Nobody is under you yet. Leads are set on the People and teams tab.</div></div>';
+    if (!teams.some(g => g.ppl.length)) return '<div class="card"><div class="muted">Nobody is under you yet. Leads are set on the Org chart tab.</div></div>';
     return `<div class="card pboard">
       <div class="phead"><span>Person</span><span>To do</span><span>Doing</span><span>Done this week</span></div>
       ${groups.map(g => { const shut = S.collapsed.has('tt' + g.uid), all = g.ppl.flatMap(workOf).filter(t => isOpen(t.Status));

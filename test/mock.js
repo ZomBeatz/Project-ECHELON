@@ -65,6 +65,9 @@ module.exports = function makeMock(){
     if(/^web\/associatedownergroup\/users$/i.test(p)) return J(200,{value:[...admins].map(e=>({Email:e,Title:e}))});
     if(/^web\/ensureuser$/i.test(p) && method==='POST'){ const e=String(JSON.parse(body).logonName||'').split('|').pop().toLowerCase().trim(); if(!/@/.test(e)) return J(404,{error:{message:{value:'The user does not exist or is not unique.'}}}); return J(200,{Id:500+e.length,Email:e,LoginName:'i:0#.f|membership|'+e,Title:e}); }
     if(/^web\/roleassignments$/i.test(p)) return J(200,{value:webRoles()});
+    // Recycle bin: recycle() returns the item's recycle bin id; restore() puts it back with the same Id, like SharePoint.
+    const rbr = p.match(/^web\/RecycleBin\('([^']+)'\)\/restore\(\)$/i);
+    if(rbr && method==='POST'){ const i=recycled.findIndex(x=>x.rbId===rbr[1]); if(i<0) return J(404,{error:{message:{value:'Item does not exist.'}}}); const it=recycled.splice(i,1)[0], tl=lists[it.list]; const o=Object.assign({},it); delete o.list; delete o.rbId; tl.items.push(o); tl.items.sort((a,b)=>a.Id-b.Id); return {status:200,contentType:'application/json',body:'{}'}; }
     const wd = p.match(/^web\/roleassignments\/getbyprincipalid\((\d+)\)\/deleteobject\(\)$/i);
     if(wd && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); dropWeb(wd[1]); return {status:200,contentType:'application/json',body:'{}'}; }
     const sg = p.match(/^web\/sitegroups\((\d+)\)$/i);
@@ -127,7 +130,7 @@ module.exports = function makeMock(){
     // Like SharePoint: every column comes back, empty ones as null.
     const full = (it)=>{ const o={}; L.fields.forEach(f=>{ o[f]=null; }); return Object.assign(o,it); };
     const rc = rest.match(/^\/items\((\d+)\)\/recycle\(\)$/);
-    if(rc && method==='POST'){ const i=L.items.findIndex(x=>x.Id==rc[1]); if(i<0) return J(404,{}); recycled.push(Object.assign({list:name},L.items[i])); L.items.splice(i,1); return J(200,{value:'guid'}); }
+    if(rc && method==='POST'){ const i=L.items.findIndex(x=>x.Id==rc[1]); if(i<0) return J(404,{}); const rbId='rb-'+name+'-'+rc[1]+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); recycled.push(Object.assign({list:name,rbId},L.items[i])); L.items.splice(i,1); return J(200,{value:rbId}); }
     const ver = (it)=>{ L.versions=L.versions||{}; const vs=L.versions[it.Id]=L.versions[it.Id]||[]; vs.forEach(v=>{ v.IsCurrentVersion=false; }); vs.unshift(Object.assign({},it,{VersionLabel:(vs.length+1)+'.0',IsCurrentVersion:true,Created:new Date().toISOString(),Editor:{LookupId:user.Id,LookupValue:user.Title,Email:user.Email}})); };
     const vm = rest.match(/^\/items\((\d+)\)\/versions$/);
     if(vm) return J(200,{value:((L.versions||{})[vm[1]]||[]).map(full)});

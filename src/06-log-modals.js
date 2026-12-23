@@ -89,9 +89,11 @@
     if (S.modal.type === 'move') return renderMove();
     if (S.modal.type === 'prof') return renderProfile();
     if (S.modal.type === 'blk') return renderBlkModal();
-    if (S.modal.type === 'addTo') return renderAddTo();
+    if (S.modal.type === 'addTo') return planView(renderAddTo);
+    if (S.modal.type === 'omove') return planView(renderOMove);
+    if (S.modal.type === 'oprops') return renderOProps();
     if (S.modal.type === 'incNew') return renderIncNew();
-    if (S.modal.type === 'seat') return renderSeatModal();
+    if (S.modal.type === 'seat') return planView(renderSeatModal);
     if (S.modal.type === 'mark') {
       const mk = S.marks.find(m => num(m.Id) === num(S.modal.id));
       if (!mk) return '';

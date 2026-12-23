@@ -2,7 +2,7 @@
   // Tabs that hold pages along their top: Team (leads) and Setup (when you have both Work center and Admin).
   // Admin shows how many access problems the last check found (Admin > Who can open Echelon).
   const accBadge = () => { const n = isAdmin() ? accIssues() : 0; return n ? ` <span class="nbadge" title="Access problems">${n}</span>` : ''; };
-  const setupSubs = () => canOrg() && adminView() ? [['org', 'People and teams'], ['admin', 'Settings' + accBadge()]] : [];
+  const setupSubs = () => canOrg() && adminView() ? [['org', 'Org chart'], ['admin', 'Settings' + accBadge()]] : [];
   const tabGroups = () => ({ status: statusSubs(), setup: setupSubs() });
   const groupOf = (v) => { const g = tabGroups(); return Object.keys(g).find(k => g[k].some(([x]) => x === v)) || ''; };
   const lastSub = () => (S.lastSub = S.lastSub || {});
@@ -21,7 +21,7 @@
     if ((isLead() || acctTaker()) && featOn('acct')) { const a = acctAlerts().reduce((k, x) => k + x.who.length, 0); n.push(['acct', a ? `Accountability <span class="nbadge" title="Not accounted for yet: not marked, or marked Not here">${a}</span>` : 'Accountability']); }
     n.push(['log', 'My log']);
     if (fbOn() || isAdmin()) { const k = fbNew(); n.push(['feedback', k ? `Suggestions <span class="nbadge">${k}</span>` : 'Suggestions']); }
-    if (setupSubs().length) n.push(['setup', 'Admin' + accBadge()]); else if (canOrg()) n.push(['org', 'People and teams']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
+    if (setupSubs().length) n.push(['setup', 'Admin' + accBadge()]); else if (canOrg()) n.push(['org', 'Org chart']); else if (adminView()) n.push(['admin', 'Admin' + accBadge()]);
     return n;
   };
 
@@ -168,24 +168,23 @@
         p = parentOf.has(p) ? parentOf.get(p) : num((S.units.find(x => num(x.Id) === p) || {}).ParentUnitId);
       }
     }
-    const live = activeAssignments();
-    let n = 0;
+    // Every edit becomes a change on the org chart, so it can be undone, or goes into the plan.
+    const ops = [], V = S.plan ? orgView() : null, P = V ? V.positions : S.positions, Us = V ? V.units : S.units, asg = V ? V.assignments : S.assignments;
     for (const u of units) {
-      if (!u.id) { await spCreate(L.units, { Title: u.Title, ParentUnitId: u.ParentUnitId, SortOrder: S.units.length + n + 1 }); n++; continue; }
-      const cur = S.units.find(x => num(x.Id) === u.id);
-      if (cur && (cur.Title !== u.Title || num(cur.ParentUnitId) !== u.ParentUnitId)) { await saveUnit(u.id, u); n++; }
+      if (!u.id) { ops.push({ t: 'addUnit', id: tmpId(), name: u.Title, parent: u.ParentUnitId }); continue; }
+      const cur = Us.find(x => num(x.Id) === u.id);
+      if (cur && (cur.Title !== u.Title || num(cur.ParentUnitId) !== u.ParentUnitId)) ops.push(Object.assign({ t: 'unit', id: u.id }, cur.Title !== u.Title ? { name: u.Title } : {}, num(cur.ParentUnitId) !== u.ParentUnitId ? { parent: u.ParentUnitId } : {}));
     }
     for (const p of seats) {
-      if (!p.id) {
-        const np = await spCreate(L.positions, { Title: p.Title, UnitId: p.UnitId, SeatType: p.IsLead ? 'Lead' : 'Duty', IsLead: p.IsLead });
-        if (np && np.Id && p.holder) await setPrimary(np.Id, p.holder, p.Title, p.UnitId);
-        n++; continue;
-      }
-      const cur = S.positions.find(x => num(x.Id) === p.id), pr = live.find(a => num(a.PositionId) === p.id && a.AssignType === 'Primary');
-      if (cur && (cur.Title !== p.Title || num(cur.UnitId) !== p.UnitId || yes(cur.IsLead) !== p.IsLead || num(pr && pr.MemberId) !== p.holder)) { await saveSeat(p.id, p); n++; }
+      if (!p.id) { ops.push({ t: 'addSeat', id: tmpId(), title: p.Title, unit: p.UnitId, isLead: p.IsLead, holder: p.holder }); continue; }
+      const cur = P.find(x => num(x.Id) === p.id); if (!cur) continue; const was = primaryIn(asg, p.id);
+      if (cur.Title !== p.Title || num(cur.UnitId) !== p.UnitId || yes(cur.IsLead) !== p.IsLead || was !== p.holder) ops.push({ t: 'seat', id: p.id, title: p.Title, unit: p.UnitId, isLead: p.IsLead, holder: p.holder });
     }
-    S.orgTab = 'people'; await loadAll();
-    toast(n ? `Saved ${n} change${n > 1 ? 's' : ''}` : 'No changes to save');
+    S.orgTab = 'people';
+    if (!ops.length) { render(); return toast('No changes to save'); }
+    const n = ops.length;
+    if (S.plan) { await orgDo(ops); return; }
+    await orgDo(ops, `${n} edit${n > 1 ? 's' : ''} in the table`, { done: `Saved ${n} change${n > 1 ? 's' : ''}` });
   };
 
   // Person save: name, email, team, role, capacity. Moving teams moves their open tasks too.

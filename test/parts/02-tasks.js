@@ -134,7 +134,7 @@ module.exports = async (h) => {
   const co = U().find(u => u.Title === 'Client Operations'), sys = U().find(u => u.Title === 'Systems');
   const lorna = M().find(m => m.Email === 'lorna.teneyckbarlow@us.af.mil'), declan = M().find(m => m.Email === 'declan.orourke@us.af.mil');
   ok(co && sys && sys.ParentUnitId === co.Id && co.ParentUnitId === units.wc.Id, 'import: nested teams created under the team you picked');
-  ok(await pg.$eval(boxOf(co.Id), e => e.style.flexGrow) === '2' && await pg.$eval(boxOf(units.ta.Id), e => e.style.flexGrow) === '1', 'org chart: a lead of 2 teams gets twice the room of a lead of 1');
+  ok(await pg.$eval(`${boxOf(units.wc.Id)} > .okids`, e => getComputedStyle(e).display) === 'grid' && !!(await pg.$(`${boxOf(units.wc.Id)} > .okids > ${boxOf(co.Id)}`)), 'org chart: teams under a team share a grid, so a big team never squeezes the small ones');
   ok(lorna && lorna.RoleLevel === 'NCOIC' && declan && declan.TeamName === 'Systems' && mock.lists.Ech_Assignments.items.some(a => a.MemberId === lorna.Id && /NCOIC, Client/.test(a.PositionName) && !a.EndDate), 'import: seat holders get the seat and the right role');
   ok(M().some(m => m.Email === 'dev.quarles.ctr@us.af.mil' && m.Title === 'Dev Quarles (CTR)') && !M().some(m => /Nobody/.test(m.Title)) && M().filter(m => m.Email === 'ashby@us.af.mil').length === 1, 'import: GAL names used, not-found skipped, people already on the roster not doubled');
   await pg.screenshot({ path: path.join(OUT, 'people.png'), fullPage: true });

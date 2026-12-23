@@ -3,6 +3,20 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.69 (2026-12-23)
+- People and teams is now the Org chart, rebuilt for reorganizing at any level:
+  - Structure, on the left, lists every team with its lead and headcount, folded where you fold it. Press a team to open it on the right. Teams under it sit in a grid, so names are never squeezed one letter per line, and on a big roster teams two levels down show as small cards you open. A squadron now opens about 1,500px tall instead of 5,400px.
+  - Numbers on top: people, teams, teams with no lead, people not placed yet, arriving in 60 days and leaving in 90 days. Each one opens its list.
+  - Find a person or team searches the whole area, not just the open team.
+  - Drag a team onto another team to move it under that team. Select people moves several people at once.
+- Plan a change: moves, new teams, merges, splits, leads and positions show on the chart with what changed marked, and nothing saves until Make these changes. Each change is listed in words and can be removed. Save as a proposal keeps a plan in Ech_Shared for anyone who can change the org chart to open and make (Proposals on the toolbar).
+- Undo: every change on the org chart, the table, Edit person's team and lead, and every plan you make can be undone for 24 hours on the same computer, newest first. A deleted team or position comes back from the site recycle bin with its people, tasks, seats and holders. Deleting a team or a position no longer needs to be final.
+- Merge or split, from + on a team: merge a team into another (its people, teams under it, duty positions and open team tasks go along, and its lead can become the deputy), split it into new teams and say where each person and team goes, or break it up. Level above puts a new team between a team and its boss, for example a flight over work centers. Teams under it takes several names, one per line.
+- Not placed yet suggests three teams for each gain, from their AFSC, team sizes next to the sister teams, and workload, with Place here.
+- Table (was Edit as table) lists teams in org chart order, indented under the team they report to, and its saves can be undone or go into a plan.
+- No more colored top lines on the org chart's team boxes, and a lead's seat no longer repeats its title in a tag.
+- New guide articles: Plan a change, Undo, Merge, split or add a level, and Where should new people go.
+
 ## v0.0.68 (2026-12-22)
 - New default look, Navy and steel. A flat dark top bar with a line under the open tab, square panels with a header band, numbers in one joined strip, underlined page tabs instead of pills, and smaller, squarer buttons and tags. Colored side bars on cards, colored shadows and the small all-caps labels are gone. Personal looks from Customize still work as before.
 - Fewer lines that explain the screen: the hint above Up next, the line under Overview, "Load counts effort points..." under Teams, the focus bar's "Tasks in this lane move up" and the opening lines on All open tasks, My log, Manpower, Recall, Records, Suggestions and Groups.
