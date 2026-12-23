@@ -1108,7 +1108,7 @@
     if ($('mp-scope')) $('mp-scope').onchange = () => { teamScopeSet(num($('mp-scope').value)); render(); };
     if ($('ac-scope')) $('ac-scope').onchange = () => { S.acctScope = num($('ac-scope').value); render(); };
     root.querySelectorAll('[data-acpick]').forEach(b => b.onclick = () => { S.acctUnit = num(b.dataset.acpick); render(); });
-    if ($('ac-day')) $('ac-day').onchange = () => { S.acctDay = $('ac-day').value || todayStr(); render(); };
+    if ($('ac-day')) $('ac-day').onchange = () => { const v = $('ac-day').value || todayStr(); S.acctDay = v > addDays(60) ? addDays(60) : v; render(); };
     root.querySelectorAll('[data-actab]').forEach(b => b.onclick = () => { S.acctTab = b.dataset.actab; render(); });
     root.querySelectorAll('[data-acst]').forEach(b => b.onclick = () => { const r = acRow(b.dataset.acst), st = b.dataset.st, out = !!r.st && !['Present', 'Late', 'Not here'].includes(r.st);
       if (st === 'Out') { if (out || r.outOpen) { r.outOpen = false; if (out) r.st = ''; } else { r.outOpen = true; } r.auto = 0; render(); const sel = root.querySelector(`.ac-out[data-mid="${b.dataset.acst}"]`); if (sel) sel.focus(); return; }

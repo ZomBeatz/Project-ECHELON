@@ -67,6 +67,17 @@ module.exports = async (h) => {
   mock.aiReply = ''; if (await pg.$('#ai-off')) { await pg.click('#ai-off'); await idle(); }
   mock.lists.Ech_Tasks.items = T().filter(t => t.Id !== t1.Id);
 
+  // Roll call lists for a later day: look and print, not mark
+  await as(people.morgan.Email); await tab('acct');
+  if (await pg.$('#ac-unit option[value="all"]')) { const v = await pg.$$eval('#ac-unit option', o => (o.find(x => x.value !== 'all') || {}).value); if (v) { await pg.selectOption('#ac-unit', v); await idle(); } }
+  await pg.fill('#ac-day', day(3)); await pg.dispatchEvent('#ac-day', 'change'); await idle();
+  ok(!!(await pg.$('#ac-ahead')) && !!(await pg.$('#ac-ahead [data-act=acctPrint]')), 'roll call ahead: a later day shows the list with Print this list');
+  ok(!(await pg.$('main [data-acst], main .acr button')), 'roll call ahead: nothing on the list can be marked');
+  await pg.click('#ac-ahead [data-act=acctPrint]'); await idle();
+  ok(await pg.$eval('#ap-day', i => i.value) === day(3), 'roll call ahead: the print window opens on that day');
+  await pg.click('#md-close'); await idle();
+  await pg.fill('#ac-day', day(0)); await pg.dispatchEvent('#ac-day', 'change'); await idle();
+
   // The look
   await as(people.brandt.Email);
   const look = await pg.evaluate(() => { const n = document.querySelector('#ech .next'), cs = n && getComputedStyle(n); return cs ? { left: cs.borderLeftWidth, shadow: cs.boxShadow } : null; });
