@@ -230,11 +230,13 @@
   const cfgMerge = (raw, patch) => { let cur = {}; try { cur = JSON.parse(raw || '{}') || {}; } catch (e) { cur = {}; } const out = Object.assign({}, cur, typeof patch === 'function' ? patch(cur) : patch); Object.keys(out).forEach(k => { if (out[k] === undefined) delete out[k]; }); return JSON.stringify(out); };
   // Ech_Settings is for admins only once Fix access has run, so someone else's save is refused by SharePoint (403).
   const cfgErr = (e) => { if (/\(403\)/.test(String(e && e.message))) throw new Error('Only Echelon admins can change this. SharePoint refused the save'); throw e; };
-  const saveOrgCfg = async (patch) => {
+  // note: something to add to Recent changes on Admin besides what the changed settings say themselves.
+  const saveOrgCfg = async (patch, note) => {
+    const logged = (cur) => admLogged(cur, typeof patch === 'function' ? patch(cur) : patch, note);
     if (!orgCfgOk()) throw new Error("Add the Config column on Ech_Settings first: open the list checker and press Add what's missing");
     try {
-      if (S.settings && S.settings.Id) { const it = await spSaveFresh(L.settings, S.settings.Id, (cur) => ({ Config: cfgMerge(cur.Config, patch) })); S.settings.Config = it.Config; }
-      else { const body = { Config: cfgMerge('{}', patch) }; await spCreate(L.settings, Object.assign({ Title: 'Main' }, body)); }
+      if (S.settings && S.settings.Id) { const it = await spSaveFresh(L.settings, S.settings.Id, (cur) => ({ Config: cfgMerge(cur.Config, logged) })); S.settings.Config = it.Config; }
+      else { const body = { Config: cfgMerge('{}', logged) }; await spCreate(L.settings, Object.assign({ Title: 'Main' }, body)); }
     } catch (e) { cfgErr(e); }
   };
   // Work center values leads change (Ech_Shared). Before the list checker adds Ech_Shared, they still go to Ech_Settings like before.

@@ -58,8 +58,9 @@ module.exports = async (h) => {
     headers: { Accept: 'application/json;odata=nometadata', 'Content-Type': 'application/json;odata=nometadata', 'X-RequestDigest': 'dig', 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' } })).status, [list, id, body]);
   await as(people.calloway.Email);
   const shItem = SH.items[0] || (SH.items.push({ Id: 1, Title: 'Main', Config: '{}' }), SH.items[0]), shKeep = shItem.Config;
+  const cfg1 = st.Config; // Fix access above added a line to Recent changes
   const s1 = await rest('Ech_Settings', st.Id, { Config: JSON.stringify({ updBase: 'https://evil.example.com/', admins: [cal] }) });
-  ok(s1 === 403 && st.Config === cfg0, `site settings: an Echelon User's REST save to Ech_Settings is refused (${s1})`);
+  ok(s1 === 403 && st.Config === cfg1, `site settings: an Echelon User's REST save to Ech_Settings is refused (${s1})`);
   const s2 = await rest('Ech_Shared', shItem.Id, { Config: shKeep || '{}' });
   ok(s2 === 204, `site settings: an Echelon User can still save in Ech_Shared (${s2})`);
   mock.groups[AG].users.push(cal);

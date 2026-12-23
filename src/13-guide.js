@@ -228,12 +228,23 @@
         'Everyone is looked up in the GAL. Importing again updates what is there and never makes duplicates or deletes anything.'], 'org'],
 
     // Admin
+    ['admin-settings', 'Admin', 'Find your way around Admin settings', 'admin', 'admin settings overview find a setting search sections recent changes turned on',
+      ['Admin > Settings opens on Overview: what needs a look, with a button that goes to it, how many people opened Echelon, what is turned on, and Recent changes, which says who changed a site setting and when.',
+        'The menu on the left has the other sections. A number beside one means something in it needs a look.',
+        'Type in Find a setting to see only the cards that match, for example backup, SIPR or link. All settings shows every card on one page.'], 'admin'],
+    ['admin-person', 'Admin', "Help someone who can't get in", 'admin', "cannot can't get in open locked out access denied check person welcome message view as",
+      ['1. Open Admin > Settings > People and access and pick them under Check one person.', '2. It says whether they can open Echelon and, if not, why: no email, not in the group, marked departed, or access not set up.',
+        '3. Press Give access, or Edit person to fix their email or team. Site owners can also press See Echelon as them.', 'Copy a welcome message gives you text with the link to paste into an email.'], 'admin'],
+    ['admin-usage', 'Admin', 'See who is using Echelon', 'admin', 'usage adoption rollout last opened never opened emails',
+      ['People and access > Who is using Echelon shows how many people opened it this week, by team, with the quietest team first. Copy their emails takes everyone who has never opened it or not in 30 days. Echelon only keeps the day each person last opened it.'], 'admin'],
+    ['admin-backup', 'Admin', 'Back up Echelon', 'admin', 'backup download json csv export old records archive',
+      ['Backup and data > Download backup saves every list as one file. Overview reminds you when the last one is more than 30 days old. The file can hold CUI, so keep it on DAF365.', 'Old records moves old roll call records, history, posts and calendar entries out so the lists stay quick. Tasks and kudos always stay.'], 'admin'],
     ['admin-access', 'Admin', 'Who can open Echelon', 'admin', 'access permissions fix access group echelon users lists',
-      ['Admin > Who can open Echelon checks the Echelon Users group, the page, the app and every list, and Fix access sets what is missing. It also shows which lists someone else can still read or change.'], 'admin'],
+      ['Admin > Settings > People and access has Who can open Echelon. It checks the Echelon Users group, the page, the app and every list, and Fix access sets what is missing. It also shows which lists someone else can still read or change.'], 'admin'],
     ['admin-admins', 'Admin', 'Choose the admins', 'admin', 'admins echelon admins group site owners',
-      ['Admin > Echelon admins. Set up the Echelon Admins group; once it has someone in it, only the people in it are admins. If it is ever empty, site owners are admins again.'], 'admin'],
+      ['Admin > Settings > People and access has Echelon admins. Set up the Echelon Admins group; once it has someone in it, only the people in it are admins. If it is ever empty, site owners are admins again.'], 'admin'],
     ['admin-update', 'Admin', 'Update Echelon', 'admin', 'update now version new pieces list checker',
-      ['Admin > Updates: Check for updates, then Update now installs the new version for everyone. Then open the list checker to add any new lists or columns. Update by hand lists each piece to paste if Update now cannot reach the site.'], 'admin'],
+      ['Admin > Settings > Updates: Check for updates, then Update now installs the new version for everyone. Then open the list checker to add any new lists or columns. Update by hand lists each piece to paste if Update now cannot reach the site.'], 'admin'],
     ['admin-relay', 'Admin', 'Turn on Ask AI through GenAI.mil', 'admin', 'relay genai power automate flow key stark api',
       ['GenAI.mil refuses calls from a web page, so Echelon uses a relay: Ask AI saves each question in Ech_AIRequests, and a Power Automate flow that holds the key sends it and writes the answer back. Admin > Ask AI through GenAI.mil has the switch, the daily limit per person and the setup steps. docs/genai-relay.md has the full walkthrough.'], 'admin'],
     ['admin-test', 'Admin', 'Test mode and admin tools', 'admin', 'test mode view as role admin tools',
@@ -252,7 +263,9 @@
   // A page someone can open right now (the nav, the Team pages, the round menu, or Admin).
   const guideCanGo = (v) => { if (!v) return false; if (v.startsWith('m:')) return true;
     const nav = navFor(); return nav.some(([k]) => k === v) || statusSubs().some(([k]) => k === v) || menuViews().some(([k]) => k === v) || setupSubs().some(([k]) => k === v) || (v === 'new' && isLead()) || (v === 'admin' && adminView()); };
-  const guideGo = (g) => guideCanGo(g[6]) ? (g[6].startsWith('m:') ? `<button type="button" class="btn sm" data-guidemodal="${esc(g[6].slice(2))}">Go there</button>` : `<button type="button" class="btn sm" data-nav="${esc(g[6])}" data-guidego="1">Go there</button>`) : '';
+  // Admin articles open the card they are about, not just the page.
+  const ADM_GUIDE = { 'admin-access': 'acc-card', 'admin-admins': 'adm-card', 'admin-update': 'upd-card', 'admin-relay': 'airelay-card', 'admin-test': 'test-card', 'admin-person': 'who-card', 'admin-usage': 'use-card', 'admin-backup': 'bk-card' };
+  const guideGo = (g) => guideCanGo(g[6]) ? (g[6].startsWith('m:') ? `<button type="button" class="btn sm" data-guidemodal="${esc(g[6].slice(2))}">Go there</button>` : `<button type="button" class="btn sm" data-nav="${esc(g[6])}" data-guidego="1"${ADM_GUIDE[g[0]] ? ` data-admcard="${ADM_GUIDE[g[0]]}"` : ''}>Go there</button>`) : '';
   const guideBody = (lines) => { let out = '', ol = '', ul = '';
     const flush = () => { if (ol) out += `<ol>${ol}</ol>`; if (ul) out += `<ul>${ul}</ul>`; ol = ul = ''; };
     lines.forEach(l => { const m = l.match(/^(\d+)\. (.*)$/);

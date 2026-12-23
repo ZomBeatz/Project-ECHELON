@@ -70,7 +70,7 @@
   const aiRelayCard = () => {
     const has = aiRelayHas(), on = !!orgCfg().aiRelay, last = aiLatest();
     const step = (t) => `<li>${t}</li>`;
-    return `<div class="card" id="airelay-card"><h3>Ask AI through GenAI.mil (unit relay)</h3>
+    return `<div class="card" id="airelay-card"><div class="ch"><h3>Ask AI through GenAI.mil (unit relay)</h3>${onChip(on)}</div>
       <div class="muted">GenAI.mil does not take calls from a web page, so Echelon sends questions through a Power Automate flow that holds your GenAI.mil key. When this is on, Ask AI saves each question in ${L.aireq}, the flow answers it, and nobody types a key into Echelon. GenAI.mil is approved for IL5, CUI and PII, not PHI. CUI tasks are still left out unless the person ticks them.</div>
       ${!has ? `<div class="focus" style="font-size:13px">The ${L.aireq} list is not on this site yet. Open the list checker and press Add what's missing, then come back here.</div>` : ''}
       ${orgCfgOk() ? `<div class="row"><button type="button" class="btn ${on ? '' : 'pri'}" id="airelay-tog" ${has || on ? '' : 'disabled'}>${on ? 'Turn the relay off' : 'Turn the relay on'}</button><span class="muted">${on ? (has ? 'On: Ask AI goes through the flow for everyone.' : 'On, but the list is missing, so Ask AI uses each person\'s own link.') : 'Off: Ask AI uses each person\'s own GenAI link, as before.'}</span></div>

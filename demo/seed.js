@@ -559,7 +559,7 @@ function seedDemo(mock) {
       if (i % 3 === 0) P('Ech_PerfFeedback', { Title: `${m.Title}: Initial`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Kind: 'Initial', DoneOn: day(-30 - (i % 200)), RecordedBy: 'Records' });
       if (!m.ArrivalDate) m.ArrivalDate = day(-40 - (i * 13) % 700);
       if (/^(Amn|A1C)\b/.test(m.Title)) P('Ech_Training', { Title: `${m.Title}: 5-level`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Level: '5-level', Status: 'In training', StartDate: day(-45 - (i % 9) * 20), CDCDone: i % 5, CDCTotal: 4, TasksDone: (i * 7) % 60, TasksTotal: 60, CheckedOn: day(i % 5 === 0 ? -45 : -(i % 25)), Note: '', UpdatedBy: 'Records' });
-      m.LastSeen = day(-(i % 5));
+      m.LastSeen = i % 13 === 7 ? '' : i % 17 === 3 ? day(-41) : i % 6 === 5 ? day(-11) : day(-(i % 5));
     });
     const scl = P('Ech_Checklists', { Title: 'Squadron annual training', UnitId: sq.Id, Lane: 'Training', DueDate: day(10), Audience: 'All', Active: true });
     ['Cyber Awareness', 'Records Management', 'Antiterrorism Level 1'].forEach((t, j) => { const it = P('Ech_ChecklistItems', { Title: t, ChecklistId: scl.Id, SortOrder: j });

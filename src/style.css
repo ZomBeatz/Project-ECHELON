@@ -698,3 +698,36 @@
 #ech label.ochk{display:flex;gap:8px;align-items:flex-start;font-size:13px}
 #ech label.ochk input{margin-top:2px;flex:none}
 #ech .modal .seg{flex-wrap:wrap}#ech .modal .seg button{white-space:nowrap}
+/* Admin > Settings: side menu, sections, checks and bars */
+#ech .adm a:not(.btn){color:var(--accInk)}
+#ech .adm{scroll-margin-top:84px;display:grid;grid-template-columns:196px minmax(0,1fr);gap:22px;align-items:start}
+#ech .adm-side{position:sticky;top:84px;display:flex;flex-direction:column;gap:10px}
+#ech .adm-side #adm-sel{display:none}
+#ech .adm-nav{display:flex;flex-direction:column;gap:1px}
+#ech .adm-nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-left:3px solid transparent;background:none;padding:8px 10px;text-align:left;cursor:pointer;color:var(--sub);font-weight:600;font-size:13.5px}
+#ech .adm-nav button:hover{background:var(--panel);color:var(--ink)}
+#ech .adm-nav button[aria-current]{border-left-color:var(--acc);background:var(--panel);color:var(--ink)}
+#ech .adm-nav .adm-all{margin-top:8px;font-weight:400;font-size:13px}
+#ech .adm-n{min-width:20px;padding:0 5px;border-radius:3px;background:var(--amb);color:var(--ambInk);border:1px solid var(--ambL);font-size:11px;line-height:17px;text-align:center}
+#ech .adm-main{display:flex;flex-direction:column;gap:26px;max-width:940px}
+#ech .adm-sec .card>h3:first-child{margin:-14px -16px 2px;padding:9px 16px;min-height:42px;display:flex;align-items:center;font-size:14px;border-bottom:1px solid var(--line);background:var(--soft);border-radius:var(--rad) var(--rad) 0 0}
+#ech .adm-sec{display:flex;flex-direction:column;gap:14px}#ech .adm-sec h2{font-size:21px}
+#ech .adm-sec .card{scroll-margin-top:92px;transition:box-shadow .3s}#ech .adm-sec .card.adm-hi{box-shadow:0 0 0 2px var(--acc)}
+#ech .adm-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;align-items:start}
+#ech .adm-l{display:flex;flex-direction:column}
+#ech .adm-r{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}#ech .adm-l .adm-r:first-child{border-top:0;padding-top:2px}#ech .adm-l .adm-r:last-child{padding-bottom:2px}
+#ech .adm-r>.chip{flex:none;min-width:44px;justify-content:center}#ech .adm-r>.btn{flex:none}
+#ech #who-out .adm-r{border-top:0}
+#ech .adm-ok summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--sub)}#ech .adm-ok ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--sub);columns:2 260px}
+#ech .adm-on{width:100%;border-collapse:collapse}#ech .adm-on td{padding:7px 0;border-top:1px solid var(--line);vertical-align:middle}#ech .adm-on tr:first-child td{border-top:0}#ech .adm-on td+td{padding-left:12px;width:1%;white-space:nowrap}
+#ech .adm-on .muted{display:block;font-size:12.5px}
+#ech .adm-log{list-style:none;margin:0;padding:0}#ech .adm-log li{display:flex;flex-direction:column;padding:6px 0;border-top:1px solid var(--line)}#ech .adm-log li:first-child{border-top:0;padding-top:0}#ech .adm-log .muted{font-size:12px}
+#ech .adm-bars{display:flex;flex-direction:column;gap:7px;margin-top:2px}#ech .adm-bars>div{display:grid;grid-template-columns:minmax(120px,210px) minmax(60px,1fr) 118px;gap:12px;align-items:center;font-size:13px}
+#ech .adm-bar{height:8px;background:var(--line);border-radius:2px;overflow:hidden}#ech .adm-bar i{display:block;height:100%;background:#4a7fb5}
+#ech .adm-bar.near i{background:#d97706}#ech .adm-bar.over i{background:#dc2626}
+@media (max-width:900px){#ech .adm{grid-template-columns:1fr;gap:14px}#ech .adm-side{position:static}#ech .adm-nav{display:none}#ech .adm-side #adm-sel{display:block;width:100%}#ech .adm-2{grid-template-columns:1fr}}
+@media (max-width:600px){#ech .adm-r{flex-wrap:wrap}#ech .adm-r>.grow{flex:1 1 200px}#ech .adm-bars>div{grid-template-columns:1fr auto;gap:3px 10px}#ech .adm-bars .adm-bar{grid-column:1/-1;grid-row:2}}
+#ech #setup-card .setup-l{list-style:none;padding:0}#ech #setup-card .setup-l li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line)}#ech #setup-card .setup-l li:first-child{border-top:0}#ech #setup-card .setup-l li .btn{margin-left:auto}#ech #setup-card .setup-l .chip{min-width:44px;justify-content:center}
+#ech #who-out{display:flex;flex-direction:column;gap:10px}#ech #who-out:empty{display:none}#ech .adm .acc-t{width:100%}#ech .adm .acc-t td:first-child{width:34%}
+#ech .adm summary,#ech .adm .lnk{color:var(--accInk)}#ech .adm .adm-ok summary{color:var(--sub)}
+@media (max-width:600px){#ech #adm-tiles .otile:last-child:nth-child(odd){grid-column:1/-1}}

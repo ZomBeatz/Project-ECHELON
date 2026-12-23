@@ -62,7 +62,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const wide = async () => { if (await pg.$('[data-depth=all][aria-selected=false]')) { await pg.click('[data-depth=all]'); S_wide = true; } };
   // Leads reach Tasks and People through the Team tab; members have a plain Team tab.
   // Workers open My team and Groups from their round menu.
-  const tab = async (k) => { if (await pg.$(`.nav-more [data-nav=${k}]`)) { await pg.click('.nav-more > summary'); await pg.click(`.nav-more [data-nav=${k}]`); return; }
+  const tabTo = async (k) => { if (await pg.$(`.nav-more [data-nav=${k}]`)) { await pg.click('.nav-more > summary'); await pg.click(`.nav-more [data-nav=${k}]`); return; }
     if (!(await pg.$(`.e-nav [data-nav=${k}]`)) && (await pg.$(`.umenu [data-nav=${k}]`))) { await pg.click('.umenu > summary'); await pg.click(`.umenu [data-nav=${k}]`); return; }
     // The group tab (Admin or Status) may itself sit in the More menu when the top bar is narrow (other fonts, other screens).
     const grp = ['org', 'admin'].includes(k) ? 'setup' : 'status';
@@ -76,6 +76,8 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     if (await pg.$(`.seg-more [data-nav=${k}]`)) { await pg.click('.seg-more > summary'); await pg.click(`.seg-more [data-nav=${k}]`); return; }
     if (await pg.$(`.statseg [aria-selected=true][data-nav=${k}]`)) return;
     await pg.click(`.e-nav [data-nav=${k}], .statseg [data-nav=${k}]`); };
+  // Admin > Settings shows one section at a time. Tests reach into every card, so they open All settings.
+  const tab = async (k) => { await tabTo(k); if (k === 'admin' && (await pg.$('[data-admsec=all]'))) await pg.click('[data-admsec=all]'); };
   // Hand out, Break down and Later sit in a More menu on the queue.
   // Task details open as a read view; Edit shows the form.
   const edit = async () => { if (await pg.$('#md-edit[aria-pressed=false]')) await pg.click('#md-edit'); };

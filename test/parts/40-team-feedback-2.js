@@ -32,7 +32,7 @@ module.exports = async (h) => {
     .concat([{ PrincipalId: MEMBERS, Member: { Id: MEMBERS, Title: 'Demo Site Members', PrincipalType: 8 }, RoleDefinitionBindings: [RD[READ]] }, { PrincipalId: VISITORS, Member: { Id: VISITORS, Title: 'Demo Site Visitors', PrincipalType: 8 }, RoleDefinitionBindings: [RD[READ]] }]);
   await pg.click('#acc-re'); await pg.waitForSelector('#acc-re');
   let ac = await pg.textContent('#acc-card');
-  ok(/Only Echelon people can read the lists\s*Others can read \d+/.test(ac) && /Ech_\w+ \(Demo Site Members, Demo Site Visitors\)/.test(ac) && !!(await pg.$('#acc-hide')), 'hide the lists: Who can open Echelon names the lists others can still read');
+  ok(/Only Echelon people can read the lists\s*Others can read \d+/.test(ac) && /Demo Site Members[\w ,]* can read names, records and tasks in Ech_\w+/.test(ac) && /Demo Site Visitors/.test(ac) && !!(await pg.$('#acc-hide')), 'hide the lists: Who can open Echelon names the lists others can still read');
   let bx = answer(true); await pg.click('#acc-hide'); await pg.waitForTimeout(1500); await pg.waitForSelector('#acc-re');
   const left = names(tl.ra);
   ok(/Hide .*Demo Site Members/.test(bx.msg) && !left.includes(MEMBERS) && !left.includes(VISITORS) && left.includes(g.Id) && left.includes(3), 'hide the lists: Members and Visitors lose read on the list, owners and Echelon Users keep theirs ' + JSON.stringify(left));

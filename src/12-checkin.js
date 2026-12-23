@@ -72,7 +72,7 @@
 
   // Admin > Settings: the switch.
   const ckAdmCard = () => { const has = !S.missingLists.has(L.checkins), on = !!orgCfg().checkin;
-    return `<div class="card" id="ckadm-card"><div class="ch"><h3>Workload check-in</h3>${ckTest}</div>
+    return `<div class="card" id="ckadm-card"><div class="ch"><h3>Workload check-in ${ckTest}</h3>${onChip(on)}</div>
       <div class="muted">Once a week everyone taps Good, Busy or Too much about their workload. Echelon saves it with what it counted, learns each person's usual week after ${CK_MIN} answers, and shows leads who is Busy or Too much on Workload and their dashboard. Points and Workload percents stay as they are. Answers are kept in Ech_CheckIns.</div>
       ${!has ? `<div class="focus" style="font-size:13px">The Ech_CheckIns list is not on this site yet. Open the list checker and press Add what's missing, then come back here.</div>` : ''}
       ${orgCfgOk() ? `<div class="row"><button type="button" class="btn ${on ? '' : 'pri'}" id="ckadm-tog" ${has || on ? '' : 'disabled'}>${on ? 'Turn the check-in off' : 'Turn the check-in on'}</button><span class="muted">${on ? 'On for everyone on this site.' : 'Off. Nobody sees it until you turn it on.'}</span></div>` : ''}</div>`; };

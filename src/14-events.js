@@ -1,5 +1,5 @@
   const wireEvents = () => {
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; { const tt = g === 'status' && tabOfView(S.view); if (tt && tt[2]) lastSub()['sub:' + tt[0]] = S.view; } S.q = ''; S.modal = null; render(); });
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; { const tt = g === 'status' && tabOfView(S.view); if (tt && tt[2]) lastSub()['sub:' + tt[0]] = S.view; } S.q = ''; S.modal = null; if (b.dataset.admcard) S.admGoTo = b.dataset.admcard; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('rec-scope')) $('rec-scope').onchange = () => { teamScopeSet(num($('rec-scope').value)); render(); };
     if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
@@ -141,7 +141,7 @@
       await loadAgrp(); render(); toast(bad ? `Group made. ${bad} could not be added; add them again below.` : `${ADMIN_GROUP} is set up. Only the people in it are Echelon admins now.`);
     });
     on('agrp-add', async () => { const e = ($('agrp-pick') || {}).value; if (!e) return toast('Pick someone first');
-      await agrpAddOne(e); await loadAgrp(); render(); toast('Admin added'); });
+      await agrpAddOne(e); await loadAgrp(); await admLog(`Made ${(S.members.find(m => lc(m.Email) === lc(e)) || {}).Title || e} an Echelon admin`); render(); toast('Admin added'); });
     on('agrp-show', async () => {
       await write(`${siteUrl}/_api/web/sitegroups(${num(S.agrp.id)})`, { OnlyAllowMembersViewMembership: false }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }, 'Show who is in the group');
       await loadAgrp(); render(); toast('Everyone can see who the admins are now'); });
@@ -150,7 +150,7 @@
       if (!left.length && !confirm('With nobody in the group, every site owner is an Echelon admin again. Remove the last admin?')) return;
       if (left.length && myIds().includes(e) && !confirm('Remove yourself? You will lose the Admin tab and admin tools.')) return;
       await write(`${siteUrl}/_api/${ADMIN_GQ}/users/removeByLoginName(@v)?@v='${encodeURIComponent(b.dataset.agdel || loginOf(e))}'`, {}, null, `Remove from ${ADMIN_GROUP}`);
-      await loadAgrp(); render(); toast('Removed'); }, b));
+      await loadAgrp(); await admLog(`Took ${(S.members.find(m => lc(m.Email) === e) || {}).Title || e} off the Echelon admins`); render(); toast('Removed'); }, b));
     const admMine = () => { const me = String((S.realMe && S.realMe.Email) || '').toLowerCase().trim(); return /@/.test(me) ? me : myIds()[0]; };
     on('adm-me', async () => { const e = admMine(); if (!e) return toast('Could not read your email');
       await saveOrgCfg({ admins: [e] }); render(); toast(num(S.realMe && S.realMe.Id) ? 'Only you are an Echelon admin now' : 'Saved. Add yourself to the roster too, or site owners stay admins'); });
@@ -799,19 +799,20 @@
       rd.readAsText(f); };
     on('ar-go', async (btn) => {
       const pl = archPlan(), n = pl.sets.reduce((a, x) => a + x.rows.length, 0);
-      if (!window.confirm(`Move ${n} records older than ${fmtDay(pl.cut)} to the site recycle bin? They can be restored from there for 93 days.`)) return;
+      if (!window.confirm(`Move ${n} records older than ${archDay(pl.cut)} to the site recycle bin? They can be restored from there for 93 days.`)) return;
       const who = asWho();
       for (const x of pl.sets) {
         if (!x.rows.length) continue;
         if (!S.missingLists.has(L.archive)) for (const sm of archSummary(x)) await spCreate(L.archive, { Title: `${L[x.key]} ${sm.period}`, ListName: L[x.key], Period: sm.period, UnitId: sm.unit, Count: sm.count, Summary: JSON.stringify(sm.by), ArchivedBy: who });
         await pool(x.rows, r => spRecycle(L[x.key], r.Id, 'Archive'), 4, (d, t) => { btn.textContent = `${x.label}: ${d}/${t}`; });
       }
-      S.archSaved = null; await loadAll(); toast(`Archived ${n} records`);
+      await admLog(`Archived ${n} records older than ${pl.cut}`); S.archSaved = null; await loadAll(); toast(`Archived ${n} records`);
     });
     on('bk-json', async (btn) => {
       const out = { echelonBackup: 1, site: siteUrl, exportedAt: new Date().toISOString(), exportedBy: S.realMe ? S.realMe.Title : '', lists: {} };
       for (const k of Object.keys(L)) { btn.textContent = `Reading ${L[k]}...`; out.lists[L[k]] = await spGet(L[k], true); }
       saveFile(`echelon-backup-${stamp()}.json`, JSON.stringify(out, null, 1), 'application/json');
+      await admLog('Downloaded a backup', { backup: { on: todayStr(), by: S.realMe ? S.realMe.Title : '' } }); render();
       toast(`Backup saved: ${Object.values(out.lists).reduce((n, v) => n + v.length, 0)} items`);
     });
     on('bk-csv', async () => {
@@ -819,7 +820,7 @@
       const cell = csvCell;
       saveFile(`echelon-tasks-${stamp()}.csv`, '\ufeff' + [cols.join(','), ...S.tasks.map(t => cols.map(c => cell(t[c])).join(','))].join('\r\n'), 'text/csv');
     });
-    accWire();
+    accWire(); admWire();
     on('org-fb-save', async () => {
       const v = $('org-fb').value.trim();
       if (v && !/^(https:\/\/|mailto:)/i.test(v)) return toast('Use a link that starts with https:// or mailto:');
@@ -828,6 +829,7 @@
     on('org-dcap-save', async () => {
       const v = num($('org-dcap').value); if (v < 1) return toast('Enter a number of points');
       if (S.settings?.Id) await spUpdate(L.settings, S.settings.Id, { DefaultCapacity: v }); else await spCreate(L.settings, { Title: 'Main', DefaultCapacity: v });
+      if (S.settings?.Id) await admLog(`Set the default weekly capacity to ${v}`);
       await loadAll(); toast(`Default capacity is ${v} points`);
     });
 

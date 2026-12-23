@@ -3,6 +3,20 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.71 (2026-12-22)
+- Admin > Settings, reworked. It was one long page of 19 cards; now a menu on the left has Overview, People and access, Features, Ask AI, Links and tools, Updates, and Backup and data. A number beside a section means something in it needs a look. On phones the menu is a drop-down. All settings still shows every card on one page.
+- Overview says what needs a look, worst first, each with a button that goes to it: access problems, others who can read the lists, too few admins, roster gaps, missing lists or columns, a new version, an old backup, lists getting full, the GenAI.mil key, and suggestions to read. Below that: how many people opened Echelon, what is turned on, and recent changes.
+- Find a setting narrows the page to the cards that match, by title or by words like SIPR, archive or recycle bin.
+- Check one person: pick someone who says they can't get in and see why (no email, not in the group, marked departed, a shared email, or access not set up), with Give access, Edit person and See Echelon as them (site owners).
+- Who is using Echelon: opened this week and in the last 30 days, by team with the quietest first, and who never has. Copy their emails, or copy a welcome message with the link.
+- Roster check: people with no email, a shared email or no team, people past their DEROS or separation date, and teams with people but no lead.
+- Recent changes: who changed a site setting, fixed access, updated Echelon, archived records or downloaded a backup, and when. The last 60 are kept in Ech_Settings, without the values.
+- Backup remembers when the last one was downloaded and by whom, and Overview reminds you after 30 days.
+- Who can open Echelon puts problems on top and folds the checks that passed.
+- How full the lists are: each list against SharePoint's 5,000 item mark. Areas teams turned off: which teams hid which parts of Echelon, for when someone cannot find a page.
+- Each setting shows On or Off in its corner, Enter saves the box you are in, and switching sections keeps what you typed. Old records shows the year in its cutoff date.
+- Guide: new articles on Admin settings, helping someone who can't get in, usage and backups, and Go there opens the card itself.
+
 ## v0.0.70 (2026-12-23)
 - Comp days. Leads press Add earned on the Calendar's new Comp days card: who, the day it was earned, how many days (halves too), what for and an optional use-by date. Taking one is a Calendar entry of the new kind Comp day (Use one opens it). A full day counts each work day; part of a day counts half, or a whole day at 6 hours or more.
 - The card shows your own earned, used, on the calendar and left, and the next use-by date. Leads see a row for each of their people with what they have left. History lists each earned and used day; leads can remove a wrong entry.

@@ -2,7 +2,7 @@
   const rankIn = (title) => { const t = String(title || ''); return RANKS.find(r => new RegExp('^' + r.replace(/ /g, '\\s+') + '(?=\\s|$)', 'i').test(t)) || ''; };
   const rankCard = () => {
     const r = S.rankCheck;
-    return `<div class="card"><div class="ch"><h3>Rank check</h3><button type="button" class="btn sm" id="rk-go" ${r && r.busy ? 'disabled' : ''}>${r && r.busy ? `Checking ${r.done}/${r.total}...` : 'Check ranks'}</button></div>
+    return `<div class="card" id="rank-card"><div class="ch"><h3>Rank check</h3><button type="button" class="btn sm" id="rk-go" ${r && r.busy ? 'disabled' : ''}>${r && r.busy ? `Checking ${r.done}/${r.total}...` : 'Check ranks'}</button></div>
       <div class="muted" style="font-size:13px">Compares each person's rank in Echelon with the address book, so promotions show up. Nothing changes until you press Update.</div>
       ${r && !r.busy ? (r.diffs.length ? `${r.diffs.map(d => `<div class="ch"><span><b>${esc(d.old)}</b> is <b>${esc(d.rank)}</b> in the address book</span><button type="button" class="btn sm pri" data-rkfix="${d.id}">Update to ${esc(d.name)}</button></div>`).join('')}${r.diffs.length > 1 ? '<div><button type="button" class="btn sm" id="rk-all">Update all</button></div>' : ''}`
         : `<div class="muted">Everyone matches (${r.total} checked${r.miss ? `, ${r.miss} not found in the address book` : ''}).</div>`) : ''}</div>`;
@@ -48,6 +48,7 @@
      recycle bin (restorable for 93 days). Tasks themselves stay: they are everyone's accomplishment history. Kudos stay too. */
   const ARCH_MONTHS = [6, 12, 18, 24];
   const archCut = () => { const d = new Date(); d.setMonth(d.getMonth() - (num(S.archMonths) || 12)); return localISO(d); };
+  const archDay = (d) => parseDay(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); // the year matters here
   const archPlan = () => {
     const cut = archCut(), closed = new Set(S.tasks.filter(t => !isOpen(t.Status) && localDay(t.CompletedAt || t.Modified || '') < cut).map(t => num(t.Id)));
     return { cut, sets: [
@@ -64,11 +65,11 @@
       <div class="muted">Big lists load slower. Records older than the cutoff can be saved to a file, summed up by month, then moved to the recycle bin. Tasks and kudos always stay, so My log and accomplishments keep their history.</div>
       ${sizes.length ? `<div class="row">${sizes.map(([l, c]) => `<span class="chip ${c > 5000 ? 't-amb' : ''}">${esc(l)} ${c.toLocaleString()}</span>`).join('')}</div>` : ''}
       ${S.slowLists && S.slowLists.size ? `<div class="focus" style="font-size:13px">${[...S.slowLists].map(esc).join(', ')} ${S.slowLists.size === 1 ? 'loads' : 'load'} in full every time because SharePoint refused the quick check (over 5000 items, no index). Open the list checker and press Add what's missing to add the index.</div>` : ''}
-      <div class="row"><label for="ar-m">Keep the last</label><select id="ar-m" class="sel" style="width:auto">${ARCH_MONTHS.map(m => `<option value="${m}" ${(num(S.archMonths) || 12) === m ? 'selected' : ''}>${m} months</option>`).join('')}</select><span class="muted">Older than ${esc(fmtDay(pl.cut))}</span></div>
-      <table><tbody>${pl.sets.map(x => `<tr><td>${esc(x.label)}</td><td><b>${x.rows.length.toLocaleString()}</b></td></tr>`).join('')}</tbody></table>
+      <div class="row"><label for="ar-m">Keep the last</label><select id="ar-m" class="sel" style="width:auto">${ARCH_MONTHS.map(m => `<option value="${m}" ${(num(S.archMonths) || 12) === m ? 'selected' : ''}>${m} months</option>`).join('')}</select><span class="muted">Older than ${esc(archDay(pl.cut))}</span></div>
+      ${n ? `<table><tbody>${pl.sets.map(x => `<tr><td>${esc(x.label)}</td><td><b>${x.rows.length.toLocaleString()}</b></td></tr>`).join('')}</tbody></table>
       ${S.missingLists.has(L.archive) ? '<div class="muted" style="font-size:12px">The Ech_Archive list is not on this site, so no monthly summary is kept (the download still is). The list checker adds it.</div>' : ''}
       <div class="row"><button type="button" class="btn" id="ar-dl" ${n ? '' : 'disabled'}>1. Download them (JSON)</button><label class="btn" ${n ? '' : 'aria-disabled="true"'}>2. Check the saved file<input type="file" id="ar-chk" accept=".json,application/json" hidden ${n ? '' : 'disabled'} /></label><button type="button" class="btn pri" id="ar-go" ${n && S.archSaved === pl.cut + ':' + n ? '' : 'disabled'}>3. Archive ${n.toLocaleString()} records</button></div>
-      ${n && S.archSaved !== pl.cut + ':' + n ? '<div class="muted" style="font-size:12px">Download first. Archive turns on after the file is saved.</div>' : ''}
+      ${n && S.archSaved !== pl.cut + ':' + n ? '<div class="muted" style="font-size:12px">Download first. Archive turns on after the file is saved.</div>' : ''}` : '<div class="muted"><b>Nothing is that old yet.</b> There is nothing to clean up.</div>'}
     </div>`;
   };
   const archSummary = (set) => {
@@ -192,12 +193,13 @@
     S.acc = { loading: true }; try { S.acc = await accCheck(); } catch (e) { S.acc = { err: e.message }; }
     const c = root.querySelector('#acc-card'); if (!c) return;
     const f = document.activeElement && c.contains(document.activeElement) ? document.activeElement.id : '';
-    c.outerHTML = accCard(); accWire(); if (f && $(f)) $(f).focus();
+    c.outerHTML = accCard(); accWire(); admRefresh(); if (f && $(f)) $(f).focus();
     root.querySelectorAll('.e-nav [data-nav=setup], .e-nav [data-nav=admin], .statseg [data-nav=admin]').forEach(b => { b.innerHTML = b.innerHTML.replace(/\s*<span class="nbadge"[^>]*>\d+<\/span>/, '') + accBadge(); });
   };
   const accWire = () => {
     on('acc-fix', (btn) => accFix(btn));
     on('acc-re', () => { S.acc = null; render(); });
+    if ($('acc-fine')) $('acc-fine').ontoggle = () => { S.accFine = $('acc-fine').open; };
     on('acc-leads', (btn) => accLeads(btn.dataset.on === '1'));
     on('acc-drop', (btn) => accDrop(btn));
     on('acc-hide', (btn) => accHide(btn));
@@ -205,7 +207,7 @@
       const keys = b.dataset.accign.split('|').filter(Boolean), ig = accIgn(), off = b.dataset.off === '1';
       keys.forEach(k => off ? ig.delete(k) : ig.add(k));
       await saveOrgCfg({ accIgnore: [...ig].slice(0, 300) });
-      const c = root.querySelector('#acc-card'); if (c) { c.outerHTML = accCard(); accWire(); }
+      const c = root.querySelector('#acc-card'); if (c) { c.outerHTML = accCard(); accWire(); admRefresh(); }
       root.querySelectorAll('.e-nav [data-nav=setup], .e-nav [data-nav=admin], .statseg [data-nav=admin]').forEach(x => { x.innerHTML = x.innerHTML.replace(/\s*<span class="nbadge"[^>]*>\d+<\/span>/, '') + accBadge(); });
       toast(off ? 'Checking it again' : `Ignoring ${keys.length === 1 ? 'it' : keys.length + ' items'}`);
     }, b));
@@ -283,6 +285,7 @@
       let ok = 0; const bad = [];
       await pool(r.missing, async (m) => { if (await accessAdd(m.Email)) ok++; else bad.push(m.Title); }, 3, (d, n) => step(`People ${d}/${n}...`));
       if (ok) log.push(`gave ${ok} ${ok === 1 ? 'person' : 'people'} access`);
+      if (log.length) await admLog(`Fixed access: ${log.slice(0, 2).join('; ')}${log.length > 2 ? ` and ${log.length - 2} more` : ''}`);
       toast(bad.length ? `Could not give ${bad.slice(0, 4).join(', ')}${bad.length > 4 ? '...' : ''} access. Check their email on the roster.` : log.length ? `Fixed: ${log.join('; ')}` : 'Nothing needed fixing');
     } catch (e) { toast(`Stopped: ${e.message}. You need to be a site owner.`); }
     await accRun();
@@ -333,29 +336,31 @@
     const names = (a, f) => a.slice(0, 8).map(f).map(esc).join(', ') + (a.length > 8 ? ` and ${a.length - 8} more` : '');
     const ppl = accRoster().length, n = accIssues(r);
     const ignB = (keys) => r.group && orgCfgOk() && keys.length ? ` <button type="button" class="lnk" data-accign="${esc(keys.join('|'))}" title="Stop counting this as a problem, for example when only IT can fix it">Ignore</button>` : '';
-    const row = (what, state, note = '', keys = []) => `<tr><td>${what}</td><td>${state}${note ? ` <span class="muted">${note}</span>` : ''}${ignB(keys)}</td></tr>`;
+    // A row that is wrong or worth a look goes on top; what passed is folded under it.
+    const top = [], fine = [];
+    const row = (what, state, note = '', keys = []) => { (/t-red|t-amb/.test(state) ? top : fine).push(`<tr><td>${what}</td><td>${state}${note ? ` <span class="muted">${note}</span>` : ''}${ignB(keys)}</td></tr>`); };
     const igd = accIgnored(raw);
-    return `<div class="card" id="acc-card"><h3>Who can open Echelon</h3>
+    row(agrpOn() ? `Site owners (${(r.admins || []).length})` : `Echelon admins (site owners, ${(r.admins || []).length})`, '<span class="chip">Admin</span>', (r.admins || []).map(esc).join(', ') + (agrpOn() ? `. They own the site. Only the people in ${ADMIN_GROUP} see the Admin tab.` : '. They can use Admin and test mode. Change them in Site permissions, Owners group.'));
+    row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'));
+    row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '', r.page && !r.page.ok ? ['page'] : []);
+    row('Load the app (AppRegistry)', r.appUnverified ? '<span class="chip t-amb">Could not check</span>' : r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app']);
+    row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '', r.siteOpen ? ['site'] : []);
+    row(`Save in the Echelon lists (${raw.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '', r.noEdit.map(t => 'list:' + t));
+    if ((raw.lists || []).some(x => accAdminList(x.t))) row(`Only admins change site settings (${ACC_ADMIN.join(', ')})`, (r.lock || []).length ? bad('No') : ok('Yes'), (r.lock || []).length ? `${ACCESS_GROUP} can still save in ${names(r.lock, x => x)}${S.agrp && S.agrp.exists ? `, or ${ADMIN_GROUP} cannot` : ''}. Anyone on the roster could change who the admins are and where updates come from. Fix access leaves them Read.` : `${ACCESS_GROUP} can read it but not change it${S.agrp && S.agrp.exists ? `; ${ADMIN_GROUP} can` : ''}.`, (r.lock || []).map(t => 'lock:' + t));
+    row('Only site owners and the group can change Echelon', (r.loose || []).length ? bad(`Others can in ${r.loose.length}`) : ok('Yes'), (r.loose || []).length ? `${names(r.loose, x => `${x.what} (${x.who.join(', ')})`)}. Fix access takes their edit rights away; they can still read.` : '', (r.loose || []).map(x => 'loose:' + x.k));
+    row('Only Echelon people can read the lists', (r.seen || []).length ? `<span class="chip t-amb">Others can read ${r.seen.length}</span>` : ok('Yes'), (r.seen || []).length ? `${names([...new Set(r.seen.flatMap(x => x.who))], x => x)} can read names, records and tasks in ${names(r.seen, x => x.what)}. Hide the lists takes that away.` : '', (r.seen || []).map(x => 'seen:' + x.k));
+    if ((raw.unverified || []).length) row('Could not check', `<span class="chip t-amb">${raw.unverified.length}</span>`, `${names(raw.unverified, x => x)}. Echelon could not read their permissions, so it cannot say they are right. Try Check again; if it stays, look at them in SharePoint.`);
+    if (r.priv.length) row('Profile notes private', bad('No'), 'Anyone could read them.', r.priv.map(t => 'priv:' + t));
+    row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '', r.missing.map(m => 'person:' + String(m.Email || '').toLowerCase()));
+    if (r.group) row('Leads can give access', r.group.AllowMembersEditMembership ? '<span class="chip">On</span>' : '<span class="chip">Off</span>', r.group.AllowMembersEditMembership ? 'Anyone in the group can add or remove people in it. Echelon only does that when a lead adds or removes someone.' : 'When a lead adds someone, they get access the next time a site owner opens Echelon.');
+    if (r.others.length) row('Others who can open the whole site', `<span class="chip t-amb">${r.others.length}</span>`, `${names(r.others, x => x)}. Anyone in these can open every page. Echelon does not change them; move people into ${ACCESS_GROUP} in Site permissions if they should only use Echelon.`);
+    if (r.extra.length) row('In the group but not on the roster', `<span class="chip t-amb">${r.extra.length}</span>`, names(r.extra, u => u.Title || u.Email));
+    const ign = igd.length ? `<div class="muted"><b>Ignored (${igd.length})</b>, not counted: ${names(igd, x => x[1])} <button type="button" class="lnk" data-accign="${esc(igd.map(x => x[0]).join('|'))}" data-off="1">Check these again</button></div>` : '';
+    return `<div class="card" id="acc-card"><div class="ch"><h3>Who can open Echelon</h3>${n ? `<span class="chip t-red">${nOf(n, 'problem')}</span>` : top.length ? '<span class="chip t-amb">Worth a look</span>' : '<span class="chip t-grn">All good</span>'}</div>
       ${r.group ? '' : `<div class="focus" style="font-size:13px">The ${ACCESS_GROUP} group is not set up yet, so nobody but site owners can use Echelon. Set up access creates it and does everything below.</div>`}
       <div class="muted">Everyone on the roster goes into the <b>${ACCESS_GROUP}</b> group. It can open the Echelon page, load the app and save in the Echelon lists, and nothing else: typing the address of the home page or any other page is refused. It cannot change pages, the app code or site settings.</div>
-      <table class="acc-t"><tbody>
-        ${row(agrpOn() ? `Site owners (${(r.admins || []).length})` : `Echelon admins (site owners, ${(r.admins || []).length})`, '<span class="chip">Admin</span>', (r.admins || []).map(esc).join(', ') + (agrpOn() ? `. They own the site. Only the people in ${ADMIN_GROUP} see the Admin tab.` : '. They can use Admin and test mode. Change them in Site permissions, Owners group.'))}
-        ${row(`${ACCESS_GROUP} group`, r.group ? ok('Exists') : bad('Missing'))}
-        ${row('Open the page Echelon is on', !r.page ? '<span class="chip">Not checked</span>' : r.page.ok ? ok('Yes') : bad('No'), !r.page ? 'Open Echelon from its own page to check this.' : !r.page.ok && r.group ? (r.page.unique ? 'The page has its own permissions and the group is not on it.' : 'The page needs its own permissions, so the group can open it without the rest of the site.') : '', r.page && !r.page.ok ? ['page'] : [])}
-        ${row('Load the app (AppRegistry)', r.appUnverified ? '<span class="chip t-amb">Could not check</span>' : r.appRead ? ok('Yes') : bad('No'), !r.appRead && r.group && r.app ? (r.app.unique ? 'AppRegistry has its own permissions and the group is not on it.' : 'AppRegistry needs its own permissions, so the group can read it without the rest of the site.') : '', r.appRead ? [] : ['app'])}
-        ${row('Rest of the site (home page, other pages)', r.siteOpen ? bad('Open to them') : ok('Closed to them'), r.siteOpen ? (r.page ? 'They can type the address of any page and open it. Fix access closes it and keeps Echelon open.' : 'Open Echelon from its own page to close it.') : '', r.siteOpen ? ['site'] : [])}
-        ${row(`Save in the Echelon lists (${raw.lists.length})`, r.noEdit.length ? bad(`Not in ${r.noEdit.length}`) : ok('All'), r.noEdit.length ? names(r.noEdit, x => x) : '', r.noEdit.map(t => 'list:' + t))}
-        ${(raw.lists || []).some(x => accAdminList(x.t)) ? row(`Only admins change site settings (${ACC_ADMIN.join(', ')})`, (r.lock || []).length ? bad('No') : ok('Yes'), (r.lock || []).length ? `${ACCESS_GROUP} can still save in ${names(r.lock, x => x)}${S.agrp && S.agrp.exists ? `, or ${ADMIN_GROUP} cannot` : ''}. Anyone on the roster could change who the admins are and where updates come from. Fix access leaves them Read.` : `${ACCESS_GROUP} can read it but not change it${S.agrp && S.agrp.exists ? `; ${ADMIN_GROUP} can` : ''}.`, (r.lock || []).map(t => 'lock:' + t)) : ''}
-        ${row('Only site owners and the group can change Echelon', (r.loose || []).length ? bad(`Others can in ${r.loose.length}`) : ok('Yes'), (r.loose || []).length ? `${names(r.loose, x => `${x.what} (${x.who.join(', ')})`)}. Fix access takes their edit rights away; they can still read.` : '', (r.loose || []).map(x => 'loose:' + x.k))}
-        ${row('Only Echelon people can read the lists', (r.seen || []).length ? `<span class="chip t-amb">Others can read ${r.seen.length}</span>` : ok('Yes'), (r.seen || []).length ? `${names(r.seen, x => `${x.what} (${x.who.join(', ')})`)}. Anyone with access to the site in these groups can read names, records and tasks. Hide the lists takes their access to the Echelon lists away.` : '', (r.seen || []).map(x => 'seen:' + x.k))}
-        ${(raw.unverified || []).length ? row('Could not check', `<span class="chip t-amb">${raw.unverified.length}</span>`, `${names(raw.unverified, x => x)}. Echelon could not read their permissions, so it cannot say they are right. Try Check again; if it stays, look at them in SharePoint.`) : ''}
-        ${r.priv.length ? row('Profile notes private', bad('No'), 'Anyone could read them.', r.priv.map(t => 'priv:' + t)) : ''}
-        ${row(`People on the roster (${ppl})`, r.missing.length ? bad(`${r.missing.length} cannot get in`) : ok('All can get in'), r.missing.length ? names(r.missing, m => m.Title) : '', r.missing.map(m => 'person:' + String(m.Email || '').toLowerCase()))}
-        ${r.group ? row('Leads can give access', r.group.AllowMembersEditMembership ? '<span class="chip">On</span>' : '<span class="chip">Off</span>', r.group.AllowMembersEditMembership ? 'Anyone in the group can add or remove people in it. Echelon only does that when a lead adds or removes someone.' : 'When a lead adds someone, they get access the next time a site owner opens Echelon.') : ''}
-        ${r.others.length ? row('Others who can open the whole site', `<span class="chip t-amb">${r.others.length}</span>`, `${names(r.others, x => x)}. Anyone in these can open every page. Echelon does not change them; move people into ${ACCESS_GROUP} in Site permissions if they should only use Echelon.`) : ''}
-        ${r.extra.length ? row('In the group but not on the roster', `<span class="chip t-amb">${r.extra.length}</span>`, names(r.extra, u => u.Title || u.Email)) : ''}
-        ${igd.length ? row(`Ignored (${igd.length})`, '<span class="chip">Not counted</span>', names(igd, x => x[1]) + ` <button type="button" class="lnk" data-accign="${esc(igd.map(x => x[0]).join('|'))}" data-off="1">Check these again</button>`) : ''}
-      </tbody></table>
+      ${top.length && r.group ? `<table class="acc-t"><tbody>${top.join('')}</tbody></table>` : ''}${ign}
+      <details class="adm-ok" id="acc-fine"${S.accFine ? ' open' : ''}><summary>${!r.group ? 'What it checks and sets up' : top.length ? `The other ${nOf(fine.length, 'check')}` : `See all ${fine.length} checks`}</summary><table class="acc-t"><tbody>${(r.group ? [] : top).concat(fine).join('')}</tbody></table></details>
       <div class="row"><button type="button" class="btn pri" id="acc-fix" ${n ? '' : 'disabled'}>${!r.group ? 'Set up access' : n ? `Fix access (${n})` : 'Nothing to fix'}</button><button type="button" class="btn" id="acc-re">Check again</button>
         ${r.group ? `<button type="button" class="btn" id="acc-leads" data-on="${r.group.AllowMembersEditMembership ? 0 : 1}">${r.group.AllowMembersEditMembership ? 'Only owners give access' : 'Let leads give access'}</button>` : ''}
         ${r.extra.length ? '<button type="button" class="btn" id="acc-drop">Take their access away</button>' : ''}
@@ -437,7 +442,7 @@
       const gd = items.find(x => x.Title === 'Echelon-Guide');
       if (gd) { try { const t = await get('echelon-guide.html'); if (/id="echg"/.test(t)) await spUpdate('AppRegistry', gd.Id, { Payload: t }); } catch (e) {} }
       if (chk) { try { const t = await get('echelon-lists.html'); if (/id="echl"/.test(t)) { await spUpdate('AppRegistry', chk.Id, { Payload: t }); note = ' The list checker was updated too.'; } } catch (e) { note = ' The list checker could not be updated; update it from the setup page.'; } }
-      u.done = `Saved into AppRegistry (${me.Title} and ${parts.length} piece${parts.length === 1 ? '' : 's'}, ${base}-Part-1 to ${base}-Part-${parts.length}).${note} Open the list checker next, then reload.`; u.installing = '';
+      u.done = `Saved into AppRegistry (${me.Title} and ${parts.length} piece${parts.length === 1 ? '' : 's'}, ${base}-Part-1 to ${base}-Part-${parts.length}).${note} Open the list checker next, then reload.`; u.installing = ''; await admLog(`Updated Echelon from ${ECH_VERSION} to ${v}`);
     } catch (e) { u.installing = ''; u.fail = `Update stopped: ${e.message}. ${saved ? `${saved} piece${saved === 1 ? ' was' : 's were'} saved and the Echelon item was not changed, so this version keeps running. Press Update now again.` : 'Nothing was changed.'}`; }
     render(); if (u.fail) toast(u.fail); // after render, which redraws the page and would take a toast with it
   };
@@ -451,7 +456,7 @@
     catch (e) { toast(`Could not add the guide: ${e.message}. You can paste echelon-guide.html from the setup page into an AppRegistry item named Echelon-Guide.`); }
     render();
   };
-  const guideCard = () => `<div class="card"><h3>Full guide</h3><div class="muted">An optional how-to guide for everyone, kept as its own AppRegistry item (Echelon-Guide). When it is there, Help shows Open the full guide.</div>
+  const guideCard = () => `<div class="card" id="guide-card"><h3>Full guide</h3><div class="muted">An optional how-to guide for everyone, kept as its own AppRegistry item (Echelon-Guide). When it is there, Help shows Open the full guide.</div>
     <div class="row"><button type="button" class="btn" id="gd-add">${S.guideId ? 'Update the guide' : 'Add the guide'}</button>${S.guideId ? `<a href="${esc(appUrl('Echelon-Guide'))}" target="_blank" rel="noopener">Open it</a>` : ''}</div></div>`;
   /* Update by hand: everything a site owner needs open to paste a new version in themselves, for when Update now cannot reach the site
      or they would rather do it by hand. The code pages are plain text copies of the newest version, so Select all and Copy works. */
@@ -496,51 +501,6 @@
     const left = steps.filter(s => !s[0]).length;
     return `<details class="card" id="setup-card"${left ? ' open' : ''}><summary><b>Get set up</b> <span class="muted">${left ? `${4 - left} of 4 done` : 'All 4 steps done'}</span></summary>
       <ol class="setup-l">${steps.map(([ok, t, d, b]) => `<li class="${ok ? 'done' : ''}"><span class="chip ${ok ? 't-grn' : ''}">${ok ? 'Done' : 'To do'}</span> <b>${t}</b> <span class="muted">${d}</span> ${ok ? '' : b}</li>`).join('')}</ol></details>`; };
-  const renderAdmin = () => {
-    const miss = adminChecks(), site = siteUrl;
-    if (!S.acc) { S.acc = { loading: true }; setTimeout(accRun, 0); }
-    return `<div class="ch"><div><h2 style="font-size:21px">Settings</h2><div class="muted">${adminsLive().length ? 'Only the Echelon admins below see this tab.' : 'Site owners are Echelon admins until you pick who is, under Echelon admins.'} Maintenance tools live here. Running Echelon ${ECH_VERSION}.</div></div></div>
-    ${setupCard(miss)}
-    <div class="cols2">
-      <div class="stk">
-        <div class="card"><h3>Lists and columns</h3>
-          ${miss.length ? `<div class="focus" style="font-size:13px">Missing columns: ${miss.map(esc).join(', ')}. Open the list checker and press Add what's missing.</div>` : '<div class="muted">Everything this version needs looks present. Run the checker after pasting a new version.</div>'}
-          <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}" id="ad-lists">Open the list checker</a><span class="muted">Adds missing lists and columns. Never deletes anything.</span></div>
-        </div>
-        ${accCard()}
-        ${archCard()}
-        <div class="card"><h3>Backup</h3>
-          <div class="muted">Every Echelon list as one JSON file, or tasks as a CSV for Excel. The file can hold CUI: keep it on DAF365 (your OneDrive or this site), not on a personal device.</div>
-          <div class="row"><button type="button" id="bk-json" class="btn pri">Download backup (JSON)</button><button type="button" id="bk-csv" class="btn">Download tasks (CSV)</button></div>
-        </div>
-      </div>
-      <div class="stk">
-        ${adminsCard()}
-        <div class="card" id="recall-link"><h3>Official recall roster</h3><div class="muted">Keep personal phone numbers and home addresses in your unit's approved recall roster, not in Echelon: anyone on the roster can open the Ech_ lists in SharePoint, and Echelon's backups and exports copy them. Put its address here and Recall shows an Open official recall roster button.</div>
-          <div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div></div>
-        ${snowCard()}
-        ${aiAdmCard()}
-        ${aiRelayCard()}
-        ${ckAdmCard()}
-        ${accRegCard()}
-        ${updCard()}${guideCard()}${FEEDBACK_ON ? usageCard() : ''}${rankCard()}${renderOrgSettings()}
-        ${S.admin ? `        <div class="card"><h3>Test mode</h3>
-          <div class="muted">Only for you, in this browser. View the app as a role or a person, edit or remove any task, and delete people.</div>
-          <div><button type="button" class="btn ${ui.test ? 'pri' : ''}" id="ad-test">${ui.test ? 'Turn test mode off' : 'Turn test mode on'}</button></div>
-        </div>` : ''}
-        <div class="card"><h3>SharePoint shortcuts</h3>
-          <div class="stk" style="gap:6px">
-            <a href="${esc(site)}/_layouts/15/viewlsts.aspx" target="_blank" rel="noopener">Site contents (all lists)</a>
-            <a href="${esc(site)}/_layouts/15/user.aspx" target="_blank" rel="noopener">Site permissions and groups</a>
-            <a href="${esc(site)}/_layouts/15/RecycleBin.aspx" target="_blank" rel="noopener">Recycle bin (restore deleted items)</a>
-            <a href="${esc(site)}/Lists/AppRegistry" target="_blank" rel="noopener">AppRegistry (where the app code is pasted)</a>
-            <a href="${esc(appUrl(''))}" >List every AppRegistry item</a>
-          </div>
-        </div>
-      </div>
-    </div>`;
-  };
-
   /* ServiceNow ticket links. Echelon cannot call ServiceNow itself (the instance would have to allow this site and give it a key),
      so it links ticket numbers in a task's title or details to the instance an admin sets here. */
   const SNOW_RE = /\b(?:INC|RITM|REQ|SCTASK|TASK|CHG|PRB)\d{7,10}\b/g;
@@ -548,10 +508,10 @@
   const snowRow = (t) => { const base = snowUrl(); if (!base || !t) return '';
     const nums = [...new Set(`${t.Title || ''} ${t.Details || ''}`.toUpperCase().match(SNOW_RE) || [])].slice(0, 8); if (!nums.length) return '';
     return `<div class="row md-read" style="font-size:13px"><span class="muted">ServiceNow:</span>${nums.map(n => `<a href="${esc(`${base}/text_search_exact_match.do?sysparm_search=${encodeURIComponent(n)}`)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join(' ')}</div>`; };
-  const snowCard = () => `<div class="card" id="snow-card"><h3>ServiceNow ticket links</h3><div class="muted">Your ServiceNow address, for example https://yourinstance.servicenowservices.com. Ticket numbers (INC, RITM, REQ, SCTASK, TASK, CHG, PRB) in a task's title or details then open the ticket. Echelon does not read or change tickets: that would need your ServiceNow admins to allow this site.</div>
-      ${orgCfgOk() ? `<div class="row"><input id="snow-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().snow || '')}" placeholder="https://..." aria-label="ServiceNow address" /><button type="button" class="btn sm" id="snow-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
+  const snowCard = () => `<div class="card" id="snow-card"><div class="ch"><h3>ServiceNow ticket links</h3>${onChip(!!snowUrl())}</div><div class="muted">With your ServiceNow address here, ticket numbers in a task (INC, RITM, REQ, SCTASK, TASK, CHG, PRB) open the ticket. Echelon does not read or change tickets.</div>
+      ${orgCfgOk() ? `<div class="row"><input id="snow-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().snow || '')}" placeholder="https://yourinstance.servicenowservices.com" aria-label="ServiceNow address" /><button type="button" class="btn sm" id="snow-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
   // Ask AI: the one GenAI address people on this site may use. Empty lets each person pick their own, as before.
-  const aiAdmCard = () => `<div class="card" id="aiadm-card"><h3>Ask AI address</h3><div class="muted">The GenAI everyone on this site may use with Ask AI, for example your approved one. When set, Ask AI only sends to this address. Leave it empty to let each person type their own. Each person still uses their own key, kept in their browser.${aiRelay() ? ' The GenAI.mil relay below is on, so Ask AI does not use this address now.' : ''}</div>
+  const aiAdmCard = () => `<div class="card" id="aiadm-card"><div class="ch"><h3>Ask AI address</h3>${onChip(!!orgCfg().aiUrl, 'Set', 'Not set')}</div><div class="muted">The GenAI everyone on this site may use with Ask AI, for example your approved one. When set, Ask AI only sends to this address. Leave it empty to let each person type their own. Each person still uses their own key, kept in their browser.${aiRelay() ? ' The GenAI.mil relay below is on, so Ask AI does not use this address now.' : ''}</div>
       ${orgCfgOk() ? `<div class="row"><input id="aiadm-url" class="inp" style="flex:1;min-width:240px" value="${esc(orgCfg().aiUrl || '')}" placeholder="https://your-genai/api/v1" aria-label="Ask AI address" /><button type="button" class="btn sm" id="aiadm-save">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}</div>`;
   // Who sees the Admin tab and admin tools. Leaving it empty keeps the old rule (every site owner).
   // Site owners can always change the Echelon Admins group; people in it can when the group lets members change it (Echelon sets that up).
@@ -583,17 +543,16 @@
       <div class="row"><select id="adm-pick" class="sel" style="flex:1;min-width:200px" aria-label="Add an Echelon admin"><option value="">Add someone on the roster...</option>${opts.map(m => `<option value="${esc(low(m.Email))}">${esc(m.Title)}</option>`).join('')}</select><button type="button" class="btn" id="adm-add">Add</button></div></div>`;
   };
   const fbUrl = () => { const u = String(orgCfg().feedback || '').trim(); return /^(https:\/\/|mailto:)/i.test(u) ? u : ''; };
-  const renderOrgSettings = () => {
-    const dcapCol = !S.settings || hasCol([S.settings], 'DefaultCapacity');
-    return `<div class="card"><h3>Feedback button</h3>
-      <div class="muted">A link to a form, list or mailbox for feedback. When set, everyone sees Send a suggestion at the bottom of every page and in Help.</div>
-      ${orgCfgOk() ? `<div class="row"><input id="org-fb" class="inp" style="flex:1;min-width:220px" placeholder="https://... or mailto:..." value="${esc(orgCfg().feedback || '')}" aria-label="Feedback link" /><button type="button" id="org-fb-save" class="btn pri">Save</button></div>` : '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>'}
-    </div>
-    <div class="card"><h3>Default weekly capacity</h3>
-      <div class="muted">Effort points one person can carry in a week. Used for anyone without their own number.</div>
-      ${dcapCol ? `<div class="row"><input id="org-dcap" class="inp" type="number" min="1" max="99" style="width:100px" value="${defaultCap()}" aria-label="Default capacity" /><button type="button" id="org-dcap-save" class="btn pri">Save</button></div>` : '<div class="focus" style="font-size:13px">The DefaultCapacity column is missing from Ech_Settings. Add it with the list checker. Until then the default is ' + CAP_LIMIT + '.</div>'}
-    </div>`;
-  };
+  const needCfg = '<div class="muted">Add the Config column on Ech_Settings with the list checker first.</div>';
+  const fbLinkCard = () => `<div class="card" id="fb-card"><div class="ch"><h3>Feedback link</h3>${onChip(!!fbUrl())}</div>
+      <div class="muted">A form, list or mailbox for feedback. When set, everyone sees Send a suggestion at the bottom of every page and in Help.</div>
+      ${orgCfgOk() ? `<div class="row"><input id="org-fb" class="inp" style="flex:1;min-width:200px" placeholder="https://... or mailto:..." value="${esc(orgCfg().feedback || '')}" aria-label="Feedback link" /><button type="button" id="org-fb-save" class="btn sm">Save</button></div>` : needCfg}</div>`;
+  const recallCard = () => `<div class="card" id="recall-link"><div class="ch"><h3>Official recall roster</h3>${onChip(!!orgCfg().recallUrl)}</div><div class="muted">Adds an Open official recall roster button to Recall. Keep personal phone numbers and home addresses in that roster, not in Echelon: everyone on the roster can open the Ech_ lists, and backups copy them.</div>
+      ${orgCfgOk() ? `<div class="row"><input id="rl-url" class="inp" style="flex:1;min-width:200px" value="${esc(orgCfg().recallUrl || '')}" placeholder="https://..." aria-label="Recall roster address" /><button type="button" class="btn sm" id="rl-save">Save</button></div>` : needCfg}</div>`;
+  const capCard = () => { const col = !S.settings || hasCol([S.settings], 'DefaultCapacity'), own = S.members.filter(m => num(m.Capacity) > 0).length;
+    return `<div class="card" id="cap-card"><h3>Default weekly capacity</h3>
+      <div class="muted">Effort points one person can carry in a week. Used for anyone without their own number${own ? ` (${nOf(own, 'person has', 'people have')} their own)` : ''}.</div>
+      ${col ? `<div class="row"><input id="org-dcap" class="inp" type="number" min="1" max="99" style="width:100px" value="${defaultCap()}" aria-label="Default capacity" /><button type="button" id="org-dcap-save" class="btn sm">Save</button></div>` : '<div class="focus" style="font-size:13px">The DefaultCapacity column is missing from Ech_Settings. Add it with the list checker. Until then the default is ' + CAP_LIMIT + '.</div>'}</div>`; };
   /* Person editor (pop-up from the People board) */
   const renderPersonModal = () => {
     const m = S.allMembers.find(x => num(x.Id) === num(S.modal.id)); if (!m) return '';
