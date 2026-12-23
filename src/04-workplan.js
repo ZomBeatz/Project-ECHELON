@@ -50,9 +50,28 @@
     let sSeq = Math.max(TMP, ...ops.map(o => num(o.seatId) || 0)) + 500000;
     const tmpSeat = () => ++sSeq;
     const who = (id) => (M(id) || {}).Title || 'someone';
+    // A lead who is not an admin changes only their own area. Teams they add inside it count as theirs; the top of their area
+    // can be renamed and get a lead, but not moved, merged, split away, deleted or put under a new level.
+    const sc = orgScope(), inSc = (id) => !sc || sc.has(num(id)) || V.fresh.has(num(id)), top = (id) => !!sc && !inSc((U(id) || {}).ParentUnitId);
+    const opOk = (o) => { const P2 = (id) => (P(id) || {}).UnitId;
+      if (!sc) return true;
+      if (o.t === 'move') { const m = M(o.id); return !!m && inSc(m.UnitId) && !!num(o.to) && inSc(o.to); }
+      if (o.t === 'unit') return inSc(o.id) && (o.parent == null || num(o.parent) === num((U(o.id) || {}).ParentUnitId) || (!top(o.id) && !!num(o.parent) && inSc(o.parent)));
+      if (o.t === 'addUnit') return !!num(o.parent) && inSc(o.parent);
+      if (o.t === 'wrap') return (o.with || [o.id]).every(x => inSc(x) && !top(x));
+      if (o.t === 'delUnit') return inSc(o.id) && !top(o.id);
+      if (o.t === 'merge') return inSc(o.id) && inSc(o.into) && !top(o.id);
+      if (o.t === 'split') { const dests = Object.values(o.to || {}).concat(Object.values(o.kids || {})).filter(v => v && v !== 'stay' && String(v)[0] !== 'n');
+        return inSc(o.id) && dests.every(inSc) && (!top(o.id) || (o.keep && o.under) || !(o.parts || []).some(p => p.name)) && (o.keep || !top(o.id)); }
+      if (o.t === 'lead') return inSc(o.uid);
+      if (o.t === 'addSeat') return inSc(o.unit);
+      if (o.t === 'seat') return inSc(P2(o.id)) && (o.unit == null || inSc(o.unit));
+      if (o.t === 'delSeat') return inSc(P2(o.id));
+      return false; };
     ops.forEach((o, i) => {
       const no = (why) => { V.bad.add(i); V.why[i] = why; V.text[i] = V.text[i] || why; };
       try {
+        if (!opOk(o)) return no('That change is outside your area');
         if (o.t === 'move') { const m = M(o.id); if (!m) return no('That person is no longer on the roster');
           if (num(o.to) && !U(o.to)) return no(`${m.Title}'s new team is gone`);
           V.text[i] = num(o.to) ? `Move ${m.Title} to ${T(o.to)}` : `Move ${m.Title} to Not placed yet`; moveP(o.id, o.to); return; }

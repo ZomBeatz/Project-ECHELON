@@ -114,6 +114,40 @@ module.exports = async (h) => {
   await pg.click('#org-undo'); await idle(); await pg.waitForTimeout(400);
   ok(unitOf(p2) === A.Id && unitOf(p4) === A.Id, 'undo: Undo moves them all back in one step');
 
+  // A lead who is not an admin: proposals work, and every change stays inside their own area
+  const O = put('Ech_Units', { Title: 'Plan Outside', ParentUnitId: 0, SortOrder: 99 });
+  const po = mem('SrA Out Sider', 'out.sider@us.af.mil', O);
+  mock.admins.delete(people.morgan.Email);
+  await go();
+  ok(!/Plan Outside/.test(await pg.textContent('.otree')) && !(await pg.$('[data-act=orgTab][data-tab=structure]')), 'area: a lead who is not an admin sees only their own area in Structure, with no Table');
+  await pg.click('#org-plan'); await idle(); await pg.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+  await pg.dragAndDrop(`${boxOf(A.Id)} [data-act=person][data-id="${p2.Id}"]`, `.otree .otn[data-drop="${B.Id}"]`); await idle();
+  await pg.fill('#plan-name', 'Lead plan'); await pg.click('#plan-share'); await idle();
+  ok(/Lead plan/.test(JSON.stringify(mock.lists.Ech_Shared.items)) && unitOf(p2) === A.Id, 'area: a lead who is not an admin can save a proposal, and nothing changes');
+  pg.once('dialog', d => d.accept()); await pg.click('#plan-drop'); await idle();
+  await pg.click('[data-act=oprops]'); await idle(); await pg.click('.modal .olist:has-text("Lead plan") [data-act=popen]'); await idle();
+  await pg.click('#plan-go'); await idle(); await pg.waitForTimeout(500);
+  ok(unitOf(p2) === B.Id && !/Lead plan/.test(JSON.stringify(mock.lists.Ech_Shared.items)), 'area: they can open their proposal and make it');
+  await plus(A.Id, 'shape');
+  ok(!(await pg.$$eval('#om-into option', os => os.some(o => /Plan Outside/.test(o.textContent)))), 'area: Merge into lists only teams in their area');
+  await pg.click('#md-close'); await idle();
+  await plus(units.wc.Id, 'level');
+  ok(/top of your area/.test(await pg.textContent('.modal')) && !(await pg.$('#lv-go')), 'area: they cannot add a level above the top of their area');
+  await pg.click('#md-close'); await idle();
+  // A proposal from someone with a wider reach: the parts outside this lead's area cannot be made by them
+  const cfg = JSON.parse(mock.lists.Ech_Shared.items[0].Config || '{}');
+  cfg.orgPlans = [{ id: 'pwide', name: 'Wide plan', by: 'Capt Above', byKey: 'above@us.af.mil', at: new Date().toISOString(), seq: 1000000000,
+    ops: [{ t: 'move', id: po.Id, to: A.Id }, { t: 'unit', id: O.Id, parent: units.wc.Id }, { t: 'unit', id: units.wc.Id, parent: O.Id }, { t: 'move', id: p4.Id, to: O.Id }] }];
+  mock.lists.Ech_Shared.items[0].Config = JSON.stringify(cfg);
+  await go(); await pg.click('[data-act=oprops]'); await idle(); await pg.click('.modal .olist:has-text("Wide plan") [data-act=popen]'); await idle();
+  const chg = await pg.textContent('.opanel:has-text("Changes in this plan")');
+  ok((await pg.$$('.ochg.off')).length === 4 && /outside your area/.test(chg) && await pg.isDisabled('#plan-go'), 'area: every change in a proposal that reaches outside their area is marked not possible, and Make these changes is off');
+  ok(unitOf(po) === O.Id && U().find(u => u.Id === O.Id).ParentUnitId === 0 && U().find(u => u.Id === units.wc.Id).ParentUnitId !== O.Id && unitOf(p4) !== O.Id, 'area: nothing outside their area changed');
+  pg.once('dialog', d => d.accept()); await pg.click('#plan-drop'); await idle();
+  mock.admins.add(people.morgan.Email);
+  mock.lists.Ech_Units.items = U().filter(u => u.Id !== O.Id); mock.lists.Ech_Members.items = M().filter(m => m.Id !== po.Id);
+  { const c2 = JSON.parse(mock.lists.Ech_Shared.items[0].Config || '{}'); c2.orgPlans = []; mock.lists.Ech_Shared.items[0].Config = JSON.stringify(c2); }
+
   // Leave the roster as it was for anything after this part
   const mine = new Set([A.Id, B.Id, ...U().filter(u => /^Plan /.test(u.Title)).map(u => u.Id)]);
   mock.lists.Ech_Units.items = U().filter(u => !mine.has(u.Id));
