@@ -23,6 +23,18 @@ module.exports = async (h) => {
   let c = await card();
   ok(/Comp days/.test(c) && /No comp days on record for your people/.test(c) && !!(await pg.$('#cp-card [data-act=cpAdd]')), 'comp days: a lead sees the Comp days card with Add earned');
   ok((await pg.textContent('.calcard .legend')).includes('Comp day'), 'comp days: Comp day is one of the calendar kinds');
+  // Comp day replaces Pass: Pass is no longer offered, and an older Pass entry keeps its kind.
+  const old = { Id: AB().reduce((x, y) => Math.max(x, y.Id), 0) + 1, Title: 'Pass: ' + ash.Title, MemberId: ash.Id, MemberName: ash.Title, Kind: 'Pass', StartDate: day(2), EndDate: day(2), StartTime: '', EndTime: '', Note: '', AddedBy: ash.Title };
+  ok(!(await pg.textContent('.calcard .legend')).includes('Pass'), 'comp days: Pass is gone from the calendar kinds');
+  await pg.click('[data-act=evNew]'); await pg.waitForSelector('#ev-kind');
+  ok(!(await pg.$$eval('#ev-kind option', o => o.map(x => x.value))).includes('Pass'), 'comp days: Add no longer offers Pass'); await pg.click('#md-close');
+  AB().push(old); await as(people.ashby.Email); await pg.click('[data-nav=schedule]'); await pg.waitForSelector('.calcard');
+  await pg.click('[data-calview=list]'); await pg.click(`[data-ev="${old.Id}"]`); await pg.waitForSelector('#ev-save');
+  ok((await pg.$eval('#ev-kind', x => x.value)) === 'Pass', 'comp days: an older Pass entry still opens as Pass');
+  await pg.click('#ev-save'); await pg.waitForTimeout(800);
+  ok((AB().find(a => a.Id === old.Id) || {}).Kind === 'Pass', 'comp days: saving an older Pass entry keeps it a Pass');
+  mock.lists.Ech_Absences.items = AB().filter(a => a.Id !== old.Id);
+  await as(people.morgan.Email); await pg.click('[data-nav=schedule]'); await pg.waitForSelector('#cp-card');
   await pg.click('#cp-card [data-act=cpAdd]'); await pg.waitForSelector('#cp-save');
   await pg.selectOption('#cp-who', String(ash.Id)); await pg.fill('#cp-on', day(-3)); await pg.fill('#cp-days', '2'); await pg.fill('#cp-why', 'Weekend exercise'); await pg.fill('#cp-by', day(90));
   await pg.click('#cp-save'); await pg.waitForTimeout(800);

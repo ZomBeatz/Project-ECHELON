@@ -1,6 +1,4 @@
   /* ===================== Schedule: leave, quarters, appointments ===================== */
-  const AWAY = ['Leave', 'Pass', 'TDY', 'Quarters', 'Appointment', 'Training', 'Other'];
-  const AWAY_SHORT = { Leave: 'L', Pass: 'P', TDY: 'T', Quarters: 'Q', Appointment: 'A', Training: 'Tr', Other: 'O' };
   const startOf = (a) => String(a.StartDate || '').slice(0, 10), endOf = (a) => String(a.EndDate || a.StartDate || '').slice(0, 10);
   const byStart = (a, b) => startOf(a).localeCompare(startOf(b)) || String(a.StartTime || '').localeCompare(String(b.StartTime || ''));
   const absOn = (mid, day) => S.absences.filter(a => num(a.MemberId) === num(mid) && startOf(a) <= day && endOf(a) >= day);
@@ -114,7 +112,7 @@
   /* ===================== Calendar (Ech_Absences) =====================
      Leave, appointments and anything else people put in. Day, work week and list views.
      Outlook: import an .ics file saved from Outlook, and download entries as .ics to add them to Outlook. */
-  const CAL_KINDS = ['Appointment', 'Busy', 'Leave', 'Pass', 'Comp day', 'TDY', 'Deployed', 'Quarters', 'Training', 'Other'];
+  const CAL_KINDS = ['Appointment', 'Busy', 'Leave', 'Comp day', 'TDY', 'Deployed', 'Quarters', 'Training', 'Other'];
   /* Long TDY or deployment with a guessed return month. It is a calendar entry that ends on the last day of that month,
      marked "Back around". A week before, the person and their leads are asked: back, or snooze two weeks or a month. */
   const EST = /^Back around /;
@@ -231,7 +229,7 @@
       ${a && a.Source ? `<div class="muted" style="font-size:12px">Brought in from ${esc(a.Source)}.${a._ext ? ' It updates from there; change it in that calendar.' : ''}</div>` : ''}
       <div class="fg">
         ${ppl.length > 1 && !a ? `<div class="f"><label for="ev-who">For</label><select id="ev-who" class="sel">${ppl.map(m => `<option value="${m.Id}" ${num(m.Id) === num(S.modal.who) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ''}</option>`).join('')}</select></div>` : ''}
-        <div class="f"><label for="ev-kind">What</label><select id="ev-kind" class="sel" ${can ? '' : 'disabled'}>${CAL_KINDS.map(k => `<option value="${k}" ${kind === k ? 'selected' : ''}>${esc(CAL_LBL[k] || k)}</option>`).join('')}</select></div>
+        <div class="f"><label for="ev-kind">What</label><select id="ev-kind" class="sel" ${can ? '' : 'disabled'}>${(CAL_KINDS.includes(kind) ? CAL_KINDS : [...CAL_KINDS, kind]).map(k => `<option value="${esc(k)}" ${kind === k ? 'selected' : ''}>${esc(CAL_LBL[k] || k)}</option>`).join('')}</select></div>
       </div>
       <div class="f"><label for="ev-note">Title or note</label><input id="ev-note" class="inp" maxlength="200" value="${esc(a ? (mine || !a.Source ? a.Note || '' : '') : '')}" placeholder="Optional. Everyone in Echelon can read this, so leave out medical details." ${can ? '' : 'disabled'} /></div>
       <label class="row" style="font-size:13px"><input type="checkbox" id="ev-all" ${allDay ? 'checked' : ''} ${can ? '' : 'disabled'} /> All day</label>

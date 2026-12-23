@@ -246,7 +246,6 @@ function seedDemo(mock) {
   A(p.fairbanks, { Kind: 'Leave', StartDate: day(3), EndDate: day(9), Note: 'Holiday leave' });
   A(p.brandt, { Kind: 'Appointment', StartDate: day(0), StartTime: '07:00', EndTime: '09:00' });
   A(p.eberly, { Kind: 'TDY', StartDate: day(6), EndDate: day(12), Note: 'Tech school' });
-  A(p.ashby, { Kind: 'Pass', StartDate: day(1) });
   // Comp days: earned days (Ech_CompDays) and one on the calendar.
   const CD = (m, o) => P('Ech_CompDays', Object.assign({ Title: `${m.Title}: ${o.Days} comp`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Reason: '', UseBy: '', AddedBy: 'Demo lead' }, o));
   CD(p.ashby, { EarnedOn: day(-24), Days: 2, Reason: 'Worked the weekend exercise', UseBy: day(36) });

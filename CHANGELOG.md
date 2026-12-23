@@ -7,7 +7,7 @@ The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 - Comp days. Leads press Add earned on the Calendar's new Comp days card: who, the day it was earned, how many days (halves too), what for and an optional use-by date. Taking one is a Calendar entry of the new kind Comp day (Use one opens it). A full day counts each work day; part of a day counts half, or a whole day at 6 hours or more.
 - The card shows your own earned, used, on the calendar and left, and the next use-by date. Leads see a row for each of their people with what they have left. History lists each earned and used day; leads can remove a wrong entry.
 - Days used come off the earned days that run out first, and earned days past their use-by date show as ran out. Saving a comp day that uses more than is left asks first.
-- Comp day is also a roll call reason, counts as out for leave rules, and has a Full guide article (search "comp").
+- Comp day replaces Pass on the Calendar and in roll call's default reasons. Older Pass entries still show and keep Pass when opened. Comp day counts as out for leave rules and has a Full guide article (search "comp").
 - New list Ech_CompDays (list checker: Add what's missing). Until it is there, admins see a note on the card and nobody else sees the card.
 
 ## v0.0.69 (2026-12-23)
