@@ -20,6 +20,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/08-look.js` | Profiles, personal look and the look studio (`applyPrefs`, `studioTab`) |
 | `src/09-personal.js` | Own order, snooze, kudos, team settings, weekly recap, tips, weekly report (WAR), `statusSubs` |
 | `src/10-calendar.js` | Calendar (Ech_Absences) |
+| `src/10-comp.js` | Comp days (Ech_CompDays): earned days, Comp day calendar entries as days used, the balance (`cpCalc`), the Calendar card (`cpCard`), the window (`renderComp`) and the check before saving (`cpOk`) |
 | `src/11-acct.js` | Accountability, Manpower, moving people |
 | `src/11-records.js` | Team > Records: accounts (`accOf`, `accTypes`), feedback session dates (`perfOf`), additional duties (`dutiesOf`), `myRecordsCard` on My log |
 | `src/11-teamupd.js` | Update from a roster: a lead's GenAI prompt for their own people (`tuPrompt`), the preview of changes (`tuPlan`), saving with fresh reads (`tuSave`) and Undo for 24 hours (`tuUndo`) |

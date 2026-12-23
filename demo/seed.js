@@ -32,7 +32,8 @@ const SCHEMA = {
   Ech_Feedback: ['Kind', 'Details', 'FromName', 'FromEmail', 'Status', 'Reply', 'RepliedBy'],
   Ech_Shared: ['Config'],
   Ech_CheckIns: ['MemberId', 'MemberName', 'UnitId', 'Week', 'Feel', 'Plate', 'Done', 'Due', 'Overdue', 'DaysHere', 'WorkDays', 'CreatedAt'],
-  Ech_AIRequests: ['Kind', 'Prompt', 'Status', 'Answer', 'AskedById', 'AskedByName', 'AskedAt', 'HasCUI', 'Model', 'CreditsUsed', 'CreditsLeft', 'RequestId', 'Error', 'KeyWarning', 'AnsweredAt']
+  Ech_AIRequests: ['Kind', 'Prompt', 'Status', 'Answer', 'AskedById', 'AskedByName', 'AskedAt', 'HasCUI', 'Model', 'CreditsUsed', 'CreditsLeft', 'RequestId', 'Error', 'KeyWarning', 'AnsweredAt'],
+  Ech_CompDays: ['MemberId', 'MemberName', 'UnitId', 'EarnedOn', 'Days', 'Reason', 'UseBy', 'AddedBy']
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -245,7 +246,14 @@ function seedDemo(mock) {
   A(p.fairbanks, { Kind: 'Leave', StartDate: day(3), EndDate: day(9), Note: 'Holiday leave' });
   A(p.brandt, { Kind: 'Appointment', StartDate: day(0), StartTime: '07:00', EndTime: '09:00' });
   A(p.eberly, { Kind: 'TDY', StartDate: day(6), EndDate: day(12), Note: 'Tech school' });
-  A(p.ashby, { Kind: 'Pass', StartDate: day(1) });
+  // Comp days: earned days (Ech_CompDays) and one on the calendar.
+  const CD = (m, o) => P('Ech_CompDays', Object.assign({ Title: `${m.Title}: ${o.Days} comp`, MemberId: m.Id, MemberName: m.Title, UnitId: m.UnitId, Reason: '', UseBy: '', AddedBy: 'Demo lead' }, o));
+  CD(p.ashby, { EarnedOn: day(-24), Days: 2, Reason: 'Worked the weekend exercise', UseBy: day(36) });
+  CD(p.ashby, { EarnedOn: day(-6), Days: 0.5, Reason: 'Late network outage call' });
+  CD(p.brandt, { EarnedOn: day(-12), Days: 1, Reason: 'Holiday duty desk', UseBy: day(18) });
+  const midWeek = (n) => { const d = new Date(); d.setDate(d.getDate() + n); while (![2, 3, 4].includes(d.getDay())) d.setDate(d.getDate() + (n < 0 ? -1 : 1)); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  A(p.ashby, { Kind: 'Comp day', StartDate: midWeek(-10), EndDate: midWeek(-10) });
+  A(p.brandt, { Kind: 'Comp day', StartDate: midWeek(16), EndDate: midWeek(16) });
   A(p.hargrove, { Kind: 'Leave', StartDate: day(-1), EndDate: day(4), Note: 'Family visit' });
   A(p.northcott, { Kind: 'Training', StartDate: day(2), EndDate: day(4), Note: 'Network+ class' });
   A(p.wexler, { Kind: 'Quarters', StartDate: day(0) });

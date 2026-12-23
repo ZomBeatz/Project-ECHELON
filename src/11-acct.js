@@ -1,5 +1,5 @@
   /* ===================== Accountability ===================== */
-  const ACCT_OUT = ['Leave', 'Pass', 'TDY', 'Deployed', 'Sick call', 'Quarters', 'Appointment', 'Training', 'Other'];
+  const ACCT_OUT = ['Leave', 'Comp day', 'TDY', 'Deployed', 'Sick call', 'Quarters', 'Appointment', 'Training', 'Other'];
   // Reasons someone is out, per roll call. Leads and admins change them in Team settings; the calendar's types always stay usable.
   const outsFor = (uid) => { const o = (unitCfg(uid).acct || {}).outs; return Array.isArray(o) && o.length ? o : ACCT_OUT; };
   // Named takers: people a lead picks to take roll call for a team, even if they do not lead it (acct.takers in the team's settings).

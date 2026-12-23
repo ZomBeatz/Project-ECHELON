@@ -71,6 +71,7 @@
     if (S.modal.type === 'merge') return renderMergeModal();
     if (S.modal.type === 'accCol' || S.modal.type === 'accWait') return renderAccSetModal();
     if (S.modal.type === 'away') return renderAwayModal();
+    if (S.modal.type === 'comp') return renderComp();
     if (S.modal.type === 'bd') return renderBreakdown();
     if (S.modal.type === 'dlg') return renderDlgModal();
     if (S.modal.type === 'look') return renderLook();

@@ -277,6 +277,7 @@
       if (act === 'calOutlook') { S.modal = { type: 'outlook' }; render(); return; }
       if (act === 'snooze') { S.modal = { type: 'snooze', key: b.dataset.key, title: b.dataset.title }; render(); return; }
       if (act === 'acctPrint') { S.modal = { type: 'acctPrint', uid: id, day: S.acctDay || todayStr() }; render(); return; }
+      if (act === 'cpAdd') { S.modal = { type: 'comp', add: true, mid: id || 0 }; render(); return; }
       if (act === 'awayNew') { S.modal = { type: 'away', mid: id || num(S.me.Id) }; render(); return; }
       if (act === 'tset') { S.modal = { type: 'tset', id }; render(); return; }
       if (act === 'tuOpen') { S.tu = { uid: S.recScope || S.mpScope || 0 }; S.modal = { type: 'teamupd' }; render(); return; }
@@ -1383,6 +1384,7 @@
       const who = a ? (S.allMembers.find(m => num(m.Id) === num(a.MemberId)) || S.me) : (S.members.find(m => num(m.Id) === num($('ev-who') ? $('ev-who').value : S.me.Id)) || S.me);
       const body = absBody(who);
       if (!lvOk(who, body.StartDate, body.EndDate, body.Kind, !body.StartTime, a ? a.Id : 0)) return;
+      if (!cpOk(who, body, a ? a.Id : 0)) return;
       const ab = a ? Object.assign({}, a, body) : await spCreate(L.absences, body);
       if (a) await spUpdate(L.absences, a.Id, body);
       const cv = await coverAsk(who, ab);
@@ -1392,6 +1394,21 @@
     on('ev-skip', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id) && !x._occ), r = repOf(a); if (!r) return;
       r.x = [...new Set((r.x || []).filter(d => d >= shiftDay(todayStr(), -62)).concat([btn.dataset.day]))].slice(-40); await spUpdate(L.absences, a.Id, { Repeat: JSON.stringify(r) });
       S.modal = null; S.acctD = null; await loadAll(); toast(`Skipped ${fmtDay(btn.dataset.day)}. The rest stay.`); });
+    // Comp days (Calendar card and its window)
+    root.querySelectorAll('[data-cpwho]').forEach(b => b.onclick = () => { S.modal = { type: 'comp', mid: num(b.dataset.cpwho) }; render(); });
+    root.querySelectorAll('[data-cpuse]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', kind: COMP, allDay: true, who: num(b.dataset.cpuse), day: S.calDay && S.calDay > todayStr() ? S.calDay : todayStr() }; render(); });
+    on('cp-save', async () => {
+      const m = S.members.find(x => num(x.Id) === num($('cp-who').value)), days = Math.round(num($('cp-days').value) * 2) / 2, on0 = $('cp-on').value, by = $('cp-by').value;
+      if (!m || !cpCan(m)) return toast('Pick someone under you');
+      if (!(days > 0) || days > 30) return toast('Days goes from 0.5 to 30');
+      if (!on0) return toast('Pick the day it was earned');
+      if (by && by < on0) return toast('Use by is before the day it was earned');
+      await spCreate(L.comp, { Title: `${m.Title}: ${cpDays(days)} comp`.slice(0, 250), MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), EarnedOn: on0, Days: days, Reason: $('cp-why').value.trim().slice(0, 150), UseBy: by, AddedBy: asWho() });
+      S.modal = { type: 'comp', mid: num(m.Id) }; await loadAll(); toast(`Added ${cpDays(days)} for ${m.Title}`);
+    });
+    root.querySelectorAll('[data-cpdel]').forEach(b => b.onclick = () => run(async () => { const r = (S.comp || []).find(x => num(x.Id) === num(b.dataset.cpdel)); if (!r || !cpCan(cpMember(r.MemberId))) return;
+      if (!confirm(`Remove ${cpDays(r.Days)} earned ${fmtDay(r.EarnedOn)} for ${r.MemberName}?`)) return;
+      await spRecycle(L.comp, r.Id, 'Remove comp days'); S.comp = (S.comp || []).filter(x => num(x.Id) !== num(r.Id)); await loadAll(); toast('Removed'); }, b));
     on('ev-del', async (btn) => { await spRecycle(L.absences, num(btn.dataset.id), 'Remove from calendar'); S.modal = null; S.acctD = null; await loadAll(); toast('Removed'); });
     on('ev-ics', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id)); download(`echelon-${a.Id}.ics`, icsFor([a]), 'text/calendar'); toast('Open the file to add it to Outlook'); });
     if ($('ics-titles')) $('ics-titles').onchange = () => { S.modal.titles = $('ics-titles').checked; };
