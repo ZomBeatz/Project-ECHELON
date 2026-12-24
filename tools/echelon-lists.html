@@ -32,7 +32,7 @@
   const SCHEMA = {
     Ech_Units: { ParentUnitId: 'N', SortOrder: 'N', Settings: 'M' },
     Ech_Positions: { UnitId: 'N', SeatType: 'T', IsLead: 'B' },
-    Ech_Members: { Email: 'T', UnitId: 'N', TeamName: 'T', RoleLevel: 'T', Capacity: 'N', DepartedOn: 'T', Prefs: 'M', LastSeen: 'T', ArrivalDate: 'T', DEROS: 'T', MemberType: 'T', DutyStart: 'T', RankDate: 'T', SepDate: 'T', AFSC: 'T', DutyTitle: 'T', AEFI: 'T', Building: 'T', OtherInfo: 'M', PositionNum: 'T' },
+    Ech_Members: { Email: 'T', UnitId: 'N', TeamName: 'T', RoleLevel: 'T', Capacity: 'N', DepartedOn: 'T', Prefs: 'M', LastSeen: 'T', ArrivalDate: 'T', DEROS: 'T', MemberType: 'T', DutyStart: 'T', RankDate: 'T', SepDate: 'T', AFSC: 'T', DutyTitle: 'T', AEFI: 'T', Building: 'T', OtherInfo: 'M', PositionNum: 'T', TAFMSD: 'T' },
     Ech_Assignments: { PositionId: 'N', PositionName: 'T', UnitId: 'N', MemberId: 'N', MemberName: 'T', AssignType: 'T', EndDate: 'T', StartDate: 'T' },
     Ech_Tasks: { Kind: 'T', Lane: 'T', Priority: 'T', Status: 'T', DueDate: 'T', OwnerMemberId: 'N', OwnerName: 'T', UnitId: 'N', TeamName: 'T', Details: 'M', IsCCPriority: 'B', CompletedAt: 'T',
       AssignedSeatId: 'N', ParentTaskId: 'N', AnswerOptions: 'T', IsCUI: 'B', Effort: 'N', IsPinned: 'B', LogCategory: 'T',
@@ -61,7 +61,8 @@
     Ech_Shared: { Config: 'M' },
     Ech_CheckIns: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Week: 'T', Feel: 'T', Plate: 'N', Done: 'N', Due: 'N', Overdue: 'N', DaysHere: 'N', WorkDays: 'N', CreatedAt: 'T' },
     Ech_AIRequests: { Kind: 'T', Prompt: 'M', Status: 'T', Answer: 'M', AskedById: 'N', AskedByName: 'T', AskedAt: 'T', HasCUI: 'B', Model: 'T', CreditsUsed: 'N', CreditsLeft: 'N', RequestId: 'T', Error: 'M', KeyWarning: 'T', AnsweredAt: 'T' },
-    Ech_CompDays: { MemberId: 'N', MemberName: 'T', UnitId: 'N', EarnedOn: 'T', Days: 'N', Reason: 'T', UseBy: 'T', AddedBy: 'T' }
+    Ech_CompDays: { MemberId: 'N', MemberName: 'T', UnitId: 'N', EarnedOn: 'T', Days: 'N', Reason: 'T', UseBy: 'T', AddedBy: 'T' },
+    Ech_Decorations: { MemberId: 'N', MemberName: 'T', UnitId: 'N', Award: 'T', Reason: 'T', Status: 'T', PeriodStart: 'T', PeriodEnd: 'T', DueDate: 'T', Note: 'T', UpdatedBy: 'T', TaskIds: 'T' }
   };
   // Lists that grow every day. Echelon asks them only for what changed since the last read (Modified ge ...).
   // Past 5000 items SharePoint refuses that unless Modified is indexed, so the checker adds the index.

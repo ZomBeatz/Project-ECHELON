@@ -65,7 +65,7 @@
           ${S.me && num(S.me.Id) && !testPerson() ? '<button type="button" class="btn sm" data-qs-open="1">Quick start</button>' : ''}<button type="button" class="btn sm" id="ech-help">Help and shortcuts (?)</button></div></details>
       </header>
       </div>
-      ${testBar}${rcBar()}
+      ${testBar}${rmBar()}${rcBar()}
       <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send a suggestion</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();

@@ -88,22 +88,25 @@ module.exports = async (h) => {
 
   // Keep 2 at work with a supervisor: Team A's supervisor asking for leave hears about the supervisor rule.
   const ta = people.calloway.UnitId;
+  // The checks only count work days: use the next weekday, with federal holidays turned off for this part (it may run on Christmas Eve).
+  const wd = (() => { for (let n = 1; n < 5; n++) { const g = new Date(); g.setDate(g.getDate() + n); if (g.getDay() > 0 && g.getDay() < 6) return n; } return 1; })();
+  setCfg(wc, Object.assign({}, cfgOf(wc), { fedHol: false }));
   setCfg(ta, { leave: { min: 1, lead: true } });
   // Team A's team lead is out those days too, so the supervisor is the last lead at work.
   const AB = mock.lists.Ech_Absences.items, tl = AB.reduce((a, x) => Math.max(a, x.Id), 0) + 1;
   AB.push({ Id: tl, Title: 'Leave: team lead', MemberId: people.ashby.Id, MemberName: people.ashby.Title, Kind: 'Leave', StartDate: day(0), EndDate: day(6), StartTime: '', EndTime: '', Note: '', AddedBy: 'test', Modified: new Date().toISOString() });
   await as(people.calloway.Email); await tab('schedule');
-  await addLeave('TDY', day(1), day(3));
+  await addLeave('TDY', day(wd), day(Math.min(wd + 2, 6)));
   bx = answer(false); await pg.click('#ev-save'); await idle(); const w2 = bx.msg;
   ok(/no supervisor or team lead at work/.test(w2) && /Team A/.test(w2), 'leave rules: a supervisor going out with no other lead at work is warned');
   mock.lists.Ech_Absences.items = AB.filter(x => x.Id !== tl);
   // Nobody else in the team is warned about the supervisor rule, only about the head count.
   setCfg(ta, { leave: { min: 99 } });
   await as(people.ashby.Email); await tab('schedule');
-  await addLeave('Leave', day(1), day(1));
+  await addLeave('Leave', day(wd), day(wd));
   bx = answer(false); await pg.click('#ev-save'); await idle(); const w3 = bx.msg;
   ok(/at work, needs \d+/.test(w3) && !/no supervisor/.test(w3), 'leave rules: keep-at-least counts the team and says how many are at work');
-  setCfg(ta, { leave: undefined }); setCfg(wc, { leave: undefined });
+  setCfg(ta, { leave: undefined }); setCfg(wc, { leave: undefined, fedHol: undefined });
   await as(me); await tab('schedule');
   ok(!(await pg.$('#lv-card')), 'leave rules: with no rules, the Calendar has no leave rules card');
   pg.removeAllListeners('dialog');

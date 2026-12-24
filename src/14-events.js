@@ -56,6 +56,18 @@
     root.querySelectorAll('.rp-skip').forEach(c => c.onchange = () => run(async () => { const uid = num(S.recSc); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       const l = [...root.querySelectorAll('.rp-skip:checked')].map(x => x.value); await accCfgSave(uid, { perfSkip: l }); await loadAll(); toast(l.length ? `${l.join(' and ')} left out of feedback` : 'Everyone is counted for feedback'); }));
     root.querySelectorAll('[data-rectr]').forEach(b => b.onclick = () => { S.modal = { type: 'recTr', mid: num(b.dataset.rectr) }; render(); });
+    root.querySelectorAll('[data-recdec]').forEach(b => b.onclick = () => { S.modal = { type: 'recDec', mid: num(b.dataset.recdec), id: num(b.dataset.id), why: b.dataset.why || '', task: num(b.dataset.task) }; render(); });
+    root.querySelectorAll('[data-decno]').forEach(b => b.onclick = () => run(async () => { const m = S.members.find(x => num(x.Id) === num(b.dataset.decno)); if (!m || !canRec(m)) return;
+      await spCreate(L.decs, { Title: `${m.Title}: end of tour`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Award: 'End-of-tour decoration', Reason: b.dataset.why || 'PCS', Status: 'Not recommended', PeriodStart: '', PeriodEnd: '', DueDate: '', Note: '', UpdatedBy: asWho() });
+      await loadAll(); toast(`Marked not recommended for ${m.Title}`); }, b));
+    on('dc-save', async (btn) => { const m = S.members.find(x => num(x.Id) === num(S.modal.mid)), id = num(btn.dataset.id), award = $('dc-award').value.trim(); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      if (!award) return fieldErr('dc-award', 'Name the decoration or award');
+      const body = { Title: `${m.Title}: ${award}`.slice(0, 250), MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Award: award, Reason: $('dc-why').value, Status: $('dc-st').value,
+        PeriodStart: $('dc-from').value || '', PeriodEnd: $('dc-to').value || '', DueDate: $('dc-due').value || '', Note: $('dc-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
+      if (hasCol(S.decs || [], 'TaskIds') || (await listCols(L.decs)).has('TaskIds')) body.TaskIds = [...root.querySelectorAll('.dc-task:checked')].map(c => num(c.value)).join(',');
+      if (id) await spUpdate(L.decs, id, body); else await spCreate(L.decs, body);
+      S.modal = null; await loadAll(); toast(`${award} saved for ${m.Title}`); });
+    on('dc-del', async (btn) => { if (!confirm('Remove this decoration or award?')) return; await spRecycle(L.decs, num(btn.dataset.id), 'Remove decoration'); S.modal = null; await loadAll(); toast('Removed'); });
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
@@ -176,6 +188,15 @@
       const txt = ['Name\tTraining\tStarted\tMonths\tCDCs\tCore tasks\tLast check', ...rows].join('\n');
       try { await navigator.clipboard.writeText(txt); toast(`Copied ${rows.length} ${rows.length === 1 ? 'person' : 'people'}. Paste into the slide table or Excel.`); } catch (e) { toast('Could not copy here'); }
     });
+    on('rp-print', (btn) => perfPrint(num(btn.dataset.scope)));
+    on('rp-copy', async (btn) => { const rows = perfReport(num(btn.dataset.scope)); if (!rows.length) return toast('Nobody here gets feedback tracked');
+      const txt = ['Name\tTeam\tSupervisor\tNext session\tDue\tStatus\tInitial\tMidterm\tEnd of period\tRequested', ...rows.map(r => [r.m.Title, r.team, r.sp ? r.sp.Title : '', r.n ? perfLbl(r.n.k) : '', r.n ? r.n.due : '', perfState(r.n), r.ini, r.mid, r.eor, r.req].join('\t'))].join('\n');
+      try { await navigator.clipboard.writeText(txt); toast(`Copied ${rows.length} ${rows.length === 1 ? 'person' : 'people'}. Paste into Excel or a Teams table.`); } catch (e) { toast('Could not copy here'); } });
+    on('rp-scodsave', async (btn) => { const uid = num(btn.dataset.scope); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
+      const v = {}; let bad = '';
+      root.querySelectorAll('.rp-scodin').forEach(i => { const x = i.value.trim(); if (!x) return; const mm = x.match(/^(\d{1,2})[-/](\d{1,2})$/); if (!mm || num(mm[1]) < 1 || num(mm[1]) > 12 || num(mm[2]) < 1 || num(mm[2]) > 31) { bad = i.dataset.r; return; } v[i.dataset.r] = `${String(num(mm[1])).padStart(2, '0')}-${String(num(mm[2])).padStart(2, '0')}`; });
+      if (bad) return toast(`Write the ${bad} date as MM-DD, for example 03-31`);
+      await accCfgSave(uid, { scod: v }); await loadAll(); toast('Close-out dates saved'); });
     on('rd-del', async (btn) => { if (!confirm('Remove this duty?')) return; await spRecycle(L.duties, num(btn.dataset.id), 'Remove duty'); S.modal = null; await loadAll(); toast('Removed'); });
     on('fb-send', async () => {
       const t = $('fb-title').value.trim(), d = $('fb-det').value.trim(); if (!t) return toast('Say it in a few words first');
@@ -873,6 +894,33 @@
       await admLog('Downloaded a backup', { backup: { on: todayStr(), by: S.realMe ? S.realMe.Title : '' } }); render();
       toast(`Backup saved: ${Object.values(out.lists).reduce((n, v) => n + v.length, 0)} items`);
     });
+    // Restore: read the file, show what would be filled, then fill on Restore.
+    if ($('rs-file')) $('rs-file').onchange = () => { const f = $('rs-file').files[0]; if (!f) return; if (!isAdmin()) return toast('Only Echelon admins can restore');
+      const rd = new FileReader(); rd.onload = () => run(async () => { const x = rsRead(rd.result); if (!x.ok) return toast(x.err);
+        toast('Reading the lists here...'); const rows = await rsPlan(x.file);
+        S.modal = { type: 'restore', rows, from: x.file.site || '', at: x.file.exportedAt || '', by: x.file.exportedBy || '' }; render(); }); rd.readAsText(f); };
+    on('rs-go', async (btn) => { const md = S.modal; if (!md || md.type !== 'restore' || !isAdmin()) return;
+      const n = md.rows.filter(r => r.st === 'fill').reduce((a, r) => a + r.n, 0);
+      if (!window.confirm(`Restore ${n} items into the empty lists shown? Lists that already have items are not touched.`)) return;
+      const res = await rsGo(md.rows, (t) => { btn.textContent = t; });
+      md.done = res.ok ? `Restored ${res.saved} items into ${res.lists} list${res.lists === 1 ? '' : 's'}.` : `Stopped before anything was restored into ${res.bad.join(', ')}: ${res.bad.length === 1 ? 'that list has' : 'those lists have'} held items before, so item numbers would not line up and links between items would break. Make new, empty lists with the list checker (rename or remove the old ones in Site contents), then try again.${res.part ? ` ${res.part} items in other lists were already restored.` : ''}`;
+      if (res.ok) await admLog(`Restored ${res.saved} items from a backup`);
+      await loadAll({ full: true }); S.modal = md; render(); });
+    // Remove Echelon: start the wait, cancel it, or (after the wait, with a fresh backup) remove.
+    const rmTyped = () => String(($('rm-type') || {}).value || '').trim().toUpperCase() === 'REMOVE';
+    on('rm-start', async () => { if (!isAdmin()) return toast('Only Echelon admins can do this'); if (!rmBackedUpToday()) return toast('Download a backup first');
+      if (!rmTyped()) return fieldErr('rm-type', 'Type REMOVE to start');
+      await saveOrgCfg({ removal: { at: new Date().toISOString(), by: S.realMe ? S.realMe.Title : '', backupOn: todayStr() } }, `Started removing Echelon (${RM_WAIT}-hour wait)`);
+      await loadAll(); toast(`Removal started. It can be finished after ${rmWhen(rmReadyAt(rmPlan()))}.`); });
+    const rmCancel = async () => { if (!isAdmin()) return toast('Only Echelon admins can do this'); if (!confirm('Cancel removing Echelon? Nothing was removed yet.')) return;
+      await saveOrgCfg({ removal: null }, 'Cancelled removing Echelon'); await loadAll(); toast('Removal cancelled. Echelon stays.'); };
+    on('rm-cancel', rmCancel); on('rm-cancel2', rmCancel);
+    on('rm-go', async (btn) => { const r = rmPlan(); if (!isAdmin() || !rmReady(r)) return toast('The wait is not over yet'); if (!rmBackedUpToday()) return toast('Download a fresh backup first');
+      if (!rmTyped()) return fieldErr('rm-type', 'Type REMOVE');
+      if (!window.confirm('Remove Echelon from this site now? Every Echelon list and app item goes to the site recycle bin, and the Echelon groups are deleted.')) return;
+      const res = await rmGo((t) => { btn.textContent = t; });
+      root.innerHTML = `<div class="e-ban" style="${BAN_GUARD}">UNCLASSIFIED // CUI WHERE MARKED</div><div class="card" style="margin:24px"><h2>Echelon was removed</h2><div>${res.done.length} parts removed${res.fail.length ? `. These could not be removed and need a site owner: ${esc(res.fail.join(', '))}` : ''}.</div>
+        <div class="muted" style="margin-top:8px">Lists and app items are in the site recycle bin for 93 days. To finish, edit this page and delete the web part that showed Echelon.</div></div>`; });
     on('bk-csv', async () => {
       const cols = ['Id', 'Title', 'Kind', 'Status', 'Priority', 'Lane', 'DueDate', 'OwnerName', 'TeamName', 'Effort', 'ParentTaskId', 'IsCUI', 'CompletedAt', 'Details'];
       const cell = csvCell;
@@ -1297,6 +1345,8 @@
     });
     const tog = (set, v) => { if (set.has(v)) set.delete(v); else set.add(v); render(); };
     root.querySelectorAll('[data-prow]').forEach(b => b.onclick = () => tog(S.prowOpen, num(b.dataset.prow)));
+    root.querySelectorAll('details[data-inc]').forEach(d => { d.ontoggle = () => incSet(d.dataset.inc, d.open);
+      d.querySelectorAll(':scope>summary button').forEach(b => b.addEventListener('click', e => e.preventDefault())); }); // + Add in the heading does not fold the list
     root.querySelectorAll('[data-tgrp]').forEach(b => b.onclick = () => tog(S.collapsed, 'tt' + num(b.dataset.tgrp)));
     root.querySelectorAll('[data-tcard]').forEach(b => b.onclick = () => tog(S.tcardOpen, num(b.dataset.tcard)));
     if ($('pr-q')) $('pr-q').oninput = () => { S.prQ = $('pr-q').value; clearTimeout(S.prqT); S.prqT = setTimeout(() => { render(); const el = $('pr-q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); };
