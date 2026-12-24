@@ -17,7 +17,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/05-admin-page.js` | Admin > Settings page: sections (`ADM_SECS`), Find a setting (`ADM_KW`, `admPaint`), what needs a look (`admHealth`), Check one person (`admWho`), usage, roster check, Recent changes (`admLogged`, `admLog`). A new Admin card needs an id and goes in a section in `renderAdmin` |
 | `src/05-data.js` | Admin > Backup and data: Restore from a backup into empty lists, keeping every item's Id (`rsRead`, `rsPlan`, `rsGo`, `renderRestore`), and Remove Echelon with a 72-hour wait (`rmPlan`, `rmCard`, `rmBar`, `rmGo`) |
 | `src/05-admin.js` | The Admin cards, rank check, archive (`archPlan`), who can open Echelon (`accCheck`, `accFix`, `accAuto`) |
-| `src/06-log-modals.js` | My log, `renderModal` dispatch, task modal |
+| `src/06-log-modals.js` | My log (hidden items: `logHidden`, `logHideSet` in 09-personal, Prefs.logHide), `renderModal` dispatch, task modal |
 | `src/07-team.js` | Chain of command, delegation, Opened notes (`markOpened`, `seenChip`), Tasks page (`renderDelegate`), priorities, team board, widgets (`widgetHtml`), goals (`goalsFor`) |
 | `src/08-look.js` | Profiles, personal look and the look studio (`applyPrefs`, `studioTab`) |
 | `src/09-personal.js` | Own order, snooze, kudos, team settings, weekly recap, tips, weekly report (WAR), `statusSubs` |
@@ -30,6 +30,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/11-recall.js` | Recall and alerts (Ech_Recalls, Ech_RecallReplies): the red bar (`rcBar`), the board, starting one, `rcPoll` (every minute and when the tab comes back) |
 | `src/12-groups.js` | Groups, posts, replies, Take it on |
 | `src/12-aiedit.js` | Ask AI changes: the AI's suggested changes (`aiSplit`, `aiPlan`) checked against what the person may change, the list to tick (`aiPlanHtml`), saving with Undo (`aiSavePlan`), and live recalls in the summary (`aiRecallText`) |
+| `src/12-aitasks.js` | Tasks from email and To Do, a test feature only admins see: the prompt for the work AI that reads Microsoft 365 (`atPrompt`, with what is already in Echelon from `atKnown`), reading its answer (`atItems`), matching it against tasks (`atMatch`, `atPlan`), saving as your own tasks with Undo (`atSave`, `atUndo`), the window (`renderAiTasks`) and the Admin card (`atAdmCard`) |
 | `src/12-checkin.js` | Workload check-in, a test feature an admin turns on (Ech_CheckIns): the weekly Good, Busy or Too much card (`ckCard`), what Echelon counts (`ckPlate`), each person's usual week (`ckUsual`), the lead's view (`ckLeadCard`, `ckLeadLine`) and the Admin switch (`ckAdmCard`) |
 | `src/12-feedback.js` | Feedback tab (Ech_Feedback): send, admins read, mark and reply (`renderFeedback`, `fbNew`) |
 | `src/12-news.js` | New for you list on My queue (`newsItems`, `newsCard`), unread dots (`unreadDot`, `newsRead`) |

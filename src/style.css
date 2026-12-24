@@ -754,3 +754,5 @@
 #ech .nt-sum{margin:8px 0;padding:8px 12px;border-left:3px solid var(--acc);background:var(--soft);border-radius:6px;font-size:13.5px}
 #ech .nt-tpl{gap:8px;margin-bottom:10px}
 #ech .seen{font-size:12px}
+#ech .lg-hid{opacity:.62}
+#ech .lg-hid strong{font-weight:600}

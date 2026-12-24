@@ -755,6 +755,8 @@
 #ech .nt-sum{margin:8px 0;padding:8px 12px;border-left:3px solid var(--acc);background:var(--soft);border-radius:6px;font-size:13.5px}
 #ech .nt-tpl{gap:8px;margin-bottom:10px}
 #ech .seen{font-size:12px}
+#ech .lg-hid{opacity:.62}
+#ech .lg-hid strong{font-weight:600}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -996,7 +998,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.73'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.74'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1647,7 +1649,7 @@
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
       ${ownerCard()}${hero}${qs}${focus}${prioStrip()}${qs ? '' : ckCard()}${leadStrip()}
-      <div class="card" id="q-list-card"><div class="ch"><h3>Up next (${rest.length})</h3></div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
+      <div class="card" id="q-list-card"><div class="ch"><h3>Up next (${rest.length})</h3>${own ? atButton() : ''}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${leadSummary()}
       ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
@@ -3364,7 +3366,7 @@ OUTPUT: only the JSON below`); };
     'who-card': 'cannot get in locked out no access denied login sign in person check troubleshoot view as',
     'acc-card': 'permissions access group locked out fix hide lists sharepoint security leads ignore', 'adm-card': 'administrator owner group rights who runs',
     'use-card': 'usage adoption rollout last seen active never opened emails welcome', 'ros-card': 'roster email duplicate no lead departed deros separation team', 'rank-card': 'promotion rank address book gal',
-    'ckadm-card': 'busy too much test feature weekly turn on', 'accreg-card': 'sipr nipr jwics token rename merge duplicate', 'cap-card': 'points effort load percent workload', 'feat-card': 'turn off hide areas groups accountability war board',
+    'ckadm-card': 'busy too much test feature weekly turn on', 'atadm-card': 'email outlook to do planner graph copilot ai import test feature', 'accreg-card': 'sipr nipr jwics token rename merge duplicate', 'cap-card': 'points effort load percent workload', 'feat-card': 'turn off hide areas groups accountability war board',
     'aiadm-card': 'genai url address chatgpt model', 'airelay-card': 'genai.mil power automate flow key credits roster files', 'recall-link': 'phone numbers address roster recall', 'snow-card': 'servicenow inc ritm ticket',
     'fb-card': 'suggestion form mailbox link', 'test-card': 'view as role person delete', 'links-card': 'recycle bin restore site contents permissions appregistry', 'upd-card': 'version install new download address network blocked', 'guide-card': 'help how to manual',
     'lists-card': 'missing columns list checker schema add', 'bk-card': 'export download json csv excel save copy restore load import backup file new site', 'rm-card': 'remove uninstall delete stop using echelon change my mind everything', 'arch': 'archive delete clean up slow recycle old', 'size-card': 'slow 5000 limit threshold items count full'
@@ -3511,7 +3513,7 @@ OUTPUT: only the JSON below`); };
     const body = {
       overview: () => `<div class="stk" id="adm-over">${admOverHtml()}</div>`,
       people: () => whoCard() + accCard() + adminsCard() + useCard() + rosCard() + rankCard(),
-      features: () => ckAdmCard() + accRegCard() + capCard() + featCard(),
+      features: () => ckAdmCard() + atAdmCard() + accRegCard() + capCard() + featCard(),
       ai: () => aiAdmCard() + aiRelayCard(),
       links: () => `<div class="adm-2">${recallCard()}${snowCard()}${fbLinkCard()}
         ${S.admin ? `<div class="card" id="test-card"><div class="ch"><h3>Test mode</h3>${onChip(ui.test)}</div><div class="muted">Only for you, in this browser. View Echelon as a role or a person, edit or remove any task, and delete people. What you save still goes to the real lists.</div>
@@ -4253,21 +4255,24 @@ OUTPUT: only the JSON below`); };
     for (const x of apps) { step(`Removing ${x.Title}...`); try { await spRecycle('AppRegistry', x.Id, 'Remove app item'); done.push(x.Title); } catch (e) { fail.push(x.Title); } }
     return { done, fail }; };
   /* ===== My Log: accomplishments ===== */
-  const myLog = () => S.tasks.filter(t => {
+  // Hidden items (Prefs.logHide) stay out unless Show hidden is on, or withHid asks for them.
+  const myLog = (withHid) => { const hid = withHid || S.logShowHid ? null : logHidden(); return S.tasks.filter(t => {
     if (num(t.OwnerMemberId) !== num(S.me.Id) || (t.Status !== 'Done' && t.Kind !== 'Personal') || notWork(t)) return false;
+    if (hid && hid.has(num(t.Id))) return false;
     const d = localDay(t.CompletedAt || t.DueDate || '');
     if (S.logFrom && d < S.logFrom) return false;
     if (S.logTo && d > S.logTo) return false;
     if (S.logCat !== 'All' && (t.LogCategory || t.Lane || 'Admin') !== S.logCat) return false;
     return true;
-  }).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || '')));
+  }).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
+  const hideBtn = (t, isHid) => isHid ? `<span class="chip t-amb">Hidden</span><button type="button" class="btn sm" data-loghide="${t.Id}" data-hide="0" title="Show this on your log again">Unhide</button>` : `<button type="button" class="btn sm" data-loghide="${t.Id}" data-hide="1" title="Keep this off your log on screen. Your leads can still open the task.">Hide</button>`;
 
   const renderLog = () => {
-    const done = myLog();
-    const list = done.map(t => `<div class="ev">
+    const done = myLog(), hid = logHidden(), hidN = myLog(true).filter(t => hid.has(num(t.Id))).length + ledLog(null, true).filter(t => hid.has(num(t.Id))).length;
+    const list = done.map(t => `<div class="ev${hid.has(num(t.Id)) ? ' lg-hid' : ''}">
       <div class="ch">
         <div><strong>${esc(t.Title)}</strong> <span class="chip">${esc(t.LogCategory || t.Lane || 'Admin')}</span>${t.IsCUI ? ' <span class="chip t-cui">CUI</span>' : ''} <span class="muted">${esc(fmtDay(t.CompletedAt))}</span></div>
-        <div class="row">${onWar(t) ? `<span class="chip">On WAR</span>${warLvlChip(t.Importance)}` : ''}<button type="button" class="btn sm" data-act="war" data-id="${t.Id}">${onWar(t) ? 'Edit WAR' : 'Add to WAR'}</button><button type="button" class="btn sm" data-act="openModal" data-id="${t.Id}">Edit impact</button></div>
+        <div class="row">${onWar(t) ? `<span class="chip">On WAR</span>${warLvlChip(t.Importance)}` : ''}<button type="button" class="btn sm" data-act="war" data-id="${t.Id}">${onWar(t) ? 'Edit WAR' : 'Add to WAR'}</button><button type="button" class="btn sm" data-act="openModal" data-id="${t.Id}">Edit impact</button>${hideBtn(t, hid.has(num(t.Id)))}</div>
       </div>
       ${t.Details ? `<div class="muted">${esc(t.Details)}</div>` : ''}
       ${kudosOn(t.Id).map(u => `<div class="kline">Recognized by ${esc(u.AuthorName)}: ${esc(u.Note)}</div>`).join('')}
@@ -4292,16 +4297,17 @@ OUTPUT: only the JSON below`); };
       <div class="card">
         <div class="ch">
           <div><h3>Accomplishments (${done.length})</h3></div>
-          <div class="row"><button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
+          <div class="row">${hidN ? `<button type="button" id="lg-showhid" class="btn sm" aria-pressed="${!!S.logShowHid}">${S.logShowHid ? 'Hide them again' : `Show hidden (${hidN})`}</button>` : ''}<button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
           <div class="f"><label for="lg-from">From</label><input id="lg-from" type="date" class="inp" value="${esc(S.logFrom)}" /></div>
           <div class="f"><label for="lg-to">To</label><input id="lg-to" type="date" class="inp" value="${esc(S.logTo)}" /></div>
           <div class="f"><label for="lg-fcat">Category</label><select id="lg-fcat" class="sel">${['All', ...CATS].map(c => `<option ${S.logCat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
         </div>
+        ${hidN ? `<div class="muted" id="lg-hidnote" style="font-size:12.5px">${S.logShowHid ? `Showing ${hidN} hidden ${hidN === 1 ? 'item' : 'items'} until you leave My log.` : `${hidN} hidden ${hidN === 1 ? 'item is' : 'items are'} off this page, Your week, Copy text and Export CSV.`} Hiding only changes your screen: your leads can still open the task, and anything on the WAR stays there.</div>` : ''}
         ${list}
       </div>
-      ${led.length ? `<div class="card"><div class="ch"><h3>Work you led (${led.length})</h3><span class="muted">Tasks you handed out that got done. This stays yours if people change teams.</span></div>${led.map(t => `<div class="ch"><span>${esc(ledLine(t))}</span><span class="muted">${esc(fmtDay(t.CompletedAt))}</span></div>`).join('')}</div>` : ''}
+      ${led.length ? `<div class="card"><div class="ch"><h3>Work you led (${led.length})</h3><span class="muted">Tasks you handed out that got done. This stays yours if people change teams.</span></div>${led.map(t => `<div class="ch${hid.has(num(t.Id)) ? ' lg-hid' : ''}"><span>${esc(ledLine(t))}</span><span class="row"><span class="muted">${esc(fmtDay(t.CompletedAt))}</span>${hideBtn(t, hid.has(num(t.Id)))}</span></div>`).join('')}</div>` : ''}
     </div>`;
   };
 
@@ -4342,6 +4348,7 @@ OUTPUT: only the JSON below`); };
     if (S.modal.type === 'kudos') return renderKudos();
     if (S.modal.type === 'tset') return renderTset();
     if (S.modal.type === 'teamupd') return renderTeamUpd();
+    if (S.modal.type === 'aiTasks') return atOn() ? renderAiTasks() : '';
     if (S.modal.type === 'grp') return renderGrpModal();
     if (S.modal.type === 'move') return renderMove();
     if (S.modal.type === 'prof') return renderProfile();
@@ -5315,6 +5322,15 @@ OUTPUT: only the JSON below`); };
   };
   const myPrefs = () => testPerson() ? {} : prefs;
 
+  /* ===================== Hidden from My log =====================
+     Saved on your own roster item (Prefs.logHide), so it follows you. It only keeps an item off your own screens: My log,
+     Work you led, Your week, Copy text and Export CSV. The task itself is not changed: your leads can still open it, and
+     anything you put on the WAR stays there. Show hidden brings them back for this visit only. */
+  const LOG_HIDE_MAX = 500;
+  const logHidden = () => new Set((Array.isArray(myPrefs().logHide) ? myPrefs().logHide : []).map(num).filter(Boolean));
+  const logHideSet = async (ids, hide) => { const s = logHidden(); [].concat(ids).map(num).filter(Boolean).forEach(id => { if (hide) s.add(id); else s.delete(id); });
+    await savePrefsNow({ logHide: [...s].slice(-LOG_HIDE_MAX) }); };
+
   /* ===================== My own order and snooze ===================== */
   const qKey = (it) => `${it._type}:${it.id}`;
   // Snoozed tasks come back on the date you picked, or the day before they are due, whichever is first.
@@ -5381,7 +5397,7 @@ OUTPUT: only the JSON below`); };
 
   /* ===================== Work you led (stays with you if people change teams) ===================== */
   const inLogRange = (t) => { const d = localDay(t.CompletedAt || t.DueDate || ''); return (!S.logFrom || d >= S.logFrom) && (!S.logTo || d <= S.logTo); };
-  const ledLog = (m) => { m = m || S.me; return S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inLogRange(t)).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
+  const ledLog = (m, withHid) => { const mine = !m, hid = mine && !withHid && !S.logShowHid ? logHidden() : null; m = m || S.me; return S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inLogRange(t) && !(hid && hid.has(num(t.Id)))).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
   const ledLine = (t) => `Led ${t.OwnerName} to complete ${t.Title}`;
 
   /* ===================== Team settings (Ech_Units.Settings) ===================== */
@@ -5485,12 +5501,12 @@ OUTPUT: only the JSON below`); };
   };
 
   /* ===================== Weekly wins recap ===================== */
-  const weekOf = (m) => {
-    const from = addDays(-6), inWk = (t) => localDay(t.CompletedAt || '') >= from;
+  const weekOf = (m, skipHid) => {
+    const hid = skipHid ? logHidden() : new Set(), from = addDays(-6), inWk = (t) => localDay(t.CompletedAt || '') >= from && !hid.has(num(t.Id));
     const all = S.tasks.filter(t => num(t.OwnerMemberId) === num(m.Id) && (t.Status === 'Done' || t.Kind === 'Personal') && !notWork(t) && inWk(t));
     const done = all.filter(t => !isSelfReq(t)), training = all.filter(isSelfReq);
     const led = S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inWk(t));
-    const kudos = S.updates.filter(u => u.Title === KUDOS && localDay(u.CreatedAt || '') >= from && num((taskById(u.TaskId) || {}).OwnerMemberId) === num(m.Id));
+    const kudos = S.updates.filter(u => u.Title === KUDOS && localDay(u.CreatedAt || '') >= from && !hid.has(num(u.TaskId)) && num((taskById(u.TaskId) || {}).OwnerMemberId) === num(m.Id));
     // Group what I did by category, and what I led by the task it came from ("Led 3 people to finish Q1 inventory").
     const byCat = {}; done.forEach(t => { const c = t.LogCategory || t.Lane || 'Other'; (byCat[c] = byCat[c] || []).push(t); });
     const groups = {}; led.forEach(t => { const k = num(t.ParentTaskId) ? 'p' + num(t.ParentTaskId) : 't' + t.Id; (groups[k] = groups[k] || { title: num(t.ParentTaskId) ? taskTitle(t.ParentTaskId) : t.Title, ppl: [], tasks: [] }); groups[k].tasks.push(t); if (!groups[k].ppl.includes(t.OwnerName)) groups[k].ppl.push(t.OwnerName); });
@@ -5508,7 +5524,7 @@ OUTPUT: only the JSON below`); };
     if (testPerson() && !force) return '';
     const d = recapDayFor(S.me);
     if (!force && (d < 0 || new Date().getDay() !== d || myPrefs().recapSeen === todayStr())) return '';
-    const w = weekOf(S.me), cats = Object.keys(w.byCat).sort();
+    const w = weekOf(S.me, true), cats = Object.keys(w.byCat).sort();
     return `<div class="card recap"><div class="ch"><div><h3>Your week</h3><span class="muted">Since ${esc(fmtDay(w.from))}</span></div>
         <div class="row">${force ? '' : '<button type="button" class="btn sm" id="rc-hide">Hide until next week</button>'}</div></div>
       ${(() => { const need = w.done.filter(t => !t.Details); return need.length ? `<div class="focus" style="font-size:13px"><span>${need.length} of ${w.done.length} things you finished have no impact yet. A line on what changed because of it is what makes it count on the WAR and in your record.</span><button type="button" class="btn sm pri" data-act="war" data-id="${need[0].Id}">Add impact</button></div>` : ''; })()}
@@ -7649,6 +7665,116 @@ The person checks every change before anything is saved, so never say a change i
     on('tu-unfile', () => { S.tu.prod = null; S.tu.aiErr = ''; render(); });
     on('tu-ask', () => tuAiSend());
   };
+  /* ===================== Tasks from email and To Do (test feature, Echelon admins only) =====================
+     Echelon builds a prompt for the work AI that can read Microsoft 365 through Microsoft Graph (mail, Microsoft To Do and Planner,
+     Teams, calendar). Echelon sends nothing itself: the person copies the prompt, pastes the AI's JSON answer back, and checks a preview.
+     The prompt lists what is already in Echelon for them: their own open and recent tasks, what they handed out, what is open on their
+     team, and the task above each one, so the AI skips work they already have or that someone above them already handed out.
+     Echelon then matches every item against its tasks again itself and leaves a match unticked. Ticked items are saved as the
+     person's own tasks. Undo removes the whole batch for 24 hours. Items hidden from My log never go in the prompt. */
+  const AT_SRC = [['mail', 'Email'], ['todo', 'Microsoft To Do and Planner'], ['teams', 'Teams chats and channels'], ['cal', 'Meetings on my calendar']];
+  const AT_UNDO = 'ech-at-undo', AT_MAX = 150, AT_DAYS = [7, 14, 30];
+  const atOn = () => isAdmin() && !testPerson() && !!S.me && num(S.me.Id) > 0;
+  const atOpt = () => Object.assign({ mail: true, todo: true, teams: true, cal: false, days: 14, cui: false }, (S.at && S.at.opt) || {});
+  const atRecent = (t, days) => isOpen(t.Status) || (t.Status === 'Done' && localDay(t.CompletedAt || '') >= addDays(-days));
+  // What is already in Echelon for this person, most useful first. "why" says how it ties to them.
+  const atKnown = (cui) => { const me = num(S.me.Id), seats = mySeatIds(), hid = logHidden(), team = new Set(subtreeIds(num(S.me.UnitId))), out = new Map();
+    const add = (t, why) => { if (!t || out.has(num(t.Id)) || t.Status === 'Cancelled' || notWork(t) || hid.has(num(t.Id)) || (!cui && yes(t.IsCUI))) return; out.set(num(t.Id), { t, why }); };
+    const mine = (t) => num(t.OwnerMemberId) === me || seats.has(num(t.AssignedSeatId));
+    S.tasks.filter(t => mine(t) && atRecent(t, 30)).forEach(t => { add(t, 'mine'); for (let p = taskById(t.ParentTaskId), i = 0; p && i < 6; p = taskById(p.ParentTaskId), i++) add(p, 'above'); });
+    S.tasks.filter(t => num(t.DelegatedById) === me && !mine(t) && atRecent(t, 30)).forEach(t => add(t, 'gave'));
+    S.tasks.filter(t => !mine(t) && isOpen(t.Status) && team.has(num(t.UnitId))).forEach(t => { add(t, 'team'); const p = taskById(t.ParentTaskId); if (p) add(p, 'above'); });
+    const rank = { mine: 0, above: 1, gave: 2, team: 3 };
+    return [...out.values()].sort((a, b) => rank[a.why] - rank[b.why] || isOpen(b.t.Status) - isOpen(a.t.Status) || String(a.t.DueDate || '9').localeCompare(String(b.t.DueDate || '9'))).slice(0, AT_MAX); };
+  const atLine = ({ t, why }) => [`- #${t.Id} ${t.Title}`, isOpen(t.Status) ? (t.DueDate ? `due ${String(t.DueDate).slice(0, 10)}` : 'no due date') : `done ${localDay(t.CompletedAt || '')}`,
+    why === 'mine' ? 'mine' : `${t.OwnerName || 'someone'}${why === 'gave' ? ' (I handed it out)' : why === 'above' ? ' (handed down from here)' : ''}`, t.DelegatedByName && why !== 'gave' ? `from ${t.DelegatedByName}` : ''].filter(Boolean).join(' | ').replace(/[\r\n]+/g, ' ');
+  const atPrompt = (opt) => { const known = atKnown(opt.cui), src = AT_SRC.filter(([k]) => opt[k]).map(([, l]) => l), cuiOut = opt.cui ? 0 : S.tasks.filter(t => yes(t.IsCUI) && isOpen(t.Status) && num(t.OwnerMemberId) === num(S.me.Id)).length;
+    const crew = isLead() ? `I lead ${unitTitle(S.me.UnitId) || 'a team'}.` : `I work in ${unitTitle(S.me.UnitId) || 'my team'}.`;
+    return `You are helping me keep my task list in ECHELON, a tasking app for a US Air Force unit, up to date. Look through my Microsoft 365 data that you can reach: ${src.join(', ') || 'email'}, from the last ${opt.days} days. Find things I still need to do: requests and taskers sent to me, suspenses, action items from meetings, and tasks assigned to me in Microsoft To Do or Planner.
+
+ME: ${S.me.Title}. ${crew}
+TODAY: ${todayStr()}
+
+SKIP:
+- Anything already done: I replied with it, closed it, or someone said it is finished.
+- FYI mail, newsletters, mass mail and automated alerts with nothing for me to do.
+- Anything that matches a task already in Echelon below, even when it is worded differently. That list includes work my chain of command already handed out to me or to my team: if a tasker in my mail was already handed down, give its number in "already" and do not make it a new task.
+
+ALREADY IN ECHELON (${known.length}${cuiOut ? `, and ${cuiOut} CUI ${cuiOut === 1 ? 'task' : 'tasks'} of mine not listed` : ''}):
+${known.map(atLine).join('\n') || '- (nothing yet)'}
+
+PRIORITY: "Urgent" is due within 2 days or asked by my commander or director. "High" is due within a week or asked by my supervisor or someone above them. "Normal" is everything else. "Low" is nice to have.
+
+PRIVACY: Never copy email text, phone numbers, SSNs, DoD ID numbers, home addresses, or medical or other personal details into the answer. Write each title as what to do, in 12 words or fewer. If an item is CUI, set "cui": true and keep the title general.
+
+OUTPUT: only this JSON, no other text, most important first.
+{ "echelon": 1, "kind": "tasks", "tasks": [ { "title": "Submit Q1 training report", "details": "One line on what is needed", "due": "2027-01-05", "priority": "High", "lane": "Admin", "effort": 2, "from": "Maj Doe", "source": "Email, Dec 20", "already": 0, "cui": false } ] }
+"lane" is one of: ${LANES.join(', ')}. "effort" is 1, 2, 3, 5, 8 or 13 (1 is under an hour, 13 is a week or more). Leave "due" empty when there is no date. "already" is the Echelon number (#) of the task it matches, or 0.`; };
+
+  // Read the AI's answer: every item from a "tasks" list (or a bare list), cleaned to what Echelon saves.
+  const atWords = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 1 && !AT_STOP.has(w));
+  const AT_STOP = new Set(['the', 'an', 'to', 'for', 'of', 'and', 'on', 'in', 'by', 'with', 'my', 'your', 'our', 'at', 'from', 'is', 'are', 'be', 'it', 'this', 'that', 'please', 're', 'fw', 'fwd']);
+  const atItems = (text) => { const out = [];
+    jsonBlocks(text).forEach(b => { let j = null; try { j = JSON.parse(b); } catch (e) { return; } (Array.isArray(j) ? j : Array.isArray(j && j.tasks) ? j.tasks : []).forEach(x => { if (x && typeof x === 'object') out.push(x); }); });
+    return out.map(x => { const lane = LANES.find(l => l.toLowerCase() === String(x.lane || '').toLowerCase().trim()) || 'Admin', pr = PRIOS.find(p => p.toLowerCase() === String(x.priority || '').toLowerCase().trim()) || 'Normal';
+      const due = /^\d{4}-\d{2}-\d{2}$/.test(String(x.due || '').trim()) ? String(x.due).trim() : '', e = num(x.effort);
+      return { title: impTxt(x.title, 250), details: impTxt(x.details, 1000), due, priority: pr, lane, effort: EFFORTS.reduce((a, v) => Math.abs(v - e) < Math.abs(a - e) ? v : a, 1), from: impTxt(x.from, 120), source: impTxt(x.source, 120),
+        already: num(String(x.already || '').replace(/^#/, '')), cui: x.cui === true || /^(true|yes)$/i.test(String(x.cui || '')) }; }).filter(x => x.title); };
+  // Echelon's own check: the number the AI gave, else the same words (most of the shorter title's words in the other one).
+  const atMatch = (it, pool) => { const byNo = it.already && taskById(it.already); if (byNo && pool.some(t => num(t.Id) === num(byNo.Id))) return byNo;
+    const a = new Set(atWords(it.title)); if (!a.size) return null; let best = null, top = 0;
+    pool.forEach(t => { const b = new Set(atWords(t.Title)); if (!b.size) return; let n = 0; a.forEach(w => { if (b.has(w)) n++; });
+      const sc = n / Math.min(a.size, b.size), need = Math.min(a.size, b.size) <= 2 ? 1 : 0.75; if (sc >= need && n >= Math.min(2, a.size, b.size) && sc > top) { top = sc; best = t; } });
+    return best; };
+  const atPool = () => { const seen = canSeeTask; return S.tasks.filter(t => t.Status !== 'Cancelled' && !notWork(t) && atRecent(t, 60) && seen(t)); };
+  const atNote = (m) => { const me = num(m.OwnerMemberId) === num(S.me.Id); return `${m.Status === 'Done' ? 'Already done' : 'Already in Echelon'}: "${m.Title}"${me ? '' : `, ${m.OwnerName || 'someone else'}'s`}${m.DelegatedByName && num(m.DelegatedById) !== num(S.me.Id) ? `, from ${m.DelegatedByName}` : ''}`; };
+  const atPlan = (text) => { const pool = atPool(), items = atItems(text), rows = [], seen = new Set();
+    items.forEach(it => { const k = atWords(it.title).join(' '); const dup = seen.has(k); seen.add(k); const m = atMatch(it, pool);
+      rows.push({ i: rows.length, it, match: m, tick: !m && !dup, note: m ? atNote(m) : dup ? 'Listed twice in the answer' : it.cui ? 'Marked CUI' : '' }); });
+    return { rows, n: items.length }; };
+
+  const atSave = async (btn) => { const A = S.at; if (!A || !A.plan) return; const go = A.plan.rows.filter(r => r.tick); if (!go.length) return toast('Tick at least one task');
+    const ids = [], me = S.me; let n = 0;
+    try { for (const r of go) { const x = r.it; if (btn) btn.textContent = `Adding ${++n} of ${go.length}...`;
+      const det = [x.details, x.from ? `From: ${x.from}` : '', x.source ? `Found in: ${x.source}` : ''].filter(Boolean).join('\n');
+      const t = await spCreate(L.tasks, { Title: x.title, Kind: 'Task', Lane: x.lane, Priority: x.priority, Status: 'Open', DueDate: x.due, Details: det, Effort: x.effort, ParentTaskId: 0, IsCUI: !!x.cui, IsPinned: false, CompletedAt: '',
+        OwnerMemberId: num(me.Id), OwnerName: me.Title, AssignedSeatId: 0, UnitId: num(me.UnitId), TeamName: me.TeamName || '' });
+      if (t && t.Id) { ids.push(num(t.Id)); await logUpdate(t.Id, 'Created', `by ${asWho()} from email and To Do (AI task import)`); } } }
+    catch (e) { toast(`Added ${ids.length} before an error: ${e.message}`); }
+    try { localStorage.setItem(AT_UNDO, JSON.stringify({ at: Date.now(), ids })); } catch (e) {}
+    S.at = null; S.modal = null; await loadAll(); if (ids.length) toast(`Added ${ids.length} task${ids.length === 1 ? '' : 's'} to your dashboard`, () => atUndo()); };
+  const atUndoRec = () => { try { const u = JSON.parse(localStorage.getItem(AT_UNDO) || 'null'); return u && Date.now() - u.at < 864e5 && (u.ids || []).length ? u : null; } catch (e) { return null; } };
+  const atUndo = async () => { const u = atUndoRec(); if (!u) return toast('Nothing to undo'); let n = 0;
+    for (const id of u.ids) { try { if (taskById(id)) { await spRecycle(L.tasks, id, 'Undo'); n++; } } catch (e) { /* keep going */ } }
+    try { localStorage.removeItem(AT_UNDO); } catch (e) {}
+    await loadAll(); toast(`Removed ${n} task${n === 1 ? '' : 's'} from the last import`); };
+
+  const atTest = '<span class="chip" title="A test feature only Echelon admins see">Test</span>';
+  const atButton = () => atOn() ? `<button type="button" class="btn sm" data-act="atOpen" title="Turn your email, To Do and Planner into tasks through your work AI">From email ${atTest}</button>` : '';
+  const renderAiTasks = () => { const A = S.at = S.at || {}, opt = atOpt(), P = A.plan, rows = P ? P.rows : [], ticked = rows.filter(r => r.tick).length, known = atKnown(opt.cui).length;
+    return `<div class="veil" id="ech-veil"><div class="modal wide at" role="dialog" aria-label="Tasks from your email and To Do">
+      <div class="ch"><h3>Tasks from your email and To Do ${atTest}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted" style="font-size:13px">Your work AI reads your mail, To Do, Planner and Teams. Echelon gives it a prompt listing what is already in Echelon, so it skips work you have or that someone above you already handed out. Echelon sends nothing itself, and nothing saves until you press Add. Only Echelon admins see this while it is a test.</div>
+      <h4>1. Pick what the AI looks through</h4>
+      <div class="row" style="flex-wrap:wrap;gap:6px 14px">${AT_SRC.map(([k, l]) => `<label class="row" style="gap:5px;font-size:13px"><input type="checkbox" class="at-src" value="${k}" ${opt[k] ? 'checked' : ''} /> ${l}</label>`).join('')}
+        <label class="row" style="gap:5px;font-size:13px">From the last <select id="at-days" class="sel" style="width:auto">${AT_DAYS.map(d => `<option value="${d}" ${num(opt.days) === d ? 'selected' : ''}>${d} days</option>`).join('')}</select></label>
+        <label class="row" style="gap:5px;font-size:13px"><input type="checkbox" id="at-cui" ${opt.cui ? 'checked' : ''} /> List CUI task titles too</label></div>
+      <h4>2. Copy the prompt into your work AI</h4>
+      <div class="row"><button type="button" class="btn pri" id="at-copy">Copy the prompt</button><span class="muted" style="font-size:12.5px">It lists ${known} ${known === 1 ? 'task' : 'tasks'} already in Echelon: yours, ones you handed out, and ones open on your team with the task they came down from. Items hidden from My log stay out.</span></div>
+      <details><summary>Show the prompt</summary><textarea id="at-prompt" readonly style="height:200px;font-family:ui-monospace,monospace;font-size:12px">${esc(atPrompt(opt))}</textarea></details>
+      <h4>3. Paste the AI's answer</h4>
+      <textarea id="at-json" style="height:120px;font-family:ui-monospace,monospace;font-size:12px" placeholder='{ "echelon": 1, "kind": "tasks", "tasks": [ ... ] }' aria-label="The AI's JSON answer">${esc(A.json || '')}</textarea>
+      <div class="row"><button type="button" class="btn" id="at-read">Preview tasks</button>${P ? '<button type="button" class="btn sm" id="at-clear">Start over</button>' : ''}${atUndoRec() ? '<button type="button" class="btn sm" id="at-undo" title="Remove the tasks from your last import (for 24 hours)">Undo last import</button>' : ''}</div>
+      ${P ? `<h4>4. Check the tasks (${rows.length})</h4>
+        ${rows.length ? `<div class="scroll"><table class="tu-t at-t"><thead><tr><th><input type="checkbox" id="at-all" aria-label="Tick every task" ${ticked === rows.length ? 'checked' : ''} /></th><th>Task</th><th>Due</th><th>Priority</th><th>From</th><th></th></tr></thead><tbody>
+          ${rows.map(r => `<tr class="${r.tick ? '' : 'off'}"><td><input type="checkbox" data-ato="${r.i}" ${r.tick ? 'checked' : ''} aria-label="Add ${esc(r.it.title)}" /></td><td><b>${esc(r.it.title)}</b>${r.it.details ? `<div class="muted" style="font-size:12px">${esc(r.it.details)}</div>` : ''}</td><td>${r.it.due ? esc(fmtDay(r.it.due)) : '<span class="muted">None</span>'}</td><td>${esc(r.it.priority)}</td><td class="muted">${esc([r.it.from, r.it.source].filter(Boolean).join(', '))}</td><td>${r.note ? `<span class="chip ${r.match ? 't-amb' : ''}">${esc(r.note)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
+          <div class="row"><button type="button" class="btn pri" id="at-save" ${ticked ? '' : 'disabled'}>Add ${ticked} task${ticked === 1 ? '' : 's'}</button><span class="muted" style="font-size:12.5px">They are added as your own tasks, so you can hand any of them out like any other. Matches with tasks already in Echelon start unticked. Undo removes the batch for 24 hours.</span></div>`
+          : `<div class="muted">No tasks found in that answer. Check that you pasted the whole JSON${P.n ? '' : ', with a "tasks" list'}.</div>`}` : ''}
+    </div></div>`; };
+  // Admin > Settings > Features: where it is, while it is a test.
+  const atAdmCard = () => `<div class="card" id="atadm-card"><div class="ch"><h3>Tasks from email and To Do ${atTest}</h3>${onChip(true)}</div>
+      <div class="muted">Only Echelon admins see it, as From email on the dashboard above Up next. It builds a prompt for your work AI that can read Microsoft 365 (mail, To Do, Planner, Teams), then turns the AI's answer into tasks after you check them. It skips work already in Echelon, including work someone above you already handed out. Echelon sends nothing itself.</div>
+      <div><button type="button" class="btn" data-act="atOpen">Open it</button></div></div>`;
   /* ===== Workload check-in (test feature, Ech_CheckIns) =====
      Admins turn it on under Admin > Settings (Ech_Settings.Config "checkin"). It is off until then and changes nothing else:
      points and the Workload percents stay as they are.
@@ -8193,6 +8319,12 @@ The person checks every change before anything is saved, so never say a change i
       ['My log lists what you finished, your weekly recap and your own records (accounts, feedback dates, duties, training). Log an accomplishment adds a win that was not a task, with a category for your evaluation or award package.'], 'log'],
     ['my-accounts', 'My log', 'Keep your own accounts current', 'all', 'account login logged in today status waiting',
       ['On My log, pick each account\'s status, press Logged in today, or set an earlier date. A reminder shows on your dashboard a week before a login is due.'], 'log'],
+    ['log-hide', 'My log', 'Hide items from your log', 'all', 'hide hidden private shoulder surf screen unhide sensitive',
+      ['Hide keeps an item off your screen, for things like paperwork you gave someone that a passer-by should not see.',
+        '1. On My log, press Hide on the item. Undo on the message at the bottom puts it back.',
+        '2. To see hidden items, press Show hidden. They show until you leave My log.',
+        '3. Press Unhide on an item to put it back for good.',
+        'Hidden items stay off My log, Work you led, Your week, Copy text and Export CSV. Hiding only changes your screen: your leads can still open the task, and anything you put on the WAR stays there.'], 'log'],
 
     // Ask AI
     ['ai', 'Ask AI', 'Ask AI about your work', 'all', 'ai genai gemini chat assistant question',
@@ -8203,6 +8335,13 @@ The person checks every change before anything is saved, so never say a change i
         '2. Untick any you do not want.',
         '3. Press Save the ticked changes. Nothing changes until you do, and Undo puts them back.',
         'It can only change tasks you could change yourself: due date, priority, status, title and adding a comment.'], 'm:ai'],
+    ['ai-tasks', 'Ask AI', 'Tasks from your email and To Do (test)', 'admin', 'email outlook to do planner teams graph copilot import tasks duplicate test',
+      ['A test feature only Echelon admins see. From email, above Up next on your dashboard, builds a prompt for your work AI that can read Microsoft 365 (mail, To Do, Planner, Teams).',
+        '1. Pick what the AI looks through and how far back.',
+        '2. Press Copy the prompt and paste it into your work AI.',
+        '3. Paste its JSON answer and press Preview tasks.',
+        '4. Untick anything you do not want, then press Add. Undo removes the batch for 24 hours.',
+        'The prompt lists what is already in Echelon: your tasks, what you handed out, and what is open on your team with the task it came down from. So the AI skips work someone above you already handed out, and Echelon checks again and leaves any match unticked. Items hidden from My log stay out of the prompt.'], 'queue'],
     ['ai-roster', 'Ask AI', 'Update records from a roster with GenAI', 'lead', 'roster update genai prompt records manpower import',
       ['Team > People > Records or Manpower, Update from a roster. Copy the prompt (it names only your own people), paste GenAI\'s answer, and check each change beside what Echelon has before you save. With the relay on, Send to GenAI.mil sends a CSV, Excel or text file for you. Undo works for 24 hours.'], 'records'],
     ['ai-recall', 'Ask AI', 'Use Ask AI during a recall', 'lead', 'recall alert genai who has not answered chase mark answered',
@@ -8471,6 +8610,7 @@ The person checks every change before anything is saved, so never say a change i
   const render = () => {
     const pre = a11yBefore();
     S._gi = null;
+    if (S.view !== 'log') S.logShowHid = false; // Show hidden on My log lasts only while you are on it
     const nav = navFor();
     const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
     if (!subOk && !nav.some(([k]) => k === S.view) && !menuViews().some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
@@ -9157,6 +9297,7 @@ The person checks every change before anything is saved, so never say a change i
       if (act === 'cpAdd') { S.modal = { type: 'comp', add: true, mid: id || 0 }; render(); return; }
       if (act === 'awayNew') { S.modal = { type: 'away', mid: id || num(S.me.Id) }; render(); return; }
       if (act === 'tset') { S.modal = { type: 'tset', id }; render(); return; }
+      if (act === 'atOpen') { if (!atOn()) return; S.at = { opt: S.at && S.at.opt }; S.modal = { type: 'aiTasks' }; render(); return; }
       if (act === 'tuOpen') { S.tu = { uid: S.recScope || S.mpScope || 0 }; S.modal = { type: 'teamupd' }; render(); return; }
       if (act === 'moveP') { S.modal = { type: 'move', id }; render(); return; }
       if (act === 'gotoBoard') { S.view = 'board'; S.boardKey = b.dataset.key; render(); return; }
@@ -9674,6 +9815,21 @@ The person checks every change before anything is saved, so never say a change i
     if ($('tu-all')) $('tu-all').onchange = () => { S.tu.plan.rows.forEach(r => { r.tick = $('tu-all').checked; }); render(); };
     on('tu-save', async (btn) => { btn.disabled = true; await tuSave(btn); });
     on('tu-undo', async () => { if (confirm('Put back every change from your last roster update?')) await tuUndo(); });
+    // Tasks from email and To Do (test, admins only)
+    const atKeep = () => { if (S.at) S.at.json = ($('at-json') || {}).value || S.at.json || ''; };
+    root.querySelectorAll('.at-src').forEach(c => c.onchange = () => { atKeep(); S.at.opt = Object.assign(atOpt(), { [c.value]: c.checked }); render(); });
+    if ($('at-days')) $('at-days').onchange = () => { atKeep(); S.at.opt = Object.assign(atOpt(), { days: num($('at-days').value) || 14 }); render(); };
+    if ($('at-cui')) $('at-cui').onchange = () => { atKeep(); S.at.opt = Object.assign(atOpt(), { cui: $('at-cui').checked }); render(); };
+    if ($('at-copy')) $('at-copy').onclick = async () => { const txt = atPrompt(atOpt());
+      try { await navigator.clipboard.writeText(txt); toast('Prompt copied. Paste it into your work AI.'); }
+      catch (e) { const d = root.querySelector('#at-prompt'); d.closest('details').open = true; d.select(); toast('Press Ctrl+C to copy the selected prompt'); } };
+    on('at-read', () => { const txt = $('at-json').value; S.at.json = txt; if (!jsonBlocks(txt).length) return toast("Paste the AI's JSON answer first");
+      S.at.plan = atPlan(txt); render(); const t = root.querySelector('.at-t'); if (t) t.scrollIntoView({ block: 'nearest' }); });
+    on('at-clear', () => { S.at = { opt: S.at.opt }; render(); });
+    root.querySelectorAll('[data-ato]').forEach(c => c.onchange = () => { const r = S.at.plan.rows[num(c.dataset.ato)]; if (r) r.tick = c.checked; atKeep(); render(); });
+    if ($('at-all')) $('at-all').onchange = () => { S.at.plan.rows.forEach(r => { r.tick = $('at-all').checked; }); atKeep(); render(); };
+    on('at-save', async (btn) => { btn.disabled = true; await atSave(btn); });
+    on('at-undo', async () => { if (confirm('Remove every task your last import added?')) await atUndo(); });
     if ($('imp-copy')) $('imp-copy').onclick = async () => {
       try { await navigator.clipboard.writeText(importPrompt()); toast('Prompt copied. Paste it into GenAI.mil with your roster.'); }
       catch (e) { const d = root.querySelector('#imp-prompt'); d.closest('details').open = true; d.select(); toast('Press Ctrl+C to copy the selected prompt'); }
@@ -9846,6 +10002,10 @@ The person checks every change before anything is saved, so never say a change i
     if ($('lg-from')) $('lg-from').onchange = () => { S.logFrom = $('lg-from').value; render(); };
     if ($('lg-to')) $('lg-to').onchange = () => { S.logTo = $('lg-to').value; render(); };
     if ($('lg-fcat')) $('lg-fcat').onchange = () => { S.logCat = $('lg-fcat').value; render(); };
+    // Hide an item from your own log (Prefs.logHide), or bring it back. Undo on the toast puts it back.
+    root.querySelectorAll('[data-loghide]').forEach(b => b.onclick = () => run(async () => { const id = num(b.dataset.loghide), hide = b.dataset.hide === '1';
+      await logHideSet(id, hide); render(); toast(hide ? 'Hidden from your log' : 'Back on your log', async () => { await logHideSet(id, !hide); render(); }); }, b));
+    on('lg-showhid', () => { S.logShowHid = !S.logShowHid; render(); });
     on('lg-copy', async () => {
       const txt = [...myLog().map(t => `- [${fmtDay(t.CompletedAt)}] (${t.LogCategory || t.Lane}) ${t.IsCUI ? '[CUI] ' : ''}${t.Title}${t.Details ? ': ' + t.Details : ''}${kudosOn(t.Id).map(u => ` (Recognized by ${u.AuthorName}: "${u.Note}")`).join('')}`), ...ledLog().map(t => `- [${fmtDay(t.CompletedAt)}] (Leadership) ${ledLine(t)}`)].join('\n') || 'No items.';
       await navigator.clipboard?.writeText(txt); toast('Copied');
