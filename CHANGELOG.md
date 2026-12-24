@@ -3,6 +3,18 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.73 (2026-12-24)
+- Formal feedback, for the report to leadership. Team > Records > Feedback has a Next due column, late first, from the feedback rules: initial within 60 days of the supervisor starting, midterm halfway to the evaluation close-out, end of period within 60 days after a close-out the supervisor rated, requested within 30 days of the Airman asking, and every 180 days for AB to A1C and SrA under 20 months of service until an evaluation is written or the rater changes.
+- Close-out dates start as the Regular Air Force ones (SrA Mar 31, SSgt Jan 31, TSgt Nov 30, MSgt Sep 30, SMSgt Jul 31, CMSgt May 31). A lead over the team or an admin can change them for their teams.
+- Print feedback report (one page with each person's next session, due date, status and past sessions) and Copy table (the same list for Excel or Teams).
+- The feedback window has They asked for feedback (a requested session is then due in 30 days), shows the next one due, and calls Final End of period. Overdue midterms and end-of-period feedback now show on the supervisor's paperwork list too.
+- Service date (TAFMSD) is a new personnel field, in Edit person and the roster import, for the 20-month rule. The GenAI roster prompt asks for it and for Requested feedback.
+- Decorations, a new tab on Team > Records: each person's decorations and awards with why, status (Not started to Presented, or Not recommended) and dates, never the write-up. Possible decorations lists people leaving in the next 120 days with no end-of-tour decoration, to start one or mark it not recommended. Any task has Put in for a decoration for a leader, and a decoration can be based on ticked tasks. A quick guide says who can recommend, the time limits and where to look. The list checker adds Ech_Decorations.
+- Incoming lists on the Org chart fold: a list of more than 3 starts folded to one line with the count, and stays the way you leave it. Clicking a team's name folds that team instead of opening it on its own.
+- Admin > Backup and data: Restore from a backup loads a backup file into empty lists (a new site or a new unit). Every item keeps its number, so links between tasks, people and teams still work. Lists that already have items are left alone.
+- Admin > Backup and data: Remove Echelon from this site. Admins only, after downloading a backup that day, then a 72-hour wait that any admin can cancel. After the wait, a fresh backup and REMOVE take away every Echelon list, the Echelon groups and their permissions, and the Echelon items in AppRegistry. Lists and app items go to the site recycle bin for 93 days.
+- Tests no longer fail on Christmas Eve and other holidays (leave rules and the My calendar check).
+
 ## v0.0.72 (2026-12-23)
 - + New, reworked for handing out work. It asks what you are sending (a task, a question, a checklist or a big goal), then what needs doing, who gets it and when, in numbered steps.
 - Who gets it: One person, Teams or Everyone. Teams is new on + New: each team's supervisor gets a piece for their team and can pass it on, due back a work day before yours, and you keep one task that shows every team. Before, that took making the task for yourself and then Hand out.

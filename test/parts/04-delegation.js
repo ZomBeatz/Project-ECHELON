@@ -100,7 +100,8 @@ module.exports = async (h) => {
   await as(tessaM.Email);
   const side = await pg.textContent('.qside');
   ok(/From your team/.test(side) && /UEI/.test(side) && /Bring/.test(side) && !/Hey team/.test(side), 'widgets marked Queue show beside the airman\'s queue, others stay on the board');
-  ok(/My calendar/.test(side) && /Nothing on the calendar/.test(side), 'queue: my calendar for today sits beside the queue');
+  ok(/My calendar/.test(side) && /Nothing on the calendar|All day|Due/.test(side), // around a holiday, today can have an all-day entry or work moved to the day before
+     'queue: my calendar for today sits beside the queue');
   await tab('team');
   ok(/Hey team/.test(await pg.textContent('main')) && !(await pg.$('#tm-edit')) && await pg.isDisabled(`[data-litem], .li input`), 'airmen see their lead\'s board but cannot change it');
   // Profiles

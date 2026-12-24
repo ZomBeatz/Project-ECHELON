@@ -63,6 +63,9 @@
   const isIncoming = (m) => !!m && !m.DepartedOn && (!String(m.Email || '').trim() || String(m.ArrivalDate || '').slice(0, 10) > todayStr());
   const incomingIn = (uid) => S.allMembers.filter(m => isIncoming(m) && num(m.UnitId) === num(uid)).sort(byRank);
   const incSub = (m) => [String(m.ArrivalDate || '').slice(0, 10) > todayStr() ? `Arrives ${fmtDay(m.ArrivalDate)}` : '', !String(m.Email || '').trim() ? 'Not in the GAL yet' : '', m.AFSC || ''].filter(Boolean).join(' · ');
+  /* Incoming lists fold. A list with more than 3 people starts folded; each list remembers what you last chose (ech-inc). Key 'pool' or a team id. */
+  const incOpen = (k, n) => { try { const v = JSON.parse(localStorage.getItem('ech-inc') || '{}'); if (typeof v[k] === 'boolean') return v[k]; } catch (e) {} return n <= 3; };
+  const incSet = (k, on) => { try { const v = JSON.parse(localStorage.getItem('ech-inc') || '{}'); v[k] = !!on; localStorage.setItem('ech-inc', JSON.stringify(v)); } catch (e) {} };
   const ocSave = () => { try { localStorage.setItem('ech-oc', JSON.stringify([...S.collapsed].filter(x => typeof x === 'number'))); } catch (e) {} };
   const ocInit = () => { if (S.ocDone) return; S.ocDone = true;
     try { const v = JSON.parse(localStorage.getItem('ech-oc') || 'null'); if (Array.isArray(v)) v.forEach(x => S.collapsed.add(num(x))); } catch (e) {} };
@@ -110,12 +113,12 @@
       const seatHtml = (leads.length ? leads.map((p, i) => seatRow(p, isTL(p) ? 'Team lead' : i ? 'Deputy' : 'Lead')).join('') : `<button type="button" class="vacant" data-act="setLead" data-id="${u.Id}">No lead yet, click to set one</button>`)
         + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
       const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id)) && !isIncoming(m)).sort(byRank), inc = incomingIn(u.Id);
-      const incHtml = !inc.length ? '' : `<div class="oinc"><div class="oinc-h"><span>Incoming${inc.length ? ` (${inc.length})` : ''}</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</div>${inc.map(m => prow(m, incSub(m))).join('')}</div>`;
+      const incHtml = !inc.length ? '' : `<details class="oinc" data-inc="${u.Id}" ${incOpen(String(u.Id), inc.length) ? 'open' : ''}><summary class="oinc-h"><span>Incoming (${inc.length})</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</summary>${inc.map(m => prow(m, incSub(m))).join('')}</details>`;
       const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id)), T = wl.teams.find(x => x.team === u.Title);
       return `<div class="obox ${V && V.fresh.has(num(u.Id)) ? 'onew' : ''} ${lvl ? '' : 'otop'}" data-drop="${u.Id}">
         <div class="obox-h">
           <button type="button" class="otog" data-act="ocol" data-id="${u.Id}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(u.Title)}">${shut ? '▸' : '▾'}</button>
-          ${lvl ? `<button type="button" class="lnk grow oname" data-act="osel" data-id="${u.Id}" title="Open ${esc(u.Title)} on its own"><strong>${esc(u.Title)}</strong></button>` : `<strong class="grow">${esc(u.Title)}</strong>`}
+          ${lvl ? `<button type="button" class="lnk grow oname" data-act="ocol" data-id="${u.Id}" aria-expanded="${!shut}" title="${shut ? 'Show' : 'Fold'} ${esc(u.Title)}"><strong>${esc(u.Title)}</strong></button>` : `<strong class="grow">${esc(u.Title)}</strong>`}
           <span class="oh-sub">${hdrCount(u)}${T ? ` · ${T.band.label}` : ''}</span>
           <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a team under it or a level above it, set its lead, or rename, move, merge or split it" aria-label="Add to or change ${esc(u.Title)}">+ Add or change</button>
         </div>
@@ -149,8 +152,9 @@
     const bulk = !S.orgPick ? '' : `<div class="bulk"><b>${picked.length} selected</b><span class="grow muted">${picked.length ? esc(picked.slice(0, 4).map(m => m.Title).join(', ') + (picked.length > 4 ? ` and ${picked.length - 4} more` : '')) : 'Click people to select them, in any team.'}</span>
       <label for="pick-to" class="muted">Move to</label><select id="pick-to" class="sel" style="width:auto;min-width:200px">${unitOptsFor(sel)}</select>
       <button type="button" class="btn sm pri" id="pick-go" ${picked.length ? '' : 'disabled'}>Move ${picked.length || ''}</button><button type="button" class="btn sm" id="pick-clear">Done selecting</button></div>`;
-    const poolBox = scoped || !roots.length ? '' : `<div class="obox oinc-pool"><div class="obox-h"><strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong>${unplaced.length ? '<button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button>' : ''}<button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button></div>
-          ${pool.length ? `<div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('')}</div>` : ''}</div>`;
+    const poolHead = `<strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong>${unplaced.length ? '<button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button>' : ''}<button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button>`;
+    const poolBox = scoped || !roots.length ? '' : pool.length ? `<details class="obox oinc-pool" data-inc="pool" ${incOpen('pool', pool.length) ? 'open' : ''}><summary class="obox-h">${poolHead}</summary><div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('')}</div></details>`
+      : `<div class="obox oinc-pool"><div class="obox-h">${poolHead}</div></div>`;
     return `
       <div class="card ochartc">
         <div class="otools"><input id="ppl-q" class="inp" style="width:240px" placeholder="Find a person or team" aria-label="Find a person or team" />
@@ -336,11 +340,12 @@ PERSONNEL INFO (add each one to a person ONLY if the product shows it; never gue
 - "dutyTitle": duty title, also for people who are not in a lead seat.
 - "aefi": AEF indicator (AEFI) code, exactly as shown (for example "A2").
 - "position": the position number from the unit manning document (UMD) or manning list, exactly as shown (for example "0012345" or "CS0123"). Only when the product shows it.
+- "tafmsd": the service date (TAFMSD, Total Active Federal Military Service Date), as YYYY-MM-DD. Only when the product shows it.
 
 RECORDS (add to a person ONLY what the product shows; leave out the rest):
 - "duties": additional duties, as a list: [ { "duty": "Unit Security Manager", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "letter": true } ]. "letter" means an appointment letter is on file.
 - "accounts": account status, as a list: [ { "account": "SIPR", "status": "Active", "expires": "YYYY-MM-DD", "note": "short note" } ]. Status is one of Active, Waiting on me (the person), Waiting on <office> (for example Waiting on SM), Pending, Expired, Not needed. Add "lastLogin": "YYYY-MM-DD" if the product shows the last login.
-- "feedback": feedback session dates, as a list: [ { "kind": "Initial", "date": "YYYY-MM-DD" } ]. Kind is one of Initial, Midterm, Final, Objectives set, Other. Never copy what was said in a session.
+- "feedback": feedback session dates, as a list: [ { "kind": "Initial", "date": "YYYY-MM-DD" } ]. Kind is one of Initial, Midterm, Final (end of reporting period), Requested (a session the Airman asked for), Objectives set, Other. Never copy what was said in a session.
 - "training": upgrade training, as a list: [ { "level": "5-level", "status": "In training", "start": "YYYY-MM-DD", "cdcDone": 2, "cdcTotal": 4, "tasksDone": 30, "tasksTotal": 50, "checked": "YYYY-MM-DD" } ]. Level is 3-level, 5-level, 7-level, 9-level or Other. Status is In training, Paused or Completed.
 - "other": any other work information about the person that the product shows and that fits none of the above, as label and value: { "Security clearance": "Secret", "Shop": "Client Systems" }. Never put personal details here (see PRIVACY RULES), and nothing medical, financial, legal or about family.
 - A product may have only one of these (for example a training tracker or an accounts list). Then use the "people" shape with just the names and that data.
@@ -397,7 +402,7 @@ OUTPUT: only the JSON below`); };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ''; const d = new Date(s + 'T12:00:00'); return !isNaN(d) && localISO(d) === s ? s : ''; };
   const IMP_KEYS = { ArrivalDate: ['arrived', 'das', 'arrivaldate'], DutyStart: ['dutystart', 'dutystartdate', 'dutyeffective', 'dutyeffectivedate'], DEROS: ['deros', 'leaves', 'departs'], RankDate: ['dor', 'daterank', 'dateofrank', 'rankdate'],
     SepDate: ['sepdate', 'dos', 'ets', 'separation', 'retirement'], AFSC: ['afsc', 'dafsc', 'series'], DutyTitle: ['dutytitle', 'duty'], AEFI: ['aefi', 'aefindicator', 'aef'],
-    PositionNum: ['positionnumber', 'posnr', 'posnum', 'posno', 'positionno', 'position', 'pos', 'umdposition', 'positionnbr', 'authposition'] };
+    PositionNum: ['positionnumber', 'posnr', 'posnum', 'posno', 'positionno', 'position', 'pos', 'umdposition', 'positionnbr', 'authposition'], TAFMSD: ['tafmsd', 'tafms', 'servicedate', 'totalactivefederalmilitaryservice', 'tafmsdate'] };
   const impInfo = (p) => { const low = {}; Object.keys(p || {}).forEach(k => { low[k.toLowerCase().replace(/[^a-z]/g, '')] = p[k]; }); const o = {};
     PFIELDS.forEach(([c, , t]) => { const v = (IMP_KEYS[c] || []).map(k => low[k]).find(x => x != null && String(x).trim() !== ''); if (v == null) return;
       const s = t === 'd' ? impDay(v) : String(v).trim().replace(/\s+/g, ' ').slice(0, 100); if (s) o[c] = c === 'AFSC' ? s.toUpperCase().slice(0, 12) : c === 'AEFI' ? s.toUpperCase().replace(/\s+/g, '').slice(0, 8) : c === 'PositionNum' ? s.toUpperCase().replace(/\s+/g, '').slice(0, 20) : s; });

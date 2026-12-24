@@ -15,6 +15,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/04-workcenter.js` | GAL lookup, the Org chart (`renderOrg`, `renderChart`, + on a team `renderAddTo`, seat window, Table), roster import |
 | `src/04-workplan.js` | Org chart changes: ops played onto copies (`orgView`, `planView`), what to write (`orgDiff`, `orgApply`), Undo for 24 hours (`undoPush`, `orgUndo`, restores from the recycle bin), Plan a change and proposals (`S.plan`, `planApply`, Ech_Shared `orgPlans`), merge and split, level above, the Structure outline (`treeHtml`), placing new people (`placeFor`). Every org chart change goes through `orgDo` |
 | `src/05-admin-page.js` | Admin > Settings page: sections (`ADM_SECS`), Find a setting (`ADM_KW`, `admPaint`), what needs a look (`admHealth`), Check one person (`admWho`), usage, roster check, Recent changes (`admLogged`, `admLog`). A new Admin card needs an id and goes in a section in `renderAdmin` |
+| `src/05-data.js` | Admin > Backup and data: Restore from a backup into empty lists, keeping every item's Id (`rsRead`, `rsPlan`, `rsGo`, `renderRestore`), and Remove Echelon with a 72-hour wait (`rmPlan`, `rmCard`, `rmBar`, `rmGo`) |
 | `src/05-admin.js` | The Admin cards, rank check, archive (`archPlan`), who can open Echelon (`accCheck`, `accFix`, `accAuto`) |
 | `src/06-log-modals.js` | My log, `renderModal` dispatch, task modal |
 | `src/07-team.js` | Chain of command, delegation, Opened notes (`markOpened`, `seenChip`), Tasks page (`renderDelegate`), priorities, team board, widgets (`widgetHtml`), goals (`goalsFor`) |
@@ -23,7 +24,8 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/10-calendar.js` | Calendar (Ech_Absences) |
 | `src/10-comp.js` | Comp days (Ech_CompDays): earned days, Comp day calendar entries as days used, the balance (`cpCalc`), the Calendar card (`cpCard`), the window (`renderComp`) and the check before saving (`cpOk`) |
 | `src/11-acct.js` | Accountability, Manpower, moving people |
-| `src/11-records.js` | Team > Records: accounts (`accOf`, `accTypes`), feedback session dates (`perfOf`), additional duties (`dutiesOf`), `myRecordsCard` on My log |
+| `src/11-decs.js` | Team > Records > Decorations (Ech_Decorations): awards and decorations (`decsOf`), people leaving with none started (`decOpp`), the tab and quick guide (`decTab`), the window (`renderDecModal`), work it is based on (`decWork`, TaskIds) |
+| `src/11-records.js` | Team > Records: accounts (`accOf`, `accTypes`), feedback session dates (`perfOf`) and the formal feedback rules (`perfDue`, `perfNext`, close-out dates `scodSet`, the report `perfReport`, `perfPrint`), additional duties (`dutiesOf`), `myRecordsCard` on My log |
 | `src/11-teamupd.js` | Update from a roster: a lead's GenAI prompt for their own people (`tuPrompt`), the preview of changes (`tuPlan`), saving with fresh reads (`tuSave`) and Undo for 24 hours (`tuUndo`) |
 | `src/11-recall.js` | Recall and alerts (Ech_Recalls, Ech_RecallReplies): the red bar (`rcBar`), the board, starting one, `rcPoll` (every minute and when the tab comes back) |
 | `src/12-groups.js` | Groups, posts, replies, Take it on |

@@ -430,6 +430,12 @@
 #ech .oinc-h .lnk{text-transform:none;letter-spacing:0;font-weight:500}
 #ech .oinc .prow,#ech .oinc-pool .prow{border-style:dashed}
 #ech .oinc-pool{margin-bottom:10px}
+#ech .dc-work{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+#ech .btn.danger{border-color:var(--red);color:var(--red)}#ech .btn.danger:not(:disabled):hover{background:var(--red);color:var(--redInk)}
+#ech details.oinc>summary,#ech details.oinc-pool>summary{cursor:pointer;list-style:none}
+#ech details.oinc>summary::-webkit-details-marker,#ech details.oinc-pool>summary::-webkit-details-marker{display:none}
+#ech details.oinc>summary>span::before,#ech details.oinc-pool>summary>strong::before{content:'\25B8';display:inline-block;width:1.1em;transition:transform .15s}
+#ech details.oinc[open]>summary>span::before,#ech details.oinc-pool[open]>summary>strong::before{transform:rotate(90deg)}
 
 /* New: pick what you need */
 #ech .ntk { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 4px 0 14px; }
@@ -769,7 +775,7 @@
     units: 'Ech_Units', positions: 'Ech_Positions', members: 'Ech_Members', assignments: 'Ech_Assignments',
     tasks: 'Ech_Tasks', updates: 'Ech_TaskUpdates', checklists: 'Ech_Checklists', items: 'Ech_ChecklistItems',
     marks: 'Ech_ChecklistMarks', settings: 'Ech_Settings', watch: 'Ech_WatchItems',
-    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training', shared: 'Ech_Shared', checkins: 'Ech_CheckIns', aireq: 'Ech_AIRequests', comp: 'Ech_CompDays'
+    dash: 'Ech_DashBlocks', notes: 'Ech_ProfileNotes', absences: 'Ech_Absences', acct: 'Ech_Accountability', groups: 'Ech_Groups', gmem: 'Ech_GroupMembers', gposts: 'Ech_GroupPosts', archive: 'Ech_Archive', recalls: 'Ech_Recalls', rreplies: 'Ech_RecallReplies', feedback: 'Ech_Feedback', accts: 'Ech_Accounts', perf: 'Ech_PerfFeedback', duties: 'Ech_Duties', training: 'Ech_Training', shared: 'Ech_Shared', checkins: 'Ech_CheckIns', aireq: 'Ech_AIRequests', comp: 'Ech_CompDays', decs: 'Ech_Decorations'
   };
 
   const siteUrl = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) ||
@@ -990,7 +996,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.72'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.73'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -1176,9 +1182,9 @@
   /* ===== Workload: effort points on open leaf tasks vs. weekly capacity (spec section 10) ===== */
   const hasCol = (arr, c) => arr.some(x => Object.prototype.hasOwnProperty.call(x, c));
   /* Personnel info on Ech_Members, from the roster import or Edit person. [column, label, d = date or t = text]
-     ArrivalDate and DEROS were there before; the rest were added in v0.0.42, PositionNum (the manning document's position number) in v0.0.59. */
+     ArrivalDate and DEROS were there before; the rest were added in v0.0.42, PositionNum (the manning document's position number) in v0.0.59, TAFMSD (for the 180-day feedback rule) in v0.0.73. */
   const PFIELDS = [['ArrivalDate', 'Arrived on station (DAS)', 'd'], ['DutyStart', 'Duty start', 'd'], ['DEROS', 'DEROS / leaving', 'd'], ['RankDate', 'Date of rank', 'd'],
-    ['SepDate', 'Separation or retirement (DOS)', 'd'], ['AFSC', 'Duty AFSC', 't'], ['DutyTitle', 'Duty title', 't'], ['AEFI', 'AEFI (AEF indicator)', 't'], ['Building', 'Work building', 't'], ['PositionNum', 'Position number (UMD)', 't']];
+    ['SepDate', 'Separation or retirement (DOS)', 'd'], ['AFSC', 'Duty AFSC', 't'], ['DutyTitle', 'Duty title', 't'], ['AEFI', 'AEFI (AEF indicator)', 't'], ['Building', 'Work building', 't'], ['PositionNum', 'Position number (UMD)', 't'], ['TAFMSD', 'Service date (TAFMSD)', 'd']];
   // Which Ech_Members columns exist (asked once). Used where no loaded person can tell, such as the first import into an empty roster.
   // Columns a list has (cached), so a save leaves out ones an older site does not have yet.
   const listCols = async (list) => { S.cols = S.cols || {}; if (S.cols[list]) return S.cols[list];
@@ -1311,8 +1317,8 @@
      In between, lists that grow every day (tasks, updates, roll call...) ask SharePoint only for items
      modified since the last read and merge them in by Id. If SharePoint refuses the filter (a list over
      5000 items with no index on Modified), that list falls back to a full read. Echelon-Lists adds the index. */
-  const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training', 'checkins', 'aireq', 'comp'];
-  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared', 'checkins', 'aireq', 'comp'];
+  const DELTA = ['tasks', 'updates', 'marks', 'absences', 'acct', 'gposts', 'gmem', 'notes', 'dash', 'watch', 'rreplies', 'accts', 'perf', 'duties', 'training', 'checkins', 'aireq', 'comp', 'decs'];
+  const OPTIONAL = ['watch', 'dash', 'notes', 'absences', 'acct', 'groups', 'gmem', 'gposts', 'archive', 'recalls', 'rreplies', 'feedback', 'accts', 'perf', 'duties', 'training', 'shared', 'checkins', 'aireq', 'comp', 'decs'];
   const FULL_EVERY = 30 * 60000;
   const sync = {}; // key -> { rows: Map(Id -> item), mark: ISO watermark, at: ms of the last full read, noDelta }
   // The newest Modified seen, but never later than 2 minutes ago on this computer: a future-dated item or a clock
@@ -2235,7 +2241,7 @@
       const acc = impTxt(impKey(a, 'account', 'name', 'type', 'system'), 40); if (!acc) return;
       r.accounts.push(impClean({ Account: acc, Status: impAccSt(impKey(a, 'status', 'state')), Expires: impD(impKey(a, 'expires', 'ends', 'enddate', 'renew', 'renews', 'expiration', 'due')), Note: impTxt(impKey(a, 'note', 'notes'), 200), LastLogin: impD(impKey(a, 'lastlogin', 'loggedin', 'lastloggedin', 'lastlogon')) })); });
     impArr(impKey(p, 'feedback', 'feedbacks', 'feedbacksessions')).forEach(f => { const date = impD(impKey(f, 'date', 'doneon', 'done', 'on'));
-      if (date) r.feedback.push({ Kind: impOne(impKey(f, 'kind', 'type'), PERF_K) || 'Other', DoneOn: date }); });
+      const k0 = impTxt(impKey(f, 'kind', 'type'), 40); if (date) r.feedback.push({ Kind: impOne(k0, PERF_K) || (/\beor\b|end of/i.test(k0) ? 'Final' : /mid/i.test(k0) ? 'Midterm' : /request/i.test(k0) ? 'Requested' : 'Other'), DoneOn: date }); });
     impArr(impKey(p, 'training', 'upgradetraining', 'ugt')).forEach(t => { const lvl = impLvl(impKey(t, 'level', 'skilllevel', 'for', 'upgradeto')); if (!lvl) return;
       r.training.push(impClean({ Level: lvl, Status: impOne(impKey(t, 'status'), TR_ST) || undefined, StartDate: impD(impKey(t, 'start', 'startdate', 'entered', 'enteredtraining', 'datentered')),
         CDCDone: impNum(impKey(t, 'cdcdone', 'volumesdone')), CDCTotal: impNum(impKey(t, 'cdctotal', 'volumes', 'volumestotal')), TasksDone: impNum(impKey(t, 'tasksdone', 'coredone', 'coretasksdone')),
@@ -2362,6 +2368,9 @@
   const isIncoming = (m) => !!m && !m.DepartedOn && (!String(m.Email || '').trim() || String(m.ArrivalDate || '').slice(0, 10) > todayStr());
   const incomingIn = (uid) => S.allMembers.filter(m => isIncoming(m) && num(m.UnitId) === num(uid)).sort(byRank);
   const incSub = (m) => [String(m.ArrivalDate || '').slice(0, 10) > todayStr() ? `Arrives ${fmtDay(m.ArrivalDate)}` : '', !String(m.Email || '').trim() ? 'Not in the GAL yet' : '', m.AFSC || ''].filter(Boolean).join(' · ');
+  /* Incoming lists fold. A list with more than 3 people starts folded; each list remembers what you last chose (ech-inc). Key 'pool' or a team id. */
+  const incOpen = (k, n) => { try { const v = JSON.parse(localStorage.getItem('ech-inc') || '{}'); if (typeof v[k] === 'boolean') return v[k]; } catch (e) {} return n <= 3; };
+  const incSet = (k, on) => { try { const v = JSON.parse(localStorage.getItem('ech-inc') || '{}'); v[k] = !!on; localStorage.setItem('ech-inc', JSON.stringify(v)); } catch (e) {} };
   const ocSave = () => { try { localStorage.setItem('ech-oc', JSON.stringify([...S.collapsed].filter(x => typeof x === 'number'))); } catch (e) {} };
   const ocInit = () => { if (S.ocDone) return; S.ocDone = true;
     try { const v = JSON.parse(localStorage.getItem('ech-oc') || 'null'); if (Array.isArray(v)) v.forEach(x => S.collapsed.add(num(x))); } catch (e) {} };
@@ -2409,12 +2418,12 @@
       const seatHtml = (leads.length ? leads.map((p, i) => seatRow(p, isTL(p) ? 'Team lead' : i ? 'Deputy' : 'Lead')).join('') : `<button type="button" class="vacant" data-act="setLead" data-id="${u.Id}">No lead yet, click to set one</button>`)
         + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
       const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id)) && !isIncoming(m)).sort(byRank), inc = incomingIn(u.Id);
-      const incHtml = !inc.length ? '' : `<div class="oinc"><div class="oinc-h"><span>Incoming${inc.length ? ` (${inc.length})` : ''}</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</div>${inc.map(m => prow(m, incSub(m))).join('')}</div>`;
+      const incHtml = !inc.length ? '' : `<details class="oinc" data-inc="${u.Id}" ${incOpen(String(u.Id), inc.length) ? 'open' : ''}><summary class="oinc-h"><span>Incoming (${inc.length})</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</summary>${inc.map(m => prow(m, incSub(m))).join('')}</details>`;
       const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id)), T = wl.teams.find(x => x.team === u.Title);
       return `<div class="obox ${V && V.fresh.has(num(u.Id)) ? 'onew' : ''} ${lvl ? '' : 'otop'}" data-drop="${u.Id}">
         <div class="obox-h">
           <button type="button" class="otog" data-act="ocol" data-id="${u.Id}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} ${esc(u.Title)}">${shut ? '▸' : '▾'}</button>
-          ${lvl ? `<button type="button" class="lnk grow oname" data-act="osel" data-id="${u.Id}" title="Open ${esc(u.Title)} on its own"><strong>${esc(u.Title)}</strong></button>` : `<strong class="grow">${esc(u.Title)}</strong>`}
+          ${lvl ? `<button type="button" class="lnk grow oname" data-act="ocol" data-id="${u.Id}" aria-expanded="${!shut}" title="${shut ? 'Show' : 'Fold'} ${esc(u.Title)}"><strong>${esc(u.Title)}</strong></button>` : `<strong class="grow">${esc(u.Title)}</strong>`}
           <span class="oh-sub">${hdrCount(u)}${T ? ` · ${T.band.label}` : ''}</span>
           <button type="button" class="oadd" data-act="addTo" data-id="${u.Id}" title="Add people, a team under it or a level above it, set its lead, or rename, move, merge or split it" aria-label="Add to or change ${esc(u.Title)}">+ Add or change</button>
         </div>
@@ -2448,8 +2457,9 @@
     const bulk = !S.orgPick ? '' : `<div class="bulk"><b>${picked.length} selected</b><span class="grow muted">${picked.length ? esc(picked.slice(0, 4).map(m => m.Title).join(', ') + (picked.length > 4 ? ` and ${picked.length - 4} more` : '')) : 'Click people to select them, in any team.'}</span>
       <label for="pick-to" class="muted">Move to</label><select id="pick-to" class="sel" style="width:auto;min-width:200px">${unitOptsFor(sel)}</select>
       <button type="button" class="btn sm pri" id="pick-go" ${picked.length ? '' : 'disabled'}>Move ${picked.length || ''}</button><button type="button" class="btn sm" id="pick-clear">Done selecting</button></div>`;
-    const poolBox = scoped || !roots.length ? '' : `<div class="obox oinc-pool"><div class="obox-h"><strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong>${unplaced.length ? '<button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button>' : ''}<button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button></div>
-          ${pool.length ? `<div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('')}</div>` : ''}</div>`;
+    const poolHead = `<strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong>${unplaced.length ? '<button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button>' : ''}<button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button>`;
+    const poolBox = scoped || !roots.length ? '' : pool.length ? `<details class="obox oinc-pool" data-inc="pool" ${incOpen('pool', pool.length) ? 'open' : ''}><summary class="obox-h">${poolHead}</summary><div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('')}</div></details>`
+      : `<div class="obox oinc-pool"><div class="obox-h">${poolHead}</div></div>`;
     return `
       <div class="card ochartc">
         <div class="otools"><input id="ppl-q" class="inp" style="width:240px" placeholder="Find a person or team" aria-label="Find a person or team" />
@@ -2635,11 +2645,12 @@ PERSONNEL INFO (add each one to a person ONLY if the product shows it; never gue
 - "dutyTitle": duty title, also for people who are not in a lead seat.
 - "aefi": AEF indicator (AEFI) code, exactly as shown (for example "A2").
 - "position": the position number from the unit manning document (UMD) or manning list, exactly as shown (for example "0012345" or "CS0123"). Only when the product shows it.
+- "tafmsd": the service date (TAFMSD, Total Active Federal Military Service Date), as YYYY-MM-DD. Only when the product shows it.
 
 RECORDS (add to a person ONLY what the product shows; leave out the rest):
 - "duties": additional duties, as a list: [ { "duty": "Unit Security Manager", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "letter": true } ]. "letter" means an appointment letter is on file.
 - "accounts": account status, as a list: [ { "account": "SIPR", "status": "Active", "expires": "YYYY-MM-DD", "note": "short note" } ]. Status is one of Active, Waiting on me (the person), Waiting on <office> (for example Waiting on SM), Pending, Expired, Not needed. Add "lastLogin": "YYYY-MM-DD" if the product shows the last login.
-- "feedback": feedback session dates, as a list: [ { "kind": "Initial", "date": "YYYY-MM-DD" } ]. Kind is one of Initial, Midterm, Final, Objectives set, Other. Never copy what was said in a session.
+- "feedback": feedback session dates, as a list: [ { "kind": "Initial", "date": "YYYY-MM-DD" } ]. Kind is one of Initial, Midterm, Final (end of reporting period), Requested (a session the Airman asked for), Objectives set, Other. Never copy what was said in a session.
 - "training": upgrade training, as a list: [ { "level": "5-level", "status": "In training", "start": "YYYY-MM-DD", "cdcDone": 2, "cdcTotal": 4, "tasksDone": 30, "tasksTotal": 50, "checked": "YYYY-MM-DD" } ]. Level is 3-level, 5-level, 7-level, 9-level or Other. Status is In training, Paused or Completed.
 - "other": any other work information about the person that the product shows and that fits none of the above, as label and value: { "Security clearance": "Secret", "Shop": "Client Systems" }. Never put personal details here (see PRIVACY RULES), and nothing medical, financial, legal or about family.
 - A product may have only one of these (for example a training tracker or an accounts list). Then use the "people" shape with just the names and that data.
@@ -2696,7 +2707,7 @@ OUTPUT: only the JSON below`); };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ''; const d = new Date(s + 'T12:00:00'); return !isNaN(d) && localISO(d) === s ? s : ''; };
   const IMP_KEYS = { ArrivalDate: ['arrived', 'das', 'arrivaldate'], DutyStart: ['dutystart', 'dutystartdate', 'dutyeffective', 'dutyeffectivedate'], DEROS: ['deros', 'leaves', 'departs'], RankDate: ['dor', 'daterank', 'dateofrank', 'rankdate'],
     SepDate: ['sepdate', 'dos', 'ets', 'separation', 'retirement'], AFSC: ['afsc', 'dafsc', 'series'], DutyTitle: ['dutytitle', 'duty'], AEFI: ['aefi', 'aefindicator', 'aef'],
-    PositionNum: ['positionnumber', 'posnr', 'posnum', 'posno', 'positionno', 'position', 'pos', 'umdposition', 'positionnbr', 'authposition'] };
+    PositionNum: ['positionnumber', 'posnr', 'posnum', 'posno', 'positionno', 'position', 'pos', 'umdposition', 'positionnbr', 'authposition'], TAFMSD: ['tafmsd', 'tafms', 'servicedate', 'totalactivefederalmilitaryservice', 'tafmsdate'] };
   const impInfo = (p) => { const low = {}; Object.keys(p || {}).forEach(k => { low[k.toLowerCase().replace(/[^a-z]/g, '')] = p[k]; }); const o = {};
     PFIELDS.forEach(([c, , t]) => { const v = (IMP_KEYS[c] || []).map(k => low[k]).find(x => x != null && String(x).trim() !== ''); if (v == null) return;
       const s = t === 'd' ? impDay(v) : String(v).trim().replace(/\s+/g, ' ').slice(0, 100); if (s) o[c] = c === 'AFSC' ? s.toUpperCase().slice(0, 12) : c === 'AEFI' ? s.toUpperCase().replace(/\s+/g, '').slice(0, 8) : c === 'PositionNum' ? s.toUpperCase().replace(/\s+/g, '').slice(0, 20) : s; });
@@ -3356,7 +3367,7 @@ OUTPUT: only the JSON below`); };
     'ckadm-card': 'busy too much test feature weekly turn on', 'accreg-card': 'sipr nipr jwics token rename merge duplicate', 'cap-card': 'points effort load percent workload', 'feat-card': 'turn off hide areas groups accountability war board',
     'aiadm-card': 'genai url address chatgpt model', 'airelay-card': 'genai.mil power automate flow key credits roster files', 'recall-link': 'phone numbers address roster recall', 'snow-card': 'servicenow inc ritm ticket',
     'fb-card': 'suggestion form mailbox link', 'test-card': 'view as role person delete', 'links-card': 'recycle bin restore site contents permissions appregistry', 'upd-card': 'version install new download address network blocked', 'guide-card': 'help how to manual',
-    'lists-card': 'missing columns list checker schema add', 'bk-card': 'export download json csv excel save copy', 'arch': 'archive delete clean up slow recycle old', 'size-card': 'slow 5000 limit threshold items count full'
+    'lists-card': 'missing columns list checker schema add', 'bk-card': 'export download json csv excel save copy restore load import backup file new site', 'rm-card': 'remove uninstall delete stop using echelon change my mind everything', 'arch': 'archive delete clean up slow recycle old', 'size-card': 'slow 5000 limit threshold items count full'
   };
   const admDate = (v) => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : '';
   const admNames = (l, n = 6) => l.slice(0, n).map(m => `<button type="button" class="lnk" data-act="person" data-id="${m.Id}">${esc(m.Title)}</button>`).join(', ') + (l.length > n ? ` and ${l.length - n} more` : '');
@@ -3516,7 +3527,8 @@ OUTPUT: only the JSON below`); };
           <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}" id="ad-lists">Open the list checker</a><span class="muted">Adds missing lists and columns. Never deletes anything.</span></div></div>${guideCard()}${FEEDBACK_ON ? usageCard() : ''}`,
       data: () => { const bk = orgCfg().backup, on = bk && admDate(bk.on); return `<div class="card" id="bk-card"><div class="ch"><h3>Backup</h3>${on ? `<span class="chip ${-daysTo(on) > BACKUP_DAYS ? 't-amb' : 't-grn'}">Last one ${esc(fmtDay(on))}</span>` : '<span class="chip t-amb">None on record</span>'}</div>
           <div class="muted">Every Echelon list as one JSON file, or tasks as a CSV for Excel. The file can hold CUI: keep it on DAF365 (your OneDrive or this site), not on a personal device.${on && bk.by ? ` The last one was downloaded by ${esc(bk.by)}.` : ''}</div>
-          <div class="row"><button type="button" id="bk-json" class="btn pri">Download backup (JSON)</button><button type="button" id="bk-csv" class="btn">Download tasks (CSV)</button></div></div>${archCard()}${sizeCard()}`; }
+          <div class="row"><button type="button" id="bk-json" class="btn pri">Download backup (JSON)</button><button type="button" id="bk-csv" class="btn">Download tasks (CSV)</button></div>
+          <div class="row" style="margin-top:6px"><label class="btn" for="rs-file">Restore from a backup</label><input type="file" id="rs-file" accept=".json,application/json" hidden /><span class="muted" style="font-size:12px">Loads a backup file into empty lists, for example on a new site or for a new unit. Lists that already have items are left alone.</span></div></div>${archCard()}${sizeCard()}${rmCard()}`; }
     };
     return `<div class="adm" id="adm">
       <aside class="adm-side"><input id="adm-q" class="inp" type="search" placeholder="Find a setting" value="${esc(S.admQ || '')}" aria-label="Find a setting" autocomplete="off" />
@@ -4150,6 +4162,96 @@ OUTPUT: only the JSON below`); };
     </div></div>`;
   };
 
+  /* ===== Admin > Data: restore from a backup file =====
+     Loads an Echelon backup (Admin > Download backup, JSON) into lists that are empty, such as a new site or a new unit.
+     Items point at each other by Id (a task's OwnerMemberId, a team's ParentUnitId, team settings keyed by team Id), so the restore keeps every Id:
+     in each list it saves the items in Id order and fills each gap with a placeholder that is deleted at the end.
+     That only works in a list that has never held items, so before anything is saved Echelon checks every list it will fill:
+     one placeholder each, and if a list would not start at the backup's first Id, everything stops and the placeholders are removed.
+     Lists that already have items are left alone. Nothing on the site is ever overwritten. */
+  const RS_SKIP = new Set(['Id', 'ID', 'GUID', 'Created', 'Modified', 'Author', 'Editor', 'AuthorId', 'EditorId', 'Attachments', 'ContentTypeId', 'FileSystemObjectType',
+    'ServerRedirectedEmbedUri', 'ServerRedirectedEmbedUrl', 'ComplianceAssetId', 'OData__UIVersionString', '_UIVersionString', 'odata.type', 'odata.id', 'odata.etag', 'odata.editLink', '__metadata']);
+  const RS_HOLD = 'Echelon restore placeholder';
+  const spDel = (list, id) => write(`${siteUrl}/_api/web/lists/getByTitle('${list}')/items(${num(id)})`, {}, { 'IF-MATCH': '*', 'X-HTTP-Method': 'DELETE' }, `Remove from ${list}`);
+  // Reads a picked file: { ok, err, file } where file is the parsed backup.
+  const rsRead = (text) => { let j; try { j = JSON.parse(text); } catch (e) { return { err: 'That file is not JSON. Pick the file from Download backup (JSON).' }; }
+    if (!j || j.echelonBackup !== 1 || !j.lists || typeof j.lists !== 'object') return { err: j && j.echelonArchive ? 'That is an archive of old records, not a full backup. Pick a file from Download backup (JSON).' : 'That file is not an Echelon backup.' };
+    return { ok: true, file: j }; };
+  // What a restore would do, list by list: fill (the list is empty here), skip (it has items), missing (not on this site), none (nothing in the file).
+  const rsPlan = async (file) => { const rows = [];
+    for (const k of Object.keys(L)) { const list = L[k], items = (Array.isArray(file.lists[list]) ? file.lists[list] : []).filter(x => x && num(x.Id) > 0).sort((a, b) => num(a.Id) - num(b.Id));
+      if (!items.length) { rows.push({ k, list, n: 0, have: 0, st: 'none' }); continue; }
+      let have = 0, st = 'fill'; try { have = (await spGet(list, true)).length; if (S.missingLists.has(list)) st = 'missing'; } catch (e) { st = 'missing'; }
+      if (st === 'fill' && have) st = 'skip';
+      rows.push({ k, list, items, n: items.length, have, st, gaps: st === 'fill' ? num(items[items.length - 1].Id) - items.length : 0 }); }
+    return rows; };
+  // One item from the file as a save body: only columns this list has, never system fields, never empty values.
+  const rsBody = (x, cols) => { const b = {}; Object.keys(x).forEach(c => { if (RS_SKIP.has(c) || /^odata\./i.test(c) || x[c] === null || x[c] === undefined) return; if (cols.size && !cols.has(c)) return; b[c] = x[c]; }); if (!b.Title) b.Title = String(x.Title || '').slice(0, 250); return b; };
+  const rsGo = async (rows, step) => { const fill = rows.filter(r => r.st === 'fill'), probes = [];
+    // 1. Check: each list's first new item must not come after the backup's first Id.
+    for (const r of fill) { step(`Checking ${r.list}...`); const p = await spCreate(r.list, { Title: RS_HOLD }); probes.push({ r, id: num(p && (p.Id || p.ID)) }); }
+    const bad = probes.filter(p => !p.id || p.id > num(p.r.items[0].Id));
+    if (bad.length) { for (const p of probes) if (p.id) { try { await spDel(p.r.list, p.id); } catch (e) {} }
+      return { ok: false, bad: bad.map(p => p.r.list) }; }
+    // 2. Fill: the probe is item 1 (or a placeholder before the first one), then every item in Id order, with placeholders in the gaps.
+    let saved = 0; const total = fill.reduce((a, r) => a + r.n, 0);
+    for (const p of probes) { const r = p.r, cols = await listCols(r.list), holds = []; let next = p.id, used = false;
+      const stop = async () => { for (const id of holds) { try { await spDel(r.list, id); } catch (e) {} } return { ok: false, bad: [r.list], part: saved }; };
+      for (const x of r.items) { const want = num(x.Id);
+        if (!used) { used = true; if (p.id === want) { await spUpdate(r.list, p.id, rsBody(x, cols)); next = want + 1; saved++; continue; } holds.push(p.id); next = p.id + 1; }
+        while (next < want) { const h = await spCreate(r.list, { Title: RS_HOLD }), hid = num(h && (h.Id || h.ID)); holds.push(hid); if (hid !== next) return stop(); next = hid + 1; }
+        // SharePoint gave a different number than expected: stop rather than save items under the wrong Ids.
+        const c = await spCreate(r.list, rsBody(x, cols)), cid = num(c && (c.Id || c.ID)); if (cid !== want) return stop(); next = cid + 1; saved++;
+        if (saved % 10 === 0) step(`Restoring ${saved} of ${total}...`); }
+      step(`Tidying ${r.list}...`); for (const id of holds) { try { await spDel(r.list, id); } catch (e) {} } }
+    return { ok: true, saved, lists: fill.length }; };
+  const renderRestore = () => { const md = S.modal, rows = md.rows || [], fill = rows.filter(r => r.st === 'fill'), n = fill.reduce((a, r) => a + r.n, 0);
+    const st = { fill: '<span class="chip t-grn">Restore</span>', skip: '<span class="chip t-amb">Has items here, left alone</span>', missing: '<span class="chip t-red">Not on this site</span>', none: '<span class="muted">Nothing in the file</span>' };
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="Restore from a backup"><div class="ch"><h3>Restore from a backup</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted" style="font-size:13px">${md.from ? `Backup of ${esc(md.from)}` : 'Backup'}${md.at ? `, made ${esc(fmtDay(String(md.at).slice(0, 10)))}` : ''}${md.by ? ` by ${esc(md.by)}` : ''}.
+        Only empty lists are filled, and every item keeps its number so links between tasks, people and teams still work. Created and changed dates start over from today.</div>
+      ${rows.some(r => r.st === 'missing') ? '<div class="focus" style="font-size:13px">Some lists are not on this site. Open the list checker in Admin and press Add what\'s missing first, then pick the file again.</div>' : ''}
+      <div class="tscroll" style="max-height:340px"><table class="tt"><thead><tr><th>List</th><th>In the file</th><th>Here now</th><th></th></tr></thead><tbody>
+      ${rows.filter(r => r.st !== 'none').map(r => `<tr><td>${esc(r.list)}</td><td>${r.n}</td><td>${r.have}</td><td>${st[r.st]}</td></tr>`).join('')}</tbody></table></div>
+      ${md.done ? `<div class="focus" style="font-size:13px">${esc(md.done)}</div>` : n ? `<div class="row"><button type="button" class="btn pri" id="rs-go">Restore ${n.toLocaleString()} item${n === 1 ? '' : 's'} into ${fill.length} list${fill.length === 1 ? '' : 's'}</button><span class="muted" style="font-size:12px">Keep this window open until it finishes.</span></div>`
+        : '<div class="muted">Nothing to restore: every list in the file already has items here, or is missing.</div>'}</div></div>`; };
+
+  /* ===== Admin > Data: remove Echelon from this site =====
+     A big "I changed my mind about Echelon": every Ech_ list, the Echelon Users and Echelon Admins groups (which takes away every permission
+     Echelon gave them on the page, the app code and the lists), and the Echelon items in AppRegistry.
+     Only Echelon admins can start it, and only after downloading a backup that day. Then nothing happens for RM_WAIT hours, so anyone can change
+     their mind (any admin can cancel). Nothing in SharePoint runs by itself, so after the wait an admin opens Echelon, downloads a fresh backup
+     and presses Remove. Lists and AppRegistry items go to the site recycle bin (restorable for 93 days); the groups are deleted.
+     The plan is kept in site settings as "removal": { at: when it was started (ISO), by, backupOn }. */
+  const RM_WAIT = 72;
+  const rmPlan = () => { const r = orgCfg().removal; return r && r.at && !isNaN(Date.parse(r.at)) ? r : null; };
+  const rmReadyAt = (r) => new Date(Date.parse(r.at) + RM_WAIT * 36e5);
+  const rmReady = (r) => !!r && Date.now() >= rmReadyAt(r).getTime();
+  const rmBackedUpToday = () => { const b = orgCfg().backup; return !!(b && String(b.on || '').slice(0, 10) === todayStr()); };
+  const rmWhen = (d) => d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  // A bar on every page for admins while a removal is planned.
+  const rmBar = () => { const r = rmPlan(); if (!r || !isAdmin()) return '';
+    return `<div class="focus" id="rm-bar" style="border-radius:0;justify-content:center;font-size:13px"><strong>Echelon is set to be removed from this site.</strong><span>${esc(r.by || 'An admin')} started it. ${rmReady(r) ? 'The 72-hour wait is over: an admin can finish it in Admin, Data.' : `It can be finished after ${esc(rmWhen(rmReadyAt(r)))}.`}</span><button type="button" class="btn sm" id="rm-cancel2">Cancel removal</button></div>`; };
+  const rmCard = () => { const r = rmPlan(), items = Object.keys(L).reduce((n, k) => n + (k === 'settings' ? 1 : (Array.isArray(S[k]) ? S[k].length : 0)), 0), bk = rmBackedUpToday();
+    const what = `<ul style="margin:6px 0 6px 18px;font-size:13px"><li>All ${Object.keys(L).length} Echelon lists (about ${items.toLocaleString()} items): tasks, people, teams, records, settings and the rest</li><li>The ${ACCESS_GROUP} and ${ADMIN_GROUP} groups, and with them every permission Echelon gave on the page, the app code and the lists</li><li>The Echelon items in AppRegistry (the app code, its pieces, the guide and the list checker)</li></ul>`;
+    const backup = bk ? '<span class="chip t-grn">Backup downloaded today</span>' : '<span class="chip t-amb">Download a backup first (above), today</span>';
+    if (!r) return `<div class="card" id="rm-card"><h3>Remove Echelon from this site</h3><div class="muted">For when your unit decides to stop using Echelon. This takes away:</div>${what}
+      <div class="muted" style="font-size:13px">Lists and app items go to the site recycle bin, where a site owner can restore them for 93 days. After you start, there is a ${RM_WAIT}-hour wait in case anyone changes their mind, and any admin can cancel. Then an admin downloads a fresh backup and presses Remove.</div>
+      <div class="row">${backup}</div>
+      <div class="row"><label for="rm-type" class="muted">Type REMOVE to start</label><input id="rm-type" class="inp" style="width:120px" autocomplete="off" ${bk ? '' : 'disabled'} /><button type="button" class="btn danger" id="rm-start" ${bk ? '' : 'disabled'}>Start the ${RM_WAIT}-hour wait</button></div></div>`;
+    const ready = rmReady(r);
+    return `<div class="card" id="rm-card"><h3>Remove Echelon from this site</h3><div class="focus" style="font-size:13px">${esc(r.by || 'An admin')} started removing Echelon on ${esc(rmWhen(new Date(r.at)))}. ${ready ? 'The wait is over.' : `It can be finished after ${esc(rmWhen(rmReadyAt(r)))}.`}</div>${what}
+      <div class="row"><button type="button" class="btn" id="rm-cancel">Cancel removal</button></div>
+      ${ready ? `<div class="row">${backup}</div><div class="row"><label for="rm-type" class="muted">Type REMOVE</label><input id="rm-type" class="inp" style="width:120px" autocomplete="off" ${bk ? '' : 'disabled'} /><button type="button" class="btn danger" id="rm-go" ${bk ? '' : 'disabled'}>Remove Echelon now</button></div>` : ''}</div>`; };
+  // The removal itself. Settings go last, so a removal that stops part way can be finished by pressing Remove again.
+  const rmGo = async (step) => { const done = [], fail = [], api = (path, extra) => write(`${siteUrl}/_api/${path}`, {}, extra || null, 'Remove');
+    const apps = (((await apiJ("web/lists/getbytitle('AppRegistry')/items?$select=Id,Title,Payload&$top=500")) || {}).value || []).filter(x => /^Echelon(-Part-\d+|-Lists|-Guide)?$/i.test(String(x.Title || '')) || /id="ech(-start|l|g)?"/.test(String(x.Payload || '')));
+    for (const k of Object.keys(L).filter(k => k !== 'settings').concat(['settings'])) { const list = L[k]; if (S.missingLists.has(list)) continue; step(`Removing ${list}...`);
+      try { await api(`web/lists/getbytitle('${list}')/recycle()`); done.push(list); } catch (e) { fail.push(list); } }
+    for (const g of [ACCESS_GROUP, ADMIN_GROUP]) { step(`Removing the ${g} group...`); const j = await apiJ(`web/sitegroups/getbyname('${g}')?$select=Id`), id = num(j && (j.Id || (j.d && j.d.Id)));
+      if (!id) continue; try { await api(`web/sitegroups/removebyid(${id})`); done.push(g); } catch (e) { fail.push(g); } }
+    for (const x of apps) { step(`Removing ${x.Title}...`); try { await spRecycle('AppRegistry', x.Id, 'Remove app item'); done.push(x.Title); } catch (e) { fail.push(x.Title); } }
+    return { done, fail }; };
   /* ===== My Log: accomplishments ===== */
   const myLog = () => S.tasks.filter(t => {
     if (num(t.OwnerMemberId) !== num(S.me.Id) || (t.Status !== 'Done' && t.Kind !== 'Personal') || notWork(t)) return false;
@@ -4219,6 +4321,8 @@ OUTPUT: only the JSON below`); };
     if (S.modal.type === 'person') return renderPersonModal();
     if (/^rec(Acc|Perf|Duty|Tr)$/.test(S.modal.type)) return renderRecModal();
     if (S.modal.type === 'acctPrint') return renderAcctPrint();
+    if (S.modal.type === 'restore') return renderRestore();
+    if (S.modal.type === 'recDec') return renderDecModal();
     if (S.modal.type === 'offCall') return renderOffCallModal();
     if (S.modal.type === 'merge') return renderMergeModal();
     if (S.modal.type === 'accCol' || S.modal.type === 'accWait') return renderAccSetModal();
@@ -4334,6 +4438,7 @@ OUTPUT: only the JSON below`); };
           <button type="button" class="btn sm" data-act="breakdown" data-id="${t.Id}">Add several</button>
         </div>
         <div class="muted" style="font-size:12px">You can hand pieces to ${assignable().length > 1 ? 'your team and the teams under you' : 'yourself'}.</div>` : ''}
+      ${(() => { const ow = S.members.find(x => num(x.Id) === num(t.OwnerMemberId)); return ow && decOn() && num(ow.Id) !== num(S.me.Id) && canRec(ow) ? `<div class="row" style="font-size:13px"><button type="button" class="btn sm" data-recdec="${ow.Id}" data-id="0" data-why="Achievement" data-task="${t.Id}" title="Start a decoration or award for ${esc(ow.Title)} based on this task">Put in for a decoration</button><span class="muted">Great work here? Start a decoration or award for ${esc(ow.Title)}.</span></div>` : ''; })()}
       ${canDel || (gave && isOpen(t.Status)) ? `<div class="row" style="border-top:1px solid var(--line);padding-top:8px">${gave && isOpen(t.Status) ? `<button type="button" class="btn sm" id="md-recall" data-id="${t.Id}" title="Take it back from ${esc(t.OwnerName || '')} and put it on your own dashboard">Take it back</button>` : ''}${canDel ? `<button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Delete task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span>` : ''}</div>` : ''}
     </div></div>`;
   };
@@ -6344,6 +6449,61 @@ OUTPUT: only the JSON below`); };
       <div class="f"><b style="font-size:13px">Columns</b>${ck('boxes', 'Boxes to tick: P, L, Out')}${ck('time', 'Time in')}${ck('init', 'Initials', 'Each person initials next to their name')}${ck('sign', 'Signature', 'Each person signs next to their name')}${ck('note', 'Note / reason')}</div>
       <div class="f"><b style="font-size:13px">Fill in</b>${ck('outs', 'Who is already out (leave, TDY and so on from the calendar)')}${ck('saved', 'What is already saved for that day')}${ck('team', 'Group by team')}${ck('foot', 'Taken by and signature lines at the bottom')}</div>
       <div class="row"><button type="button" class="btn pri" id="ap-go">Print</button><span class="muted" style="font-size:12px">Your browser's print window opens. Choose a printer, or Save as PDF.</span></div></div></div>`; };
+  /* ===== Team > Records > Decorations (Ech_Decorations) =====
+     Awards, medals and decorations each person has in the works or has received, and the ones they could be put in for:
+     people leaving (DEROS, separation or retirement) within DEC_SOON days with no end-of-tour decoration started.
+     Like the other records, only the award and its status are kept here, never the write-up itself. */
+  const DEC_ST = ['Not started', 'Drafting', 'In routing', 'Approved', 'Presented', 'Disapproved', 'Not recommended'];
+  const DEC_WHY = ['PCS', 'PCA', 'Retirement', 'Separation', 'Achievement', 'Act of courage', 'Quarterly award', 'Annual award', 'Other'];
+  const DEC_END = ['PCS', 'PCA', 'Retirement', 'Separation'];
+  const DEC_NAMES = ['Meritorious Service Medal', 'Air and Space Commendation Medal', 'Air and Space Achievement Medal', 'Joint Service Commendation Medal', 'Joint Service Achievement Medal',
+    'Defense Meritorious Service Medal', 'Legion of Merit', 'Bronze Star Medal', 'Military Outstanding Volunteer Service Medal', 'Airman of the Quarter', 'NCO of the Quarter', 'SNCO of the Quarter',
+    'Company Grade Officer of the Quarter', 'Civilian of the Quarter', 'Airman of the Year', 'NCO of the Year', 'SNCO of the Year', 'Company Grade Officer of the Year', 'Civilian of the Year'];
+  const DEC_SOON = 120;
+  const decOn = () => recOn('decs');
+  const decsOf = (mid) => (S.decs || []).filter(x => num(x.MemberId) === num(mid)).sort((a, b) => String(b.PeriodEnd || b.Created || '').localeCompare(String(a.PeriodEnd || a.Created || '')));
+  const decOpen = (x) => !['Presented', 'Disapproved', 'Not recommended'].includes(x.Status);
+  const decTasks = (x) => String((x && x.TaskIds) || '').split(',').map(num).filter(Boolean);
+  // Work that could back a decoration: their finished tasks from the last year, newest first.
+  const decWork = (mid) => S.tasks.filter(t => num(t.OwnerMemberId) === num(mid) && t.Status === 'Done' && String(t.CompletedAt || t.Modified || '').slice(0, 10) >= addDaysTo(todayStr(), -365)).sort((a, b) => String(b.CompletedAt || b.Modified || '').localeCompare(String(a.CompletedAt || a.Modified || '')));
+  const decChip = (x) => `<span class="chip ${x.Status === 'Presented' ? 't-grn' : x.Status === 'Approved' ? 't-blue' : x.Status === 'Disapproved' || x.Status === 'Not recommended' ? '' : 't-amb'}">${esc(x.Status || 'Not started')}</span>`;
+  // Leaving soon with no end-of-tour decoration started in the last year: { m, on, why } (why: PCS or Separation / retirement).
+  const decOpp = (m) => { if (!m || isIncoming(m)) return null; const t = todayStr(), d = (x) => String(x || '').slice(0, 10);
+    const legs = [[d(m.DEROS), 'PCS'], [d(m.SepDate), 'Separation or retirement']].filter(([x]) => x && x >= t && x <= addDaysTo(t, DEC_SOON)).sort((a, b) => a[0].localeCompare(b[0]));
+    if (!legs.length) return null; const [on, why] = legs[0], yr = addDaysTo(t, -365);
+    if (decsOf(m.Id).some(x => DEC_END.includes(x.Reason) && x.Status !== 'Disapproved' && (d(x.PeriodEnd) >= yr || d(x.Created) >= yr || !x.PeriodEnd))) return null;
+    return { m, on, why, days: daysTo(on) }; };
+  const decTab = (head, ppl, nm) => {
+    const opp = ppl.map(decOpp).filter(Boolean).sort((a, b) => a.on.localeCompare(b.on)), open = ppl.reduce((n, m) => n + decsOf(m.Id).filter(decOpen).length, 0);
+    const oppCard = `<div class="card" id="dec-opp"><div class="ch"><h3>Possible decorations</h3><span class="muted">People leaving in the next ${DEC_SOON} days with no end-of-tour decoration started. Decide for each: start one, or mark it not recommended.</span></div>
+      ${opp.length ? `<div class="stk" style="gap:6px">${opp.map(o => `<div class="row" style="gap:8px"><b>${esc(o.m.Title)}</b><span class="muted grow">${esc(o.why)} ${esc(fmtDay(o.on))} (in ${o.days} days)</span>${canRec(o.m) ? `<button type="button" class="btn sm" data-recdec="${o.m.Id}" data-id="0" data-why="${esc(o.why === 'PCS' ? 'PCS' : 'Separation')}">Start one</button><button type="button" class="btn sm" data-decno="${o.m.Id}" data-why="${esc(o.why === 'PCS' ? 'PCS' : 'Separation')}" title="Decided: no end-of-tour decoration this time. They stop showing here.">Not recommended</button>` : ''}</div>`).join('')}</div>`
+        : '<div class="muted" style="font-size:13px">Nobody leaving soon is missing one.</div>'}</div>`;
+    const guide = `<details class="card fold" id="dec-guide"><summary class="ch"><h3>Quick guide: putting people in for decorations and awards</h3></summary><div style="font-size:13px" class="stk">
+      <div><b>End of tour.</b> Anyone leaving for a PCS, PCA, retirement or separation can be put in for a decoration for that period of service. Echelon lists people leaving in the next ${DEC_SOON} days who have none started, so you can decide early: start one, or mark it not recommended.</div>
+      <div><b>For a job well done.</b> Great work does not have to wait for the end of a tour. On any task, a supervisor or leader can press Put in for a decoration, or use Add here and tick the tasks that show what the person did. A decoration for an outstanding achievement should go in soon after the work, within 10 duty days if practical.</div>
+      <div><b>Who can recommend.</b> Someone with firsthand knowledge of the work, usually the supervisor or someone in the chain. Nobody can recommend themselves.</div>
+      <div><b>Time limits.</b> Recommendations go into official channels within 3 years of the act or service, so earlier is better.</div>
+      <div><b>Where to look.</b> DAFMAN 36-2806, Military Awards: Criteria and Procedures, says which decoration fits each grade and kind of service, and how to submit. Most decorations for people serving now (MSM, commendation and achievement medals) are submitted in myDecs. Quarterly and annual awards are run by your unit or wing: ask your commander's support staff (CSS) or awards monitor for the schedule and the form.</div>
+      <div class="muted">Echelon keeps the award, its status and dates, not the write-up.</div></div></details>`;
+    return head + oppCard + guide + `<div class="card"><div class="ch"><h3>Decorations and awards</h3><span class="muted">${open ? `<span class="chip t-amb">${open} in the works</span> ` : ''}The award, why, its status and dates. The write-up is not kept here. Add one from the person's row.</span></div>
+      <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th><th>Decorations and awards</th><th></th></tr></thead><tbody>
+      ${ppl.map(m => `<tr>${nm(m)}<td>${decsOf(m.Id).map(x => `<div class="rec-duty">${canRec(m) ? `<button type="button" class="lnk" data-recdec="${m.Id}" data-id="${x.Id}"><b>${esc(x.Award)}</b></button>` : `<b>${esc(x.Award)}</b>`} <span class="muted">${esc(x.Reason || '')}${x.PeriodEnd ? `, through ${esc(fmtDay(String(x.PeriodEnd).slice(0, 10)))}` : ''}</span> ${decChip(x)}${x.DueDate && decOpen(x) ? ` <span class="muted" style="font-size:12px">needed by ${esc(fmtDay(String(x.DueDate).slice(0, 10)))}</span>` : ''}${decTasks(x).length ? ` <span class="muted" style="font-size:12px">based on ${decTasks(x).length} task${decTasks(x).length === 1 ? '' : 's'}</span>` : ''}</div>`).join('') || (decOpp(m) ? '<span class="chip t-amb">Leaving soon, none started</span>' : '<span class="muted">None</span>')}</td>
+        <td>${canRec(m) ? `<button type="button" class="btn sm" data-recdec="${m.Id}" data-id="0">Add</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div></div>`; };
+  const renderDecModal = () => { const md = S.modal, m = S.members.find(x => num(x.Id) === num(md.mid)); if (!m) return '';
+    const x = (S.decs || []).find(d => num(d.Id) === num(md.id)) || {}, o = decOpp(m), why = x.Reason || md.why || '';
+    const endGuess = !x.Id && o ? o.on : String(x.PeriodEnd || '').slice(0, 10), needGuess = !x.Id && o ? addDaysTo(o.on, -30) : String(x.DueDate || '').slice(0, 10);
+    return `<div class="veil" id="ech-veil"><div class="modal" role="dialog" aria-label="${esc(m.Title)}: decoration"><div class="ch"><h3>${esc(m.Title)}: ${x.Id ? 'decoration or award' : 'add a decoration or award'}</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="f"><label for="dc-award">Decoration or award</label><input id="dc-award" class="inp" maxlength="120" list="dc-names" value="${esc(x.Award || '')}" placeholder="e.g. Air and Space Commendation Medal" /><datalist id="dc-names">${DEC_NAMES.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+      <div class="fg"><div class="f"><label for="dc-why">Why</label><select id="dc-why" class="sel">${DEC_WHY.map(k => `<option ${k === why ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="f"><label for="dc-st">Status</label><select id="dc-st" class="sel">${DEC_ST.map(k => `<option ${k === (x.Status || 'Not started') ? 'selected' : ''}>${k}</option>`).join('')}</select></div></div>
+      <div class="fg"><div class="f"><label for="dc-from">Period from</label><input id="dc-from" type="date" class="inp" value="${esc(String(x.PeriodStart || (!x.Id ? String(m.ArrivalDate || '').slice(0, 10) : '')).slice(0, 10))}" /></div>
+        <div class="f"><label for="dc-to">Period to</label><input id="dc-to" type="date" class="inp" value="${esc(endGuess)}" /></div>
+        <div class="f"><label for="dc-due">Needed by</label><input id="dc-due" type="date" class="inp" value="${esc(needGuess)}" /></div></div>
+      ${(() => { const work = decWork(m.Id), picked = new Set(x.Id ? decTasks(x) : (md.task ? [num(md.task)] : [])); (S.tasks || []).forEach(t => { if (picked.has(num(t.Id)) && !work.includes(t)) work.unshift(t); });
+        return work.length ? `<div class="f"><label>Based on this work (optional)</label><div class="dc-work">${work.slice(0, 40).map(t => `<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" class="dc-task" value="${t.Id}" ${picked.has(num(t.Id)) ? 'checked' : ''} /> <span class="grow">${esc(t.Title)}</span><span class="muted" style="font-size:12px">${t.CompletedAt ? esc(fmtDay(String(t.CompletedAt).slice(0, 10))) : esc(t.Status || '')}</span></label>`).join('')}</div><div class="muted" style="font-size:12px">Tick the tasks that show what they did. Their finished tasks from the last year are listed.</div></div>` : ''; })()}
+      <div class="f"><label for="dc-note">Note (no write-up text or PII)</label><input id="dc-note" class="inp" maxlength="200" value="${esc(x.Note || '')}" placeholder="e.g. with the flight chief for review" /></div>
+      <div class="row"><button type="button" class="btn pri" id="dc-save" data-id="${x.Id || 0}">Save</button>${x.Id ? `<button type="button" class="btn" id="dc-del" data-id="${x.Id}">Remove</button>` : ''}${x.UpdatedBy ? `<span class="muted">Last changed by ${esc(x.UpdatedBy)}</span>` : ''}</div></div></div>`; };
   /* ===================== Recall and alerts (Ech_Recalls, Ech_RecallReplies) =====================
      A lead starts a recall (everyone says where they are) or an alert (everyone confirms they read it)
      for a team and every team under it. Everyone it covers sees a red bar on every page until they answer.
@@ -6470,7 +6630,7 @@ OUTPUT: only the JSON below`); };
   };
   /* ===== Records (Team > Records): accounts each person holds, feedback sessions done, additional duties =====
      Supervisors (anyone over the person) and admins add and change them. People see their own on My log, read only. */
-  const ACC_ST = ['Active', 'Pending', 'Expired', 'Not needed'], PERF_K = ['Initial', 'Midterm', 'Final', 'Objectives set', 'Other'];
+  const ACC_ST = ['Active', 'Pending', 'Expired', 'Not needed'], PERF_K = ['Initial', 'Midterm', 'Final', 'Requested', 'Objectives set', 'Other'];
   const ACC_DEF = ['NIPR', 'SIPR', 'Admin (elevated)', 'BUEM'];
   /* One list of account types for the site (Ech_Settings.Config "accReg"), kept by admins, so a unit has one SIPR, not five spellings of it.
      Teams pick their columns from it. Before an admin sets it, any name goes, but a name that matches one in use (ignoring case and spaces) uses that spelling. */
@@ -6542,12 +6702,58 @@ OUTPUT: only the JSON below`); };
     return [a, String(m.DutyStart || '').slice(0, 10)].filter(Boolean).sort().pop() || ''; };
   const perfNewSup = (m) => { const sp = supOf(m), ini = perfOf(m.Id).find(x => x.Kind === 'Initial');
     return sp && ini && num(ini.SupervisorId) && num(ini.SupervisorId) !== num(sp.Id) ? { sp, from: perfSupStart(m, sp), was: ini.SupervisorName || '' } : null; };
-  const perfLate = (m) => { if (!recOn('perf') || perfSkipped(m)) return null; const h = perfOf(m.Id), arr = String(m.ArrivalDate || '').slice(0, 10), last = h[0], ns = perfNewSup(m);
-    if (ns) { const d = ns.from ? daysTo(addDaysTo(ns.from, 60)) : null; return d !== null && d < 0 ? { d: -d, why: 'initial feedback with their new supervisor overdue' } : null; }
-    const due = !h.some(x => x.Kind === 'Initial') && arr ? addDaysTo(arr, 60) : last && last.DoneOn ? addDaysTo(String(last.DoneOn).slice(0, 10), 180) : null; const d = due ? daysTo(due) : null;
+  /* Formal feedback timelines (DAFI 36-2406, as MSgt Gomula listed them for the report):
+     - Initial within 60 days of the supervisor starting (DutyStart or arrival, or when a new supervisor took over).
+     - Midterm halfway between that start (or the last close-out, if later) and the next evaluation close-out.
+     - End of period (stored as Final) within 60 days after a close-out the supervisor rated (120 days or more supervised), when applicable.
+     - Requested within 30 days of the Airman asking (an "Asked" entry).
+     - AB, Amn and A1C, and SrA with under 20 months of service (TAFMSD), a midterm every 180 days after the initial
+       until an evaluation is written or the rater changes (a new supervisor starts a new initial).
+     Close-out dates are the Regular Air Force static close-out dates unless Team settings ("scod", nearest team up wins) say otherwise. */
+  const PERF_LBL = { Initial: 'Initial', Midterm: 'Midterm', Final: 'End of period', Requested: 'Requested', 'Objectives set': 'Objectives set', Other: 'Other', Asked: 'Asked for feedback' };
+  const perfLbl = (k) => PERF_LBL[k] || k;
+  const SCOD_DEF = { SrA: '03-31', SSgt: '01-31', TSgt: '11-30', MSgt: '09-30', SMSgt: '07-31', CMSgt: '05-31' }, SCOD_R = Object.keys(SCOD_DEF);
+  const scodSet = (uid) => { const c = cfgUp(uid, 'scod'); return Object.assign({}, SCOD_DEF, c && typeof c === 'object' ? c : {}); };
+  const scodOf = (m) => { const v = scodSet(m.UnitId)[rankOf(m.Title)]; return /^\d\d-\d\d$/.test(String(v || '')) ? v : ''; };
+  // The close-out on or before d (next = false) or the first one after d (next = true).
+  const scodNear = (mmdd, d, next) => { const y = num(String(d).slice(0, 4)); for (const k of next ? [y - 1, y, y + 1, y + 2] : [y + 1, y, y - 1, y - 2]) { const x = `${k}-${mmdd}`; if (next ? x > d : x <= d) return x; } return ''; };
+  const pDay = (x) => String(x || '').slice(0, 10);
+  const perfMid = (a, b) => addDaysTo(a, Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5 / 2));
+  const svcMonths = (m) => { const t = pDay(m.TAFMSD); if (!/^\d{4}-\d\d-\d\d$/.test(t)) return null; const a = parseDay(t), b = parseDay(todayStr()); return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0); };
+  // When the current supervisor started supervising them, as well as Echelon can tell.
+  const perfStart = (m) => { const ns = perfNewSup(m); if (ns && ns.from) return ns.from; return [pDay(m.DutyStart), pDay(m.ArrivalDate)].filter(Boolean).sort().pop() || ''; };
+  // Every session they are owed right now: { k: Kind, due: 'YYYY-MM-DD' or '', why }. Sessions already done are left out.
+  const perfDue = (m) => { if (!m || perfSkipped(m)) return []; const h = perfOf(m.Id), t = todayStr(), r = rankOf(m.Title), out = [], ns = perfNewSup(m), st = perfStart(m);
+    const ini = ns ? null : h.find(x => x.Kind === 'Initial'), iniD = ini ? pDay(ini.DoneOn) : '';
+    const doneSince = (kinds, d) => h.some(x => kinds.includes(x.Kind) && pDay(x.DoneOn) >= d);
+    if (!iniD) out.push({ k: 'Initial', due: st ? addDaysTo(st, 60) : '', why: ns ? 'with their new supervisor' : st ? '60 days after supervision started' : 'start date not set' });
+    const sc = scodOf(m), mo = svcMonths(m);
+    // A SrA who already got an evaluation from this supervisor leaves the 180-day cycle.
+    const ratedSrA = r === 'SrA' && sc && st && (() => { const p = scodNear(sc, t, false); return p && st <= addDaysTo(p, -120); })();
+    const young = ['AB', 'Amn', 'A1C'].includes(r) || (r === 'SrA' && mo !== null && mo < 20 && !ratedSrA);
+    if (young) { if (iniD) { const last = h.filter(x => ['Initial', 'Midterm'].includes(x.Kind) && pDay(x.DoneOn) >= iniD).map(x => pDay(x.DoneOn)).sort().pop() || iniD;
+        out.push({ k: 'Midterm', due: addDaysTo(last, 180), why: r === 'SrA' ? 'every 180 days (under 20 months of service)' : 'every 180 days until their first evaluation' }); } }
+    else if (sc) { const prev = scodNear(sc, t, false); let close = scodNear(sc, t, true);
+      // Under 120 days of supervision by the close-out means no evaluation then, so the cycle runs to the one after.
+      if (st && st > addDaysTo(close, -120)) close = scodNear(sc, close, true);
+      const from = [st, prev].filter(Boolean).sort().pop() || prev, mid = perfMid(from, close);
+      if (!doneSince(['Midterm'], from)) out.push({ k: 'Midterm', due: mid, why: `halfway to the ${fmtDay(close)} close-out` });
+      if (prev && st && st <= addDaysTo(prev, -120) && t <= mid && !doneSince(['Final'], prev)) out.push({ k: 'Final', due: addDaysTo(prev, 60), why: `within 60 days of the ${fmtDay(prev)} close-out` }); }
+    // No close-out date for their rank (officers, civilians, ranks not set): one session every 180 days, as before.
+    else if (h.length && iniD) { const last = h.filter(x => x.Kind !== 'Asked').map(x => pDay(x.DoneOn)).sort().pop(); if (last) out.push({ k: 'Midterm', due: addDaysTo(last, 180), why: 'a session every 180 days' }); }
+    const ask = h.find(x => x.Kind === 'Asked');
+    if (ask && !h.some(x => !['Asked', 'Objectives set'].includes(x.Kind) && pDay(x.DoneOn) >= pDay(ask.DoneOn))) out.push({ k: 'Requested', due: addDaysTo(pDay(ask.DoneOn), 30), why: `they asked on ${fmtDay(pDay(ask.DoneOn))}` });
+    return out.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')); };
+  // The one to do next (the soonest), with how it stands: late, soon (30 days), later, or none.
+  const perfNext = (m) => { const n = perfDue(m)[0]; if (!n) return null; const d = n.due ? daysTo(n.due) : null; return Object.assign({ d, st: d === null ? 'unknown' : d < 0 ? 'late' : d <= 30 ? 'soon' : 'later' }, n); };
+  const perfLate = (m) => { if (!recOn('perf') || perfSkipped(m)) return null; const late = perfDue(m).filter(x => x.due && x.due < todayStr()); if (!late.length) return null;
+    const x = late[0], d = -daysTo(x.due), h = perfOf(m.Id), arr = pDay(m.ArrivalDate);
+    const mo = (v) => parseDay(v).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
     // Long past due with nothing on record usually means it was never entered, so say that and when they arrived.
-    const mo = (x) => parseDay(x).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-    return d !== null && d < 0 ? { d: -d, why: !h.some(x => x.Kind === 'Initial') && arr ? (!h.length && -d > 60 ? `no feedback on record (arrived ${mo(arr)}), initial overdue` : 'initial feedback overdue') : 'feedback session overdue' } : null; };
+    const why = x.k === 'Initial' ? (perfNewSup(m) ? 'initial feedback with their new supervisor overdue' : !h.length && arr && d > 60 ? `no feedback on record (arrived ${mo(arr)}), initial overdue` : 'initial feedback overdue')
+      : `${perfLbl(x.k).toLowerCase()} feedback overdue`;
+    return { d, why, k: x.k }; };
+  const perfChip = (n) => !n ? '<span class="chip t-grn">Up to date</span>' : `<span class="chip ${n.st === 'late' ? 't-red' : n.st === 'soon' ? 't-amb' : n.st === 'unknown' ? '' : 't-grn'}" title="${esc(n.why)}">${esc(perfLbl(n.k))}${n.due ? ` ${n.st === 'late' ? 'was due' : 'due'} ${esc(fmtDay(n.due))}` : ', date not known'}</span>`;
   /* Everything paperwork-like that is late, sorted by who has to act:
      them   = the person (accounts, checklist boxes past due, overdue Admin tasks, no WAR input by Thursday)
      sup    = their supervisor (feedback sessions, upgrade training checks, accounts waiting on a supervisor)
@@ -6657,11 +6863,11 @@ OUTPUT: only the JSON below`); };
 
   const renderRecords = () => {
     const scopes = scopeOpts(), sc = scopes.some(x => num(x.u.Id) === num(S.recScope)) ? num(S.recScope) : num((scopes[0] || { u: {} }).u.Id);
-    S.recSc = sc; const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training' }[tab];
+    S.recSc = sc; const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training', decs: 'decs' }[tab];
     const ids = new Set(subtreeIds(sc)), ppl = S.members.filter(m => ids.has(num(m.UnitId)) && (canRec(m) || num(m.Id) === num(S.me.Id))).sort(byRank);
     const head = `<div class="ch"><div><h2 style="font-size:21px">Records</h2></div>
       <div class="row">${tuButton()}${nameSortSel()}<select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
-      <div class="seg rec-seg">${[['accounts', 'Accounts'], ['perf', 'Feedback'], ['duties', 'Additional duties'], ['training', 'Training']].map(([k, l]) => `<button type="button" data-rtab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div></div></div>`;
+      <div class="seg rec-seg">${[['accounts', 'Accounts'], ['perf', 'Feedback'], ['duties', 'Additional duties'], ['training', 'Training'], ['decs', 'Decorations']].map(([k, l]) => `<button type="button" data-rtab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div></div></div>`;
     if (!recOn(need)) return head + `<div class="card"><div class="focus" style="font-size:13px">The ${esc(L[need])} list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div>`;
     if (!ppl.length) return head + '<div class="card muted">Nobody here.</div>';
     const nm = (m) => `<td><b>${esc(m.Title)}</b><div class="muted" style="font-size:12px">${esc(unitTitle(m.UnitId))}</div></td>`;
@@ -6692,16 +6898,26 @@ OUTPUT: only the JSON below`); };
     if (tab === 'perf') {
       const skip = perfSkipOf(sc), shown = ppl.filter(m => !perfSkipped(m)), out = ppl.length - shown.length, sk = ['Civilian', 'Contractor'];
       // Each date cell opens that person's feedback window with its type picked. A new supervisor shows on the Initial cell.
-      const cellIn = (m, k, inner) => canRecOwn(m) ? `<button type="button" class="lnk rp-cell" data-recperf="${m.Id}" data-kind="${k}" title="Add or change ${esc(m.Title)}'s ${k.toLowerCase()} feedback">${inner}</button>` : inner;
-      return head + `<div class="card"><div class="ch"><h3>Feedback sessions</h3><span class="muted">The type and date of each session. Nothing said in it is kept here. Click a date to add one.</span></div>
+      const cellIn = (m, k, inner) => canRecOwn(m) ? `<button type="button" class="lnk rp-cell" data-recperf="${m.Id}" data-kind="${k}" title="Add or change ${esc(m.Title)}'s ${perfLbl(k).toLowerCase()} feedback">${inner}</button>` : inner;
+      // Late first, then due soonest, so the list reads as the report.
+      const nx = new Map(shown.map(m => [num(m.Id), perfNext(m)])), ord = (m) => { const n = nx.get(num(m.Id)); return n ? (n.due || '9999') : '99999'; };
+      const rows = shown.slice().sort((a, b) => ord(a).localeCompare(ord(b)) || byRank(a, b)), late = rows.filter(m => (nx.get(num(m.Id)) || {}).st === 'late').length, soon = rows.filter(m => (nx.get(num(m.Id)) || {}).st === 'soon').length;
+      const cols = ['Initial', 'Midterm', 'Final', 'Requested'], sco = scodSet(sc);
+      const scodBox = canAccCols(sc) ? `<details class="rp-scod"><summary class="lnk">Close-out dates</summary><div class="muted" style="font-size:12px">The evaluation close-out date for each rank, for ${esc(unitTitle(sc))} and the teams under it. Midterms fall halfway to it and end-of-period feedback is due 60 days after it. These start as the Regular Air Force dates.</div>
+        <div class="row" style="flex-wrap:wrap;gap:10px">${SCOD_R.map(r => `<label class="row" style="gap:4px;font-size:13px">${r} <input class="inp rp-scodin" data-r="${r}" style="width:80px" maxlength="5" placeholder="MM-DD" value="${esc(sco[r] || '')}" aria-label="${r} close-out date (MM-DD)" /></label>`).join('')}<button type="button" class="btn sm" id="rp-scodsave" data-scope="${sc}">Save dates</button></div></details>` : '';
+      return head + `<div class="card"><div class="ch"><h3>Feedback sessions</h3><span class="muted">${late ? `<span class="chip t-red">${late} late</span> ` : ''}${soon ? `<span class="chip t-amb">${soon} due in 30 days</span> ` : ''}The type and date of each session. Nothing said in it is kept here. Click a date to add one.</span></div>
+        <div class="muted" style="font-size:12.5px">Next due follows the formal feedback rules: initial within 60 days of supervision starting, midterm halfway to the close-out, end of period within 60 days after a close-out, requested within 30 days, and every 180 days for AB to A1C and SrA under 20 months of service.</div>
         ${canAccCols(sc) ? `<div class="row" style="font-size:13px;gap:10px"><span>Leave out of feedback:</span>${sk.map(t => `<label class="row" style="gap:4px"><input type="checkbox" class="rp-skip" value="${t}" ${skip.includes(t) ? 'checked' : ''} /> ${t === 'Civilian' ? 'Civilians' : 'Contractors'}</label>`).join('')}<span class="muted" style="font-size:12px">For ${esc(unitTitle(sc))} and the teams under it, for example when someone above you handles civilian appraisals.</span></div>` : ''}
         ${out ? `<div class="muted" style="font-size:12.5px">${out} ${out === 1 ? 'person is' : 'people are'} left out (${esc(skip.join(', ').toLowerCase())}). They are not counted as late.</div>` : ''}
-        <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${PERF_K.slice(0, 4).map(k => `<th>${k}</th>`).join('')}<th></th></tr></thead><tbody>
-        ${shown.map(m => { const h = perfOf(m.Id), last = (k) => h.find(x => x.Kind === k), arr = String(m.ArrivalDate || '').slice(0, 10), late = !last('Initial') && arr && daysTo(arr) < -60, ns = perfNewSup(m);
-          return `<tr>${nm(m)}${PERF_K.slice(0, 4).map(k => `<td>${cellIn(m, k, k === 'Initial' && ns ? `<span class="chip t-amb" title="Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}">New supervisor: initial needed</span>` : last(k) ? esc(fmtDay(String(last(k).DoneOn).slice(0, 10))) : k === 'Initial' && late ? '<span class="chip t-amb">Not done</span>' : '<span class="muted">None</span>')}</td>`).join('')}
-            <td>${canRecOwn(m) ? `<button type="button" class="btn sm" data-recperf="${m.Id}">Add${h.length ? ` (${h.length})` : ''}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Nobody here gets feedback tracked.</td></tr>'}
-        </tbody></table></div></div>`;
+        ${scodBox}
+        <div style="overflow-x:auto"><table class="rec-t rp-t"><thead><tr><th>Person</th><th>Next due</th>${cols.map(k => `<th>${perfLbl(k)}</th>`).join('')}<th></th></tr></thead><tbody>
+        ${rows.map(m => { const h = perfOf(m.Id), last = (k) => h.find(x => x.Kind === k), ns = perfNewSup(m), n = nx.get(num(m.Id)), iniLate = n && n.k === 'Initial' && n.st === 'late';
+          return `<tr>${nm(m)}<td data-l="Next due">${perfChip(n)}</td>${cols.map(k => `<td>${cellIn(m, k, k === 'Initial' && ns ? `<span class="chip t-amb" title="Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}">New supervisor: initial needed</span>` : last(k) ? esc(fmtDay(String(last(k).DoneOn).slice(0, 10))) : k === 'Initial' && iniLate ? '<span class="chip t-amb">Not done</span>' : '<span class="muted">None</span>')}</td>`).join('')}
+            <td>${canRecOwn(m) ? `<button type="button" class="btn sm" data-recperf="${m.Id}">Add${h.length ? ` (${h.length})` : ''}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">Nobody here gets feedback tracked.</td></tr>'}
+        </tbody></table></div>
+        <div class="row"><button type="button" class="btn sm" id="rp-print" data-scope="${sc}">Print feedback report</button><button type="button" class="btn sm" id="rp-copy" data-scope="${sc}">Copy table</button><span class="muted" style="font-size:12px">One line per person with their next session and when it is due, for a report or Excel.</span></div></div>`;
     }
+    if (tab === 'decs') return decTab(head, ppl, nm);
     if (tab === 'training') {
       const due = ppl.filter(m => trDue(trOf(m.Id))).length, inT = ppl.filter(m => trOpen(trOf(m.Id))).length;
       return head + `<div class="card"><div class="ch"><h3>Upgrade training</h3><span class="muted">${due ? `<span class="chip t-amb">${due} check${due > 1 ? 's' : ''} due</span> ` : ''}${inT} in training. Months count from the start date. A check older than 30 days puts a reminder on their supervisor's My dashboard.</span></div>
@@ -6734,10 +6950,11 @@ OUTPUT: only the JSON below`); };
         <div class="row"><button type="button" class="btn pri" id="ra-save">Save</button>${md.acc && !team && r.Id && canRecOwn(m) ? `<button type="button" class="btn" id="ra-del">Stop tracking for them</button>` : ''}${r.UpdatedBy ? `<span class="muted">Last changed by ${esc(r.UpdatedBy)}</span>` : ''}</div>
         ${md.acc && team ? `<div class="muted" style="font-size:12px">Their team tracks ${esc(md.acc)}. If ${esc(m.Title)} does not need it, set Status to Not needed.</div>` : ''}`); }
     if (md.type === 'recPerf') { const h = perfOf(m.Id), sp = supOf(m), ns = perfNewSup(m);
-      return shell(`${m.Title}: feedback`, `${sp ? `<div class="muted" style="font-size:13px">Supervisor: ${esc(sp.Title)}.${ns ? ` Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}, so a new initial is due.` : ''}</div>` : ''}<div class="fg"><div class="f"><label for="rp-kind">Type</label><select id="rp-kind" class="sel">${PERF_K.map(k => `<option ${k === (md.kind || (ns ? 'Initial' : '')) ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
-        <div class="f"><label for="rp-date">Done on</label><input id="rp-date" type="date" class="inp" value="${todayStr()}" max="${todayStr()}" /></div></div>
+      return shell(`${m.Title}: feedback`, `${sp ? `<div class="muted" style="font-size:13px">Supervisor: ${esc(sp.Title)}.${ns ? ` Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}, so a new initial is due.` : ''}</div>` : ''}<div class="fg"><div class="f"><label for="rp-kind">Type</label><select id="rp-kind" class="sel">${PERF_K.concat(['Asked']).map(k => `<option value="${k}" ${k === (md.kind || (ns ? 'Initial' : '')) ? 'selected' : ''}>${k === 'Asked' ? 'They asked for feedback (due in 30 days)' : perfLbl(k)}</option>`).join('')}</select></div>
+        <div class="f"><label for="rp-date">Date (done, or asked)</label><input id="rp-date" type="date" class="inp" value="${todayStr()}" max="${todayStr()}" /></div></div>
         <div class="row"><button type="button" class="btn pri" id="rp-save">Add</button></div>
-        <h4>Done so far</h4>${h.map(x => `<div class="row"><span class="grow">${esc(x.Kind)}, ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}${x.SupervisorName ? ` <span class="muted">with ${esc(x.SupervisorName)}</span>` : ''} <span class="muted">${esc(x.RecordedBy || '')}</span></span><button type="button" class="lnk" data-rpdel="${x.Id}">Remove</button></div>`).join('') || '<div class="muted">None yet.</div>'}`); }
+        ${(() => { const n = perfNext(m); return `<div class="muted" style="font-size:13px">Next: ${perfChip(n)}${n && n.why ? ` <span style="font-size:12px">(${esc(n.why)})</span>` : ''}</div>`; })()}
+        <h4>Done so far</h4>${h.map(x => `<div class="row"><span class="grow">${esc(perfLbl(x.Kind))}, ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}${x.SupervisorName ? ` <span class="muted">with ${esc(x.SupervisorName)}</span>` : ''} <span class="muted">${esc(x.RecordedBy || '')}</span></span><button type="button" class="lnk" data-rpdel="${x.Id}">Remove</button></div>`).join('') || '<div class="muted">None yet.</div>'}`); }
     if (md.type === 'recTr') { const cur = trOf(m.Id), r = cur && cur.Status !== 'Completed' ? cur : {}, nextLvl = cur && cur.Status === 'Completed' ? TR_LVL[Math.min(TR_LVL.indexOf(cur.Level) + 1, 3)] : '';
       const nf = (id, lbl, v) => `<div class="f"><label for="${id}">${lbl}</label><input id="${id}" type="number" min="0" max="999" class="inp" value="${v === '' || v == null ? '' : num(v)}" /></div>`;
       return shell(`${m.Title}: upgrade training`, `${cur && cur.Status === 'Completed' ? `<div class="muted">${esc(cur.Level || 'Training')} was finished. This starts the next one.</div>` : ''}
@@ -6775,7 +6992,7 @@ OUTPUT: only the JSON below`); };
     if (!acc.length && !pf.length && !du.length && !tr) return '';
     return `<div class="card" id="my-rec"><h3>Your records</h3><div class="muted">Kept by your supervisor. Ask them if something is wrong. Accounts marked Update are yours to keep current.</div>
       ${acc.length ? `<div class="acc-mine">${acc.map(([a, r]) => accMineRow(me, a, r)).join('')}</div>` : ''}
-      ${pf.length ? `<div><b>Feedback:</b> ${pf.map(x => `${esc(x.Kind)} ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}`).join(', ')}</div>` : ''}
+      ${pf.length ? `<div><b>Feedback:</b> ${pf.map(x => `${esc(perfLbl(x.Kind))} ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}`).join(', ')}</div>` : ''}
       ${du.length ? `<div><b>Additional duties:</b> ${du.map(x => `${esc(x.Duty)} ${dutyChip(x)}`).join(' ')}</div>` : ''}
       ${tr ? `<div><b>Upgrade training:</b> ${trChip(tr)}${trOpen(tr) && trm !== null ? ` month ${trm}` : ''}${trOpen(tr) && num(tr.CDCTotal) ? `, CDCs ${num(tr.CDCDone)} of ${num(tr.CDCTotal)}` : ''}${trOpen(tr) && num(tr.TasksTotal) ? `, core tasks ${num(tr.TasksDone)} of ${num(tr.TasksTotal)}` : ''}</div>` : ''}</div>`;
   };
@@ -6822,6 +7039,18 @@ OUTPUT: only the JSON below`); };
       <div class="card"><div class="tscroll"><table class="tt snap-t"><thead><tr><th>Team</th><th>People</th><th title="Accounts current">Accounts</th><th title="Checklists done">Checklists</th><th title="Feedback sessions current">Feedback</th><th title="Upgrade training checks">Training</th><th title="Roll call today">Roll call</th><th title="Overdue tasks">Overdue</th><th title="Paperwork still to chase">To chase</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td><button type="button" class="lnk" data-recsc="${r.u.Id}"><b>${esc(r.u.Title)}</b></button></td><td data-l="People">${r.n}</td><td data-l="Accounts current">${snapCell(r.acc)}</td><td data-l="Checklists done">${snapCell(r.cl)}</td><td data-l="Feedback current">${snapCell(r.fb)}</td><td data-l="Training checks">${snapCell(r.tr)}</td><td data-l="Roll call today">${snapRc(r.rc)}</td><td data-l="Overdue tasks">${r.late ? `<b>${r.late}</b>` : '0'}</td><td data-l="Paperwork to chase">${r.paper ? `<b>${r.paper}</b>` : '0'}</td></tr>`).join('')}
       </tbody>${rows.length > 1 ? `<tfoot><tr><th>All</th><th>${tot('n')}</th><th colspan="5"></th><th>${tot('late')}</th><th>${tot('paper')}</th></tr></tfoot>` : ''}</table></div></div>`; };
+  // The feedback report: everyone tracked under a team, late first. Used by Print feedback report and Copy table.
+  const perfReport = (sc) => { const ids = new Set(subtreeIds(num(sc))); return S.members.filter(m => ids.has(num(m.UnitId)) && !perfSkipped(m) && !isIncoming(m)).map(m => { const n = perfNext(m), h = perfOf(m.Id), sp = supOf(m), last = (k) => { const x = h.find(y => y.Kind === k); return x ? pDay(x.DoneOn) : ''; };
+      return { m, n, sp, team: unitTitle(m.UnitId), ini: last('Initial'), mid: last('Midterm'), eor: last('Final'), req: last('Requested') }; })
+    .sort((a, b) => ((a.n && a.n.due) || '9999').localeCompare((b.n && b.n.due) || '9999') || byRank(a.m, b.m)); };
+  const perfState = (n) => !n ? 'Up to date' : n.st === 'late' ? `Late ${-n.d} days` : n.st === 'unknown' ? 'Start date not set' : n.st === 'soon' ? `Due in ${n.d} days` : 'On track';
+  const perfPrint = (sc) => { const rows = perfReport(sc), ban = 'UNCLASSIFIED // CUI WHERE MARKED', late = rows.filter(r => r.n && r.n.st === 'late').length, soon = rows.filter(r => r.n && r.n.st === 'soon').length, d = (x) => x ? esc(fmtDay(x)) : '-';
+    acctPrintGo(`<!DOCTYPE html><html><head><title>Feedback report</title><style>body{font:12px "Segoe UI",Arial,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:6px 0}.ban{text-align:center;font-weight:700;letter-spacing:.05em}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #888;padding:5px 7px;text-align:left}th{background:#eee}.late{font-weight:700}</style></head><body>
+      <div class="ban">${ban}</div><h1>Formal feedback: ${esc(unitTitle(sc))}</h1><div>${esc(fmtDay(todayStr()))}. ${rows.length} people, ${late} late, ${soon} due in the next 30 days, ${rows.length - late - soon} on track.</div>
+      <table><thead><tr><th>Name</th><th>Team</th><th>Supervisor</th><th>Next session</th><th>Due</th><th>Status</th><th>Initial</th><th>Midterm</th><th>End of period</th><th>Requested</th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="${r.n && r.n.st === 'late' ? 'late' : ''}"><td>${esc(r.m.Title)}</td><td>${esc(r.team)}</td><td>${esc(r.sp ? r.sp.Title : '-')}</td><td>${r.n ? esc(perfLbl(r.n.k)) : '-'}</td><td>${r.n ? d(r.n.due) : '-'}</td><td>${esc(perfState(r.n))}</td><td>${d(r.ini)}</td><td>${d(r.mid)}</td><td>${d(r.eor)}</td><td>${d(r.req)}</td></tr>`).join('')}</tbody></table>
+      <div style="margin-top:8px">Rules: initial within 60 days of supervision starting; midterm halfway between supervision start and the evaluation close-out; end of period within 60 days after an evaluation, when applicable; requested within 30 days of the request; AB through SrA with under 20 months of service, a midterm every 180 days after the initial until an evaluation is written or the rater changes.</div>
+      <div class="ban" style="margin-top:14px">${ban}</div></body></html>`); };
   const snapPrint = () => { const sc = S.recSc, rows = snapRows(sc), ban = 'UNCLASSIFIED // CUI WHERE MARKED', pv = (v) => v === null ? '-' : v + '%';
     acctPrintGo(`<!DOCTYPE html><html><head><title>Snapshot</title><style>body{font:12px "Segoe UI",Arial,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:6px 0}.ban{text-align:center;font-weight:700;letter-spacing:.05em}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #888;padding:5px 7px;text-align:left}th{background:#eee}</style></head><body>
       <div class="ban">${ban}</div><h1>Snapshot: ${esc(unitTitle(sc))}</h1><div>${esc(fmtDay(todayStr()))}. Printed ${esc(new Date().toLocaleString(undefined, { hour12: false }))}</div>
@@ -7894,12 +8123,13 @@ The person checks every change before anything is saved, so never say a change i
       ['Team > Board holds widgets: news, goals, countdowns, links, checklists and rewards. Goals and rewards can count linked tasks or group sign-ups by themselves. Pin a widget to show it on everyone\'s My dashboard.'], 'team'],
     ['war', 'Team', 'WAR (weekly activity report)', 'lead', 'war weekly report activity impact',
       ['Team > WAR builds the weekly activity report from the lines people add after Done. Leads see who has put nothing in this week, the percent for each team, and can copy a reminder.'], 'war'],
-    ['records', 'Team', 'Records: accounts, feedback, duties, training', 'lead', 'records accounts feedback duties training sipr nipr',
-      ['Team > People > Records keeps four things for the people under you:',
+    ['records', 'Team', 'Records: accounts, feedback, duties, training, decorations', 'lead', 'records accounts feedback duties training decorations sipr nipr',
+      ['Team > People > Records keeps five things for the people under you:',
         '- Accounts: one column per account type, with status (Active, Waiting on me, Waiting on an office, Expired, Not needed) and last login.',
-        '- Feedback: the type and date of each session. Nothing said in the session goes in.',
+        '- Feedback: the type and date of each session, and the next one due. Nothing said in the session goes in.',
         '- Additional duties: start, expected end and whether the letter is on file.',
         '- Upgrade training: level, months in training, CDCs, core tasks and the last check.',
+        '- Decorations: awards and decorations in the works or received, and people leaving soon with none started.',
         'Who to follow up with sits above the table. People see their own records on My log.'], 'records'],
     ['manpower', 'Team', 'Manpower: arrivals, DEROS and positions', 'lead', 'manpower deros arrivals pcs position number umd aefi',
       ['Team > People > Manpower shows arrivals, people leaving (DEROS, separation), position numbers and AEFI balance by team.'], 'manpower'],
@@ -7995,7 +8225,22 @@ The person checks every change before anything is saved, so never say a change i
     ['seats', 'Org chart', 'Seats, leads and dual-hatting', 'lead', 'seat position lead deputy dual hat hats',
       ['A seat is a job, like team lead or deputy. A lead seat can see and assign work for its team and the teams under it. One person can hold several seats (dual-hatted) and switch hats next to search. Work given to a seat follows whoever holds it.'], 'org'],
     ['incoming', 'Org chart', 'Incoming people (gains)', 'lead', 'incoming gains inbound not here yet arrival',
-      ['Each team has an Incoming spot for people not here yet, by rank and name, with no GAL account needed. They stay off roll call and task pickers until they arrive and have an email.'], 'org'],
+      ['Each team has an Incoming spot for people not here yet, by rank and name, with no GAL account needed. They stay off roll call and task pickers until they arrive and have an email.', 'A list of more than 3 incoming starts folded to one line with the count. Click it to open it; it stays the way you leave it. Clicking a team\'s name folds that team too.'], 'org'],
+    ['feedback-rules', 'Team', 'Formal feedback: what is due and when', 'lead', 'feedback initial midterm end of period eor requested close-out scod 180 days tafmsd report',
+      ['Team > People > Records > Feedback shows Next due for each person, late first, from the formal feedback rules:',
+        '- Initial within 60 days of the supervisor starting (duty start or arrival, or when a new supervisor took over).',
+        '- Midterm halfway between that start (or the last close-out) and the next evaluation close-out.',
+        '- End of period within 60 days after a close-out the supervisor rated (120 days or more of supervision).',
+        '- Requested within 30 days of the Airman asking: in the person\'s feedback window pick They asked for feedback.',
+        '- AB, Amn and A1C, and SrA with under 20 months of service, a midterm every 180 days after the initial until an evaluation is written or the rater changes. Service months come from the service date (TAFMSD) in Edit person or the roster import.',
+        'Close-out dates start as the Regular Air Force dates (SrA Mar 31, SSgt Jan 31, TSgt Nov 30, MSgt Sep 30, SMSgt Jul 31, CMSgt May 31). A lead over the team or an admin can change them under Close-out dates.',
+        'Print feedback report makes one page for leadership, and Copy table copies the same list for Excel or Teams.'], 'records'],
+    ['decorations', 'Team', 'Decorations and awards', 'lead', 'decorations awards medals decs msm commendation achievement end of tour pcs retirement quarterly annual mydecs',
+      ['Team > People > Records > Decorations keeps each person\'s decorations and awards: the award, why, status (Not started to Presented) and dates. The write-up is not kept.',
+        'Possible decorations lists people leaving (DEROS, separation or retirement) in the next 120 days with no end-of-tour decoration started. Start one, or mark it not recommended so they stop showing.',
+        'For great work at any time, open the task and press Put in for a decoration, or use Add and tick the tasks that show what they did.',
+        'The quick guide on the tab says who can recommend, the time limits and where to look (DAFMAN 36-2806 and myDecs).',
+        '! Admins: the first time, open the list checker and press Add what\'s missing to make the Ech_Decorations list.'], 'records'],
     ['import', 'Org chart', 'Import a roster', 'lead', 'import roster alpha recall genai json',
       ['1. Copy the GenAI prompt on the import screen.',
         '2. In GenAI.mil, paste it and attach your alpha roster, recall roster, gains list or other product.',
@@ -8013,7 +8258,11 @@ The person checks every change before anything is saved, so never say a change i
     ['admin-usage', 'Admin', 'See who is using Echelon', 'admin', 'usage adoption rollout last opened never opened emails',
       ['People and access > Who is using Echelon shows how many people opened it this week, by team, with the quietest team first. Copy their emails takes everyone who has never opened it or not in 30 days. Echelon only keeps the day each person last opened it.'], 'admin'],
     ['admin-backup', 'Admin', 'Back up Echelon', 'admin', 'backup download json csv export old records archive',
-      ['Backup and data > Download backup saves every list as one file. Overview reminds you when the last one is more than 30 days old. The file can hold CUI, so keep it on DAF365.', 'Old records moves old roll call records, history, posts and calendar entries out so the lists stay quick. Tasks and kudos always stay.'], 'admin'],
+      ['Backup and data > Download backup saves every list as one file. Overview reminds you when the last one is more than 30 days old. The file can hold CUI, so keep it on DAF365.', 'Old records moves old roll call records, history, posts and calendar entries out so the lists stay quick. Tasks and kudos always stay.', 'Restore from a backup loads a backup file into empty lists, for example on a new site. Every item keeps its number so links between items still work, and lists that already have items are left alone.'], 'admin'],
+    ['admin-remove', 'Admin', 'Remove Echelon from this site', 'admin', 'remove uninstall delete stop using echelon change mind',
+      ['Admin > Backup and data > Remove Echelon takes away every Echelon list, the Echelon Users and Echelon Admins groups (and the permissions they had), and the Echelon items in AppRegistry.',
+        'Only admins can start it, after downloading a backup that day. Then there is a 72-hour wait, with a bar on every page for admins, and any admin can cancel.',
+        'After the wait an admin downloads a fresh backup, types REMOVE and presses Remove Echelon now. Lists and app items go to the site recycle bin for 93 days. Last, delete the web part from the page.'], 'admin'],
     ['admin-access', 'Admin', 'Who can open Echelon', 'admin', 'access permissions fix access group echelon users lists',
       ['Admin > Settings > People and access has Who can open Echelon. It checks the Echelon Users group, the page, the app and every list, and Fix access sets what is missing. It also shows which lists someone else can still read or change.'], 'admin'],
     ['admin-admins', 'Admin', 'Choose the admins', 'admin', 'admins echelon admins group site owners',
@@ -8259,7 +8508,7 @@ The person checks every change before anything is saved, so never say a change i
           ${S.me && num(S.me.Id) && !testPerson() ? '<button type="button" class="btn sm" data-qs-open="1">Quick start</button>' : ''}<button type="button" class="btn sm" id="ech-help">Help and shortcuts (?)</button></div></details>
       </header>
       </div>
-      ${testBar}${rcBar()}
+      ${testBar}${rmBar()}${rcBar()}
       <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send a suggestion</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
@@ -8663,6 +8912,18 @@ The person checks every change before anything is saved, so never say a change i
     root.querySelectorAll('.rp-skip').forEach(c => c.onchange = () => run(async () => { const uid = num(S.recSc); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
       const l = [...root.querySelectorAll('.rp-skip:checked')].map(x => x.value); await accCfgSave(uid, { perfSkip: l }); await loadAll(); toast(l.length ? `${l.join(' and ')} left out of feedback` : 'Everyone is counted for feedback'); }));
     root.querySelectorAll('[data-rectr]').forEach(b => b.onclick = () => { S.modal = { type: 'recTr', mid: num(b.dataset.rectr) }; render(); });
+    root.querySelectorAll('[data-recdec]').forEach(b => b.onclick = () => { S.modal = { type: 'recDec', mid: num(b.dataset.recdec), id: num(b.dataset.id), why: b.dataset.why || '', task: num(b.dataset.task) }; render(); });
+    root.querySelectorAll('[data-decno]').forEach(b => b.onclick = () => run(async () => { const m = S.members.find(x => num(x.Id) === num(b.dataset.decno)); if (!m || !canRec(m)) return;
+      await spCreate(L.decs, { Title: `${m.Title}: end of tour`, MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Award: 'End-of-tour decoration', Reason: b.dataset.why || 'PCS', Status: 'Not recommended', PeriodStart: '', PeriodEnd: '', DueDate: '', Note: '', UpdatedBy: asWho() });
+      await loadAll(); toast(`Marked not recommended for ${m.Title}`); }, b));
+    on('dc-save', async (btn) => { const m = S.members.find(x => num(x.Id) === num(S.modal.mid)), id = num(btn.dataset.id), award = $('dc-award').value.trim(); if (!canRec(m)) return toast('Only their supervisors and admins can change this');
+      if (!award) return fieldErr('dc-award', 'Name the decoration or award');
+      const body = { Title: `${m.Title}: ${award}`.slice(0, 250), MemberId: num(m.Id), MemberName: m.Title, UnitId: num(m.UnitId), Award: award, Reason: $('dc-why').value, Status: $('dc-st').value,
+        PeriodStart: $('dc-from').value || '', PeriodEnd: $('dc-to').value || '', DueDate: $('dc-due').value || '', Note: $('dc-note').value.trim().slice(0, 200), UpdatedBy: asWho() };
+      if (hasCol(S.decs || [], 'TaskIds') || (await listCols(L.decs)).has('TaskIds')) body.TaskIds = [...root.querySelectorAll('.dc-task:checked')].map(c => num(c.value)).join(',');
+      if (id) await spUpdate(L.decs, id, body); else await spCreate(L.decs, body);
+      S.modal = null; await loadAll(); toast(`${award} saved for ${m.Title}`); });
+    on('dc-del', async (btn) => { if (!confirm('Remove this decoration or award?')) return; await spRecycle(L.decs, num(btn.dataset.id), 'Remove decoration'); S.modal = null; await loadAll(); toast('Removed'); });
     root.querySelectorAll('[data-recduty]').forEach(b => b.onclick = () => { S.modal = { type: 'recDuty', mid: num(b.dataset.recduty), id: num(b.dataset.id) }; render(); });
     const recWho = () => S.members.find(x => num(x.Id) === num(S.modal.mid));
     on('ra-save', async () => {
@@ -8783,6 +9044,15 @@ The person checks every change before anything is saved, so never say a change i
       const txt = ['Name\tTraining\tStarted\tMonths\tCDCs\tCore tasks\tLast check', ...rows].join('\n');
       try { await navigator.clipboard.writeText(txt); toast(`Copied ${rows.length} ${rows.length === 1 ? 'person' : 'people'}. Paste into the slide table or Excel.`); } catch (e) { toast('Could not copy here'); }
     });
+    on('rp-print', (btn) => perfPrint(num(btn.dataset.scope)));
+    on('rp-copy', async (btn) => { const rows = perfReport(num(btn.dataset.scope)); if (!rows.length) return toast('Nobody here gets feedback tracked');
+      const txt = ['Name\tTeam\tSupervisor\tNext session\tDue\tStatus\tInitial\tMidterm\tEnd of period\tRequested', ...rows.map(r => [r.m.Title, r.team, r.sp ? r.sp.Title : '', r.n ? perfLbl(r.n.k) : '', r.n ? r.n.due : '', perfState(r.n), r.ini, r.mid, r.eor, r.req].join('\t'))].join('\n');
+      try { await navigator.clipboard.writeText(txt); toast(`Copied ${rows.length} ${rows.length === 1 ? 'person' : 'people'}. Paste into Excel or a Teams table.`); } catch (e) { toast('Could not copy here'); } });
+    on('rp-scodsave', async (btn) => { const uid = num(btn.dataset.scope); if (!canAccCols(uid)) return toast('Only leads over this team and admins can change this');
+      const v = {}; let bad = '';
+      root.querySelectorAll('.rp-scodin').forEach(i => { const x = i.value.trim(); if (!x) return; const mm = x.match(/^(\d{1,2})[-/](\d{1,2})$/); if (!mm || num(mm[1]) < 1 || num(mm[1]) > 12 || num(mm[2]) < 1 || num(mm[2]) > 31) { bad = i.dataset.r; return; } v[i.dataset.r] = `${String(num(mm[1])).padStart(2, '0')}-${String(num(mm[2])).padStart(2, '0')}`; });
+      if (bad) return toast(`Write the ${bad} date as MM-DD, for example 03-31`);
+      await accCfgSave(uid, { scod: v }); await loadAll(); toast('Close-out dates saved'); });
     on('rd-del', async (btn) => { if (!confirm('Remove this duty?')) return; await spRecycle(L.duties, num(btn.dataset.id), 'Remove duty'); S.modal = null; await loadAll(); toast('Removed'); });
     on('fb-send', async () => {
       const t = $('fb-title').value.trim(), d = $('fb-det').value.trim(); if (!t) return toast('Say it in a few words first');
@@ -9480,6 +9750,33 @@ The person checks every change before anything is saved, so never say a change i
       await admLog('Downloaded a backup', { backup: { on: todayStr(), by: S.realMe ? S.realMe.Title : '' } }); render();
       toast(`Backup saved: ${Object.values(out.lists).reduce((n, v) => n + v.length, 0)} items`);
     });
+    // Restore: read the file, show what would be filled, then fill on Restore.
+    if ($('rs-file')) $('rs-file').onchange = () => { const f = $('rs-file').files[0]; if (!f) return; if (!isAdmin()) return toast('Only Echelon admins can restore');
+      const rd = new FileReader(); rd.onload = () => run(async () => { const x = rsRead(rd.result); if (!x.ok) return toast(x.err);
+        toast('Reading the lists here...'); const rows = await rsPlan(x.file);
+        S.modal = { type: 'restore', rows, from: x.file.site || '', at: x.file.exportedAt || '', by: x.file.exportedBy || '' }; render(); }); rd.readAsText(f); };
+    on('rs-go', async (btn) => { const md = S.modal; if (!md || md.type !== 'restore' || !isAdmin()) return;
+      const n = md.rows.filter(r => r.st === 'fill').reduce((a, r) => a + r.n, 0);
+      if (!window.confirm(`Restore ${n} items into the empty lists shown? Lists that already have items are not touched.`)) return;
+      const res = await rsGo(md.rows, (t) => { btn.textContent = t; });
+      md.done = res.ok ? `Restored ${res.saved} items into ${res.lists} list${res.lists === 1 ? '' : 's'}.` : `Stopped before anything was restored into ${res.bad.join(', ')}: ${res.bad.length === 1 ? 'that list has' : 'those lists have'} held items before, so item numbers would not line up and links between items would break. Make new, empty lists with the list checker (rename or remove the old ones in Site contents), then try again.${res.part ? ` ${res.part} items in other lists were already restored.` : ''}`;
+      if (res.ok) await admLog(`Restored ${res.saved} items from a backup`);
+      await loadAll({ full: true }); S.modal = md; render(); });
+    // Remove Echelon: start the wait, cancel it, or (after the wait, with a fresh backup) remove.
+    const rmTyped = () => String(($('rm-type') || {}).value || '').trim().toUpperCase() === 'REMOVE';
+    on('rm-start', async () => { if (!isAdmin()) return toast('Only Echelon admins can do this'); if (!rmBackedUpToday()) return toast('Download a backup first');
+      if (!rmTyped()) return fieldErr('rm-type', 'Type REMOVE to start');
+      await saveOrgCfg({ removal: { at: new Date().toISOString(), by: S.realMe ? S.realMe.Title : '', backupOn: todayStr() } }, `Started removing Echelon (${RM_WAIT}-hour wait)`);
+      await loadAll(); toast(`Removal started. It can be finished after ${rmWhen(rmReadyAt(rmPlan()))}.`); });
+    const rmCancel = async () => { if (!isAdmin()) return toast('Only Echelon admins can do this'); if (!confirm('Cancel removing Echelon? Nothing was removed yet.')) return;
+      await saveOrgCfg({ removal: null }, 'Cancelled removing Echelon'); await loadAll(); toast('Removal cancelled. Echelon stays.'); };
+    on('rm-cancel', rmCancel); on('rm-cancel2', rmCancel);
+    on('rm-go', async (btn) => { const r = rmPlan(); if (!isAdmin() || !rmReady(r)) return toast('The wait is not over yet'); if (!rmBackedUpToday()) return toast('Download a fresh backup first');
+      if (!rmTyped()) return fieldErr('rm-type', 'Type REMOVE');
+      if (!window.confirm('Remove Echelon from this site now? Every Echelon list and app item goes to the site recycle bin, and the Echelon groups are deleted.')) return;
+      const res = await rmGo((t) => { btn.textContent = t; });
+      root.innerHTML = `<div class="e-ban" style="${BAN_GUARD}">UNCLASSIFIED // CUI WHERE MARKED</div><div class="card" style="margin:24px"><h2>Echelon was removed</h2><div>${res.done.length} parts removed${res.fail.length ? `. These could not be removed and need a site owner: ${esc(res.fail.join(', '))}` : ''}.</div>
+        <div class="muted" style="margin-top:8px">Lists and app items are in the site recycle bin for 93 days. To finish, edit this page and delete the web part that showed Echelon.</div></div>`; });
     on('bk-csv', async () => {
       const cols = ['Id', 'Title', 'Kind', 'Status', 'Priority', 'Lane', 'DueDate', 'OwnerName', 'TeamName', 'Effort', 'ParentTaskId', 'IsCUI', 'CompletedAt', 'Details'];
       const cell = csvCell;
@@ -9904,6 +10201,8 @@ The person checks every change before anything is saved, so never say a change i
     });
     const tog = (set, v) => { if (set.has(v)) set.delete(v); else set.add(v); render(); };
     root.querySelectorAll('[data-prow]').forEach(b => b.onclick = () => tog(S.prowOpen, num(b.dataset.prow)));
+    root.querySelectorAll('details[data-inc]').forEach(d => { d.ontoggle = () => incSet(d.dataset.inc, d.open);
+      d.querySelectorAll(':scope>summary button').forEach(b => b.addEventListener('click', e => e.preventDefault())); }); // + Add in the heading does not fold the list
     root.querySelectorAll('[data-tgrp]').forEach(b => b.onclick = () => tog(S.collapsed, 'tt' + num(b.dataset.tgrp)));
     root.querySelectorAll('[data-tcard]').forEach(b => b.onclick = () => tog(S.tcardOpen, num(b.dataset.tcard)));
     if ($('pr-q')) $('pr-q').oninput = () => { S.prQ = $('pr-q').value; clearTimeout(S.prqT); S.prqT = setTimeout(() => { render(); const el = $('pr-q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); };

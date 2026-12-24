@@ -67,6 +67,8 @@
     if (S.modal.type === 'person') return renderPersonModal();
     if (/^rec(Acc|Perf|Duty|Tr)$/.test(S.modal.type)) return renderRecModal();
     if (S.modal.type === 'acctPrint') return renderAcctPrint();
+    if (S.modal.type === 'restore') return renderRestore();
+    if (S.modal.type === 'recDec') return renderDecModal();
     if (S.modal.type === 'offCall') return renderOffCallModal();
     if (S.modal.type === 'merge') return renderMergeModal();
     if (S.modal.type === 'accCol' || S.modal.type === 'accWait') return renderAccSetModal();
@@ -182,6 +184,7 @@
           <button type="button" class="btn sm" data-act="breakdown" data-id="${t.Id}">Add several</button>
         </div>
         <div class="muted" style="font-size:12px">You can hand pieces to ${assignable().length > 1 ? 'your team and the teams under you' : 'yourself'}.</div>` : ''}
+      ${(() => { const ow = S.members.find(x => num(x.Id) === num(t.OwnerMemberId)); return ow && decOn() && num(ow.Id) !== num(S.me.Id) && canRec(ow) ? `<div class="row" style="font-size:13px"><button type="button" class="btn sm" data-recdec="${ow.Id}" data-id="0" data-why="Achievement" data-task="${t.Id}" title="Start a decoration or award for ${esc(ow.Title)} based on this task">Put in for a decoration</button><span class="muted">Great work here? Start a decoration or award for ${esc(ow.Title)}.</span></div>` : ''; })()}
       ${canDel || (gave && isOpen(t.Status)) ? `<div class="row" style="border-top:1px solid var(--line);padding-top:8px">${gave && isOpen(t.Status) ? `<button type="button" class="btn sm" id="md-recall" data-id="${t.Id}" title="Take it back from ${esc(t.OwnerName || '')} and put it on your own dashboard">Take it back</button>` : ''}${canDel ? `<button type="button" class="btn sm" id="md-del" data-id="${t.Id}">Delete task${kids.length ? ` and ${kids.length} subtask${kids.length > 1 ? 's' : ''}` : ''}</button><span class="muted">Goes to the site recycle bin, so it can be restored.</span>` : ''}</div>` : ''}
     </div></div>`;
   };

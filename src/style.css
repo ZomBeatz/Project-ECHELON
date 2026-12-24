@@ -429,6 +429,12 @@
 #ech .oinc-h .lnk{text-transform:none;letter-spacing:0;font-weight:500}
 #ech .oinc .prow,#ech .oinc-pool .prow{border-style:dashed}
 #ech .oinc-pool{margin-bottom:10px}
+#ech .dc-work{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+#ech .btn.danger{border-color:var(--red);color:var(--red)}#ech .btn.danger:not(:disabled):hover{background:var(--red);color:var(--redInk)}
+#ech details.oinc>summary,#ech details.oinc-pool>summary{cursor:pointer;list-style:none}
+#ech details.oinc>summary::-webkit-details-marker,#ech details.oinc-pool>summary::-webkit-details-marker{display:none}
+#ech details.oinc>summary>span::before,#ech details.oinc-pool>summary>strong::before{content:'\25B8';display:inline-block;width:1.1em;transition:transform .15s}
+#ech details.oinc[open]>summary>span::before,#ech details.oinc-pool[open]>summary>strong::before{transform:rotate(90deg)}
 
 /* New: pick what you need */
 #ech .ntk { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 4px 0 14px; }

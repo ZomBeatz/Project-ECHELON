@@ -1,6 +1,6 @@
   /* ===== Records (Team > Records): accounts each person holds, feedback sessions done, additional duties =====
      Supervisors (anyone over the person) and admins add and change them. People see their own on My log, read only. */
-  const ACC_ST = ['Active', 'Pending', 'Expired', 'Not needed'], PERF_K = ['Initial', 'Midterm', 'Final', 'Objectives set', 'Other'];
+  const ACC_ST = ['Active', 'Pending', 'Expired', 'Not needed'], PERF_K = ['Initial', 'Midterm', 'Final', 'Requested', 'Objectives set', 'Other'];
   const ACC_DEF = ['NIPR', 'SIPR', 'Admin (elevated)', 'BUEM'];
   /* One list of account types for the site (Ech_Settings.Config "accReg"), kept by admins, so a unit has one SIPR, not five spellings of it.
      Teams pick their columns from it. Before an admin sets it, any name goes, but a name that matches one in use (ignoring case and spaces) uses that spelling. */
@@ -72,12 +72,58 @@
     return [a, String(m.DutyStart || '').slice(0, 10)].filter(Boolean).sort().pop() || ''; };
   const perfNewSup = (m) => { const sp = supOf(m), ini = perfOf(m.Id).find(x => x.Kind === 'Initial');
     return sp && ini && num(ini.SupervisorId) && num(ini.SupervisorId) !== num(sp.Id) ? { sp, from: perfSupStart(m, sp), was: ini.SupervisorName || '' } : null; };
-  const perfLate = (m) => { if (!recOn('perf') || perfSkipped(m)) return null; const h = perfOf(m.Id), arr = String(m.ArrivalDate || '').slice(0, 10), last = h[0], ns = perfNewSup(m);
-    if (ns) { const d = ns.from ? daysTo(addDaysTo(ns.from, 60)) : null; return d !== null && d < 0 ? { d: -d, why: 'initial feedback with their new supervisor overdue' } : null; }
-    const due = !h.some(x => x.Kind === 'Initial') && arr ? addDaysTo(arr, 60) : last && last.DoneOn ? addDaysTo(String(last.DoneOn).slice(0, 10), 180) : null; const d = due ? daysTo(due) : null;
+  /* Formal feedback timelines (DAFI 36-2406, as MSgt Gomula listed them for the report):
+     - Initial within 60 days of the supervisor starting (DutyStart or arrival, or when a new supervisor took over).
+     - Midterm halfway between that start (or the last close-out, if later) and the next evaluation close-out.
+     - End of period (stored as Final) within 60 days after a close-out the supervisor rated (120 days or more supervised), when applicable.
+     - Requested within 30 days of the Airman asking (an "Asked" entry).
+     - AB, Amn and A1C, and SrA with under 20 months of service (TAFMSD), a midterm every 180 days after the initial
+       until an evaluation is written or the rater changes (a new supervisor starts a new initial).
+     Close-out dates are the Regular Air Force static close-out dates unless Team settings ("scod", nearest team up wins) say otherwise. */
+  const PERF_LBL = { Initial: 'Initial', Midterm: 'Midterm', Final: 'End of period', Requested: 'Requested', 'Objectives set': 'Objectives set', Other: 'Other', Asked: 'Asked for feedback' };
+  const perfLbl = (k) => PERF_LBL[k] || k;
+  const SCOD_DEF = { SrA: '03-31', SSgt: '01-31', TSgt: '11-30', MSgt: '09-30', SMSgt: '07-31', CMSgt: '05-31' }, SCOD_R = Object.keys(SCOD_DEF);
+  const scodSet = (uid) => { const c = cfgUp(uid, 'scod'); return Object.assign({}, SCOD_DEF, c && typeof c === 'object' ? c : {}); };
+  const scodOf = (m) => { const v = scodSet(m.UnitId)[rankOf(m.Title)]; return /^\d\d-\d\d$/.test(String(v || '')) ? v : ''; };
+  // The close-out on or before d (next = false) or the first one after d (next = true).
+  const scodNear = (mmdd, d, next) => { const y = num(String(d).slice(0, 4)); for (const k of next ? [y - 1, y, y + 1, y + 2] : [y + 1, y, y - 1, y - 2]) { const x = `${k}-${mmdd}`; if (next ? x > d : x <= d) return x; } return ''; };
+  const pDay = (x) => String(x || '').slice(0, 10);
+  const perfMid = (a, b) => addDaysTo(a, Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5 / 2));
+  const svcMonths = (m) => { const t = pDay(m.TAFMSD); if (!/^\d{4}-\d\d-\d\d$/.test(t)) return null; const a = parseDay(t), b = parseDay(todayStr()); return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0); };
+  // When the current supervisor started supervising them, as well as Echelon can tell.
+  const perfStart = (m) => { const ns = perfNewSup(m); if (ns && ns.from) return ns.from; return [pDay(m.DutyStart), pDay(m.ArrivalDate)].filter(Boolean).sort().pop() || ''; };
+  // Every session they are owed right now: { k: Kind, due: 'YYYY-MM-DD' or '', why }. Sessions already done are left out.
+  const perfDue = (m) => { if (!m || perfSkipped(m)) return []; const h = perfOf(m.Id), t = todayStr(), r = rankOf(m.Title), out = [], ns = perfNewSup(m), st = perfStart(m);
+    const ini = ns ? null : h.find(x => x.Kind === 'Initial'), iniD = ini ? pDay(ini.DoneOn) : '';
+    const doneSince = (kinds, d) => h.some(x => kinds.includes(x.Kind) && pDay(x.DoneOn) >= d);
+    if (!iniD) out.push({ k: 'Initial', due: st ? addDaysTo(st, 60) : '', why: ns ? 'with their new supervisor' : st ? '60 days after supervision started' : 'start date not set' });
+    const sc = scodOf(m), mo = svcMonths(m);
+    // A SrA who already got an evaluation from this supervisor leaves the 180-day cycle.
+    const ratedSrA = r === 'SrA' && sc && st && (() => { const p = scodNear(sc, t, false); return p && st <= addDaysTo(p, -120); })();
+    const young = ['AB', 'Amn', 'A1C'].includes(r) || (r === 'SrA' && mo !== null && mo < 20 && !ratedSrA);
+    if (young) { if (iniD) { const last = h.filter(x => ['Initial', 'Midterm'].includes(x.Kind) && pDay(x.DoneOn) >= iniD).map(x => pDay(x.DoneOn)).sort().pop() || iniD;
+        out.push({ k: 'Midterm', due: addDaysTo(last, 180), why: r === 'SrA' ? 'every 180 days (under 20 months of service)' : 'every 180 days until their first evaluation' }); } }
+    else if (sc) { const prev = scodNear(sc, t, false); let close = scodNear(sc, t, true);
+      // Under 120 days of supervision by the close-out means no evaluation then, so the cycle runs to the one after.
+      if (st && st > addDaysTo(close, -120)) close = scodNear(sc, close, true);
+      const from = [st, prev].filter(Boolean).sort().pop() || prev, mid = perfMid(from, close);
+      if (!doneSince(['Midterm'], from)) out.push({ k: 'Midterm', due: mid, why: `halfway to the ${fmtDay(close)} close-out` });
+      if (prev && st && st <= addDaysTo(prev, -120) && t <= mid && !doneSince(['Final'], prev)) out.push({ k: 'Final', due: addDaysTo(prev, 60), why: `within 60 days of the ${fmtDay(prev)} close-out` }); }
+    // No close-out date for their rank (officers, civilians, ranks not set): one session every 180 days, as before.
+    else if (h.length && iniD) { const last = h.filter(x => x.Kind !== 'Asked').map(x => pDay(x.DoneOn)).sort().pop(); if (last) out.push({ k: 'Midterm', due: addDaysTo(last, 180), why: 'a session every 180 days' }); }
+    const ask = h.find(x => x.Kind === 'Asked');
+    if (ask && !h.some(x => !['Asked', 'Objectives set'].includes(x.Kind) && pDay(x.DoneOn) >= pDay(ask.DoneOn))) out.push({ k: 'Requested', due: addDaysTo(pDay(ask.DoneOn), 30), why: `they asked on ${fmtDay(pDay(ask.DoneOn))}` });
+    return out.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')); };
+  // The one to do next (the soonest), with how it stands: late, soon (30 days), later, or none.
+  const perfNext = (m) => { const n = perfDue(m)[0]; if (!n) return null; const d = n.due ? daysTo(n.due) : null; return Object.assign({ d, st: d === null ? 'unknown' : d < 0 ? 'late' : d <= 30 ? 'soon' : 'later' }, n); };
+  const perfLate = (m) => { if (!recOn('perf') || perfSkipped(m)) return null; const late = perfDue(m).filter(x => x.due && x.due < todayStr()); if (!late.length) return null;
+    const x = late[0], d = -daysTo(x.due), h = perfOf(m.Id), arr = pDay(m.ArrivalDate);
+    const mo = (v) => parseDay(v).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
     // Long past due with nothing on record usually means it was never entered, so say that and when they arrived.
-    const mo = (x) => parseDay(x).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-    return d !== null && d < 0 ? { d: -d, why: !h.some(x => x.Kind === 'Initial') && arr ? (!h.length && -d > 60 ? `no feedback on record (arrived ${mo(arr)}), initial overdue` : 'initial feedback overdue') : 'feedback session overdue' } : null; };
+    const why = x.k === 'Initial' ? (perfNewSup(m) ? 'initial feedback with their new supervisor overdue' : !h.length && arr && d > 60 ? `no feedback on record (arrived ${mo(arr)}), initial overdue` : 'initial feedback overdue')
+      : `${perfLbl(x.k).toLowerCase()} feedback overdue`;
+    return { d, why, k: x.k }; };
+  const perfChip = (n) => !n ? '<span class="chip t-grn">Up to date</span>' : `<span class="chip ${n.st === 'late' ? 't-red' : n.st === 'soon' ? 't-amb' : n.st === 'unknown' ? '' : 't-grn'}" title="${esc(n.why)}">${esc(perfLbl(n.k))}${n.due ? ` ${n.st === 'late' ? 'was due' : 'due'} ${esc(fmtDay(n.due))}` : ', date not known'}</span>`;
   /* Everything paperwork-like that is late, sorted by who has to act:
      them   = the person (accounts, checklist boxes past due, overdue Admin tasks, no WAR input by Thursday)
      sup    = their supervisor (feedback sessions, upgrade training checks, accounts waiting on a supervisor)
@@ -187,11 +233,11 @@
 
   const renderRecords = () => {
     const scopes = scopeOpts(), sc = scopes.some(x => num(x.u.Id) === num(S.recScope)) ? num(S.recScope) : num((scopes[0] || { u: {} }).u.Id);
-    S.recSc = sc; const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training' }[tab];
+    S.recSc = sc; const tab = S.recTab || 'accounts', need = { accounts: 'accts', perf: 'perf', duties: 'duties', training: 'training', decs: 'decs' }[tab];
     const ids = new Set(subtreeIds(sc)), ppl = S.members.filter(m => ids.has(num(m.UnitId)) && (canRec(m) || num(m.Id) === num(S.me.Id))).sort(byRank);
     const head = `<div class="ch"><div><h2 style="font-size:21px">Records</h2></div>
       <div class="row">${tuButton()}${nameSortSel()}<select id="rec-scope" class="sel" style="width:auto" aria-label="Whose records">${scopes.map(x => `<option value="${x.u.Id}" ${num(x.u.Id) === sc ? 'selected' : ''}>${'  '.repeat(x.d)}${esc(x.u.Title)}</option>`).join('')}</select>
-      <div class="seg rec-seg">${[['accounts', 'Accounts'], ['perf', 'Feedback'], ['duties', 'Additional duties'], ['training', 'Training']].map(([k, l]) => `<button type="button" data-rtab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div></div></div>`;
+      <div class="seg rec-seg">${[['accounts', 'Accounts'], ['perf', 'Feedback'], ['duties', 'Additional duties'], ['training', 'Training'], ['decs', 'Decorations']].map(([k, l]) => `<button type="button" data-rtab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div></div></div>`;
     if (!recOn(need)) return head + `<div class="card"><div class="focus" style="font-size:13px">The ${esc(L[need])} list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div>`;
     if (!ppl.length) return head + '<div class="card muted">Nobody here.</div>';
     const nm = (m) => `<td><b>${esc(m.Title)}</b><div class="muted" style="font-size:12px">${esc(unitTitle(m.UnitId))}</div></td>`;
@@ -222,16 +268,26 @@
     if (tab === 'perf') {
       const skip = perfSkipOf(sc), shown = ppl.filter(m => !perfSkipped(m)), out = ppl.length - shown.length, sk = ['Civilian', 'Contractor'];
       // Each date cell opens that person's feedback window with its type picked. A new supervisor shows on the Initial cell.
-      const cellIn = (m, k, inner) => canRecOwn(m) ? `<button type="button" class="lnk rp-cell" data-recperf="${m.Id}" data-kind="${k}" title="Add or change ${esc(m.Title)}'s ${k.toLowerCase()} feedback">${inner}</button>` : inner;
-      return head + `<div class="card"><div class="ch"><h3>Feedback sessions</h3><span class="muted">The type and date of each session. Nothing said in it is kept here. Click a date to add one.</span></div>
+      const cellIn = (m, k, inner) => canRecOwn(m) ? `<button type="button" class="lnk rp-cell" data-recperf="${m.Id}" data-kind="${k}" title="Add or change ${esc(m.Title)}'s ${perfLbl(k).toLowerCase()} feedback">${inner}</button>` : inner;
+      // Late first, then due soonest, so the list reads as the report.
+      const nx = new Map(shown.map(m => [num(m.Id), perfNext(m)])), ord = (m) => { const n = nx.get(num(m.Id)); return n ? (n.due || '9999') : '99999'; };
+      const rows = shown.slice().sort((a, b) => ord(a).localeCompare(ord(b)) || byRank(a, b)), late = rows.filter(m => (nx.get(num(m.Id)) || {}).st === 'late').length, soon = rows.filter(m => (nx.get(num(m.Id)) || {}).st === 'soon').length;
+      const cols = ['Initial', 'Midterm', 'Final', 'Requested'], sco = scodSet(sc);
+      const scodBox = canAccCols(sc) ? `<details class="rp-scod"><summary class="lnk">Close-out dates</summary><div class="muted" style="font-size:12px">The evaluation close-out date for each rank, for ${esc(unitTitle(sc))} and the teams under it. Midterms fall halfway to it and end-of-period feedback is due 60 days after it. These start as the Regular Air Force dates.</div>
+        <div class="row" style="flex-wrap:wrap;gap:10px">${SCOD_R.map(r => `<label class="row" style="gap:4px;font-size:13px">${r} <input class="inp rp-scodin" data-r="${r}" style="width:80px" maxlength="5" placeholder="MM-DD" value="${esc(sco[r] || '')}" aria-label="${r} close-out date (MM-DD)" /></label>`).join('')}<button type="button" class="btn sm" id="rp-scodsave" data-scope="${sc}">Save dates</button></div></details>` : '';
+      return head + `<div class="card"><div class="ch"><h3>Feedback sessions</h3><span class="muted">${late ? `<span class="chip t-red">${late} late</span> ` : ''}${soon ? `<span class="chip t-amb">${soon} due in 30 days</span> ` : ''}The type and date of each session. Nothing said in it is kept here. Click a date to add one.</span></div>
+        <div class="muted" style="font-size:12.5px">Next due follows the formal feedback rules: initial within 60 days of supervision starting, midterm halfway to the close-out, end of period within 60 days after a close-out, requested within 30 days, and every 180 days for AB to A1C and SrA under 20 months of service.</div>
         ${canAccCols(sc) ? `<div class="row" style="font-size:13px;gap:10px"><span>Leave out of feedback:</span>${sk.map(t => `<label class="row" style="gap:4px"><input type="checkbox" class="rp-skip" value="${t}" ${skip.includes(t) ? 'checked' : ''} /> ${t === 'Civilian' ? 'Civilians' : 'Contractors'}</label>`).join('')}<span class="muted" style="font-size:12px">For ${esc(unitTitle(sc))} and the teams under it, for example when someone above you handles civilian appraisals.</span></div>` : ''}
         ${out ? `<div class="muted" style="font-size:12.5px">${out} ${out === 1 ? 'person is' : 'people are'} left out (${esc(skip.join(', ').toLowerCase())}). They are not counted as late.</div>` : ''}
-        <div style="overflow-x:auto"><table class="rec-t"><thead><tr><th>Person</th>${PERF_K.slice(0, 4).map(k => `<th>${k}</th>`).join('')}<th></th></tr></thead><tbody>
-        ${shown.map(m => { const h = perfOf(m.Id), last = (k) => h.find(x => x.Kind === k), arr = String(m.ArrivalDate || '').slice(0, 10), late = !last('Initial') && arr && daysTo(arr) < -60, ns = perfNewSup(m);
-          return `<tr>${nm(m)}${PERF_K.slice(0, 4).map(k => `<td>${cellIn(m, k, k === 'Initial' && ns ? `<span class="chip t-amb" title="Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}">New supervisor: initial needed</span>` : last(k) ? esc(fmtDay(String(last(k).DoneOn).slice(0, 10))) : k === 'Initial' && late ? '<span class="chip t-amb">Not done</span>' : '<span class="muted">None</span>')}</td>`).join('')}
-            <td>${canRecOwn(m) ? `<button type="button" class="btn sm" data-recperf="${m.Id}">Add${h.length ? ` (${h.length})` : ''}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Nobody here gets feedback tracked.</td></tr>'}
-        </tbody></table></div></div>`;
+        ${scodBox}
+        <div style="overflow-x:auto"><table class="rec-t rp-t"><thead><tr><th>Person</th><th>Next due</th>${cols.map(k => `<th>${perfLbl(k)}</th>`).join('')}<th></th></tr></thead><tbody>
+        ${rows.map(m => { const h = perfOf(m.Id), last = (k) => h.find(x => x.Kind === k), ns = perfNewSup(m), n = nx.get(num(m.Id)), iniLate = n && n.k === 'Initial' && n.st === 'late';
+          return `<tr>${nm(m)}<td data-l="Next due">${perfChip(n)}</td>${cols.map(k => `<td>${cellIn(m, k, k === 'Initial' && ns ? `<span class="chip t-amb" title="Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}">New supervisor: initial needed</span>` : last(k) ? esc(fmtDay(String(last(k).DoneOn).slice(0, 10))) : k === 'Initial' && iniLate ? '<span class="chip t-amb">Not done</span>' : '<span class="muted">None</span>')}</td>`).join('')}
+            <td>${canRecOwn(m) ? `<button type="button" class="btn sm" data-recperf="${m.Id}">Add${h.length ? ` (${h.length})` : ''}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">Nobody here gets feedback tracked.</td></tr>'}
+        </tbody></table></div>
+        <div class="row"><button type="button" class="btn sm" id="rp-print" data-scope="${sc}">Print feedback report</button><button type="button" class="btn sm" id="rp-copy" data-scope="${sc}">Copy table</button><span class="muted" style="font-size:12px">One line per person with their next session and when it is due, for a report or Excel.</span></div></div>`;
     }
+    if (tab === 'decs') return decTab(head, ppl, nm);
     if (tab === 'training') {
       const due = ppl.filter(m => trDue(trOf(m.Id))).length, inT = ppl.filter(m => trOpen(trOf(m.Id))).length;
       return head + `<div class="card"><div class="ch"><h3>Upgrade training</h3><span class="muted">${due ? `<span class="chip t-amb">${due} check${due > 1 ? 's' : ''} due</span> ` : ''}${inT} in training. Months count from the start date. A check older than 30 days puts a reminder on their supervisor's My dashboard.</span></div>
@@ -264,10 +320,11 @@
         <div class="row"><button type="button" class="btn pri" id="ra-save">Save</button>${md.acc && !team && r.Id && canRecOwn(m) ? `<button type="button" class="btn" id="ra-del">Stop tracking for them</button>` : ''}${r.UpdatedBy ? `<span class="muted">Last changed by ${esc(r.UpdatedBy)}</span>` : ''}</div>
         ${md.acc && team ? `<div class="muted" style="font-size:12px">Their team tracks ${esc(md.acc)}. If ${esc(m.Title)} does not need it, set Status to Not needed.</div>` : ''}`); }
     if (md.type === 'recPerf') { const h = perfOf(m.Id), sp = supOf(m), ns = perfNewSup(m);
-      return shell(`${m.Title}: feedback`, `${sp ? `<div class="muted" style="font-size:13px">Supervisor: ${esc(sp.Title)}.${ns ? ` Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}, so a new initial is due.` : ''}</div>` : ''}<div class="fg"><div class="f"><label for="rp-kind">Type</label><select id="rp-kind" class="sel">${PERF_K.map(k => `<option ${k === (md.kind || (ns ? 'Initial' : '')) ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
-        <div class="f"><label for="rp-date">Done on</label><input id="rp-date" type="date" class="inp" value="${todayStr()}" max="${todayStr()}" /></div></div>
+      return shell(`${m.Title}: feedback`, `${sp ? `<div class="muted" style="font-size:13px">Supervisor: ${esc(sp.Title)}.${ns ? ` Their last initial was${ns.was ? ' with ' + esc(ns.was) : ' with someone else'}, so a new initial is due.` : ''}</div>` : ''}<div class="fg"><div class="f"><label for="rp-kind">Type</label><select id="rp-kind" class="sel">${PERF_K.concat(['Asked']).map(k => `<option value="${k}" ${k === (md.kind || (ns ? 'Initial' : '')) ? 'selected' : ''}>${k === 'Asked' ? 'They asked for feedback (due in 30 days)' : perfLbl(k)}</option>`).join('')}</select></div>
+        <div class="f"><label for="rp-date">Date (done, or asked)</label><input id="rp-date" type="date" class="inp" value="${todayStr()}" max="${todayStr()}" /></div></div>
         <div class="row"><button type="button" class="btn pri" id="rp-save">Add</button></div>
-        <h4>Done so far</h4>${h.map(x => `<div class="row"><span class="grow">${esc(x.Kind)}, ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}${x.SupervisorName ? ` <span class="muted">with ${esc(x.SupervisorName)}</span>` : ''} <span class="muted">${esc(x.RecordedBy || '')}</span></span><button type="button" class="lnk" data-rpdel="${x.Id}">Remove</button></div>`).join('') || '<div class="muted">None yet.</div>'}`); }
+        ${(() => { const n = perfNext(m); return `<div class="muted" style="font-size:13px">Next: ${perfChip(n)}${n && n.why ? ` <span style="font-size:12px">(${esc(n.why)})</span>` : ''}</div>`; })()}
+        <h4>Done so far</h4>${h.map(x => `<div class="row"><span class="grow">${esc(perfLbl(x.Kind))}, ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}${x.SupervisorName ? ` <span class="muted">with ${esc(x.SupervisorName)}</span>` : ''} <span class="muted">${esc(x.RecordedBy || '')}</span></span><button type="button" class="lnk" data-rpdel="${x.Id}">Remove</button></div>`).join('') || '<div class="muted">None yet.</div>'}`); }
     if (md.type === 'recTr') { const cur = trOf(m.Id), r = cur && cur.Status !== 'Completed' ? cur : {}, nextLvl = cur && cur.Status === 'Completed' ? TR_LVL[Math.min(TR_LVL.indexOf(cur.Level) + 1, 3)] : '';
       const nf = (id, lbl, v) => `<div class="f"><label for="${id}">${lbl}</label><input id="${id}" type="number" min="0" max="999" class="inp" value="${v === '' || v == null ? '' : num(v)}" /></div>`;
       return shell(`${m.Title}: upgrade training`, `${cur && cur.Status === 'Completed' ? `<div class="muted">${esc(cur.Level || 'Training')} was finished. This starts the next one.</div>` : ''}
@@ -305,7 +362,7 @@
     if (!acc.length && !pf.length && !du.length && !tr) return '';
     return `<div class="card" id="my-rec"><h3>Your records</h3><div class="muted">Kept by your supervisor. Ask them if something is wrong. Accounts marked Update are yours to keep current.</div>
       ${acc.length ? `<div class="acc-mine">${acc.map(([a, r]) => accMineRow(me, a, r)).join('')}</div>` : ''}
-      ${pf.length ? `<div><b>Feedback:</b> ${pf.map(x => `${esc(x.Kind)} ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}`).join(', ')}</div>` : ''}
+      ${pf.length ? `<div><b>Feedback:</b> ${pf.map(x => `${esc(perfLbl(x.Kind))} ${esc(fmtDay(String(x.DoneOn).slice(0, 10)))}`).join(', ')}</div>` : ''}
       ${du.length ? `<div><b>Additional duties:</b> ${du.map(x => `${esc(x.Duty)} ${dutyChip(x)}`).join(' ')}</div>` : ''}
       ${tr ? `<div><b>Upgrade training:</b> ${trChip(tr)}${trOpen(tr) && trm !== null ? ` month ${trm}` : ''}${trOpen(tr) && num(tr.CDCTotal) ? `, CDCs ${num(tr.CDCDone)} of ${num(tr.CDCTotal)}` : ''}${trOpen(tr) && num(tr.TasksTotal) ? `, core tasks ${num(tr.TasksDone)} of ${num(tr.TasksTotal)}` : ''}</div>` : ''}</div>`;
   };
@@ -352,6 +409,18 @@
       <div class="card"><div class="tscroll"><table class="tt snap-t"><thead><tr><th>Team</th><th>People</th><th title="Accounts current">Accounts</th><th title="Checklists done">Checklists</th><th title="Feedback sessions current">Feedback</th><th title="Upgrade training checks">Training</th><th title="Roll call today">Roll call</th><th title="Overdue tasks">Overdue</th><th title="Paperwork still to chase">To chase</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td><button type="button" class="lnk" data-recsc="${r.u.Id}"><b>${esc(r.u.Title)}</b></button></td><td data-l="People">${r.n}</td><td data-l="Accounts current">${snapCell(r.acc)}</td><td data-l="Checklists done">${snapCell(r.cl)}</td><td data-l="Feedback current">${snapCell(r.fb)}</td><td data-l="Training checks">${snapCell(r.tr)}</td><td data-l="Roll call today">${snapRc(r.rc)}</td><td data-l="Overdue tasks">${r.late ? `<b>${r.late}</b>` : '0'}</td><td data-l="Paperwork to chase">${r.paper ? `<b>${r.paper}</b>` : '0'}</td></tr>`).join('')}
       </tbody>${rows.length > 1 ? `<tfoot><tr><th>All</th><th>${tot('n')}</th><th colspan="5"></th><th>${tot('late')}</th><th>${tot('paper')}</th></tr></tfoot>` : ''}</table></div></div>`; };
+  // The feedback report: everyone tracked under a team, late first. Used by Print feedback report and Copy table.
+  const perfReport = (sc) => { const ids = new Set(subtreeIds(num(sc))); return S.members.filter(m => ids.has(num(m.UnitId)) && !perfSkipped(m) && !isIncoming(m)).map(m => { const n = perfNext(m), h = perfOf(m.Id), sp = supOf(m), last = (k) => { const x = h.find(y => y.Kind === k); return x ? pDay(x.DoneOn) : ''; };
+      return { m, n, sp, team: unitTitle(m.UnitId), ini: last('Initial'), mid: last('Midterm'), eor: last('Final'), req: last('Requested') }; })
+    .sort((a, b) => ((a.n && a.n.due) || '9999').localeCompare((b.n && b.n.due) || '9999') || byRank(a.m, b.m)); };
+  const perfState = (n) => !n ? 'Up to date' : n.st === 'late' ? `Late ${-n.d} days` : n.st === 'unknown' ? 'Start date not set' : n.st === 'soon' ? `Due in ${n.d} days` : 'On track';
+  const perfPrint = (sc) => { const rows = perfReport(sc), ban = 'UNCLASSIFIED // CUI WHERE MARKED', late = rows.filter(r => r.n && r.n.st === 'late').length, soon = rows.filter(r => r.n && r.n.st === 'soon').length, d = (x) => x ? esc(fmtDay(x)) : '-';
+    acctPrintGo(`<!DOCTYPE html><html><head><title>Feedback report</title><style>body{font:12px "Segoe UI",Arial,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:6px 0}.ban{text-align:center;font-weight:700;letter-spacing:.05em}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #888;padding:5px 7px;text-align:left}th{background:#eee}.late{font-weight:700}</style></head><body>
+      <div class="ban">${ban}</div><h1>Formal feedback: ${esc(unitTitle(sc))}</h1><div>${esc(fmtDay(todayStr()))}. ${rows.length} people, ${late} late, ${soon} due in the next 30 days, ${rows.length - late - soon} on track.</div>
+      <table><thead><tr><th>Name</th><th>Team</th><th>Supervisor</th><th>Next session</th><th>Due</th><th>Status</th><th>Initial</th><th>Midterm</th><th>End of period</th><th>Requested</th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="${r.n && r.n.st === 'late' ? 'late' : ''}"><td>${esc(r.m.Title)}</td><td>${esc(r.team)}</td><td>${esc(r.sp ? r.sp.Title : '-')}</td><td>${r.n ? esc(perfLbl(r.n.k)) : '-'}</td><td>${r.n ? d(r.n.due) : '-'}</td><td>${esc(perfState(r.n))}</td><td>${d(r.ini)}</td><td>${d(r.mid)}</td><td>${d(r.eor)}</td><td>${d(r.req)}</td></tr>`).join('')}</tbody></table>
+      <div style="margin-top:8px">Rules: initial within 60 days of supervision starting; midterm halfway between supervision start and the evaluation close-out; end of period within 60 days after an evaluation, when applicable; requested within 30 days of the request; AB through SrA with under 20 months of service, a midterm every 180 days after the initial until an evaluation is written or the rater changes.</div>
+      <div class="ban" style="margin-top:14px">${ban}</div></body></html>`); };
   const snapPrint = () => { const sc = S.recSc, rows = snapRows(sc), ban = 'UNCLASSIFIED // CUI WHERE MARKED', pv = (v) => v === null ? '-' : v + '%';
     acctPrintGo(`<!DOCTYPE html><html><head><title>Snapshot</title><style>body{font:12px "Segoe UI",Arial,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:6px 0}.ban{text-align:center;font-weight:700;letter-spacing:.05em}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #888;padding:5px 7px;text-align:left}th{background:#eee}</style></head><body>
       <div class="ban">${ban}</div><h1>Snapshot: ${esc(unitTitle(sc))}</h1><div>${esc(fmtDay(todayStr()))}. Printed ${esc(new Date().toLocaleString(undefined, { hour12: false }))}</div>

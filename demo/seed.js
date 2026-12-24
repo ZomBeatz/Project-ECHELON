@@ -4,7 +4,7 @@ const SCHEMA = {
   AppRegistry: ['Payload'],
   Ech_Units: ['ParentUnitId', 'SortOrder', 'Settings'],
   Ech_Positions: ['UnitId', 'SeatType', 'IsLead'],
-  Ech_Members: ['Email', 'UnitId', 'TeamName', 'RoleLevel', 'Capacity', 'DepartedOn', 'Prefs', 'LastSeen', 'ArrivalDate', 'DEROS', 'MemberType', 'DutyStart', 'RankDate', 'SepDate', 'AFSC', 'DutyTitle', 'AEFI', 'Building', 'OtherInfo', 'PositionNum'],
+  Ech_Members: ['Email', 'UnitId', 'TeamName', 'RoleLevel', 'Capacity', 'DepartedOn', 'Prefs', 'LastSeen', 'ArrivalDate', 'DEROS', 'MemberType', 'DutyStart', 'RankDate', 'SepDate', 'AFSC', 'DutyTitle', 'AEFI', 'Building', 'OtherInfo', 'PositionNum', 'TAFMSD'],
   Ech_Assignments: ['PositionId', 'PositionName', 'UnitId', 'MemberId', 'MemberName', 'AssignType', 'EndDate', 'StartDate'],
   Ech_Tasks: ['Kind', 'Lane', 'Priority', 'Status', 'DueDate', 'OwnerMemberId', 'OwnerName', 'UnitId', 'TeamName', 'Details', 'IsCCPriority', 'CompletedAt',
     'AssignedSeatId', 'ParentTaskId', 'AnswerOptions', 'IsCUI', 'Effort', 'IsPinned', 'LogCategory',
@@ -33,7 +33,8 @@ const SCHEMA = {
   Ech_Shared: ['Config'],
   Ech_CheckIns: ['MemberId', 'MemberName', 'UnitId', 'Week', 'Feel', 'Plate', 'Done', 'Due', 'Overdue', 'DaysHere', 'WorkDays', 'CreatedAt'],
   Ech_AIRequests: ['Kind', 'Prompt', 'Status', 'Answer', 'AskedById', 'AskedByName', 'AskedAt', 'HasCUI', 'Model', 'CreditsUsed', 'CreditsLeft', 'RequestId', 'Error', 'KeyWarning', 'AnsweredAt'],
-  Ech_CompDays: ['MemberId', 'MemberName', 'UnitId', 'EarnedOn', 'Days', 'Reason', 'UseBy', 'AddedBy']
+  Ech_CompDays: ['MemberId', 'MemberName', 'UnitId', 'EarnedOn', 'Days', 'Reason', 'UseBy', 'AddedBy'],
+  Ech_Decorations: ['MemberId', 'MemberName', 'UnitId', 'Award', 'Reason', 'Status', 'PeriodStart', 'PeriodEnd', 'DueDate', 'Note', 'UpdatedBy', 'TaskIds']
 };
 
 const pad = (n) => String(n).padStart(2, '0');

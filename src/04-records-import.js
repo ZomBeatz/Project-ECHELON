@@ -26,7 +26,7 @@
       const acc = impTxt(impKey(a, 'account', 'name', 'type', 'system'), 40); if (!acc) return;
       r.accounts.push(impClean({ Account: acc, Status: impAccSt(impKey(a, 'status', 'state')), Expires: impD(impKey(a, 'expires', 'ends', 'enddate', 'renew', 'renews', 'expiration', 'due')), Note: impTxt(impKey(a, 'note', 'notes'), 200), LastLogin: impD(impKey(a, 'lastlogin', 'loggedin', 'lastloggedin', 'lastlogon')) })); });
     impArr(impKey(p, 'feedback', 'feedbacks', 'feedbacksessions')).forEach(f => { const date = impD(impKey(f, 'date', 'doneon', 'done', 'on'));
-      if (date) r.feedback.push({ Kind: impOne(impKey(f, 'kind', 'type'), PERF_K) || 'Other', DoneOn: date }); });
+      const k0 = impTxt(impKey(f, 'kind', 'type'), 40); if (date) r.feedback.push({ Kind: impOne(k0, PERF_K) || (/\beor\b|end of/i.test(k0) ? 'Final' : /mid/i.test(k0) ? 'Midterm' : /request/i.test(k0) ? 'Requested' : 'Other'), DoneOn: date }); });
     impArr(impKey(p, 'training', 'upgradetraining', 'ugt')).forEach(t => { const lvl = impLvl(impKey(t, 'level', 'skilllevel', 'for', 'upgradeto')); if (!lvl) return;
       r.training.push(impClean({ Level: lvl, Status: impOne(impKey(t, 'status'), TR_ST) || undefined, StartDate: impD(impKey(t, 'start', 'startdate', 'entered', 'enteredtraining', 'datentered')),
         CDCDone: impNum(impKey(t, 'cdcdone', 'volumesdone')), CDCTotal: impNum(impKey(t, 'cdctotal', 'volumes', 'volumestotal')), TasksDone: impNum(impKey(t, 'tasksdone', 'coredone', 'coretasksdone')),

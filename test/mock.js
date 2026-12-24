@@ -88,6 +88,8 @@ module.exports = function makeMock(){
     }
     if(/^web\/associatedmembergroup\/users$/i.test(p)) return J(200,{value:(groups['Demo Site Members'].users).map(e=>({Email:e,Title:e,LoginName:'i:0#.f|membership|'+e}))});
     if(/^web\/sitegroups$/i.test(p) && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const b=JSON.parse(body); if(groups[b.Title]) return J(409,{}); groups[b.Title]={Id:100+Object.keys(groups).length,users:[],allowEdit:!!b.AllowMembersEditMembership,hidden:b.OnlyAllowMembersViewMembership!==false&&b.OnlyAllowMembersViewMembership!==undefined}; return J(201,{Id:groups[b.Title].Id,Title:b.Title}); }
+    const sgr = p.match(/^web\/sitegroups\/removebyid\((\d+)\)$/i);
+    if(sgr && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); const k=Object.keys(groups).find(t=>groups[t].Id===Number(sgr[1])); if(!k) return J(404,{}); delete groups[k]; return {status:200,contentType:'application/json',body:'{}'}; }
     const gm = p.match(/^web\/sitegroups\/getbyname\('([^']+)'\)(.*)$/i);
     if(gm){ const g=groups[gm[1]]; if(!g) return J(404,{error:{message:{value:'Group cannot be found.'}}}); const r2=gm[2];
       if(r2==='') return J(200,{Id:g.Id,Title:gm[1],AllowMembersEditMembership:!!g.allowEdit,OnlyAllowMembersViewMembership:!!g.hidden});
@@ -104,6 +106,8 @@ module.exports = function makeMock(){
     const L = lists[name], rest=m[2];
     if(!L) return J(404,{error:{message:{value:`List '${m[1]}' does not exist at site.`}}});
     if(rest==='' && method==='POST'){ const b=JSON.parse(body||'{}'); if(b.ReadSecurity) L.readSecurity=b.ReadSecurity; if(b.WriteSecurity) L.writeSecurity=b.WriteSecurity; if(b.EnableVersioning!=null) L.versioning=!!b.EnableVersioning; return {status:204,body:''}; }
+    // A whole list to the recycle bin (Remove Echelon).
+    if(rest==='/recycle()' && method==='POST'){ if(!admins.has(String(user.Email).toLowerCase())) return J(403,{}); mock_.recycledLists=(mock_.recycledLists||[]).concat([name]); delete lists[name]; return J(200,{value:'rb-list-'+name}); }
     if(rest==='') return J(200,{Id:'x',Title:name,HasUniqueRoleAssignments:!!L.unique,EnableVersioning:!!L.versioning,ReadSecurity:L.readSecurity||1,ListItemEntityTypeFullName:'SP.Data.'+name+'ListItem'});
     if(/^\/breakroleinheritance/i.test(rest) && method==='POST'){ if(!L.unique) L.ra=webRoles(); L.unique=true; return {status:200,contentType:'application/json',body:'{}'}; }
     const lra = rest.match(/^\/roleassignments\/addroleassignment\(principalid=(\d+),\s*roledefid=(\d+)\)$/i);
@@ -135,7 +139,9 @@ module.exports = function makeMock(){
     const vm = rest.match(/^\/items\((\d+)\)\/versions$/);
     if(vm) return J(200,{value:((L.versions||{})[vm[1]]||[]).map(full)});
     const im = rest.match(/^\/items\((\d+)\)$/);
-    if(im){ const it=L.items.find(i=>i.Id==im[1]); if(!it) return J(404,{}); if(method!=='POST') return J(200,/minimalmetadata|verbose/.test(headers.accept||'')?Object.assign({'odata.etag':tagOf(it.Id)},full(it)):full(it)); if(mock_.onUpdate) mock_.onUpdate(name, it, ()=>bump(it.Id)); const im2=headers['if-match']; if(im2 && im2!=='*' && im2!==tagOf(it.Id)) return J(412,{error:{message:{value:'The request ETag value does not match the object\'s ETag value.'}}}); const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; Object.assign(it,b,{Modified:new Date().toISOString()}); bump(it.Id); ver(it); return {status:204,body:''}; }
+    if(im){ const it=L.items.find(i=>i.Id==im[1]); if(!it) return J(404,{});
+    // X-HTTP-Method: DELETE removes an item for good (no recycle bin), like SharePoint.
+    if(method==='POST' && String((headers||{})['x-http-method']||'').toUpperCase()==='DELETE'){ if(!mayWrite()) return J(403,{}); L.items=L.items.filter(i=>i!==it); return {status:200,contentType:'application/json',body:'{}'}; } if(method!=='POST') return J(200,/minimalmetadata|verbose/.test(headers.accept||'')?Object.assign({'odata.etag':tagOf(it.Id)},full(it)):full(it)); if(mock_.onUpdate) mock_.onUpdate(name, it, ()=>bump(it.Id)); const im2=headers['if-match']; if(im2 && im2!=='*' && im2!==tagOf(it.Id)) return J(412,{error:{message:{value:'The request ETag value does not match the object\'s ETag value.'}}}); const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; Object.assign(it,b,{Modified:new Date().toISOString()}); bump(it.Id); ver(it); return {status:204,body:''}; }
     if(rest.startsWith('/items') && method==='POST'){ const b=JSON.parse(body); const bad=check(b); if(bad) return bad; delete b.__metadata; const id=L.items.reduce((a,i)=>Math.max(a,i.Id),0)+1; const it=Object.assign({},b,{Id:id,Created:new Date().toISOString(),Modified:new Date().toISOString()}); L.items.push(it); ver(it); return J(201,it); }
     if(rest.startsWith('/items')){
       // Like SharePoint Online: pages of at most 5000 in Id order, with odata.nextLink to the next page.

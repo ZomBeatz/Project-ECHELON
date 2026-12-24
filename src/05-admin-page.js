@@ -18,7 +18,7 @@
     'ckadm-card': 'busy too much test feature weekly turn on', 'accreg-card': 'sipr nipr jwics token rename merge duplicate', 'cap-card': 'points effort load percent workload', 'feat-card': 'turn off hide areas groups accountability war board',
     'aiadm-card': 'genai url address chatgpt model', 'airelay-card': 'genai.mil power automate flow key credits roster files', 'recall-link': 'phone numbers address roster recall', 'snow-card': 'servicenow inc ritm ticket',
     'fb-card': 'suggestion form mailbox link', 'test-card': 'view as role person delete', 'links-card': 'recycle bin restore site contents permissions appregistry', 'upd-card': 'version install new download address network blocked', 'guide-card': 'help how to manual',
-    'lists-card': 'missing columns list checker schema add', 'bk-card': 'export download json csv excel save copy', 'arch': 'archive delete clean up slow recycle old', 'size-card': 'slow 5000 limit threshold items count full'
+    'lists-card': 'missing columns list checker schema add', 'bk-card': 'export download json csv excel save copy restore load import backup file new site', 'rm-card': 'remove uninstall delete stop using echelon change my mind everything', 'arch': 'archive delete clean up slow recycle old', 'size-card': 'slow 5000 limit threshold items count full'
   };
   const admDate = (v) => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : '';
   const admNames = (l, n = 6) => l.slice(0, n).map(m => `<button type="button" class="lnk" data-act="person" data-id="${m.Id}">${esc(m.Title)}</button>`).join(', ') + (l.length > n ? ` and ${l.length - n} more` : '');
@@ -178,7 +178,8 @@
           <div class="row"><a class="btn pri" href="${esc(appUrl('Echelon-Lists'))}" id="ad-lists">Open the list checker</a><span class="muted">Adds missing lists and columns. Never deletes anything.</span></div></div>${guideCard()}${FEEDBACK_ON ? usageCard() : ''}`,
       data: () => { const bk = orgCfg().backup, on = bk && admDate(bk.on); return `<div class="card" id="bk-card"><div class="ch"><h3>Backup</h3>${on ? `<span class="chip ${-daysTo(on) > BACKUP_DAYS ? 't-amb' : 't-grn'}">Last one ${esc(fmtDay(on))}</span>` : '<span class="chip t-amb">None on record</span>'}</div>
           <div class="muted">Every Echelon list as one JSON file, or tasks as a CSV for Excel. The file can hold CUI: keep it on DAF365 (your OneDrive or this site), not on a personal device.${on && bk.by ? ` The last one was downloaded by ${esc(bk.by)}.` : ''}</div>
-          <div class="row"><button type="button" id="bk-json" class="btn pri">Download backup (JSON)</button><button type="button" id="bk-csv" class="btn">Download tasks (CSV)</button></div></div>${archCard()}${sizeCard()}`; }
+          <div class="row"><button type="button" id="bk-json" class="btn pri">Download backup (JSON)</button><button type="button" id="bk-csv" class="btn">Download tasks (CSV)</button></div>
+          <div class="row" style="margin-top:6px"><label class="btn" for="rs-file">Restore from a backup</label><input type="file" id="rs-file" accept=".json,application/json" hidden /><span class="muted" style="font-size:12px">Loads a backup file into empty lists, for example on a new site or for a new unit. Lists that already have items are left alone.</span></div></div>${archCard()}${sizeCard()}${rmCard()}`; }
     };
     return `<div class="adm" id="adm">
       <aside class="adm-side"><input id="adm-q" class="inp" type="search" placeholder="Find a setting" value="${esc(S.admQ || '')}" aria-label="Find a setting" autocomplete="off" />
