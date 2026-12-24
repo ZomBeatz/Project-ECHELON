@@ -9,7 +9,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 |---|---|
 | `src/style.css` | All CSS, scoped under `#ech` |
 | `src/01-core.js` | Constants (LANES, list names `L`), state `S`, date helpers, site settings (`orgCfg`), roles (`isLead`, `isNCOIC`, `areaOf`), rollups, workload, `spGet` and loading (`syncLists`, `loadAll`, `bgRefresh` every 2 minutes) |
-| `src/02-queue.js` | Scoring, focus (`focusList`, `focusHtml`), `actionBtns`, `renderSearch`, `renderQueue`, `renderNew` |
+| `src/02-queue.js` | Scoring, focus (`focusList`, `focusHtml`), `actionBtns`, `renderSearch`, `renderQueue`, `renderNew` (+ New: what, who gets it as One person / Teams / Everyone, quick picks `ntPicks`, `ntTeamRows`, due shortcuts `dueQuick`; the send is `nt-save` in 14-events) |
 | `src/03-status.js` | Status board, Overview (`drillHtml`), timelines (`taskTrail`), Workload, Coverage |
 | `src/04-records-import.js` | Roster import of records: duties, accounts, feedback, training, other info (`impRec`, `recPlan`, `recApply`), several answers at once (`jsonBlocks`) |
 | `src/04-workcenter.js` | GAL lookup, the Org chart (`renderOrg`, `renderChart`, + on a team `renderAddTo`, seat window, Table), roster import |
@@ -17,7 +17,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/05-admin-page.js` | Admin > Settings page: sections (`ADM_SECS`), Find a setting (`ADM_KW`, `admPaint`), what needs a look (`admHealth`), Check one person (`admWho`), usage, roster check, Recent changes (`admLogged`, `admLog`). A new Admin card needs an id and goes in a section in `renderAdmin` |
 | `src/05-admin.js` | The Admin cards, rank check, archive (`archPlan`), who can open Echelon (`accCheck`, `accFix`, `accAuto`) |
 | `src/06-log-modals.js` | My log, `renderModal` dispatch, task modal |
-| `src/07-team.js` | Chain of command, delegation, Tasks page (`renderDelegate`), priorities, team board, widgets (`widgetHtml`), goals (`goalsFor`) |
+| `src/07-team.js` | Chain of command, delegation, Opened notes (`markOpened`, `seenChip`), Tasks page (`renderDelegate`), priorities, team board, widgets (`widgetHtml`), goals (`goalsFor`) |
 | `src/08-look.js` | Profiles, personal look and the look studio (`applyPrefs`, `studioTab`) |
 | `src/09-personal.js` | Own order, snooze, kudos, team settings, weekly recap, tips, weekly report (WAR), `statusSubs` |
 | `src/10-calendar.js` | Calendar (Ech_Absences) |

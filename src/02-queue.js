@@ -272,41 +272,73 @@
   const ownFar = (m, keep = 0) => { const d = directsOf(); return !!d.length && num(m.Id) !== num(S.me.Id) && num(m.Id) !== num(keep) && !d.some(x => num(x.Id) === num(m.Id)); };
   const farAttr = (m, keep) => ownFar(m, keep) ? ` data-far="1" ${ownAll() ? '' : 'hidden'}` : '';
   const ownToggle = (id) => directsOf().length ? `<label class="row muted" style="font-size:12px;gap:4px"><input type="checkbox" id="${id}" data-ownall="1" ${ownAll() ? 'checked' : ''} /> Show everyone under me</label>` : '';
+  // Due-date shortcuts on New: tomorrow, this Friday (next if it is Friday or later), a week, two weeks. Days off move back a work day.
+  const dueQuick = () => { const t = parseDay(todayStr()), fri = new Date(t); fri.setDate(t.getDate() + (((5 - t.getDay()) + 7) % 7 || 7));
+    const u = num((S.me || {}).UnitId), wd = (d) => !u || isWorkDay(u, d) ? d : prevWorkDay(u, d);
+    return [['Tomorrow', dueDefault(1)], ['Friday', wd(localISO(fri))], ['In a week', dueDefault(7)], ['In 2 weeks', dueDefault(14)]]; };
+  // Quick picks for one person: you, then the people right under you with the most room who are not off that day.
+  const ntPicks = (due) => { const wl = workload(), util = (m) => ((wl.people.find(x => num(x.m.Id) === num(m.Id)) || {}).util || 0);
+    const tier = nextTier().map(x => x.m).filter(m => !awayFull(m.Id, due || todayStr())).sort((a, b) => util(a) - util(b)).slice(0, 3);
+    return [S.me].concat(tier).filter(m => m && num(m.Id)); };
+  // Teams on New: each team under you, sent to its supervisor (or the first person on it), the same as Hand out.
+  const ntTeamRows = (tpl) => teamsUnder().map(k => { const l = unitLead(k.Id), ppl = S.members.filter(x => subtreeIds(k.Id).includes(num(x.UnitId))).sort(byRank), wl = workload();
+    const on = ppl.length && (!tpl || tpl.includes(num(k.Id)));
+    return `<label class="dlg-trow nt-trow" data-uid="${k.Id}"><input type="checkbox" class="nt-tk" ${on ? 'checked' : ppl.length ? '' : 'disabled'} aria-label="Include ${esc(k.Title)}" /><b>${esc(k.Title)}</b><span class="muted">${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</span>
+      <span class="row" style="gap:4px;margin-left:auto"><span class="muted" style="font-size:12px">goes to</span><select class="sel nt-tw" style="width:auto" aria-label="Who gets it for ${esc(k.Title)}">${ppl.map(x => `<option value="${x.Id}" ${l && num(l.Id) === num(x.Id) ? 'selected' : ''}>${esc(x.Title)}${l && num(l.Id) === num(x.Id) ? ' (supervisor)' : ''}${esc(loadLabel(wl, x.Id))}</option>`).join('') || '<option value="">(nobody on this team)</option>'}</select></span></label>`; }).join('');
   const renderNew = () => {
     const mems = scopedMembers().slice().sort((a, b) => String(a.TeamName + a.Title).localeCompare(b.TeamName + b.Title));
     const wlN = workload();
     // You are first and picked, so a task never lands on whoever happens to sort first.
     const meFirst = [...mems.filter(m => num(m.Id) === num(S.me.Id)), ...mems.filter(m => num(m.Id) !== num(S.me.Id))];
-    const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m)} ${num(m.Id) === num(S.me.Id) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
+    const K = S.ntKeep || {}, pick = num(K.owner) || num(S.me.Id);
+    const memOpts = meFirst.map(m => `<option value="${m.Id}"${farAttr(m, pick)} ${num(m.Id) === pick ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ` (${esc(m.TeamName)})`}${esc(loadLabel(wlN, m.Id))}</option>`).join('');
     const seatOpts = `<option value="0">(Assign to person)</option>` + S.positions.filter(p => inScope(unitTitle(p.UnitId))).map(p => `<option value="${p.Id}">Seat: ${esc(p.Title)}</option>`).join('');
     const parentOpts = `<option value="0">(None, it stands alone)</option>` + S.tasks.filter(t => isOpen(t.Status) && t.Kind !== 'Personal' && inScope(t.TeamName)).sort((a, b) => String(a.Title).localeCompare(String(b.Title))).map(t => `<option value="${t.Id}">${esc(t.Title)} (${esc(String(t.OwnerName || 'nobody yet').replace(/ \(testing as .*\)$/, ''))}${t.DueDate ? ', due ' + esc(fmtDay(t.DueDate).replace(/^\w+, /, '')) : ''})</option>`).join('');
-    // Pick what you need first: each choice shows only the boxes it uses. Less-used settings sit under More options.
-    const kinds = [['Task', 'For one person', 'You, or someone under you'], ['Mass', 'For everyone on my teams', 'All of them, or the teams you pick. Each person gets their own copy (like Complete CBTs)'], ['RFI', 'A question for a team', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
-    const k0 = S.newKind && kinds.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List';
+    // First what you are making, then (for a task) who gets it. Each choice shows only the boxes it uses. Less-used settings sit under More options.
+    const canTeams = teamsUnder().length > 0;
+    const whats = [['Task', 'A task', 'Something to get done'], ['RFI', 'A question', 'Each person answers with a button'], ['List', 'A checklist', 'Several items for a group, like CBTs'], ...(isNCOIC() ? [['Intent', 'A big goal', 'You break it into tasks for teams later']] : [])];
+    const whos = [['Task', 'One person', 'You, or someone under you'], ...(canTeams ? [['Teams', 'Teams', 'Each supervisor gets it and passes it on to their people']] : []), ['Mass', isNCOIC() ? 'Everyone' : 'Everyone on my teams', 'Each person gets their own copy (like Complete CBTs)']];
+    const all = whats.concat(whos);
+    const k0 = S.newKind && all.some(([k]) => k === S.newKind) ? S.newKind : 'Task', multi = k0 === 'Mass' || k0 === 'RFI', list = k0 === 'List', teams = k0 === 'Teams';
+    const w0 = ['Task', 'Mass', 'Teams'].includes(k0) ? 'Task' : k0, taskish = w0 === 'Task';
     const show = (on) => on ? '' : ' style="display:none"';
-    return `<div class="solo nt-page"><div class="ch"><div><h2 style="font-size:21px">New</h2><div class="muted">What do you need?</div></div></div>
-      <div class="ntk" role="radiogroup" aria-label="What do you need">${kinds.map(([k, l, d]) => `<button type="button" class="ntk-b" role="radio" data-ntkind="${k}" aria-checked="${k === k0}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
+    const tpls = taskish ? handTpls() : [], tplOn = tpls.find(x => x.id === K.tpl);
+    const due0 = K.due || (teams ? dueDefault(7) : dueDefault(3));
+    return `<div class="solo nt-page"><div class="ch"><div><h2 style="font-size:21px">New</h2><div class="muted">What are you sending?</div></div></div>
+      <div class="ntk ntk-what" role="radiogroup" aria-label="What are you sending">${whats.map(([k, l, d]) => `<button type="button" class="ntk-b" role="radio" data-ntkind="${k}" aria-checked="${k === w0}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
       <div class="card" id="nt-card"${show(!list)}>
         <input type="hidden" id="nt-kind" value="${list ? 'Task' : k0}" />
-        <div class="f"><label for="nt-title" id="nt-title-lbl">${k0 === 'RFI' ? 'Question' : k0 === 'Intent' ? 'Goal' : 'What needs doing'}</label><input id="nt-title" class="inp" maxlength="250" placeholder="${k0 === 'RFI' ? 'e.g. Can you work the Saturday detail?' : 'Short and actionable'}" /></div>
-        <div class="fg">
-          <div class="f" id="nt-owner-wrap"${show(!multi)}><label for="nt-owner">Who does it</label><select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}</div>
+        ${tpls.length ? `<div class="row nt-tpl"><label for="nt-use" class="muted" style="font-size:13px">Start from one you saved</label><select id="nt-use" class="sel" style="width:auto"><option value="">Pick one</option>${tpls.map(x => `<option value="${esc(x.id)}" ${tplOn && tplOn.id === x.id ? 'selected' : ''}>${esc(x.name)}${x.every ? ` (${esc(HAND_EVERY.find(([k]) => k === x.every)[1].toLowerCase())})` : ''}</option>`).join('')}</select></div>` : ''}
+        <div class="nt-step"><div class="dlg-sh"><span class="dlg-n">1</span> <label for="nt-title" id="nt-title-lbl">${k0 === 'RFI' ? 'Question' : k0 === 'Intent' ? 'Goal' : 'What needs doing'}</label></div><input id="nt-title" class="inp" maxlength="250" value="${esc(K.title || '')}" placeholder="${k0 === 'RFI' ? 'e.g. Can you work the Saturday detail?' : 'Short and actionable, like Turn in leave forms for the holiday block'}" /></div>
+        <div class="nt-step"><div class="dlg-sh"><span class="dlg-n">2</span> Who gets it</div>
+          ${taskish ? `<div class="ntk ntk-who" role="radiogroup" aria-label="Who gets it">${whos.map(([k, l, d]) => `<button type="button" class="ntk-b" role="radio" data-ntkind="${k}" aria-checked="${k === k0}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>` : ''}
+          <div class="f" id="nt-owner-wrap"${show(!multi && !teams)}><label for="nt-owner">Who does it</label>
+            <div class="row nt-picks" role="group" aria-label="Quick picks">${ntPicks(due0).map(m => `<button type="button" class="btn sm nt-pick" data-ntpick="${m.Id}" aria-pressed="${num(m.Id) === pick}">${num(m.Id) === num(S.me.Id) ? 'Me' : esc(m.Title)}${num(m.Id) === num(S.me.Id) ? '' : `<span class="muted">${esc((wlN.people.find(x => num(x.m.Id) === num(m.Id)) || { util: 0 }).util)}%</span>`}</button>`).join('')}</div>
+            <select id="nt-owner" class="sel">${memOpts}</select>${ownToggle('nt-ownall')}<div class="nt-warn" id="nt-warn" role="status"></div></div>
+          <div id="nt-teams-wrap"${show(teams)}>${teams ? `<div class="muted" style="font-size:12.5px">Each team's supervisor gets it for their team and can pass it on to their people. You keep one task that shows how every team is doing.</div><div class="dlg-tlist" id="nt-tlist">${ntTeamRows(tplOn && tplOn.ch === 'teams' ? tplOn.teams : null)}</div>` : ''}</div>
           <div class="f" id="nt-team-wrap"${show(multi)}><label for="nt-team">Send to</label><select id="nt-team" class="sel">${teamOptions()}</select></div>
-          <div class="f"><label for="nt-due">Due</label><input id="nt-due" type="date" class="inp" value="${dueDefault(3)}" /></div>
-          <div class="f"><label for="nt-prio">Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+          <div id="nt-aud-wrap"${show(multi)}>${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
         </div>
-        <div id="nt-aud-wrap"${show(multi)}>${audBox('nt', (teamOptions().match(/value="([^"]*)"/) || [])[1] || '')}</div>
+        <div class="nt-step"><div class="dlg-sh"><span class="dlg-n">3</span> When</div>
+          <div class="fg">
+            <div class="f"><label for="nt-due">${teams ? 'Your due date' : 'Due'}</label><input id="nt-due" type="date" class="inp" value="${esc(due0)}" /><div class="row nt-dq" role="group" aria-label="Due date shortcuts">${dueQuick().map(([l, d]) => `<button type="button" class="btn sm" data-ntdue="${d}">${l}</button>`).join('')}</div></div>
+            <div class="f"><label for="nt-prio">Priority</label><select id="nt-prio" class="sel">${PRIOS.map(p => `<option ${p === (K.prio || 'Normal') ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+          </div></div>
         <div class="f" id="nt-opts-wrap"${show(k0 === 'RFI')}><label for="nt-opts">Answer buttons (separate with commas)</label><input id="nt-opts" class="inp" value="Yes, No" placeholder="e.g. Yes, No, N/A" /></div>
-        <div class="f"><label for="nt-det" id="nt-det-lbl">Details (optional)</label><textarea id="nt-det" placeholder="Context, links, or what done looks like"></textarea></div>
+        <div class="f"><label for="nt-det" id="nt-det-lbl">Details (optional)</label><textarea id="nt-det" placeholder="Intent, what done looks like, links, who to call">${esc(K.det || '')}</textarea></div>
         <label class="row" style="font-size:13px;"><input type="checkbox" id="nt-cui" /> Contains CUI</label>
         <details class="nt-more" id="nt-more"><summary>More options</summary><div class="fg" style="margin-top:8px">
           <div class="f"><label for="nt-lane">Lane</label><select id="nt-lane" class="sel">${laneOpts(focusOn() || 'Mission')}</select></div>
           <div class="f"><label for="nt-eff" title="1 is about an hour, 2 half a day, 3 a day, 5 a few days, 8 a week. 13 is too big: break it down.">Size (points)</label><select id="nt-eff" class="sel">${EFFORTS.map(e => `<option value="${e}" ${e === 2 ? 'selected' : ''}>${e}</option>`).join('')}</select><span class="muted" style="font-size:12px">1 is about an hour, 3 a day, 8 a week.</span></div>
           <div class="f"><label for="nt-parent">Part of a bigger task</label><select id="nt-parent" class="sel">${parentOpts}</select></div>
-          <div class="f" id="nt-seat-wrap"${show(!multi)}><label for="nt-seat">Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
+          <div class="f" id="nt-seat-wrap"${show(!multi && !teams)}><label for="nt-seat">Give it to a seat instead</label><select id="nt-seat" class="sel">${seatOpts}</select><span class="muted" style="font-size:12px">A seat is a job, like "Client Systems NCOIC". The task follows whoever fills it, including someone acting.</span></div></div>
           <div class="row" style="margin-top:6px">${isNCOIC() ? `<label class="row" style="font-size:13px;" title="Marks it as a commander or NCOIC priority, so it sorts higher everywhere"><input type="checkbox" id="nt-cc" /> CC / NCOIC priority</label>` : ''}
           <label class="row" style="font-size:13px;" title="Shows it on the leaders' Team Overview"><input type="checkbox" id="nt-pin" /> Pin to the Team Overview</label></div></details>
-        <div class="row"><button type="button" id="nt-save" class="btn pri">${k0 === 'RFI' ? 'Send question' : multi ? 'Send to the team' : 'Create'}</button><span class="muted" id="nt-prog"></span></div>
+        ${teams || k0 === 'Mass' ? `<details class="dlg-save" id="nt-tplbox"${tplOn ? ' open' : ''}><summary>Save this for next time</summary><div class="fg"><div class="f"><label for="nt-tpl">Name</label><input id="nt-tpl" class="inp" maxlength="80" placeholder="e.g. Monthly CBT push" value="${esc(tplOn ? tplOn.name : '')}" /></div>
+          <div class="f"><label for="nt-every">Repeat</label><select id="nt-every" class="sel">${HAND_EVERY.map(([k, l]) => `<option value="${k}" ${((tplOn && tplOn.every) || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+          <div class="muted" style="font-size:12px">With a repeat, it shows on your dashboard when it is due again, and one press sends it to the same ${teams ? 'teams' : 'people'}.</div></details>` : ''}
+        <div class="nt-sum" id="nt-sum" role="status"></div>
+        <div class="row"><button type="button" id="nt-save" class="btn pri">${k0 === 'RFI' ? 'Send question' : multi ? 'Send to the team' : teams ? 'Send to the teams' : 'Create'}</button><span class="muted" id="nt-prog"></span></div>
       </div>
 
       <div class="card" id="nc-card"${show(list)}>

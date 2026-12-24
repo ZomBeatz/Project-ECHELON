@@ -1,5 +1,5 @@
   const wireEvents = () => {
-    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') S.newKind = null; const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; { const tt = g === 'status' && tabOfView(S.view); if (tt && tt[2]) lastSub()['sub:' + tt[0]] = S.view; } S.q = ''; S.modal = null; if (b.dataset.admcard) S.admGoTo = b.dataset.admcard; render(); });
+    root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { if (b.dataset.nav === 'new') { S.newKind = null; S.ntKeep = null; } const k = b.dataset.nav, tg = tabGroups()[k]; S.view = tg ? (lastSub()[k] || (tg[0] || [])[0] || 'queue') : k; const g = groupOf(S.view); if (g) lastSub()[g] = S.view; { const tt = g === 'status' && tabOfView(S.view); if (tt && tt[2]) lastSub()['sub:' + tt[0]] = S.view; } S.q = ''; S.modal = null; if (b.dataset.admcard) S.admGoTo = b.dataset.admcard; render(); });
     on('ech-ref', async () => { toast('Refreshing...'); await loadAll({ full: true }); });
     if ($('rec-scope')) $('rec-scope').onchange = () => { teamScopeSet(num($('rec-scope').value)); render(); };
     if ($('acc-who')) $('acc-who').onchange = () => { S.recWho = $('acc-who').value; render(); };
@@ -260,7 +260,7 @@
 
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const act = b.dataset.act, id = num(b.dataset.id), type = b.dataset.type;
-      if (act === 'openModal') { newsRead(id); S.verOpen = 0; S.ver = null; S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
+      if (act === 'openModal') { newsRead(id); markOpened(S.tasks.find(x => num(x.Id) === id)); S.verOpen = 0; S.ver = null; S.mdEdit = false; S.mdBlock = false; S.modal = { type: 'task', id, mod: (S.tasks.find(x => num(x.Id) === id) || {}).Modified || '' }; render(); return; }
       if (act === 'goto') { S.view = b.dataset.view; S.modal = null; render(); return; }
       if (act === 'gotoImport') { S.view = 'org'; S.orgTab = 'import'; S.modal = null; render(); return; }
       if (act === 'wlAll') { ui.depth = 'all'; saveUi(); S.view = 'workload'; S.modal = null; render(); return; }
@@ -418,17 +418,73 @@
     root.querySelectorAll('[data-ownall]').forEach(b => b.onchange = () => { try { localStorage.setItem('ech-ownall', b.checked ? '1' : '0'); } catch (e) {}
       root.querySelectorAll('option[data-far]').forEach(o => { o.hidden = !b.checked; }); });
     // New: pick what you need. Redraws the page for that choice and keeps the title typed so far.
-    root.querySelectorAll('[data-ntkind]').forEach(b => b.onclick = () => { const t = ($('nt-title') || {}).value || ''; S.newKind = b.dataset.ntkind; render(); const f = $(S.newKind === 'List' ? 'nc-title' : 'nt-title'); if (f) { if (t && S.newKind !== 'List') f.value = t; f.focus(); } });
+    // What you typed so far rides along when you switch what it is or who gets it.
+    const ntKeep = (extra) => { const v = (id) => ($(id) || {}).value || ''; return Object.assign({ title: v('nt-title'), det: v('nt-det'), prio: v('nt-prio'), due: ($('nt-due') || {}).dataset && $('nt-due').dataset.touched ? v('nt-due') : '', owner: v('nt-owner'), tpl: (S.ntKeep || {}).tpl || '' }, extra || {}); };
+    root.querySelectorAll('[data-ntkind]').forEach(b => b.onclick = () => { const t = ($('nt-title') || {}).value || ''; S.ntKeep = ntKeep(); S.newKind = b.dataset.ntkind; render(); const f = $(S.newKind === 'List' ? 'nc-title' : 'nt-title'); if (f) { if (t && S.newKind !== 'List') f.value = t; f.focus(); } });
+    if ($('nt-card')) {
+      const ntMem = (id) => S.members.find(x => num(x.Id) === num(id));
+      const own = $('nt-owner'), due = $('nt-due'), wl = workload(), utilOf = (id) => ((wl.people.find(x => num(x.m.Id) === num(id)) || {}).util || 0);
+      // A person picked who is overloaded or off on the due date gets a plain warning under the box.
+      const ntWarn = () => { const w = $('nt-warn'); if (!w || !own) return; const m = ntMem(own.value), d = (due && due.value) || todayStr();
+        if (!m || num(m.Id) === num(S.me.Id)) { w.textContent = ''; return; }
+        const off = awayFull(m.Id, d), u = utilOf(m.Id), roomy = ntPicks(d).filter(x => num(x.Id) !== num(S.me.Id) && num(x.Id) !== num(m.Id))[0];
+        w.textContent = off ? `${m.Title} is off on ${fmtDay(d)} (${awayLabel(off)}).${roomy ? ` ${roomy.Title} has more room.` : ''}` : u > 110 ? `${m.Title} is at ${u}%, more than a full plate.${roomy ? ` ${roomy.Title} is at ${utilOf(roomy.Id)}%.` : ''}` : '';
+        w.className = 'nt-warn' + (w.textContent ? ' on' : ''); };
+      // The line above the button says exactly what will happen, and the button says it too.
+      const ntSum = () => { const sum = $('nt-sum'), btn = $('nt-save'); if (!sum || !btn) return; const kind = $('nt-kind').value, d = (due && due.value) || '', when = d ? `, due ${fmtDay(d)}` : '';
+        let line = '', lbl = '';
+        if (kind === 'Teams') { const rows = [...root.querySelectorAll('.nt-trow')].filter(r => r.querySelector('.nt-tk').checked), n = rows.length, back = d && daysTo(d) > 1 ? prevWorkDay(num(S.me.UnitId), d) : d;
+          line = n ? `${n} team ${n === 1 ? 'supervisor gets' : 'supervisors each get'} it for their team, due back to you ${back ? fmtDay(back) : 'when you set'}${back && back !== d ? ', a work day before yours' : ''}. You keep one task that shows how every team is doing.` : 'Tick at least one team.';
+          lbl = n ? `Send to ${n} ${n === 1 ? 'team' : 'teams'}` : 'Send to the teams'; }
+        else if (kind === 'Mass' || kind === 'RFI') { const n = root.querySelectorAll('[data-audp][data-pfx="nt"]:checked').length;
+          line = n ? `${n} ${n === 1 ? 'person gets' : 'people each get'} their own ${kind === 'RFI' ? 'copy of the question with answer buttons' : 'copy'}${when}. You follow it on Team, Tasks.` : 'Pick at least one person.';
+          lbl = kind === 'RFI' ? `Send question to ${n} ${n === 1 ? 'person' : 'people'}` : `Send to ${n} ${n === 1 ? 'person' : 'people'}`; }
+        else { const seat = num(($('nt-seat') || {}).value), m = ntMem(own && own.value);
+          if (seat) { line = `It goes to the seat ${seatTitle(seat)}${when}, and follows whoever fills it.`; lbl = 'Send to the seat'; }
+          else if (!m || num(m.Id) === num(S.me.Id)) { line = `It goes on your dashboard${when}.`; lbl = 'Add to my dashboard'; }
+          else { line = `${m.Title} sees it under New for you and on their dashboard${when}. You can follow it on Team, Tasks, and you will see when they open it.`; lbl = `Send to ${m.Title}`; } }
+        sum.textContent = line; btn.textContent = lbl; };
+      const ntAll = () => { ntWarn(); ntSum(); root.querySelectorAll('[data-ntpick]').forEach(x => x.setAttribute('aria-pressed', String(own && x.dataset.ntpick === own.value))); };
+      $('nt-card').addEventListener('change', ntAll); $('nt-card').addEventListener('input', (e) => { if (e.target && e.target.id === 'nt-title') return; ntAll(); });
+      if (due) due.addEventListener('change', () => { due.dataset.touched = '1'; });
+      root.querySelectorAll('[data-ntpick]').forEach(b => b.onclick = () => { if (!own) return; const o = own.querySelector(`option[value="${b.dataset.ntpick}"]`); if (o) o.hidden = false; own.value = b.dataset.ntpick; own.dispatchEvent(new Event('change', { bubbles: true })); });
+      root.querySelectorAll('[data-ntdue]').forEach(b => b.onclick = () => { if (!due) return; due.value = b.dataset.ntdue; due.dataset.touched = '1'; due.dispatchEvent(new Event('change', { bubbles: true })); });
+      // Start from a saved one: fills the title, who gets it and the due date, then you change what you like.
+      const use = $('nt-use'); if (use) use.onchange = () => { const t = handTpls().find(x => x.id === use.value); if (!t) return;
+        S.ntKeep = ntKeep({ title: (t.lines && t.lines[0]) || t.name, tpl: t.id, due: dueDefault(num(t.dueIn) || 7), det: t.note || ($('nt-det') || {}).value || '' });
+        S.newKind = t.ch === 'teams' ? (teamsUnder().length ? 'Teams' : 'Task') : t.ch === 'each' || t.ch === 'all' ? 'Mass' : 'Task'; render(); };
+      const K = S.ntKeep || {}, tpl = K.tpl && handTpls().find(x => x.id === K.tpl);
+      if (tpl && !K.applied && $('nt-kind').value === 'Mass' && tpl.ch === 'each' && (tpl.people || []).length) { K.applied = true; const want = new Set(tpl.people.map(num));
+        const sel = $('nt-team'); if (sel && [...sel.options].some(o => o.value === '__all') && sel.value !== '__all') { sel.value = '__all'; $('nt-aud').outerHTML = audBox('nt', '__all'); wireAud(); }
+        root.querySelectorAll('[data-audp][data-pfx="nt"]').forEach(x => { x.checked = want.has(num(x.dataset.audp)); }); audCount('nt'); }
+      ntAll();
+    }
 
     on('nt-save', async () => {
       const title = $('nt-title').value.trim(); if (!title) return fieldErr('nt-title', 'Enter a title');
-      const kind = $('nt-kind').value, seatId = (kind === 'Mass' || kind === 'RFI') ? 0 : num($('nt-seat')?.value); // a hidden seat box never routes a team send
+      const kind = $('nt-kind').value, seatId = (kind === 'Mass' || kind === 'RFI' || kind === 'Teams') ? 0 : num($('nt-seat')?.value); // a hidden seat box never routes a team send
       const base = {
-        Title: title, Kind: kind, Lane: $('nt-lane').value, Priority: $('nt-prio').value, Status: 'Open',
+        Title: title, Kind: kind === 'Teams' ? 'Task' : kind, Lane: $('nt-lane').value, Priority: $('nt-prio').value, Status: 'Open',
         DueDate: $('nt-due').value, Details: $('nt-det').value, Effort: num($('nt-eff').value) || 2,
         ParentTaskId: num($('nt-parent').value), AnswerOptions: kind === 'RFI' ? $('nt-opts').value : '',
         IsCCPriority: !!$('nt-cc')?.checked, IsCUI: !!$('nt-cui')?.checked, IsPinned: !!$('nt-pin')?.checked, CompletedAt: ''
       };
+      // Saved for next time (and maybe on a repeat), the same as a saved hand-down.
+      const keepTpl = async (o) => { const tn = (($('nt-tpl') || {}).value || '').trim(); if (!tn) return ''; const ev = ($('nt-every') || {}).value || '';
+        await handTplSave(Object.assign({ name: tn.slice(0, 80), lines: tn === title ? [] : [title], every: ev, next: ev ? handNext(todayStr(), ev) : '', dueIn: Math.max(1, daysTo(base.DueDate) || 7), note: base.Details || '' }, o)); return `. Saved as "${tn.slice(0, 80)}"`; };
+      // Teams: you keep one task, and each team's supervisor gets a piece of it, due back a work day before yours.
+      if (kind === 'Teams') {
+        const rows = [...root.querySelectorAll('.nt-trow')].filter(r => r.querySelector('.nt-tk').checked); if (!rows.length) return toast('Pick at least one team');
+        const to = rows.map(r => memById(r.querySelector('.nt-tw').value)); if (to.some(m => !m)) return toast('A team you picked has nobody to send it to');
+        const tt = rows.map(r => r.querySelector('b').textContent), uid = num(S.me.UnitId);
+        const p = await spCreate(L.tasks, Object.assign({}, base, { OwnerMemberId: num(S.me.Id), OwnerName: S.me.Title, AssignedSeatId: 0, UnitId: uid, TeamName: S.me.TeamName || '' }));
+        if (!p || !p.Id) return toast('Could not create it. Try again.');
+        await logUpdate(p.Id, 'Created', `by ${S.me.Title}`);
+        const back = base.DueDate && daysTo(base.DueDate) > 1 ? prevWorkDay(uid, base.DueDate) : base.DueDate;
+        let msg = await handSend(p, { ch: 'teams', lines: [title], typed: false, to, tt, due: back, note: '', btn: $('nt-save') });
+        msg += await keepTpl({ ch: 'teams', teams: rows.map(r => num(r.dataset.uid)), people: [] });
+        S.ntKeep = null; S.view = 'board'; await loadAll(); return toast(`${msg}. Track it on Team, Tasks.`);
+      }
       const who = (kind === 'Mass' || kind === 'RFI') ? audPicked('nt', $('nt-team').value) : [S.members.find(m => num(m.Id) === num($('nt-owner').value))].filter(Boolean);
       if (!who.length) return toast('Pick at least one person');
       if ((kind === 'Mass' || kind === 'RFI') && hasCol(S.tasks, 'BroadcastId')) base.BroadcastId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -437,7 +493,9 @@
         if (t && t.Id) await logUpdate(t.Id, 'Created', `by ${S.me.Title}`);
       }, 4, (d, n) => { const p = $('nt-prog'); if (p) p.textContent = `Sending ${d}/${n}...`; });
       // Say where it went, so nobody wonders whether it was sent.
-      toast(who.length > 1 ? `Sent to ${who.length} people. Track it on Team, Tasks.` : seatId ? `Sent to ${seatTitle(seatId)}. Track it on Team, Tasks.` : num(who[0].Id) === num(S.me.Id) ? 'Created. It is on your dashboard.' : `Sent to ${who[0].Title}. Track it on Team, Tasks.`);
+      const saved = kind === 'Mass' ? await keepTpl({ ch: who.length === audience('__all').length && $('nt-team').value === '__all' ? 'all' : 'each', teams: [], people: who.map(m => num(m.Id)) }) : '';
+      S.ntKeep = null;
+      toast(who.length > 1 ? `Sent to ${who.length} people${saved}. Track it on Team, Tasks.` : seatId ? `Sent to ${seatTitle(seatId)}. Track it on Team, Tasks.` : num(who[0].Id) === num(S.me.Id) ? 'Created. It is on your dashboard.' : `Sent to ${who[0].Title}. Track it on Team, Tasks.`);
       S.view = who.length > 1 ? 'board' : 'queue'; await loadAll();
     });
 
@@ -1016,7 +1074,7 @@
       if (g === 'list') return scrollTo('#q-list-card');
       if (g === 'needs') { S.view = 'delegate'; S.dlgView = 'people'; S.dlgF = 'all'; render(); return; }
       if (g === 'all') { ui.depth = 'all'; saveUi(); S.view = 'overview'; render(); return; }
-      if (g === 'new') S.newKind = null;
+      if (g === 'new') { S.newKind = null; S.ntKeep = null; }
       S.view = g; render(); };
     // Help and the round menu open the quick start again, from step 1.
     root.querySelectorAll('[data-qs-open]').forEach(b => b.onclick = () => { S.qsOpen = true; S.tourOff = false; S.tourStep = 0; S.modal = null; S.view = 'queue'; try { localStorage.removeItem('ech-qs-later'); } catch (e) {} render(); setTimeout(() => { const c = root.querySelector('#qs-card'); if (c) c.scrollIntoView({ block: 'center' }); }, 50); });

@@ -52,6 +52,21 @@
     await spUpdate(L.tasks, p.Id, Object.assign({ OwnerMemberId: num(m.Id), OwnerName: m.Title, UnitId: num(m.UnitId), TeamName: m.TeamName || '', AssignedSeatId: 0 }, due ? { DueDate: due } : {}, note ? { Details: withNote(p, note) } : {}, dlgCols()));
     await logUpdate(p.Id, 'Delegated', `${asWho()} passed it to ${m.Title}${note ? ': ' + note : ''}`);
   };
+  /* Opened: the first time the person a task was given to opens it, a short "Opened" note goes on the task, so whoever gave it knows it landed. */
+  const OPENED = 'Opened', GIVE_RX = /^(Created|Delegated|Reassigned)$/;
+  const ownsTask = (t) => !!t && (num(t.AssignedSeatId) ? mySeatIds().has(num(t.AssignedSeatId)) : num(t.OwnerMemberId) === num(S.me && S.me.Id));
+  const upAt = (u) => String(u.CreatedAt || u.Created || '');
+  // The newest "gave it to you" note on the task, when someone other than the owner wrote it.
+  const givenNote = (t) => { if (!t) return null; const own = String(t.OwnerName || ''); const g = updsOf(num(t.Id)).filter(u => GIVE_RX.test(u.Title || '') && String(u.AuthorName || '') !== own && !String(u.AuthorName || '').startsWith(own + ' (')).sort((a, b) => upAt(a).localeCompare(upAt(b))).pop();
+    return g || null; };
+  const openedNote = (t) => { const g = givenNote(t); if (!g) return null; return updsOf(num(t.Id)).filter(u => u.Title === OPENED && upAt(u) >= upAt(g)).sort((a, b) => upAt(a).localeCompare(upAt(b)))[0] || null; };
+  const markOpened = (t) => { if (!t || !S.me || !ownsTask(t) || !isOpen(t.Status)) return; const g = givenNote(t); if (!g || byMe(g.AuthorName) || openedNote(t)) return;
+    const u = { Title: OPENED, TaskId: num(t.Id), AuthorName: asWho(), Note: '', CreatedAt: new Date().toISOString() };
+    S.updates = (S.updates || []).concat([Object.assign({ Id: 0 }, u)]);
+    spCreate(L.updates, u).catch(() => {}); };
+  // For whoever gave it: "Opened" with when, or "Not opened yet" while it sits untouched.
+  const seenTxt = (t) => { if (!t || ownsTask(t) || !givenNote(t)) return ''; const o = openedNote(t); return o ? `Opened ${agoTxt(upAt(o))}` : t.Status === 'Open' ? 'Not opened yet' : ''; };
+  const seenChip = (t) => { const x = seenTxt(t); return x ? `<span class="chip seen ${x === 'Not opened yet' ? 't-amb' : ''}" title="${x === 'Not opened yet' ? 'They have not opened it in Echelon yet' : 'When they first opened it'}">${esc(x)}</span>` : ''; };
   const withNote = (p, note) => note ? `${note}\n\n${p.Details || ''}`.trim() : (p.Details || '');
 
   /* Saved hand-downs (unit setting "handTpl"): the lines, who gets them, and an optional repeat. The lead who saved one sees it here and on their dashboard when it is due again. */
@@ -130,7 +145,7 @@
   const workOf = (m) => S.tasks.filter(t => t.Kind !== 'Personal' && t.Status !== 'Cancelled' && (num(t.AssignedSeatId) ? num((holderOf(t.AssignedSeatId) || {}).Id) === num(m.Id) : num(t.OwnerMemberId) === num(m.Id)));
   const done7 = (t) => t.Status === 'Done' && daysLeft(doneOn(t)) !== null && daysLeft(doneOn(t)) >= -6;
   const dueTxt = (t) => { const d = daysLeft(t.DueDate); return d === null ? '' : d < 0 ? `${-d}d late` : d === 0 ? 'today' : d === 1 ? 'tomorrow' : fmtDay(t.DueDate).replace(/^\w+, /, ''); };
-  const tchip = (t) => `<button type="button" class="tchip st-${stOf(t)}" data-act="openModal" data-id="${t.Id}" title="${esc(t.Title)}${t.DueDate ? ' (due ' + esc(fmtDay(t.DueDate)) + ')' : ''}">${dot(t)}<span>${num(t.PriorityRank) ? `<b>#${num(t.PriorityRank)}</b> ` : ''}${esc(t.Title)}</span>${t.Status !== 'Done' && t.DueDate ? `<em>${esc(dueTxt(t))}</em>` : ''}</button>`;
+  const tchip = (t) => `<button type="button" class="tchip st-${stOf(t)}" data-act="openModal" data-id="${t.Id}" title="${esc(t.Title)}${t.DueDate ? ' (due ' + esc(fmtDay(t.DueDate)) + ')' : ''}${seenTxt(t) ? '. ' + esc(seenTxt(t)) : ''}">${dot(t)}<span>${num(t.PriorityRank) ? `<b>#${num(t.PriorityRank)}</b> ` : ''}${esc(t.Title)}</span>${t.Status !== 'Done' && t.DueDate ? `<em>${esc(dueTxt(t))}</em>` : ''}</button>`;
   // Tasks that came down to me (or my seat) and are not handed out yet.
   const myIncoming = () => {
     const seats = mySeatIds();
@@ -225,7 +240,7 @@
     const card = (x) => {
       const t = x.t, c = x.c, tot = c.done + c.doing + c.todo + c.blocked + c.late, pct = tot ? Math.round(c.done / tot * 100) : 0, open = S.tcardOpen.has(num(t.Id));
       const pills = (x.whole ? [t] : x.kids).map(k => { const sub = tree(k).map(y => y.k), r = sub.length ? counts(sub) : null;
-        return `<button type="button" class="apill st-${stOf(k)}" data-act="openModal" data-id="${k.Id}" title="${esc(k.Title)}">${dot(k)}<b>${esc(k.OwnerName || '')}</b>${x.whole ? '' : `<span>${esc(shortOf(k.Title, t.Title))}</span>`}${r ? `<em>${r.done}/${sub.length} with their people</em>` : ''}${unreadDot(k.Id)}</button>`; }).join('');
+        return `<button type="button" class="apill st-${stOf(k)}" data-act="openModal" data-id="${k.Id}" title="${esc(k.Title)}">${dot(k)}<b>${esc(k.OwnerName || '')}</b>${x.whole ? '' : `<span>${esc(shortOf(k.Title, t.Title))}</span>`}${r ? `<em>${r.done}/${sub.length} with their people</em>` : seenTxt(k) === 'Not opened yet' ? '<em class="seen">not opened yet</em>' : ''}${unreadDot(k.Id)}</button>`; }).join('');
       return `<div class="tcard ${c.late ? 'has-late' : ''}">
         <div class="ch"><div class="grow"><button type="button" class="lnk tc-title" data-act="openModal" data-id="${t.Id}">${esc(t.Title)}</button>${unreadDot(t.Id)}
           <div class="row" style="margin-top:2px">${t.DueDate ? `<span class="chip ${isLate(t) ? 't-red' : ''}">Due ${esc(fmtDay(t.DueDate))}</span>` : ''}${x.whole ? `<span class="muted">Passed to ${esc(t.OwnerName)}</span>` : ''}${fromOf(t) && !x.whole ? `<span class="muted">from ${esc(fromOf(t))}</span>` : ''}${countTxt(c)}</div></div>
