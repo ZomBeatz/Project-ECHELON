@@ -7,6 +7,15 @@
   };
   const myPrefs = () => testPerson() ? {} : prefs;
 
+  /* ===================== Hidden from My log =====================
+     Saved on your own roster item (Prefs.logHide), so it follows you. It only keeps an item off your own screens: My log,
+     Work you led, Your week, Copy text and Export CSV. The task itself is not changed: your leads can still open it, and
+     anything you put on the WAR stays there. Show hidden brings them back for this visit only. */
+  const LOG_HIDE_MAX = 500;
+  const logHidden = () => new Set((Array.isArray(myPrefs().logHide) ? myPrefs().logHide : []).map(num).filter(Boolean));
+  const logHideSet = async (ids, hide) => { const s = logHidden(); [].concat(ids).map(num).filter(Boolean).forEach(id => { if (hide) s.add(id); else s.delete(id); });
+    await savePrefsNow({ logHide: [...s].slice(-LOG_HIDE_MAX) }); };
+
   /* ===================== My own order and snooze ===================== */
   const qKey = (it) => `${it._type}:${it.id}`;
   // Snoozed tasks come back on the date you picked, or the day before they are due, whichever is first.
@@ -73,7 +82,7 @@
 
   /* ===================== Work you led (stays with you if people change teams) ===================== */
   const inLogRange = (t) => { const d = localDay(t.CompletedAt || t.DueDate || ''); return (!S.logFrom || d >= S.logFrom) && (!S.logTo || d <= S.logTo); };
-  const ledLog = (m) => { m = m || S.me; return S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inLogRange(t)).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
+  const ledLog = (m, withHid) => { const mine = !m, hid = mine && !withHid && !S.logShowHid ? logHidden() : null; m = m || S.me; return S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inLogRange(t) && !(hid && hid.has(num(t.Id)))).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
   const ledLine = (t) => `Led ${t.OwnerName} to complete ${t.Title}`;
 
   /* ===================== Team settings (Ech_Units.Settings) ===================== */
@@ -177,12 +186,12 @@
   };
 
   /* ===================== Weekly wins recap ===================== */
-  const weekOf = (m) => {
-    const from = addDays(-6), inWk = (t) => localDay(t.CompletedAt || '') >= from;
+  const weekOf = (m, skipHid) => {
+    const hid = skipHid ? logHidden() : new Set(), from = addDays(-6), inWk = (t) => localDay(t.CompletedAt || '') >= from && !hid.has(num(t.Id));
     const all = S.tasks.filter(t => num(t.OwnerMemberId) === num(m.Id) && (t.Status === 'Done' || t.Kind === 'Personal') && !notWork(t) && inWk(t));
     const done = all.filter(t => !isSelfReq(t)), training = all.filter(isSelfReq);
     const led = S.tasks.filter(t => num(t.DelegatedById) === num(m.Id) && num(t.OwnerMemberId) !== num(m.Id) && t.Status === 'Done' && !isSelfReq(t) && !notWork(t) && inWk(t));
-    const kudos = S.updates.filter(u => u.Title === KUDOS && localDay(u.CreatedAt || '') >= from && num((taskById(u.TaskId) || {}).OwnerMemberId) === num(m.Id));
+    const kudos = S.updates.filter(u => u.Title === KUDOS && localDay(u.CreatedAt || '') >= from && !hid.has(num(u.TaskId)) && num((taskById(u.TaskId) || {}).OwnerMemberId) === num(m.Id));
     // Group what I did by category, and what I led by the task it came from ("Led 3 people to finish Q1 inventory").
     const byCat = {}; done.forEach(t => { const c = t.LogCategory || t.Lane || 'Other'; (byCat[c] = byCat[c] || []).push(t); });
     const groups = {}; led.forEach(t => { const k = num(t.ParentTaskId) ? 'p' + num(t.ParentTaskId) : 't' + t.Id; (groups[k] = groups[k] || { title: num(t.ParentTaskId) ? taskTitle(t.ParentTaskId) : t.Title, ppl: [], tasks: [] }); groups[k].tasks.push(t); if (!groups[k].ppl.includes(t.OwnerName)) groups[k].ppl.push(t.OwnerName); });
@@ -200,7 +209,7 @@
     if (testPerson() && !force) return '';
     const d = recapDayFor(S.me);
     if (!force && (d < 0 || new Date().getDay() !== d || myPrefs().recapSeen === todayStr())) return '';
-    const w = weekOf(S.me), cats = Object.keys(w.byCat).sort();
+    const w = weekOf(S.me, true), cats = Object.keys(w.byCat).sort();
     return `<div class="card recap"><div class="ch"><div><h3>Your week</h3><span class="muted">Since ${esc(fmtDay(w.from))}</span></div>
         <div class="row">${force ? '' : '<button type="button" class="btn sm" id="rc-hide">Hide until next week</button>'}</div></div>
       ${(() => { const need = w.done.filter(t => !t.Details); return need.length ? `<div class="focus" style="font-size:13px"><span>${need.length} of ${w.done.length} things you finished have no impact yet. A line on what changed because of it is what makes it count on the WAR and in your record.</span><button type="button" class="btn sm pri" data-act="war" data-id="${need[0].Id}">Add impact</button></div>` : ''; })()}

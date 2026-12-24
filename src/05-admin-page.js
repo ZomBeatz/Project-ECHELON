@@ -15,7 +15,7 @@
     'who-card': 'cannot get in locked out no access denied login sign in person check troubleshoot view as',
     'acc-card': 'permissions access group locked out fix hide lists sharepoint security leads ignore', 'adm-card': 'administrator owner group rights who runs',
     'use-card': 'usage adoption rollout last seen active never opened emails welcome', 'ros-card': 'roster email duplicate no lead departed deros separation team', 'rank-card': 'promotion rank address book gal',
-    'ckadm-card': 'busy too much test feature weekly turn on', 'accreg-card': 'sipr nipr jwics token rename merge duplicate', 'cap-card': 'points effort load percent workload', 'feat-card': 'turn off hide areas groups accountability war board',
+    'ckadm-card': 'busy too much test feature weekly turn on', 'atadm-card': 'email outlook to do planner graph copilot ai import test feature', 'accreg-card': 'sipr nipr jwics token rename merge duplicate', 'cap-card': 'points effort load percent workload', 'feat-card': 'turn off hide areas groups accountability war board',
     'aiadm-card': 'genai url address chatgpt model', 'airelay-card': 'genai.mil power automate flow key credits roster files', 'recall-link': 'phone numbers address roster recall', 'snow-card': 'servicenow inc ritm ticket',
     'fb-card': 'suggestion form mailbox link', 'test-card': 'view as role person delete', 'links-card': 'recycle bin restore site contents permissions appregistry', 'upd-card': 'version install new download address network blocked', 'guide-card': 'help how to manual',
     'lists-card': 'missing columns list checker schema add', 'bk-card': 'export download json csv excel save copy restore load import backup file new site', 'rm-card': 'remove uninstall delete stop using echelon change my mind everything', 'arch': 'archive delete clean up slow recycle old', 'size-card': 'slow 5000 limit threshold items count full'
@@ -162,7 +162,7 @@
     const body = {
       overview: () => `<div class="stk" id="adm-over">${admOverHtml()}</div>`,
       people: () => whoCard() + accCard() + adminsCard() + useCard() + rosCard() + rankCard(),
-      features: () => ckAdmCard() + accRegCard() + capCard() + featCard(),
+      features: () => ckAdmCard() + atAdmCard() + accRegCard() + capCard() + featCard(),
       ai: () => aiAdmCard() + aiRelayCard(),
       links: () => `<div class="adm-2">${recallCard()}${snowCard()}${fbLinkCard()}
         ${S.admin ? `<div class="card" id="test-card"><div class="ch"><h3>Test mode</h3>${onChip(ui.test)}</div><div class="muted">Only for you, in this browser. View Echelon as a role or a person, edit or remove any task, and delete people. What you save still goes to the real lists.</div>

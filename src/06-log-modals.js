@@ -1,19 +1,22 @@
   /* ===== My Log: accomplishments ===== */
-  const myLog = () => S.tasks.filter(t => {
+  // Hidden items (Prefs.logHide) stay out unless Show hidden is on, or withHid asks for them.
+  const myLog = (withHid) => { const hid = withHid || S.logShowHid ? null : logHidden(); return S.tasks.filter(t => {
     if (num(t.OwnerMemberId) !== num(S.me.Id) || (t.Status !== 'Done' && t.Kind !== 'Personal') || notWork(t)) return false;
+    if (hid && hid.has(num(t.Id))) return false;
     const d = localDay(t.CompletedAt || t.DueDate || '');
     if (S.logFrom && d < S.logFrom) return false;
     if (S.logTo && d > S.logTo) return false;
     if (S.logCat !== 'All' && (t.LogCategory || t.Lane || 'Admin') !== S.logCat) return false;
     return true;
-  }).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || '')));
+  }).sort((a, b) => String(b.CompletedAt || '').localeCompare(String(a.CompletedAt || ''))); };
+  const hideBtn = (t, isHid) => isHid ? `<span class="chip t-amb">Hidden</span><button type="button" class="btn sm" data-loghide="${t.Id}" data-hide="0" title="Show this on your log again">Unhide</button>` : `<button type="button" class="btn sm" data-loghide="${t.Id}" data-hide="1" title="Keep this off your log on screen. Your leads can still open the task.">Hide</button>`;
 
   const renderLog = () => {
-    const done = myLog();
-    const list = done.map(t => `<div class="ev">
+    const done = myLog(), hid = logHidden(), hidN = myLog(true).filter(t => hid.has(num(t.Id))).length + ledLog(null, true).filter(t => hid.has(num(t.Id))).length;
+    const list = done.map(t => `<div class="ev${hid.has(num(t.Id)) ? ' lg-hid' : ''}">
       <div class="ch">
         <div><strong>${esc(t.Title)}</strong> <span class="chip">${esc(t.LogCategory || t.Lane || 'Admin')}</span>${t.IsCUI ? ' <span class="chip t-cui">CUI</span>' : ''} <span class="muted">${esc(fmtDay(t.CompletedAt))}</span></div>
-        <div class="row">${onWar(t) ? `<span class="chip">On WAR</span>${warLvlChip(t.Importance)}` : ''}<button type="button" class="btn sm" data-act="war" data-id="${t.Id}">${onWar(t) ? 'Edit WAR' : 'Add to WAR'}</button><button type="button" class="btn sm" data-act="openModal" data-id="${t.Id}">Edit impact</button></div>
+        <div class="row">${onWar(t) ? `<span class="chip">On WAR</span>${warLvlChip(t.Importance)}` : ''}<button type="button" class="btn sm" data-act="war" data-id="${t.Id}">${onWar(t) ? 'Edit WAR' : 'Add to WAR'}</button><button type="button" class="btn sm" data-act="openModal" data-id="${t.Id}">Edit impact</button>${hideBtn(t, hid.has(num(t.Id)))}</div>
       </div>
       ${t.Details ? `<div class="muted">${esc(t.Details)}</div>` : ''}
       ${kudosOn(t.Id).map(u => `<div class="kline">Recognized by ${esc(u.AuthorName)}: ${esc(u.Note)}</div>`).join('')}
@@ -38,16 +41,17 @@
       <div class="card">
         <div class="ch">
           <div><h3>Accomplishments (${done.length})</h3></div>
-          <div class="row"><button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
+          <div class="row">${hidN ? `<button type="button" id="lg-showhid" class="btn sm" aria-pressed="${!!S.logShowHid}">${S.logShowHid ? 'Hide them again' : `Show hidden (${hidN})`}</button>` : ''}<button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
           <div class="f"><label for="lg-from">From</label><input id="lg-from" type="date" class="inp" value="${esc(S.logFrom)}" /></div>
           <div class="f"><label for="lg-to">To</label><input id="lg-to" type="date" class="inp" value="${esc(S.logTo)}" /></div>
           <div class="f"><label for="lg-fcat">Category</label><select id="lg-fcat" class="sel">${['All', ...CATS].map(c => `<option ${S.logCat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
         </div>
+        ${hidN ? `<div class="muted" id="lg-hidnote" style="font-size:12.5px">${S.logShowHid ? `Showing ${hidN} hidden ${hidN === 1 ? 'item' : 'items'} until you leave My log.` : `${hidN} hidden ${hidN === 1 ? 'item is' : 'items are'} off this page, Your week, Copy text and Export CSV.`} Hiding only changes your screen: your leads can still open the task, and anything on the WAR stays there.</div>` : ''}
         ${list}
       </div>
-      ${led.length ? `<div class="card"><div class="ch"><h3>Work you led (${led.length})</h3><span class="muted">Tasks you handed out that got done. This stays yours if people change teams.</span></div>${led.map(t => `<div class="ch"><span>${esc(ledLine(t))}</span><span class="muted">${esc(fmtDay(t.CompletedAt))}</span></div>`).join('')}</div>` : ''}
+      ${led.length ? `<div class="card"><div class="ch"><h3>Work you led (${led.length})</h3><span class="muted">Tasks you handed out that got done. This stays yours if people change teams.</span></div>${led.map(t => `<div class="ch${hid.has(num(t.Id)) ? ' lg-hid' : ''}"><span>${esc(ledLine(t))}</span><span class="row"><span class="muted">${esc(fmtDay(t.CompletedAt))}</span>${hideBtn(t, hid.has(num(t.Id)))}</span></div>`).join('')}</div>` : ''}
     </div>`;
   };
 
@@ -88,6 +92,7 @@
     if (S.modal.type === 'kudos') return renderKudos();
     if (S.modal.type === 'tset') return renderTset();
     if (S.modal.type === 'teamupd') return renderTeamUpd();
+    if (S.modal.type === 'aiTasks') return atOn() ? renderAiTasks() : '';
     if (S.modal.type === 'grp') return renderGrpModal();
     if (S.modal.type === 'move') return renderMove();
     if (S.modal.type === 'prof') return renderProfile();

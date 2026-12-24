@@ -301,6 +301,7 @@
       if (act === 'cpAdd') { S.modal = { type: 'comp', add: true, mid: id || 0 }; render(); return; }
       if (act === 'awayNew') { S.modal = { type: 'away', mid: id || num(S.me.Id) }; render(); return; }
       if (act === 'tset') { S.modal = { type: 'tset', id }; render(); return; }
+      if (act === 'atOpen') { if (!atOn()) return; S.at = { opt: S.at && S.at.opt }; S.modal = { type: 'aiTasks' }; render(); return; }
       if (act === 'tuOpen') { S.tu = { uid: S.recScope || S.mpScope || 0 }; S.modal = { type: 'teamupd' }; render(); return; }
       if (act === 'moveP') { S.modal = { type: 'move', id }; render(); return; }
       if (act === 'gotoBoard') { S.view = 'board'; S.boardKey = b.dataset.key; render(); return; }
@@ -818,6 +819,21 @@
     if ($('tu-all')) $('tu-all').onchange = () => { S.tu.plan.rows.forEach(r => { r.tick = $('tu-all').checked; }); render(); };
     on('tu-save', async (btn) => { btn.disabled = true; await tuSave(btn); });
     on('tu-undo', async () => { if (confirm('Put back every change from your last roster update?')) await tuUndo(); });
+    // Tasks from email and To Do (test, admins only)
+    const atKeep = () => { if (S.at) S.at.json = ($('at-json') || {}).value || S.at.json || ''; };
+    root.querySelectorAll('.at-src').forEach(c => c.onchange = () => { atKeep(); S.at.opt = Object.assign(atOpt(), { [c.value]: c.checked }); render(); });
+    if ($('at-days')) $('at-days').onchange = () => { atKeep(); S.at.opt = Object.assign(atOpt(), { days: num($('at-days').value) || 14 }); render(); };
+    if ($('at-cui')) $('at-cui').onchange = () => { atKeep(); S.at.opt = Object.assign(atOpt(), { cui: $('at-cui').checked }); render(); };
+    if ($('at-copy')) $('at-copy').onclick = async () => { const txt = atPrompt(atOpt());
+      try { await navigator.clipboard.writeText(txt); toast('Prompt copied. Paste it into your work AI.'); }
+      catch (e) { const d = root.querySelector('#at-prompt'); d.closest('details').open = true; d.select(); toast('Press Ctrl+C to copy the selected prompt'); } };
+    on('at-read', () => { const txt = $('at-json').value; S.at.json = txt; if (!jsonBlocks(txt).length) return toast("Paste the AI's JSON answer first");
+      S.at.plan = atPlan(txt); render(); const t = root.querySelector('.at-t'); if (t) t.scrollIntoView({ block: 'nearest' }); });
+    on('at-clear', () => { S.at = { opt: S.at.opt }; render(); });
+    root.querySelectorAll('[data-ato]').forEach(c => c.onchange = () => { const r = S.at.plan.rows[num(c.dataset.ato)]; if (r) r.tick = c.checked; atKeep(); render(); });
+    if ($('at-all')) $('at-all').onchange = () => { S.at.plan.rows.forEach(r => { r.tick = $('at-all').checked; }); atKeep(); render(); };
+    on('at-save', async (btn) => { btn.disabled = true; await atSave(btn); });
+    on('at-undo', async () => { if (confirm('Remove every task your last import added?')) await atUndo(); });
     if ($('imp-copy')) $('imp-copy').onclick = async () => {
       try { await navigator.clipboard.writeText(importPrompt()); toast('Prompt copied. Paste it into GenAI.mil with your roster.'); }
       catch (e) { const d = root.querySelector('#imp-prompt'); d.closest('details').open = true; d.select(); toast('Press Ctrl+C to copy the selected prompt'); }
@@ -990,6 +1006,10 @@
     if ($('lg-from')) $('lg-from').onchange = () => { S.logFrom = $('lg-from').value; render(); };
     if ($('lg-to')) $('lg-to').onchange = () => { S.logTo = $('lg-to').value; render(); };
     if ($('lg-fcat')) $('lg-fcat').onchange = () => { S.logCat = $('lg-fcat').value; render(); };
+    // Hide an item from your own log (Prefs.logHide), or bring it back. Undo on the toast puts it back.
+    root.querySelectorAll('[data-loghide]').forEach(b => b.onclick = () => run(async () => { const id = num(b.dataset.loghide), hide = b.dataset.hide === '1';
+      await logHideSet(id, hide); render(); toast(hide ? 'Hidden from your log' : 'Back on your log', async () => { await logHideSet(id, !hide); render(); }); }, b));
+    on('lg-showhid', () => { S.logShowHid = !S.logShowHid; render(); });
     on('lg-copy', async () => {
       const txt = [...myLog().map(t => `- [${fmtDay(t.CompletedAt)}] (${t.LogCategory || t.Lane}) ${t.IsCUI ? '[CUI] ' : ''}${t.Title}${t.Details ? ': ' + t.Details : ''}${kudosOn(t.Id).map(u => ` (Recognized by ${u.AuthorName}: "${u.Note}")`).join('')}`), ...ledLog().map(t => `- [${fmtDay(t.CompletedAt)}] (Leadership) ${ledLine(t)}`)].join('\n') || 'No items.';
       await navigator.clipboard?.writeText(txt); toast('Copied');

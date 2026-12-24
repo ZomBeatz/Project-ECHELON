@@ -28,6 +28,7 @@
   const render = () => {
     const pre = a11yBefore();
     S._gi = null;
+    if (S.view !== 'log') S.logShowHid = false; // Show hidden on My log lasts only while you are on it
     const nav = navFor();
     const grp = groupOf(S.view), subOk = !!grp && nav.some(([k]) => k === grp);
     if (!subOk && !nav.some(([k]) => k === S.view) && !menuViews().some(([k]) => k === S.view) && !(S.view === 'new' && isLead())) S.view = 'queue';
