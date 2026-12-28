@@ -384,7 +384,7 @@
       <div class="wb">${ev.map(a => `<button type="button" class="md-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${a.StartTime ? esc(time12(a.StartTime)) : 'All day'}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}
         ${due.map(t => `<button type="button" class="md-it due" data-act="openModal" data-id="${t.Id}"><span>Due</span><b>${esc(t.Title)}</b></button>`).join('')}
         ${!ev.length && !due.length ? '<div class="muted">Nothing on the calendar.</div>' : ''}
-        ${up.length ? `<div class="wsub" style="margin-top:6px">Coming up</div>${up.map(a => `<button type="button" class="md-it up" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${esc(parseDay(startOf(a)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }))}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}` : ''}
+        ${up.length ? `<div class="wsub" style="margin-top:6px">Coming up</div>${up.map(a => `<button type="button" class="md-it up" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${esc(parseDay(startOf(a)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}` : ''}
         <div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-act="evNew">Add</button><button type="button" class="btn sm" data-act="goto" data-view="schedule">Open calendar</button></div></div></section>`;
   };
 

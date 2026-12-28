@@ -1010,6 +1010,7 @@
     root.querySelectorAll('[data-loghide]').forEach(b => b.onclick = () => run(async () => { const id = num(b.dataset.loghide), hide = b.dataset.hide === '1';
       await logHideSet(id, hide); render(); toast(hide ? 'Hidden from your log' : 'Back on your log', async () => { await logHideSet(id, !hide); render(); }); }, b));
     on('lg-showhid', () => { S.logShowHid = !S.logShowHid; render(); });
+    on('lg-ps', () => { S.modal = { type: 'stmts' }; render(); });
     on('lg-copy', async () => {
       const txt = [...myLog().map(t => `- [${fmtDay(t.CompletedAt)}] (${t.LogCategory || t.Lane}) ${t.IsCUI ? '[CUI] ' : ''}${t.Title}${t.Details ? ': ' + t.Details : ''}${kudosOn(t.Id).map(u => ` (Recognized by ${u.AuthorName}: "${u.Note}")`).join('')}`), ...ledLog().map(t => `- [${fmtDay(t.CompletedAt)}] (Leadership) ${ledLine(t)}`)].join('\n') || 'No items.';
       await navigator.clipboard?.writeText(txt); toast('Copied');
@@ -1109,7 +1110,7 @@
     });
     if ($('q-more')) $('q-more').onclick = () => { S.showAllQ = !S.showAllQ; render(); };
     if ($('ech-skip')) $('ech-skip').onclick = () => { const m = $('ech-main'); if (m) m.focus(); };
-    wireAi();
+    wireAi(); wireStmts();
     // The full guide: open it (at an article), find in it without redrawing, jump from the contents, and open the page an article is about.
     root.querySelectorAll('[data-guideopen],[data-guideshow]').forEach(b => b.onclick = () => { S.guideQ = ''; S.guideOpen = b.dataset.guideshow || ''; S.modal = { type: 'guide' }; render(); });
     root.querySelectorAll('[data-helptab]').forEach(b => b.onclick = () => { S.modal = { type: 'help' }; render(); });
