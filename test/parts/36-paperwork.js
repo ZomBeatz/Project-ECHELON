@@ -32,7 +32,9 @@ module.exports = async (h) => {
   ok(LI('Ech_Tasks').filter(t => t.Title === 'Count the spares').length > before && LI('Ech_Tasks').some(t => t.Title === 'Inventory push' && t.OwnerMemberId === w.Id), 'hand-downs: Send now makes my task and hands it out again');
   // Holidays: Christmas is a day off
   await pg.click('[data-nav=new]'); await pg.click('[data-ntkind=Task]').catch(() => {});
-  await pg.fill('#nt-due', '2026-12-25'); await pg.dispatchEvent('#nt-due', 'change');
+  // The next Christmas on a weekday (a past date gets no warning, and on a weekend the holiday is observed on Friday or Monday).
+  const xmas = (() => { const d = new Date(); let y = d.getFullYear() + (d.getMonth() === 11 && d.getDate() > 25 ? 1 : 0); while ([0, 6].includes(new Date(y, 11, 25).getDay())) y++; return `${y}-12-25`; })();
+  await pg.fill('#nt-due', xmas); await pg.dispatchEvent('#nt-due', 'change');
   ok(/Christmas Day/.test(await pg.textContent('#nt-due + .wd-note').catch(() => '')), 'holidays: a due date on Christmas warns and names the holiday');
   // Areas: turning Groups off hides the tab for the team
   const wu = LI('Ech_Units').find(u => u.Id === w.UnitId), keep = wu.Settings; wu.Settings = JSON.stringify(Object.assign(JSON.parse(keep || '{}'), { featOff: ['groups'] }));

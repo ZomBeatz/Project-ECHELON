@@ -1365,6 +1365,7 @@
     });
     const tog = (set, v) => { if (set.has(v)) set.delete(v); else set.add(v); render(); };
     root.querySelectorAll('[data-prow]').forEach(b => b.onclick = () => tog(S.prowOpen, num(b.dataset.prow)));
+    root.querySelectorAll('.dpv-more').forEach(b => b.onclick = () => { const p = b.closest('.dpv'), o = p.classList.toggle('open'); b.textContent = o ? 'See less' : 'See more'; b.setAttribute('aria-expanded', String(o)); });
     root.querySelectorAll('details[data-inc]').forEach(d => { d.ontoggle = () => incSet(d.dataset.inc, d.open);
       d.querySelectorAll(':scope>summary button').forEach(b => b.addEventListener('click', e => e.preventDefault())); }); // + Add in the heading does not fold the list
     root.querySelectorAll('[data-tgrp]').forEach(b => b.onclick = () => tog(S.collapsed, 'tt' + num(b.dataset.tgrp)));
