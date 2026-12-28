@@ -6,6 +6,7 @@ The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 ## v0.0.75 (2026-12-28)
 - My dashboard shows a short look at each task's description: the first 3 lines on Do this next and 1 line on each Up next task. See more opens the rest in place, and See less folds it again. Short descriptions show whole.
 - Team > Records > Feedback has an Owed by column: the supervisor who owes the next session, the person in the nearest Lead seat above them. A Team lead seat (for example a SrA team lead) does not make someone a supervisor. People with no Lead seat above them show No supervisor set.
+- The holiday test now picks the next Christmas that falls on a weekday, so it no longer fails after Dec 25.
 
 ## v0.0.74 (2026-12-24)
 - Hide items from My log. Each item on My log, and each line under Work you led, has Hide, for things like paperwork you gave someone that a passer-by should not see. Hidden items stay off My log, Your week, Copy text and Export CSV. Show hidden brings them back, marked Hidden with Unhide, until you leave My log. It is saved on your own roster item (Prefs), so it follows you to any computer. Hiding only changes your screen: the task is not changed, your leads can still open it, and anything on the WAR stays there.
