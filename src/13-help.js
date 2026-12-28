@@ -87,6 +87,14 @@
   const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
   const a11y = { opener: '', wasModal: false };
   const a11yBefore = () => ({ key: focusKey(document.activeElement), modal: !!root.querySelector('#ech-veil') });
+  /* Segmented buttons mark the picked one with aria-selected, which a screen reader only understands on a tab. So every such button
+     is a tab and its row a tablist, whatever drew it (a full render, a window, or a handler that rebuilds part of the page). */
+  const segRoles = () => {
+    root.querySelectorAll('button[aria-selected]:not([role])').forEach(b => b.setAttribute('role', 'tab'));
+    root.querySelectorAll('[role=tab]').forEach(b => { const p = b.parentElement, r = p && p.getAttribute('role'); if (p && r !== 'tablist' && (!r || r === 'group' || r === 'radiogroup')) p.setAttribute('role', 'tablist'); });
+  };
+  let segQ = false;
+  try { new MutationObserver(() => { if (segQ) return; segQ = true; queueMicrotask(() => { segQ = false; segRoles(); }); }).observe(root, { childList: true, subtree: true }); } catch (e) {}
   const a11yAfter = (pre) => {
     const m = root.querySelector('#ech-veil .modal');
     if (m) {

@@ -757,3 +757,10 @@
 #ech .seen{font-size:12px}
 #ech .lg-hid{opacity:.62}
 #ech .lg-hid strong{font-weight:600}
+
+#ech .sum-w{position:relative}
+#ech .sum-w>.sum-acts{position:absolute;z-index:1;right:10px;top:6px;display:flex;gap:6px;align-items:center}
+#ech .sum-w>.oinc-acts{right:0;top:9px;font-size:11px}
+#ech .oinc-pw{margin-bottom:10px}#ech .oinc-pw>.oinc-pool{margin-bottom:0}
+#ech .oinc-pool>summary.acts1{padding-right:130px}#ech .oinc-pool>summary.acts2{padding-right:280px}
+#ech .md-it.up span{width:76px}

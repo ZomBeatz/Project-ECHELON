@@ -758,6 +758,13 @@
 #ech .seen{font-size:12px}
 #ech .lg-hid{opacity:.62}
 #ech .lg-hid strong{font-weight:600}
+
+#ech .sum-w{position:relative}
+#ech .sum-w>.sum-acts{position:absolute;z-index:1;right:10px;top:6px;display:flex;gap:6px;align-items:center}
+#ech .sum-w>.oinc-acts{right:0;top:9px;font-size:11px}
+#ech .oinc-pw{margin-bottom:10px}#ech .oinc-pw>.oinc-pool{margin-bottom:0}
+#ech .oinc-pool>summary.acts1{padding-right:130px}#ech .oinc-pool>summary.acts2{padding-right:280px}
+#ech .md-it.up span{width:76px}
 </style>
 
 <div id="ech"><div style="padding:40px;text-align:center;color:#4b5563;">Loading Echelon v2...</div></div>
@@ -999,7 +1006,7 @@
   /* Dark mode and full screen: remembered per browser */
   // The Echelon shield, drawn here so the app needs no picture file.
   const LOGO = '<svg class="e-logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L90 18 Q93 19 93 22 V49 Q93 82 50 97 Q7 82 7 49 V22 Q7 19 10 18 Z" fill="#f5b942"/><path d="M50 10 L86 22.5 V49 Q86 77 50 91 Q14 77 14 49 V22.5 Z" fill="#0c1f4a"/><path d="M50 15.5 L80.5 26 V49 Q80.5 73 50 85.5 Q19.5 73 19.5 49 V26 Z" fill="none" stroke="#3060e0" stroke-width="1.8"/><path d="M35 27.5 H70 L65 36.5 H35 Z" fill="#f5b942"/><path d="M35 36.5 H45 V45 H63 L58.5 53 H45 V61 H67 L62 70 H35 Z" fill="#fff"/></svg>';
-  const ECH_VERSION = 'v0.0.75'; // bump the last number on every change
+  const ECH_VERSION = 'v0.0.76'; // bump the last number on every change
   const UI_KEY = 'ech-ui';
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) { ui = {}; }
@@ -2427,7 +2434,7 @@
       const seatHtml = (leads.length ? leads.map((p, i) => seatRow(p, isTL(p) ? 'Team lead' : i ? 'Deputy' : 'Lead')).join('') : `<button type="button" class="vacant" data-act="setLead" data-id="${u.Id}">No lead yet, click to set one</button>`)
         + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
       const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id)) && !isIncoming(m)).sort(byRank), inc = incomingIn(u.Id);
-      const incHtml = !inc.length ? '' : `<details class="oinc" data-inc="${u.Id}" ${incOpen(String(u.Id), inc.length) ? 'open' : ''}><summary class="oinc-h"><span>Incoming (${inc.length})</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</summary>${inc.map(m => prow(m, incSub(m))).join('')}</details>`;
+      const incHtml = !inc.length ? '' : `<div class="sum-w">${scoped && !inOrg(u.Id) ? '' : `<span class="sum-acts oinc-acts"><button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button></span>`}<details class="oinc" data-inc="${u.Id}" ${incOpen(String(u.Id), inc.length) ? 'open' : ''}><summary class="oinc-h"><span>Incoming (${inc.length})</span></summary>${inc.map(m => prow(m, incSub(m))).join('')}</details></div>`;
       const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id)), T = wl.teams.find(x => x.team === u.Title);
       return `<div class="obox ${V && V.fresh.has(num(u.Id)) ? 'onew' : ''} ${lvl ? '' : 'otop'}" data-drop="${u.Id}">
         <div class="obox-h">
@@ -2466,9 +2473,10 @@
     const bulk = !S.orgPick ? '' : `<div class="bulk"><b>${picked.length} selected</b><span class="grow muted">${picked.length ? esc(picked.slice(0, 4).map(m => m.Title).join(', ') + (picked.length > 4 ? ` and ${picked.length - 4} more` : '')) : 'Click people to select them, in any team.'}</span>
       <label for="pick-to" class="muted">Move to</label><select id="pick-to" class="sel" style="width:auto;min-width:200px">${unitOptsFor(sel)}</select>
       <button type="button" class="btn sm pri" id="pick-go" ${picked.length ? '' : 'disabled'}>Move ${picked.length || ''}</button><button type="button" class="btn sm" id="pick-clear">Done selecting</button></div>`;
-    const poolHead = `<strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong>${unplaced.length ? '<button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button>' : ''}<button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button>`;
-    const poolBox = scoped || !roots.length ? '' : pool.length ? `<details class="obox oinc-pool" data-inc="pool" ${incOpen('pool', pool.length) ? 'open' : ''}><summary class="obox-h">${poolHead}</summary><div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('')}</div></details>`
-      : `<div class="obox oinc-pool"><div class="obox-h">${poolHead}</div></div>`;
+    // Buttons never go inside a summary (a screen reader then hears one control inside another), so they sit over its right end.
+    const poolTitle = `<strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong>`, poolBtns = `${unplaced.length ? '<button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button>' : ''}<button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button>`;
+    const poolBox = scoped || !roots.length ? '' : pool.length ? `<div class="sum-w oinc-pw"><span class="sum-acts">${poolBtns}</span><details class="obox oinc-pool" data-inc="pool" ${incOpen('pool', pool.length) ? 'open' : ''}><summary class="obox-h ${unplaced.length ? 'acts2' : 'acts1'}">${poolTitle}</summary><div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('')}</div></details></div>`
+      : `<div class="obox oinc-pool"><div class="obox-h">${poolTitle}${poolBtns}</div></div>`;
     return `
       <div class="card ochartc">
         <div class="otools"><input id="ppl-q" class="inp" style="width:240px" placeholder="Find a person or team" aria-label="Find a person or team" />
@@ -4304,7 +4312,7 @@ OUTPUT: only the JSON below`); };
       <div class="card">
         <div class="ch">
           <div><h3>Accomplishments (${done.length})</h3></div>
-          <div class="row">${hidN ? `<button type="button" id="lg-showhid" class="btn sm" aria-pressed="${!!S.logShowHid}">${S.logShowHid ? 'Hide them again' : `Show hidden (${hidN})`}</button>` : ''}<button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
+          <div class="row">${hidN ? `<button type="button" id="lg-showhid" class="btn sm" aria-pressed="${!!S.logShowHid}">${S.logShowHid ? 'Hide them again' : `Show hidden (${hidN})`}</button>` : ''}<button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-ps" class="btn sm" title="Draft EPB or award statements from these items with your AI">Write statements</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
           <div class="f"><label for="lg-from">From</label><input id="lg-from" type="date" class="inp" value="${esc(S.logFrom)}" /></div>
@@ -4355,6 +4363,7 @@ OUTPUT: only the JSON below`); };
     if (S.modal.type === 'kudos') return renderKudos();
     if (S.modal.type === 'tset') return renderTset();
     if (S.modal.type === 'teamupd') return renderTeamUpd();
+    if (S.modal.type === 'stmts') return renderStmts();
     if (S.modal.type === 'aiTasks') return atOn() ? renderAiTasks() : '';
     if (S.modal.type === 'grp') return renderGrpModal();
     if (S.modal.type === 'move') return renderMove();
@@ -4457,6 +4466,61 @@ OUTPUT: only the JSON below`); };
     </div></div>`;
   };
 
+  /* ===== Write performance statements (My log) =====
+     Builds a prompt for the person's own work AI (GenAI.mil or another AI the unit approves) from what My log shows right now
+     (its dates and category), to draft evaluation (EPB) or award (AF Form 1206) performance statements. Echelon sends nothing itself:
+     the person copies the prompt, or opens it in Ask AI when that is set up. Items hidden from My log stay out, CUI items stay out
+     unless the person ticks them in, and no names go in (work you led says the rank of who did it). */
+  const PS_FOR = [['epb', 'Evaluation (EPB)'], ['award', 'Award (AF Form 1206)']];
+  const PS_MPA = ['Executing the Mission', 'Leading People', 'Managing Resources', 'Improving the Unit'];
+  const PS_AWARD = ['Leadership and Job Performance in Primary Duty', 'Significant Self-Improvement', 'Base or Community Involvement'];
+  const psOpt = () => Object.assign({ for: 'epb', cui: false }, S.psOpt || {});
+  // Every item My log shows, as plain facts: { d, cat, t, imp, cui, rec }.
+  const psAll = () => {
+    const mine = myLog().map(t => ({ d: localDay(t.CompletedAt || t.DueDate || ''), cat: t.LogCategory || t.Lane || 'Admin', t: String(t.Title || ''), imp: String(t.Details || ''), cui: !!t.IsCUI, rec: kudosOn(t.Id).map(u => String(u.Note || '').trim()).filter(Boolean) }));
+    const led = S.logCat === 'All' || S.logCat === 'Leadership' ? ledLog().map(t => ({ d: localDay(t.CompletedAt || ''), cat: 'Leadership', t: `Work they led: ${rankOf(t.OwnerName) ? 'a ' + rankOf(t.OwnerName) : 'a teammate'} finished "${t.Title}"`, imp: '', cui: !!t.IsCUI, rec: [] })) : [];
+    return [...mine, ...led].sort((a, b) => a.d.localeCompare(b.d));
+  };
+  const psItems = (o) => psAll().filter(x => o.cui || !x.cui);
+  const psRange = () => S.logFrom || S.logTo ? `${S.logFrom ? fmtDay(S.logFrom) : 'the start'} to ${S.logTo ? fmtDay(S.logTo) : 'today'}` : 'all dates';
+  const psPrompt = (o) => {
+    const items = psItems(o), r = rankOf((S.me || {}).Title), who = r && !['CIV', 'CTR'].includes(r) ? `a US Air Force member (rank: ${r})` : r === 'CIV' ? 'a Department of the Air Force civilian' : 'a US Air Force member';
+    const line = (x, i) => `${i + 1}. [${x.d || 'no date'}] (${x.cat})${x.cui ? ' [CUI]' : ''} ${x.t.replace(/\s+/g, ' ').trim()}${x.imp ? ` | Impact: ${x.imp.replace(/\s+/g, ' ').trim()}` : ''}${x.rec.length ? ` | Recognized: ${x.rec.join('; ').replace(/\s+/g, ' ')}` : ''}`;
+    const common = [
+      'Rules:',
+      '- Write performance statements, not bullets. Each one is a standalone sentence in plain language with an action and at least one impact or result.',
+      '- Use only the facts in the list below. Do not invent numbers, people, units or results. Where a number would make a statement stronger and none is given, write [add number] so the member can fill it in.',
+      '- Start each statement with what was done. Leave out the member\'s name and rank, so the rater can edit it in.',
+      '- Spell out acronyms unless they are on the Air Force acronym list. Never add classified information.',
+      '- Put the strongest items first, combine small related items, and list the item numbers you used after each statement in brackets, like [3, 7].',
+      '- At the end, list under "Not used" the items that did not support a statement, with a few words on why.',
+      '- The current DAFI 36-2406, the award announcement and the unit\'s writing guide win over these rules.'];
+    const shape = o.for === 'award'
+      ? ['This is for an award nomination on AF Form 1206.', `Group the statements under the award's categories. If the member does not give them, use: ${PS_AWARD.join('; ')}.`, 'The award announcement sets how many lines are allowed, so keep each statement tight and write 2 to 4 statements per category.']
+      : ['This is for their Enlisted Performance Brief (EPB) in myEval.', `Group the statements under the four Major Performance Areas: ${PS_MPA.join('; ')}.`, 'Keep each area to 350 characters in total (2 or 3 statements), and show the character count after each area.'];
+    return [`Help ${who} draft performance statements from their own accomplishment log, ${psRange()}.`, ...shape, '', ...common, '', `Their log (${items.length} ${items.length === 1 ? 'item' : 'items'}):`, ...(items.length ? items.map(line) : ['(no items)'])].join('\n');
+  };
+  const renderStmts = () => { const o = psOpt(), all = psAll(), cuiN = all.filter(x => x.cui).length, n = psItems(o).length;
+    return `<div class="veil" id="ech-veil"><div class="modal wide ps" role="dialog" aria-label="Write performance statements">
+      <div class="ch"><h3>Write performance statements</h3><button type="button" class="btn sm" id="md-close">Close</button></div>
+      <div class="muted" style="font-size:13px">Echelon turns what My log shows into a prompt for GenAI.mil or another AI your unit approves. The AI drafts the statements, you check and fix them. Echelon sends nothing itself, and no names go in.</div>
+      <h4>1. What is it for?</h4>
+      <div class="seg" role="tablist" aria-label="What the statements are for">${PS_FOR.map(([k, l]) => `<button type="button" role="tab" data-psfor="${k}" aria-selected="${o.for === k}">${l}</button>`).join('')}</div>
+      <h4>2. Which items</h4>
+      <div style="font-size:13.5px"><b>${n}</b> ${n === 1 ? 'item' : 'items'} from My log: ${esc(psRange())}, ${S.logCat === 'All' ? 'every category' : esc(S.logCat)}. Close this and change From, To or Category on My log to pick others. Hidden items stay out.</div>
+      ${cuiN ? `<label class="row" style="gap:5px;font-size:13px"><input type="checkbox" id="ps-cui" ${o.cui ? 'checked' : ''} /> Put in the ${cuiN} CUI ${cuiN === 1 ? 'item' : 'items'} too (only for a GenAI approved for CUI)</label>` : ''}
+      ${n ? '' : '<div class="focus" style="font-size:13px">Nothing to write from yet. Finish tasks or press Log an accomplishment on My log, with the impact, and they show here.</div>'}
+      <h4>3. Copy the prompt into your AI</h4>
+      <div class="row"><button type="button" class="btn pri" id="ps-copy" ${n ? '' : 'disabled'}>Copy the prompt</button>${aiOn() ? `<button type="button" class="btn" id="ps-ai" ${n ? '' : 'disabled'}>Open it in Ask AI</button>` : ''}</div>
+      <details><summary>Show the prompt</summary><textarea id="ps-prompt" readonly aria-label="The prompt" style="height:220px;font-family:ui-monospace,monospace;font-size:12px">${esc(psPrompt(o))}</textarea></details>
+      <div class="muted" style="font-size:12.5px">Tip: the more each item says about the impact (numbers, who it helped, the mission effect), the better the statements. Edit impact on My log adds it.</div>
+    </div></div>`; };
+  const wireStmts = () => {
+    root.querySelectorAll('[data-psfor]').forEach(b => b.onclick = () => { S.psOpt = Object.assign(psOpt(), { for: b.dataset.psfor }); render(); });
+    if ($('ps-cui')) $('ps-cui').onchange = () => { S.psOpt = Object.assign(psOpt(), { cui: $('ps-cui').checked }); render(); };
+    if ($('ps-copy')) $('ps-copy').onclick = async () => { const t = psPrompt(psOpt()); try { await navigator.clipboard.writeText(t); toast('Prompt copied. Paste it into your AI.'); } catch (e) { const a = $('ps-prompt'); if (a) { a.closest('details').open = true; a.select(); } toast('Select the prompt and copy it'); } };
+    if ($('ps-ai')) $('ps-ai').onclick = () => { S.aiQ = psPrompt(psOpt()); S.modal = { type: 'ai' }; render(); };
+  };
   /* ===================== Chain of command ===================== */
   // Who holds a position right now: Temp Fill, then Acting, then Primary.
   const holderOf = (seatId) => {
@@ -6044,7 +6108,7 @@ OUTPUT: only the JSON below`); };
       <div class="wb">${ev.map(a => `<button type="button" class="md-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${a.StartTime ? esc(time12(a.StartTime)) : 'All day'}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}
         ${due.map(t => `<button type="button" class="md-it due" data-act="openModal" data-id="${t.Id}"><span>Due</span><b>${esc(t.Title)}</b></button>`).join('')}
         ${!ev.length && !due.length ? '<div class="muted">Nothing on the calendar.</div>' : ''}
-        ${up.length ? `<div class="wsub" style="margin-top:6px">Coming up</div>${up.map(a => `<button type="button" class="md-it up" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${esc(parseDay(startOf(a)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }))}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}` : ''}
+        ${up.length ? `<div class="wsub" style="margin-top:6px">Coming up</div>${up.map(a => `<button type="button" class="md-it up" data-ev="${a.Id}" data-evday="${a._day || ''}"><span>${esc(parseDay(startOf(a)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}</span><b>${esc(evLabel(a, true))}</b></button>`).join('')}` : ''}
         <div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-act="evNew">Add</button><button type="button" class="btn sm" data-act="goto" data-view="schedule">Open calendar</button></div></div></section>`;
   };
 
@@ -8328,6 +8392,14 @@ OUTPUT: only this JSON, no other text, most important first.
       ['My log lists what you finished, your weekly recap and your own records (accounts, feedback dates, duties, training). Log an accomplishment adds a win that was not a task, with a category for your evaluation or award package.'], 'log'],
     ['my-accounts', 'My log', 'Keep your own accounts current', 'all', 'account login logged in today status waiting',
       ['On My log, pick each account\'s status, press Logged in today, or set an earlier date. A reminder shows on your dashboard a week before a login is due.'], 'log'],
+    ['log-stmts', 'My log', 'Write performance statements from your log', 'all', 'epb award 1206 performance statements bullets genai ai write draft mpa',
+      ['Write statements on My log builds a prompt for GenAI.mil, or another AI your unit approves, from the items My log shows. The AI drafts performance statements, and you check and fix them before they go anywhere.',
+        '1. On My log, set From, To and Category to the items you want, like the evaluation period.',
+        '2. Press Write statements and pick Evaluation (EPB) or Award (AF Form 1206).',
+        '3. Press Copy the prompt and paste it into your AI. If Ask AI is set up, Open it in Ask AI does that for you.',
+        '- For an EPB the AI groups them under the four Major Performance Areas, 350 characters each. For an award it uses the award categories.',
+        '- Hidden items stay out, CUI items stay out unless you tick them in, and no names go in.',
+        '! The AI only uses what you wrote, so put numbers and the mission effect in each item\'s impact. Where a number is missing it writes [add number].'], 'log'],
     ['log-hide', 'My log', 'Hide items from your log', 'all', 'hide hidden private shoulder surf screen unhide sensitive',
       ['Hide keeps an item off your screen, for things like paperwork you gave someone that a passer-by should not see.',
         '1. On My log, press Hide on the item. Undo on the message at the bottom puts it back.',
@@ -8546,6 +8618,14 @@ OUTPUT: only this JSON, no other text, most important first.
   const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
   const a11y = { opener: '', wasModal: false };
   const a11yBefore = () => ({ key: focusKey(document.activeElement), modal: !!root.querySelector('#ech-veil') });
+  /* Segmented buttons mark the picked one with aria-selected, which a screen reader only understands on a tab. So every such button
+     is a tab and its row a tablist, whatever drew it (a full render, a window, or a handler that rebuilds part of the page). */
+  const segRoles = () => {
+    root.querySelectorAll('button[aria-selected]:not([role])').forEach(b => b.setAttribute('role', 'tab'));
+    root.querySelectorAll('[role=tab]').forEach(b => { const p = b.parentElement, r = p && p.getAttribute('role'); if (p && r !== 'tablist' && (!r || r === 'group' || r === 'radiogroup')) p.setAttribute('role', 'tablist'); });
+  };
+  let segQ = false;
+  try { new MutationObserver(() => { if (segQ) return; segQ = true; queueMicrotask(() => { segQ = false; segRoles(); }); }).observe(root, { childList: true, subtree: true }); } catch (e) {}
   const a11yAfter = (pre) => {
     const m = root.querySelector('#ech-veil .modal');
     if (m) {
@@ -10016,6 +10096,7 @@ OUTPUT: only this JSON, no other text, most important first.
     root.querySelectorAll('[data-loghide]').forEach(b => b.onclick = () => run(async () => { const id = num(b.dataset.loghide), hide = b.dataset.hide === '1';
       await logHideSet(id, hide); render(); toast(hide ? 'Hidden from your log' : 'Back on your log', async () => { await logHideSet(id, !hide); render(); }); }, b));
     on('lg-showhid', () => { S.logShowHid = !S.logShowHid; render(); });
+    on('lg-ps', () => { S.modal = { type: 'stmts' }; render(); });
     on('lg-copy', async () => {
       const txt = [...myLog().map(t => `- [${fmtDay(t.CompletedAt)}] (${t.LogCategory || t.Lane}) ${t.IsCUI ? '[CUI] ' : ''}${t.Title}${t.Details ? ': ' + t.Details : ''}${kudosOn(t.Id).map(u => ` (Recognized by ${u.AuthorName}: "${u.Note}")`).join('')}`), ...ledLog().map(t => `- [${fmtDay(t.CompletedAt)}] (Leadership) ${ledLine(t)}`)].join('\n') || 'No items.';
       await navigator.clipboard?.writeText(txt); toast('Copied');
@@ -10115,7 +10196,7 @@ OUTPUT: only this JSON, no other text, most important first.
     });
     if ($('q-more')) $('q-more').onclick = () => { S.showAllQ = !S.showAllQ; render(); };
     if ($('ech-skip')) $('ech-skip').onclick = () => { const m = $('ech-main'); if (m) m.focus(); };
-    wireAi();
+    wireAi(); wireStmts();
     // The full guide: open it (at an article), find in it without redrawing, jump from the contents, and open the page an article is about.
     root.querySelectorAll('[data-guideopen],[data-guideshow]').forEach(b => b.onclick = () => { S.guideQ = ''; S.guideOpen = b.dataset.guideshow || ''; S.modal = { type: 'guide' }; render(); });
     root.querySelectorAll('[data-helptab]').forEach(b => b.onclick = () => { S.modal = { type: 'help' }; render(); });

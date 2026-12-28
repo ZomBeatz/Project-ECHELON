@@ -18,6 +18,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/05-data.js` | Admin > Backup and data: Restore from a backup into empty lists, keeping every item's Id (`rsRead`, `rsPlan`, `rsGo`, `renderRestore`), and Remove Echelon with a 72-hour wait (`rmPlan`, `rmCard`, `rmBar`, `rmGo`) |
 | `src/05-admin.js` | The Admin cards, rank check, archive (`archPlan`), who can open Echelon (`accCheck`, `accFix`, `accAuto`) |
 | `src/06-log-modals.js` | My log (hidden items: `logHidden`, `logHideSet` in 09-personal, Prefs.logHide), `renderModal` dispatch, task modal |
+| `src/06-stmts.js` | Write performance statements on My log: the prompt for the person's own AI from what My log shows (`psAll`, `psPrompt`, EPB Major Performance Areas `PS_MPA` or award categories `PS_AWARD`), the window (`renderStmts`, `wireStmts`) |
 | `src/07-team.js` | Chain of command, delegation, Opened notes (`markOpened`, `seenChip`), Tasks page (`renderDelegate`), priorities, team board, widgets (`widgetHtml`), goals (`goalsFor`) |
 | `src/08-look.js` | Profiles, personal look and the look studio (`applyPrefs`, `studioTab`) |
 | `src/09-personal.js` | Own order, snooze, kudos, team settings, weekly recap, tips, weekly report (WAR), `statusSubs` |

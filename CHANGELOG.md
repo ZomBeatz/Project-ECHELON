@@ -3,6 +3,12 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.76 (2026-12-28)
+- Write statements on My log. It turns the items My log shows (its From, To and Category) into a prompt for GenAI.mil or another AI your unit approves, to draft performance statements: for an EPB, grouped under the four Major Performance Areas at 350 characters each, or for an award on AF Form 1206, under the award categories. The AI is told to use only what you logged, mark a missing number as [add number], and list what it did not use. Items hidden from My log stay out, CUI items stay out unless you tick them in, and no names go in (work you led says the rank of who did it). Copy the prompt, or Open it in Ask AI where that is set up. Echelon sends nothing itself. A new guide article explains it.
+- Screen readers: the picked button in every row of choices (Calendar views, Roll call, Team tabs, Customize and more) now reads as a picked tab. Before, most screen readers did not say which one was picked.
+- Org chart: the + Add buttons on Incoming lists and the pool sit beside the fold instead of inside it, so a screen reader and the keyboard reach them as their own button.
+- My calendar card: Coming up dates read like Fri, Jan 1 instead of 1 Fri.
+
 ## v0.0.75 (2026-12-28)
 - My dashboard shows a short look at each task's description: the first 3 lines on Do this next and 1 line on each Up next task. See more opens the rest in place, and See less folds it again. Short descriptions show whole.
 - Team > Records > Feedback has an Owed by column: the supervisor who owes the next session, the person in the nearest Lead seat above them. A Team lead seat (for example a SrA team lead) does not make someone a supervisor. People with no Lead seat above them show No supervisor set.

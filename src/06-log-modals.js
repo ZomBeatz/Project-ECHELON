@@ -41,7 +41,7 @@
       <div class="card">
         <div class="ch">
           <div><h3>Accomplishments (${done.length})</h3></div>
-          <div class="row">${hidN ? `<button type="button" id="lg-showhid" class="btn sm" aria-pressed="${!!S.logShowHid}">${S.logShowHid ? 'Hide them again' : `Show hidden (${hidN})`}</button>` : ''}<button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
+          <div class="row">${hidN ? `<button type="button" id="lg-showhid" class="btn sm" aria-pressed="${!!S.logShowHid}">${S.logShowHid ? 'Hide them again' : `Show hidden (${hidN})`}</button>` : ''}<button type="button" id="lg-week" class="btn sm">${S.logWeek ? 'Hide this week' : 'This week'}</button><button type="button" id="lg-ps" class="btn sm" title="Draft EPB or award statements from these items with your AI">Write statements</button><button type="button" id="lg-copy" class="btn sm">Copy text</button><button type="button" id="lg-csv" class="btn sm pri">Export CSV</button></div>
         </div>
         <div class="fg">
           <div class="f"><label for="lg-from">From</label><input id="lg-from" type="date" class="inp" value="${esc(S.logFrom)}" /></div>
@@ -92,6 +92,7 @@
     if (S.modal.type === 'kudos') return renderKudos();
     if (S.modal.type === 'tset') return renderTset();
     if (S.modal.type === 'teamupd') return renderTeamUpd();
+    if (S.modal.type === 'stmts') return renderStmts();
     if (S.modal.type === 'aiTasks') return atOn() ? renderAiTasks() : '';
     if (S.modal.type === 'grp') return renderGrpModal();
     if (S.modal.type === 'move') return renderMove();

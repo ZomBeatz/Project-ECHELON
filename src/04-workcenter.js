@@ -113,7 +113,7 @@
       const seatHtml = (leads.length ? leads.map((p, i) => seatRow(p, isTL(p) ? 'Team lead' : i ? 'Deputy' : 'Lead')).join('') : `<button type="button" class="vacant" data-act="setLead" data-id="${u.Id}">No lead yet, click to set one</button>`)
         + (duty.length ? `<details class="duty"><summary>Duty positions (${duty.length})</summary>${duty.map(p => seatRow(p, p.Title)).join('')}</details>` : '');
       const people = S.members.filter(m => num(m.UnitId) === num(u.Id) && !held.has(num(m.Id)) && !isIncoming(m)).sort(byRank), inc = incomingIn(u.Id);
-      const incHtml = !inc.length ? '' : `<details class="oinc" data-inc="${u.Id}" ${incOpen(String(u.Id), inc.length) ? 'open' : ''}><summary class="oinc-h"><span>Incoming (${inc.length})</span>${scoped && !inOrg(u.Id) ? '' : `<button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button>`}</summary>${inc.map(m => prow(m, incSub(m))).join('')}</details>`;
+      const incHtml = !inc.length ? '' : `<div class="sum-w">${scoped && !inOrg(u.Id) ? '' : `<span class="sum-acts oinc-acts"><button type="button" class="lnk" data-act="incNew" data-id="${u.Id}" aria-label="Add someone incoming to ${esc(u.Title)}">+ Add</button></span>`}<details class="oinc" data-inc="${u.Id}" ${incOpen(String(u.Id), inc.length) ? 'open' : ''}><summary class="oinc-h"><span>Incoming (${inc.length})</span></summary>${inc.map(m => prow(m, incSub(m))).join('')}</details></div>`;
       const kids = kidsOf(u.Id), shut = S.collapsed.has(num(u.Id)), T = wl.teams.find(x => x.team === u.Title);
       return `<div class="obox ${V && V.fresh.has(num(u.Id)) ? 'onew' : ''} ${lvl ? '' : 'otop'}" data-drop="${u.Id}">
         <div class="obox-h">
@@ -152,9 +152,10 @@
     const bulk = !S.orgPick ? '' : `<div class="bulk"><b>${picked.length} selected</b><span class="grow muted">${picked.length ? esc(picked.slice(0, 4).map(m => m.Title).join(', ') + (picked.length > 4 ? ` and ${picked.length - 4} more` : '')) : 'Click people to select them, in any team.'}</span>
       <label for="pick-to" class="muted">Move to</label><select id="pick-to" class="sel" style="width:auto;min-width:200px">${unitOptsFor(sel)}</select>
       <button type="button" class="btn sm pri" id="pick-go" ${picked.length ? '' : 'disabled'}>Move ${picked.length || ''}</button><button type="button" class="btn sm" id="pick-clear">Done selecting</button></div>`;
-    const poolHead = `<strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong>${unplaced.length ? '<button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button>' : ''}<button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button>`;
-    const poolBox = scoped || !roots.length ? '' : pool.length ? `<details class="obox oinc-pool" data-inc="pool" ${incOpen('pool', pool.length) ? 'open' : ''}><summary class="obox-h">${poolHead}</summary><div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('')}</div></details>`
-      : `<div class="obox oinc-pool"><div class="obox-h">${poolHead}</div></div>`;
+    // Buttons never go inside a summary (a screen reader then hears one control inside another), so they sit over its right end.
+    const poolTitle = `<strong class="grow">Incoming, not placed yet${pool.length ? ` (${pool.length})` : ''}</strong>`, poolBtns = `${unplaced.length ? '<button type="button" class="btn sm" data-act="ofocus" data-f="place">Help me place them</button>' : ''}<button type="button" class="btn sm" data-act="incNew" data-id="0">+ Add incoming</button>`;
+    const poolBox = scoped || !roots.length ? '' : pool.length ? `<div class="sum-w oinc-pw"><span class="sum-acts">${poolBtns}</span><details class="obox oinc-pool" data-inc="pool" ${incOpen('pool', pool.length) ? 'open' : ''}><summary class="obox-h ${unplaced.length ? 'acts2' : 'acts1'}">${poolTitle}</summary><div class="obox-b">${pool.map(m => prow(m, incSub(m))).join('')}</div></details></div>`
+      : `<div class="obox oinc-pool"><div class="obox-h">${poolTitle}${poolBtns}</div></div>`;
     return `
       <div class="card ochartc">
         <div class="otools"><input id="ppl-q" class="inp" style="width:240px" placeholder="Find a person or team" aria-label="Find a person or team" />
