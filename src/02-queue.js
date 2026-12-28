@@ -191,6 +191,11 @@
   // Who sent a task down to you, on your own dashboard rows. Nothing for a task you made yourself.
   const fromChip = (t) => { if (!t || num(t.OwnerMemberId) !== num(S.me.Id)) return ''; const f = num(t.DelegatedById) && num(t.DelegatedById) !== num(S.me.Id) ? t.DelegatedByName : num(t.ParentTaskId) && num((taskById(t.ParentTaskId) || {}).OwnerMemberId) !== num(S.me.Id) ? (taskById(t.ParentTaskId) || {}).OwnerName : '';
     return f ? `<span class="chip chip-from" title="Came down to you from ${esc(f)}">From ${esc(String(f).replace(/ \(testing as .*\)$/, ''))}</span>` : ''; };
+  /* A short look at a task's description on the Dashboard: the first lines, with See more when there is more to read.
+     lines = how many lines show folded (3 on Do this next, 1 in Up next). See more opens it in place, nothing is redrawn. */
+  const descPv = (text, lines) => { const t = String(text || '').trim(); if (!t) return '';
+    const long = t.length > (lines > 1 ? 220 : 90) || t.split('\n').length > lines;
+    return `<div class="dpv${long ? '' : ' open'}" style="--dpv:${lines}"><div class="dpv-t muted">${esc(t)}</div>${long ? '<button type="button" class="lnk dpv-more" aria-expanded="false">See more</button>' : ''}</div>`; };
   const renderQueue = () => {
     S._incIds = isLead() ? new Set(myIncoming().map(t => num(t.Id))) : null;
     const { q, blocked, snoozed } = myItems(), top = q[0], rest = q.slice(1), keys = q.filter(x => !num(x.PriorityRank)).map(qKey), own = !testPerson();
@@ -204,7 +209,7 @@
         <h2 class="nt">${top._type === 'task' ? `<button type="button" class="lnk nt-l" data-act="openModal" data-id="${top.id}">${esc(top.Title)}</button>${unreadDot(top.id)}` : esc(top.Title)}</h2>
         <div class="row">${chipFor(top)}${top._type === 'task' ? fromChip(taskById(top.id)) + goalChips(taskById(top.id)) : ''}${top.Sub ? `<span class="muted">Checklist: ${esc(top.Sub)}</span>` : ''}</div>
         ${topRoll ? `<div class="lr"><span>Handed out</span><div class="bar"><i style="width:${topRoll.pct}%"></i></div><span>${topRoll.done}/${topRoll.total} (${topRoll.pct}%)</span></div>` : ''}
-        ${top.Details ? `<div class="muted" style="white-space:pre-wrap">${esc(top.Details)}</div>` : ''}
+        ${descPv(top.Details, 3)}
         <div class="row" style="margin-top:4px;">${actionBtns(top, true)}</div>
       </div>` : `<div class="next"><div class="nlab">All caught up</div><h2 class="nt">Nothing on your dashboard</h2><div class="muted">New work shows up here, most important first.</div></div>`;
 
@@ -217,6 +222,7 @@
         <div class="grow">
           <div class="t">${it._type === 'task' ? `<button type="button" class="lnk" data-act="openModal" data-id="${it.id}">${esc(it.Title)}</button>${unreadDot(it.id)}` : esc(it.Title)} ${r ? `<span class="chip t-grn">${r.done}/${r.total}</span>` : ''}</div>
           <div class="row" style="margin-top:4px;">${chipFor(it)}${it._type === 'task' ? fromChip(taskById(it.id)) + goalChips(taskById(it.id)) : ''}${it.Sub ? `<span class="muted">${esc(it.Sub)}</span>` : ''}</div>
+          ${descPv(it.Details, 1)}
         </div>
         <div class="row">${actionBtns(it, false)}${own && !num(it.PriorityRank) ? `<span class="qmv"><button type="button" class="btn sm" data-qmove="up" data-key="${esc(qKey(it))}" aria-label="Move up" title="Move up" ${keys.indexOf(qKey(it)) > 0 ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-qmove="down" data-key="${esc(qKey(it))}" aria-label="Move down" title="Move down" ${keys.indexOf(qKey(it)) < keys.length - 1 ? '' : 'disabled'}>↓</button></span>` : ''}</div>
       </li>`;

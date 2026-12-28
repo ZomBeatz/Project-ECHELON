@@ -9,7 +9,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 |---|---|
 | `src/style.css` | All CSS, scoped under `#ech` |
 | `src/01-core.js` | Constants (LANES, list names `L`), state `S`, date helpers, site settings (`orgCfg`), roles (`isLead`, `isNCOIC`, `areaOf`), rollups, workload, `spGet` and loading (`syncLists`, `loadAll`, `bgRefresh` every 2 minutes) |
-| `src/02-queue.js` | Scoring, focus (`focusList`, `focusHtml`), `actionBtns`, `renderSearch`, `renderQueue`, `renderNew` (+ New: what, who gets it as One person / Teams / Everyone, quick picks `ntPicks`, `ntTeamRows`, due shortcuts `dueQuick`; the send is `nt-save` in 14-events) |
+| `src/02-queue.js` | Scoring, focus (`focusList`, `focusHtml`), `actionBtns`, `renderSearch`, `renderQueue` (description preview `descPv`), `renderNew` (+ New: what, who gets it as One person / Teams / Everyone, quick picks `ntPicks`, `ntTeamRows`, due shortcuts `dueQuick`; the send is `nt-save` in 14-events) |
 | `src/03-status.js` | Status board, Overview (`drillHtml`), timelines (`taskTrail`), Workload, Coverage |
 | `src/04-records-import.js` | Roster import of records: duties, accounts, feedback, training, other info (`impRec`, `recPlan`, `recApply`), several answers at once (`jsonBlocks`) |
 | `src/04-workcenter.js` | GAL lookup, the Org chart (`renderOrg`, `renderChart`, + on a team `renderAddTo`, seat window, Table), roster import |
