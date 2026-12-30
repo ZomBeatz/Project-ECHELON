@@ -45,7 +45,8 @@ module.exports = async (h) => {
 
   // ----- v0.0.19: easier to use -----
   await as(people.ashby.Email); await pg.click('[data-nav=queue]');
-  ok(await pg.$eval('.qmain', e => e.firstElementChild && e.firstElementChild.classList.contains('next')), 'queue: Do this next is the first thing on the page');
+  // New for you, when there is news, sits above it (it is why the number beside My dashboard lit up).
+  ok(await pg.$eval('.qmain', e => { let f = e.firstElementChild; if (f && f.classList.contains('news')) f = f.nextElementSibling; return !!f && f.classList.contains('next'); }), 'queue: Do this next is the first thing on the page, under New for you when there is news');
   ok(!(await pg.isVisible('.ql [data-act=snooze]')) && !!(await pg.$('.ql details.mnu [data-act=snooze]')), 'queue: Later and the rest sit behind More');
   await pg.click('.ql details.mnu summary >> nth=0'); ok(await pg.isVisible('.ql details.mnu[open] .mnu-p'), 'queue: More opens its menu');
   await pg.click('.qb-title'); ok(!(await pg.$('.ql details.mnu[open]')), 'queue: clicking elsewhere closes the menu');

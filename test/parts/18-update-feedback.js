@@ -53,6 +53,7 @@ module.exports = async (h) => {
   await as(people.morgan.Email); await pg.click('[data-nav=feedback]'); await pg.click('#fb-zm'); await idle(); await pg.waitForTimeout(500);
   const zg = (mock.zmGot || [])[0] || {};
   ok(zg.what === 'Dark mode please' && zg.answers && zg.answers.q1 === 'Feature' && zg.source === 'echelon' && mock.lists.Ech_Feedback.items.find(x => x.Id === 900).Status === 'Seen', 'feedback: sends new feedback to a Zomello form as cards, with its type');
+  ok(zg.answers && zg.answers.q2 === 'Night shift', 'feedback: the details someone wrote fill the form\'s details question, not a "Sent from Echelon" filler');
   st.Config = keepCfg;
 
   // ----- Find box on long people lists -----

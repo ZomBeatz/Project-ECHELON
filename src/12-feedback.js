@@ -11,6 +11,10 @@
     labels: [{ Bug: 'Bug', Feature: 'Feature', Question: 'Question' }[x.Kind] || 'Idea'], priority: 'medium' })) }, null, 1);
   // A Zomello form link (https://host/form/<token>) can take cards straight from here, through Zomello's JSON form API.
   const zmForm = () => { const m = fbUrl().match(/^(https:\/\/[^/]+)\/form\/([A-Za-z0-9_-]+)/); return m ? { base: m[1] + '/form/' + m[2] } : null; };
+  // The text question on a Zomello form that asks for details, if it has one: a long text question first, then any text question whose label asks to describe or detail.
+  const zmDetQ = (info, typeQ) => { const qs = (info.questions || []).filter(q => q !== typeQ && !['choice', 'checks', 'date', 'number', 'email'].includes(q.type));
+    const asks = (q) => /detail|describ|explain|issue|problem|bug|feature|feedback|comment|tell us|what happened|suggest/i.test(q.label || '');
+    return qs.find(q => /long|para|textarea/i.test(q.type || '') && asks(q)) || qs.find(asks) || qs.find(q => /long|para|textarea/i.test(q.type || '')) || null; };
   const zmSend = async (items) => {
     const f = zmForm(); if (!f) throw new Error('not a form link');
     const info = await (await fetch(f.base + '/info', { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(r => { if (!r.ok) throw new Error('form ' + r.status); return r; })).json();
@@ -19,6 +23,9 @@
     for (const x of items) {
       const answers = {}; if (typeQ) { const want = x.Kind || 'Other', ops = typeQ.options || [], opt = ops.find(o => String(o).toLowerCase() === want.toLowerCase()) || ops.find(o => /other/i.test(o));
         if (opt || !ops.length) answers[typeQ.id] = opt || want; else if (typeQ.required) answers[typeQ.id] = ops[0]; }
+      // The form's own details question (like "Please detail your issue") gets what the person wrote, so their words reach the card.
+      const detQ = zmDetQ(info, typeQ), det = String(x.Details || '').trim() || String(x.Title || '').trim();
+      if (detQ && det) answers[detQ.id] = det.slice(0, 4000);
       // Questions the form requires that Echelon has no answer for get a plain filler, so the card still goes through.
       (info.questions || []).filter(q => q.required && answers[q.id] === undefined).forEach(q => { const ops = q.options || [];
         const v = q.type === 'choice' ? ops[0] : q.type === 'checks' ? ops.slice(0, 1) : q.type === 'date' ? todayStr() : q.type === 'number' ? '0' : q.type === 'email' ? null : 'Sent from Echelon';
