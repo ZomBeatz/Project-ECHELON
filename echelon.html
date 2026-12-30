@@ -5916,10 +5916,18 @@ OUTPUT: only the JSON below`); };
   const allDayChips = (list, mine) => list.filter(a => !a.StartTime).map(a => `<button type="button" class="ad ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}">${esc(mine ? evLabel(a, true) : `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}`)}</button>`).join('');
   const dueChips = (tasks) => tasks.map(t => `<button type="button" class="ad due" data-act="openModal" data-id="${t.Id}" title="Due">${dot(t)} ${esc(t.Title)}</button>`).join('');
   const calPeople = () => isLead() ? [S.me, ...everyoneBelow()] : [S.me];
+  /* Team time away on your own calendar: a lead's Me view also shows when their people are out all day (leave, TDY, quarters...),
+     as "Name: Leave", never the note. On unless they turn it off for themselves (Prefs.calTeamAway false). Before v0.0.77 the
+     Me view showed only your own entries, so leave a lead put in for someone else seemed to disappear. */
+  const calAwayOn = () => isLead() && myPrefs().calTeamAway !== false;
+  const teamAwayOf = (a) => num(a.MemberId) !== num(S.me.Id) && fullDay(a) && isAwayKind(a.Kind);
+  const meCal = () => { const ids = calAwayOn() ? new Set(everyoneBelow().map(m => num(m.Id))) : null;
+    return S.absences.filter(a => num(a.MemberId) === num(S.me.Id) || (ids && ids.has(num(a.MemberId)) && teamAwayOf(a))); };
+  const meLabel = (a) => teamAwayOf(a) ? `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}` : evLabel(a, true);
   const renderCalDay = (day, team) => {
     if (!team) {
-      const ev = evsFor(S.me.Id, day);
-      return timeGrid([{ key: day, head: esc(parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), today: day === todayStr(), allDay: allDayChips(ev, true) + dueChips(dueOn(S.me, day)), events: ev.filter(a => a.StartTime) }]);
+      const ev = evsFor(S.me.Id, day), away = meCal().filter(a => teamAwayOf(a) && startOf(a) <= day && endOf(a) >= day);
+      return timeGrid([{ key: day, head: esc(parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), today: day === todayStr(), allDay: allDayChips(ev, true) + allDayChips(away, false) + dueChips(dueOn(S.me, day)), events: ev.filter(a => a.StartTime) }]);
     }
     const ppl = calPeople(), all = ppl.flatMap(m => evsFor(m.Id, day)), out = all.filter(a => !a.StartTime && isAwayKind(a.Kind)), timed = all.filter(a => a.StartTime);
     const avail = ppl.filter(m => !awayFull(m.Id, day)).length;
@@ -5928,7 +5936,7 @@ OUTPUT: only the JSON below`); };
   };
   const renderCalWeek = (day, team) => {
     const mon = mondayOf(day), days = [0, 1, 2, 3, 4].map(i => shiftDay(mon, i)), head = (d) => `<span>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'short' }))}</span> <b>${parseDay(d).getDate()}</b>`;
-    if (!team) { const sb = Object.assign(spanBars(S.absences.filter(a => num(a.MemberId) === num(S.me.Id)), days), { label: (a) => evLabel(a, true) });
+    if (!team) { const sb = Object.assign(spanBars(meCal(), days), { label: meLabel });
       return timeGrid(days.map(d => { const ev = evsFor(S.me.Id, d); return { key: d, head: head(d), today: d === todayStr(), allDay: dueChips(dueOn(S.me, d)), events: ev.filter(a => a.StartTime) }; }), sb); }
     const ppl = calPeople(), rows = ppl.filter(m => days.some(d => absOn(m.Id, d).length));
     return `<div class="wk-team"><div class="wk-row wk-h"><div></div>${days.map(d => `<div class="${d === todayStr() ? 'today' : ''}">${head(d)}</div>`).join('')}</div>
@@ -5937,11 +5945,11 @@ OUTPUT: only the JSON below`); };
       <div class="wk-row wk-f"><div>Available</div>${days.map(d => { const n = ppl.filter(m => !awayFull(m.Id, d)).length; return `<div class="${n / ppl.length < 0.75 ? 'low' : ''}">${n}/${ppl.length}</div>`; }).join('')}</div></div>`;
   };
   const renderCalList = (team) => {
-    const ids = new Set((team ? calPeople() : [S.me]).map(m => num(m.Id))), until = addDays(45);
-    const list = S.absences.filter(a => ids.has(num(a.MemberId)) && endOf(a) >= todayStr() && startOf(a) <= until).sort(byStart);
+    const ids = new Set(calPeople().map(m => num(m.Id))), until = addDays(45);
+    const list = (team ? S.absences.filter(a => ids.has(num(a.MemberId))) : meCal()).filter(a => endOf(a) >= todayStr() && startOf(a) <= until).sort(byStart);
     const by = {}; list.forEach(a => { const k = startOf(a) < todayStr() ? todayStr() : startOf(a); (by[k] = by[k] || []).push(a); });
     return `<div class="clist">${Object.keys(by).sort().map(d => `<div class="cl-day"><div class="cl-date"><b>${parseDay(d).getDate()}</b><span>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short' }))}</span></div><div class="cl-items">
-      ${by[d].map(a => `<button type="button" class="cl-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(team && num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
+      ${by[d].map(a => `<button type="button" class="cl-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
   };
   const renderSchedule = () => {
     if (S.missingLists.has(L.absences)) return `<div class="solo"><div class="card"><h3>Calendar</h3><div class="focus" style="font-size:13px">The Ech_Absences list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
@@ -5950,7 +5958,7 @@ OUTPUT: only the JSON below`); };
     const label = view === 'day' ? parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : view === 'week' ? (() => { const m = mondayOf(day), f = shiftDay(m, 4); return `${parseDay(m).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} to ${parseDay(f).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`; })() : 'Coming up';
     return `<div class="calbar">
         <div class="row"><button type="button" class="btn" data-cal="today">Today</button><button type="button" class="btn icon" data-cal="prev" aria-label="Back" ${view === 'list' ? 'disabled' : ''}>‹</button><button type="button" class="btn icon" data-cal="next" aria-label="Forward" ${view === 'list' ? 'disabled' : ''}>›</button><h2 class="cal-lbl">${esc(label)}</h2></div>
-        <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}
+        <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}${isLead() && !team && !testPerson() ? `<label class="row cal-away" style="font-size:13px;gap:4px" title="Show when your people are out all day on your own calendar. Only you see this choice."><input type="checkbox" id="cal-away" ${calAwayOn() ? 'checked' : ''} />Team time away</label>` : ''}
           <div class="seg">${[['day', 'Day'], ...(narrow ? [] : [['week', 'Work week']]), ['list', 'List']].map(([k, l]) => `<button type="button" data-calview="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>
           <button type="button" class="btn" data-act="awayNew">TDY or deployed</button><button type="button" class="btn" data-act="calOutlook">Outlook</button><button type="button" class="btn pri" data-act="evNew">Add</button></div></div>
       ${lvCard()}${cpCard()}
@@ -7964,9 +7972,11 @@ OUTPUT: only this JSON, no other text, most important first.
   const zmDetQ = (info, typeQ) => { const qs = (info.questions || []).filter(q => q !== typeQ && !['choice', 'checks', 'date', 'number', 'email'].includes(q.type));
     const asks = (q) => /detail|describ|explain|issue|problem|bug|feature|feedback|comment|tell us|what happened|suggest/i.test(q.label || '');
     return qs.find(q => /long|para|textarea/i.test(q.type || '') && asks(q)) || qs.find(asks) || qs.find(q => /long|para|textarea/i.test(q.type || '')) || null; };
-  const zmSend = async (items) => {
+  // mark: set each one to Seen after it goes (the admin button). A suggestion sent the moment someone presses Send is saved as Seen instead.
+  const zmSend = async (items, mark = true) => {
     const f = zmForm(); if (!f) throw new Error('not a form link');
-    const info = await (await fetch(f.base + '/info', { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(r => { if (!r.ok) throw new Error('form ' + r.status); return r; })).json();
+    const sig = () => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined); // never keep Send waiting on a network that blocks the form
+    const info = await (await fetch(f.base + '/info', { credentials: 'omit', referrerPolicy: 'no-referrer', signal: sig() }).then(r => { if (!r.ok) throw new Error('form ' + r.status); return r; })).json();
     const typeQ = (info.questions || []).find(q => /type|kind/i.test(q.label || ''));
     let sent = 0;
     for (const x of items) {
@@ -7979,9 +7989,9 @@ OUTPUT: only this JSON, no other text, most important first.
       (info.questions || []).filter(q => q.required && answers[q.id] === undefined).forEach(q => { const ops = q.options || [];
         const v = q.type === 'choice' ? ops[0] : q.type === 'checks' ? ops.slice(0, 1) : q.type === 'date' ? todayStr() : q.type === 'number' ? '0' : q.type === 'email' ? null : 'Sent from Echelon';
         if (v !== null && v !== undefined) answers[q.id] = v; });
-      const r = await fetch(f.base + '/json', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: x.FromName || 'Echelon user', what: String(x.Title || '').slice(0, 200), details: String(x.Details || '').slice(0, 4000), answers, source: 'echelon' }) });
+      const r = await fetch(f.base + '/json', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', signal: sig(), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: x.FromName || 'Echelon user', what: String(x.Title || '').slice(0, 200), details: String(x.Details || '').slice(0, 4000), answers, source: 'echelon' }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || ('Zomello said ' + r.status));
-      await spUpdate(L.feedback, x.Id, { Status: 'Seen' }); sent++;
+      if (mark) await spUpdate(L.feedback, x.Id, { Status: 'Seen' }); sent++;
     }
     return sent;
   };
@@ -8003,9 +8013,9 @@ OUTPUT: only this JSON, no other text, most important first.
           <div class="fg"><div class="f"><label for="fb-kind">Type</label><select id="fb-kind" class="sel">${FB_KINDS.map(k => `<option>${k}</option>`).join('')}</select></div>
           <div class="f"><label for="fb-title">In a few words</label><input id="fb-title" class="inp" maxlength="200" /></div></div>
           <div class="f"><label for="fb-det">Details</label><textarea id="fb-det" style="height:120px" placeholder="What happened or what you would like. Steps to repeat a problem help. No CUI or PII."></textarea></div>
-          <div class="row"><button type="button" class="btn pri" id="fb-send">Send</button>${fbUrl() ? `<a class="btn" href="${esc(fbUrl())}" target="_blank" rel="noopener">Or use the feedback form</a>` : ''}</div>
+          <div class="row"><button type="button" class="btn pri" id="fb-send">Send</button>${fbUrl() && !isZomello() ? `<a class="btn" href="${esc(fbUrl())}" target="_blank" rel="noopener">Or use the feedback form</a>` : ''}</div>
         </div></div>
-      <div class="stk">${isAdmin() && isZomello() ? `<div class="card"><div class="row"><button type="button" class="btn pri" id="fb-zm">Send ${fbNew()} new to Zomello</button><span class="muted">${zmForm() ? 'Sends the new feedback to your Zomello form as cards. If Zomello cannot be reached from this network, it copies them for you to paste instead.' : 'Copies the new feedback as Zomello cards and opens your board. Paste it there to add them.'} They are marked Seen here.</span></div></div>` : ''}<div class="row"><b>${isAdmin() ? 'Everyone\'s feedback' : 'What you sent'}</b><div class="seg">${[['open', 'Open'], ['New', 'New'], ['Done', 'Done'], ['all', 'All']].map(([k, l]) => `<button type="button" data-fbf="${k}" aria-selected="${f === k}">${l}</button>`).join('')}</div></div>
+      <div class="stk">${isAdmin() && isZomello() && (!zmForm() || fbNew()) ? `<div class="card"><div class="row"><button type="button" class="btn pri" id="fb-zm">Send ${fbNew()} new to Zomello</button><span class="muted">${zmForm() ? 'Suggestions go to your Zomello form by themselves when someone presses Send. These could not reach it then. This sends them now, or copies them for you to paste if Zomello still cannot be reached.' : 'Copies the new feedback as Zomello cards and opens your board. Paste it there to add them.'} They are marked Seen here.</span></div></div>` : ''}<div class="row"><b>${isAdmin() ? 'Everyone\'s feedback' : 'What you sent'}</b><div class="seg">${[['open', 'Open'], ['New', 'New'], ['Done', 'Done'], ['all', 'All']].map(([k, l]) => `<button type="button" data-fbf="${k}" aria-selected="${f === k}">${l}</button>`).join('')}</div></div>
         ${shown.map(item).join('') || '<div class="muted">Nothing here.</div>'}</div></div>`;
   };
   /* ===================== Groups =====================
@@ -8387,7 +8397,8 @@ OUTPUT: only this JSON, no other text, most important first.
         '2. Pick the kind (Leave, TDY, Appointment, Comp day and so on), the dates and, for part of a day, the times.',
         '3. Save. Others see that you are out, never why.',
         'Leads can add time away for someone under them. Times are 24-hour: type 0730 or 1630.',
-        'For a meeting, a class or a team day off, leads open Add more people and tick everyone it is for. Each person gets their own copy, so you can change or remove one later without touching the others.'], 'schedule'],
+        'For a meeting, a class or a team day off, leads open Add more people and tick everyone it is for. Each person gets their own copy, so you can change or remove one later without touching the others.',
+        'Leads also see on Me when their people are out all day (leave, TDY and the like), shown by name and kind only. Untick Team time away on the Calendar to see only your own entries. Only you see that choice.'], 'schedule'],
     ['tdy', 'Calendar', 'Long TDY or deployment', 'all', 'tdy deployed deployment return back now',
       ['Use TDY or deployed and pick the month they are back around. A week before, you and their leads are asked: Back now, 2 more weeks, or 1 more month. If the person holds a lead seat, their boss gets a task to name someone to cover it.'], 'schedule'],
     ['comp', 'Calendar', 'Comp days', 'all', 'comp time compensatory day off earned used left balance use by pass family day',
@@ -8770,7 +8781,7 @@ OUTPUT: only this JSON, no other text, most important first.
       </header>
       </div>
       ${testBar}${rmBar()}${rcBar()}
-      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send a suggestion</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
+      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; ${isZomello() && fbOn() ? '<button type="button" class="lnk" data-nav="feedback" id="fb-link">Send a suggestion</button>' : `<a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send a suggestion</a>`}` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
     fitWidgets(); pickSearch(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });
@@ -9317,7 +9328,11 @@ OUTPUT: only this JSON, no other text, most important first.
     on('rd-del', async (btn) => { if (!confirm('Remove this duty?')) return; await spRecycle(L.duties, num(btn.dataset.id), 'Remove duty'); S.modal = null; await loadAll(); toast('Removed'); });
     on('fb-send', async () => {
       const t = $('fb-title').value.trim(), d = $('fb-det').value.trim(); if (!t) return toast('Say it in a few words first');
-      const me = S.realMe || S.me; await spCreate(L.feedback, { Title: t.slice(0, 200), Kind: $('fb-kind').value, Details: d.slice(0, 4000), FromName: me.Title, FromEmail: String(me.Email || '').toLowerCase(), Status: 'New' });
+      const me = S.realMe || S.me, row = { Title: t.slice(0, 200), Kind: $('fb-kind').value, Details: d.slice(0, 4000), FromName: me.Title, FromEmail: String(me.Email || '').toLowerCase(), Status: 'New' };
+      // When the feedback link is a Zomello form, the suggestion goes onto the board right away, with nothing to pick or see.
+      // If the form cannot be reached it stays New, and admins can still send it from here later.
+      if (zmForm()) { try { if (await zmSend([row], false) === 1) row.Status = 'Seen'; } catch (e) {} }
+      await spCreate(L.feedback, row);
       await loadAll(); toast('Sent. Thank you.');
     });
     on('fb-zm', async () => {
@@ -10614,6 +10629,7 @@ OUTPUT: only this JSON, no other text, most important first.
       mn.ontouchend = (e) => { if (sx === null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
         if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && !e.target.closest('input,textarea,select,.modal')) { const b = root.querySelector(`[data-cal="${dx < 0 ? 'next' : 'prev'}"]`); if (b && !b.disabled) b.click(); } }; }
     root.querySelectorAll('[data-calteam]').forEach(b => b.onclick = () => { S.calTeam = b.dataset.calteam === '1'; render(); });
+    if ($('cal-away')) $('cal-away').onchange = () => run(async () => { const on = $('cal-away').checked; await savePrefsNow({ calTeamAway: on }); render(); toast(on ? 'Your people\'s time away shows on Me' : 'Only your own entries show on Me now'); });
     root.querySelectorAll('[data-lvday]').forEach(b => b.onclick = () => { S.calDay = b.dataset.lvday; S.calView = 'day'; S.calTeam = true; render(); });
     root.querySelectorAll('[data-qday]').forEach(b => b.onclick = () => { const n = num(b.dataset.qday); S.qDay = n ? shiftDay(S.qDay || todayStr(), n) : todayStr(); render(); });
     root.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', id: num(b.dataset.ev), occ: b.dataset.evday || '' }; render(); });

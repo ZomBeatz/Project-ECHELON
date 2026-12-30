@@ -189,10 +189,18 @@
   const allDayChips = (list, mine) => list.filter(a => !a.StartTime).map(a => `<button type="button" class="ad ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}">${esc(mine ? evLabel(a, true) : `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}`)}</button>`).join('');
   const dueChips = (tasks) => tasks.map(t => `<button type="button" class="ad due" data-act="openModal" data-id="${t.Id}" title="Due">${dot(t)} ${esc(t.Title)}</button>`).join('');
   const calPeople = () => isLead() ? [S.me, ...everyoneBelow()] : [S.me];
+  /* Team time away on your own calendar: a lead's Me view also shows when their people are out all day (leave, TDY, quarters...),
+     as "Name: Leave", never the note. On unless they turn it off for themselves (Prefs.calTeamAway false). Before v0.0.77 the
+     Me view showed only your own entries, so leave a lead put in for someone else seemed to disappear. */
+  const calAwayOn = () => isLead() && myPrefs().calTeamAway !== false;
+  const teamAwayOf = (a) => num(a.MemberId) !== num(S.me.Id) && fullDay(a) && isAwayKind(a.Kind);
+  const meCal = () => { const ids = calAwayOn() ? new Set(everyoneBelow().map(m => num(m.Id))) : null;
+    return S.absences.filter(a => num(a.MemberId) === num(S.me.Id) || (ids && ids.has(num(a.MemberId)) && teamAwayOf(a))); };
+  const meLabel = (a) => teamAwayOf(a) ? `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}` : evLabel(a, true);
   const renderCalDay = (day, team) => {
     if (!team) {
-      const ev = evsFor(S.me.Id, day);
-      return timeGrid([{ key: day, head: esc(parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), today: day === todayStr(), allDay: allDayChips(ev, true) + dueChips(dueOn(S.me, day)), events: ev.filter(a => a.StartTime) }]);
+      const ev = evsFor(S.me.Id, day), away = meCal().filter(a => teamAwayOf(a) && startOf(a) <= day && endOf(a) >= day);
+      return timeGrid([{ key: day, head: esc(parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), today: day === todayStr(), allDay: allDayChips(ev, true) + allDayChips(away, false) + dueChips(dueOn(S.me, day)), events: ev.filter(a => a.StartTime) }]);
     }
     const ppl = calPeople(), all = ppl.flatMap(m => evsFor(m.Id, day)), out = all.filter(a => !a.StartTime && isAwayKind(a.Kind)), timed = all.filter(a => a.StartTime);
     const avail = ppl.filter(m => !awayFull(m.Id, day)).length;
@@ -201,7 +209,7 @@
   };
   const renderCalWeek = (day, team) => {
     const mon = mondayOf(day), days = [0, 1, 2, 3, 4].map(i => shiftDay(mon, i)), head = (d) => `<span>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'short' }))}</span> <b>${parseDay(d).getDate()}</b>`;
-    if (!team) { const sb = Object.assign(spanBars(S.absences.filter(a => num(a.MemberId) === num(S.me.Id)), days), { label: (a) => evLabel(a, true) });
+    if (!team) { const sb = Object.assign(spanBars(meCal(), days), { label: meLabel });
       return timeGrid(days.map(d => { const ev = evsFor(S.me.Id, d); return { key: d, head: head(d), today: d === todayStr(), allDay: dueChips(dueOn(S.me, d)), events: ev.filter(a => a.StartTime) }; }), sb); }
     const ppl = calPeople(), rows = ppl.filter(m => days.some(d => absOn(m.Id, d).length));
     return `<div class="wk-team"><div class="wk-row wk-h"><div></div>${days.map(d => `<div class="${d === todayStr() ? 'today' : ''}">${head(d)}</div>`).join('')}</div>
@@ -210,11 +218,11 @@
       <div class="wk-row wk-f"><div>Available</div>${days.map(d => { const n = ppl.filter(m => !awayFull(m.Id, d)).length; return `<div class="${n / ppl.length < 0.75 ? 'low' : ''}">${n}/${ppl.length}</div>`; }).join('')}</div></div>`;
   };
   const renderCalList = (team) => {
-    const ids = new Set((team ? calPeople() : [S.me]).map(m => num(m.Id))), until = addDays(45);
-    const list = S.absences.filter(a => ids.has(num(a.MemberId)) && endOf(a) >= todayStr() && startOf(a) <= until).sort(byStart);
+    const ids = new Set(calPeople().map(m => num(m.Id))), until = addDays(45);
+    const list = (team ? S.absences.filter(a => ids.has(num(a.MemberId))) : meCal()).filter(a => endOf(a) >= todayStr() && startOf(a) <= until).sort(byStart);
     const by = {}; list.forEach(a => { const k = startOf(a) < todayStr() ? todayStr() : startOf(a); (by[k] = by[k] || []).push(a); });
     return `<div class="clist">${Object.keys(by).sort().map(d => `<div class="cl-day"><div class="cl-date"><b>${parseDay(d).getDate()}</b><span>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short' }))}</span></div><div class="cl-items">
-      ${by[d].map(a => `<button type="button" class="cl-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(team && num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
+      ${by[d].map(a => `<button type="button" class="cl-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
   };
   const renderSchedule = () => {
     if (S.missingLists.has(L.absences)) return `<div class="solo"><div class="card"><h3>Calendar</h3><div class="focus" style="font-size:13px">The Ech_Absences list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
@@ -223,7 +231,7 @@
     const label = view === 'day' ? parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : view === 'week' ? (() => { const m = mondayOf(day), f = shiftDay(m, 4); return `${parseDay(m).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} to ${parseDay(f).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`; })() : 'Coming up';
     return `<div class="calbar">
         <div class="row"><button type="button" class="btn" data-cal="today">Today</button><button type="button" class="btn icon" data-cal="prev" aria-label="Back" ${view === 'list' ? 'disabled' : ''}>‹</button><button type="button" class="btn icon" data-cal="next" aria-label="Forward" ${view === 'list' ? 'disabled' : ''}>›</button><h2 class="cal-lbl">${esc(label)}</h2></div>
-        <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}
+        <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}${isLead() && !team && !testPerson() ? `<label class="row cal-away" style="font-size:13px;gap:4px" title="Show when your people are out all day on your own calendar. Only you see this choice."><input type="checkbox" id="cal-away" ${calAwayOn() ? 'checked' : ''} />Team time away</label>` : ''}
           <div class="seg">${[['day', 'Day'], ...(narrow ? [] : [['week', 'Work week']]), ['list', 'List']].map(([k, l]) => `<button type="button" data-calview="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>
           <button type="button" class="btn" data-act="awayNew">TDY or deployed</button><button type="button" class="btn" data-act="calOutlook">Outlook</button><button type="button" class="btn pri" data-act="evNew">Add</button></div></div>
       ${lvCard()}${cpCard()}

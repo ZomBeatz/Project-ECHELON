@@ -41,9 +41,22 @@ module.exports = async (h) => {
   const made = AB().slice(n0).filter(a => a.Note === 'Cyber awareness class');
   ok(made.length === 3 && [brandt.Id, tessa.Id, mateo.Id].every(id => made.some(a => a.MemberId === id && a.Kind === 'Training' && a.StartTime === '09:00' && a.StartDate === lday(20))), 'cal people: each person gets their own copy of the entry');
   ok(/Added for 3 people/.test(await pg.textContent('body')), 'cal people: it says how many people it was added for');
+  /* ===== Team time away shows on a lead's own calendar ===== */
+  const lv = { Id: 99981, Title: 'Leave: test', MemberId: picks[0], MemberName: M().find(m => m.Id === picks[0]).Title, Kind: 'Leave', StartDate: lday(3), EndDate: lday(4), StartTime: '', EndTime: '', Note: 'Family trip private', AddedBy: 'test' };
+  mock.lists.Ech_Absences.items.push(lv);
+  await as(lead.Email); await pg.click('[data-nav=schedule]'); await idle(); await pg.click('[data-calteam="0"]'); await pg.click('[data-calview=list]'); await idle();
+  const lt = await pg.textContent('.clist');
+  ok(new RegExp(lv.MemberName + ': Leave').test(lt) && !/Family trip private/.test(lt) && await pg.isChecked('#cal-away'), 'team away: a lead\'s Me calendar shows their people\'s leave by default, never the note');
+  await pg.uncheck('#cal-away'); await idle();
+  const lt2 = await pg.textContent('.clist').catch(() => '');
+  ok(!new RegExp(lv.MemberName + ': Leave').test(lt2) && JSON.parse(M().find(m => m.Id === lead.Id).Prefs || '{}').calTeamAway === false, 'team away: turning off Team time away hides it, and the choice is saved for them');
+  await pg.check('#cal-away'); await idle();
+  ok(JSON.parse(M().find(m => m.Id === lead.Id).Prefs || '{}').calTeamAway === true && new RegExp(lv.MemberName + ': Leave').test(await pg.textContent('.clist')), 'team away: turning it back on shows it again');
+  mock.lists.Ech_Absences.items = AB().filter(a => a !== lv);
   // A member with nobody under them (Brandt by now) has no Add more people.
   await as(people.brandt.Email); await pg.click('[data-nav=schedule]'); await idle(); await pg.click('main [data-act=evNew]');
   ok(!(await pg.$('details.ev-also')), 'cal people: someone who only adds for themselves sees no Add more people');
+  ok(!(await pg.$('#cal-away')), 'team away: someone with nobody under them has no Team time away switch');
   await pg.click('#md-close');
   mock.lists.Ech_Absences.items = AB().filter(a => !made.includes(a));
 };
