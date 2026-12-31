@@ -22,7 +22,7 @@ Edit `src/`, never `echelon.html`. `node scripts/build-app.js` (or `npm run buil
 | `src/07-team.js` | Chain of command, delegation, Opened notes (`markOpened`, `seenChip`), Tasks page (`renderDelegate`), priorities, team board, widgets (`widgetHtml`), goals (`goalsFor`) |
 | `src/08-look.js` | Profiles, personal look and the look studio (`applyPrefs`, `studioTab`) |
 | `src/09-personal.js` | Own order, snooze, kudos, team settings, weekly recap, tips, weekly report (WAR), `statusSubs` |
-| `src/10-calendar.js` | Calendar (Ech_Absences) |
+| `src/10-calendar.js` | Calendar (Ech_Absences), one new entry for several people (`evAlso`, leave rule check for all of them `lvOkMany`) |
 | `src/10-comp.js` | Comp days (Ech_CompDays): earned days, Comp day calendar entries as days used, the balance (`cpCalc`), the Calendar card (`cpCard`), the window (`renderComp`) and the check before saving (`cpOk`) |
 | `src/11-acct.js` | Accountability, Manpower, moving people |
 | `src/11-decs.js` | Team > Records > Decorations (Ech_Decorations): awards and decorations (`decsOf`), people leaving with none started (`decOpp`), the tab and quick guide (`decTab`), the window (`renderDecModal`), work it is based on (`decWork`, TaskIds) |

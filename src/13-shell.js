@@ -67,7 +67,7 @@
       </header>
       </div>
       ${testBar}${rmBar()}${rcBar()}
-      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; <a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send a suggestion</a>` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
+      <main id="ech-main" tabindex="-1">${subOk && !S.q.trim() ? statusSeg(grp) : ''}${body}<div class="efoot">Echelon ${ECH_VERSION}${fbUrl() ? ` &middot; ${isZomello() && fbOn() ? '<button type="button" class="lnk" data-nav="feedback" id="fb-link">Send a suggestion</button>' : `<a href="${esc(fbUrl())}" target="_blank" rel="noopener" id="fb-link">Send a suggestion</a>`}` : ''}${FEEDBACK_ON ? ` &middot; <button type="button" class="lnk" data-act="bug">Report a problem or idea</button>` : ''}</div></main>
       ${renderModal()}`;
     wireEvents();
     fitWidgets(); pickSearch(); root.querySelectorAll('.wgrid img').forEach(i => { if (!i.complete) i.addEventListener('load', fitWidgets, { once: true }); });

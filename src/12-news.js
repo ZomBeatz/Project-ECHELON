@@ -69,7 +69,7 @@
     const line = (x) => `<li><span class="nw-who">${esc(x.who)}</span> ${esc(x.verb)} ${x.t ? `<button type="button" class="lnk" data-act="openModal" data-id="${x.t.Id}">${esc(x.t.Title)}</button>` : `<button type="button" class="lnk" data-gopen="${num(x.g.Id)}">${esc(x.g.Title || 'a group')}</button>`}
       <span class="muted nw-at">${agoTxt(x.at)}</span>${x.note ? `<div class="muted nw-note">${esc(String(x.note).slice(0, 140))}</div>` : ''}</li>`;
     const top = S.newsAll ? all : all.slice(0, 4), more = all.length - top.length;
-    return `<section class="card news" aria-label="New for you"><div class="ch"><h3>New for you <span class="nbadge">${all.length}</span></h3><button type="button" class="btn sm" id="nw-seen" title="Clear this list. Dots stay on tasks until you open them.">Got it</button></div>
+    return `<section class="card news" aria-label="New for you"><div class="ch"><div><h3>New for you <span class="nbadge">${all.length}</span></h3><div class="muted nw-why">The number on My dashboard counts these.</div></div><button type="button" class="btn sm" id="nw-seen" title="Clear this list. Dots stay on tasks until you open them.">Got it</button></div>
       <ul class="nw">${top.map(line).join('')}</ul>
       ${more ? `<button type="button" class="lnk nw-more" id="nw-all">Show ${more} more</button>` : ''}</section>`;
   };

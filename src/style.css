@@ -362,6 +362,7 @@
 #ech .nw-at{font-size:12px;margin-left:4px}
 #ech .nw-note{font-size:12.5px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ech .nw-more{font-size:13px;margin-top:8px}
+#ech .nw-why{font-size:12.5px;margin-top:1px}
 #ech .udot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc,#2563eb);margin-left:6px;vertical-align:middle;flex:none}
 /* Keyboard: a clear ring on whatever has focus, and a skip link for the top bar */
 #ech :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -764,3 +765,6 @@
 #ech .oinc-pw{margin-bottom:10px}#ech .oinc-pw>.oinc-pool{margin-bottom:0}
 #ech .oinc-pool>summary.acts1{padding-right:130px}#ech .oinc-pool>summary.acts2{padding-right:280px}
 #ech .md-it.up span{width:76px}
+#ech .ev-also{margin:4px 0;font-size:13px}
+#ech .ev-also summary{cursor:pointer;font-weight:600;min-height:32px;display:list-item}
+#ech .ev-also-l{max-height:200px;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:4px;border:1px solid var(--line,#d4d9e1);border-radius:6px}

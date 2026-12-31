@@ -200,7 +200,11 @@
     on('rd-del', async (btn) => { if (!confirm('Remove this duty?')) return; await spRecycle(L.duties, num(btn.dataset.id), 'Remove duty'); S.modal = null; await loadAll(); toast('Removed'); });
     on('fb-send', async () => {
       const t = $('fb-title').value.trim(), d = $('fb-det').value.trim(); if (!t) return toast('Say it in a few words first');
-      const me = S.realMe || S.me; await spCreate(L.feedback, { Title: t.slice(0, 200), Kind: $('fb-kind').value, Details: d.slice(0, 4000), FromName: me.Title, FromEmail: String(me.Email || '').toLowerCase(), Status: 'New' });
+      const me = S.realMe || S.me, row = { Title: t.slice(0, 200), Kind: $('fb-kind').value, Details: d.slice(0, 4000), FromName: me.Title, FromEmail: String(me.Email || '').toLowerCase(), Status: 'New' };
+      // When the feedback link is a Zomello form, the suggestion goes onto the board right away, with nothing to pick or see.
+      // If the form cannot be reached it stays New, and admins can still send it from here later.
+      if (zmForm()) { try { if (await zmSend([row], false) === 1) row.Status = 'Seen'; } catch (e) {} }
+      await spCreate(L.feedback, row);
       await loadAll(); toast('Sent. Thank you.');
     });
     on('fb-zm', async () => {
@@ -1497,6 +1501,7 @@
       mn.ontouchend = (e) => { if (sx === null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
         if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && !e.target.closest('input,textarea,select,.modal')) { const b = root.querySelector(`[data-cal="${dx < 0 ? 'next' : 'prev'}"]`); if (b && !b.disabled) b.click(); } }; }
     root.querySelectorAll('[data-calteam]').forEach(b => b.onclick = () => { S.calTeam = b.dataset.calteam === '1'; render(); });
+    if ($('cal-away')) $('cal-away').onchange = () => run(async () => { const on = $('cal-away').checked; await savePrefsNow({ calTeamAway: on }); render(); toast(on ? 'Your people\'s time away shows on Me' : 'Only your own entries show on Me now'); });
     root.querySelectorAll('[data-lvday]').forEach(b => b.onclick = () => { S.calDay = b.dataset.lvday; S.calView = 'day'; S.calTeam = true; render(); });
     root.querySelectorAll('[data-qday]').forEach(b => b.onclick = () => { const n = num(b.dataset.qday); S.qDay = n ? shiftDay(S.qDay || todayStr(), n) : todayStr(); render(); });
     root.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => { S.modal = { type: 'ev', id: num(b.dataset.ev), occ: b.dataset.evday || '' }; render(); });
@@ -1514,7 +1519,19 @@
       if (!$('ev-all').checked && !$('ev-t1').value) return toast('Add a start time, or tick All day');
       const id = num(btn.dataset.id), a = id && S.absences.find(x => num(x.Id) === id && !x._occ);
       const who = a ? (S.allMembers.find(m => num(m.Id) === num(a.MemberId)) || S.me) : (S.members.find(m => num(m.Id) === num($('ev-who') ? $('ev-who').value : S.me.Id)) || S.me);
+      // A new entry can go to more people at once (Add more people): each of them gets their own copy.
+      const also = a ? [] : [...root.querySelectorAll('.ev-also-c:checked')].map(c => num(c.value)).filter(i => i !== num(who.Id));
+      const whos = [who, ...also.map(i => calPeople().find(m => num(m.Id) === i)).filter(Boolean)];
       const body = absBody(who);
+      if (whos.length > 1) {
+        if (!lvOkMany(whos, body.StartDate, body.EndDate, body.Kind, !body.StartTime)) return;
+        for (const w of whos) if (!cpOk(w, absBody(w), 0)) return;
+        let n = 0, cvs = [];
+        for (const w of whos) { const ab = await spCreate(L.absences, absBody(w)); n++; const cv = await coverAsk(w, ab); if (cv) cvs.push(cv); }
+        S.modal = null; S.acctD = null; await loadAll();
+        toast(`Added for ${n} people${cvs.length ? `. ${cvs.length === 1 ? cvs[0].boss.Title + ' has a task' : cvs.length + ' supervisors have tasks'} to name a temp.` : ''}`);
+        return;
+      }
       if (!lvOk(who, body.StartDate, body.EndDate, body.Kind, !body.StartTime, a ? a.Id : 0)) return;
       if (!cpOk(who, body, a ? a.Id : 0)) return;
       const ab = a ? Object.assign({}, a, body) : await spCreate(L.absences, body);
@@ -1522,6 +1539,12 @@
       const cv = await coverAsk(who, ab);
       S.modal = null; S.acctD = null; await loadAll(); toast((a ? 'Saved' : `Added for ${who.Title}`) + coverMsg(cv));
     });
+    // Add more people: keep the ticks when the window redraws, and show how many are ticked.
+    const evAlsoSync = () => { const ids = [...root.querySelectorAll('.ev-also-c:checked')].map(c => num(c.value)); if (S.modal) S.modal.also = ids;
+      const n = $('ev-also-n'); if (n) { n.hidden = !ids.length; n.textContent = ids.length ? `(${ids.length})` : ''; } };
+    root.querySelectorAll('.ev-also-c').forEach(c => c.onchange = evAlsoSync);
+    if ($('ev-also-all')) $('ev-also-all').onclick = () => { root.querySelectorAll('.ev-also-c').forEach(c => { c.checked = true; }); evAlsoSync(); };
+    if ($('ev-also-none')) $('ev-also-none').onclick = () => { root.querySelectorAll('.ev-also-c').forEach(c => { c.checked = false; }); evAlsoSync(); };
     if ($('ev-rep')) $('ev-rep').onchange = () => { const f = $('ev-rep').value; root.querySelectorAll('.rep-o').forEach(x => { x.hidden = !f; }); root.querySelectorAll('.rep-w').forEach(x => { x.hidden = !(f === 'w' || f === 'w2'); }); };
     on('ev-skip', async (btn) => { const a = S.absences.find(x => num(x.Id) === num(btn.dataset.id) && !x._occ), r = repOf(a); if (!r) return;
       r.x = [...new Set((r.x || []).filter(d => d >= shiftDay(todayStr(), -62)).concat([btn.dataset.day]))].slice(-40); await spUpdate(L.absences, a.Id, { Repeat: JSON.stringify(r) });

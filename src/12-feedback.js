@@ -11,21 +11,30 @@
     labels: [{ Bug: 'Bug', Feature: 'Feature', Question: 'Question' }[x.Kind] || 'Idea'], priority: 'medium' })) }, null, 1);
   // A Zomello form link (https://host/form/<token>) can take cards straight from here, through Zomello's JSON form API.
   const zmForm = () => { const m = fbUrl().match(/^(https:\/\/[^/]+)\/form\/([A-Za-z0-9_-]+)/); return m ? { base: m[1] + '/form/' + m[2] } : null; };
-  const zmSend = async (items) => {
+  // The text question on a Zomello form that asks for details, if it has one: a long text question first, then any text question whose label asks to describe or detail.
+  const zmDetQ = (info, typeQ) => { const qs = (info.questions || []).filter(q => q !== typeQ && !['choice', 'checks', 'date', 'number', 'email'].includes(q.type));
+    const asks = (q) => /detail|describ|explain|issue|problem|bug|feature|feedback|comment|tell us|what happened|suggest/i.test(q.label || '');
+    return qs.find(q => /long|para|textarea/i.test(q.type || '') && asks(q)) || qs.find(asks) || qs.find(q => /long|para|textarea/i.test(q.type || '')) || null; };
+  // mark: set each one to Seen after it goes (the admin button). A suggestion sent the moment someone presses Send is saved as Seen instead.
+  const zmSend = async (items, mark = true) => {
     const f = zmForm(); if (!f) throw new Error('not a form link');
-    const info = await (await fetch(f.base + '/info', { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(r => { if (!r.ok) throw new Error('form ' + r.status); return r; })).json();
+    const sig = () => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined); // never keep Send waiting on a network that blocks the form
+    const info = await (await fetch(f.base + '/info', { credentials: 'omit', referrerPolicy: 'no-referrer', signal: sig() }).then(r => { if (!r.ok) throw new Error('form ' + r.status); return r; })).json();
     const typeQ = (info.questions || []).find(q => /type|kind/i.test(q.label || ''));
     let sent = 0;
     for (const x of items) {
       const answers = {}; if (typeQ) { const want = x.Kind || 'Other', ops = typeQ.options || [], opt = ops.find(o => String(o).toLowerCase() === want.toLowerCase()) || ops.find(o => /other/i.test(o));
         if (opt || !ops.length) answers[typeQ.id] = opt || want; else if (typeQ.required) answers[typeQ.id] = ops[0]; }
+      // The form's own details question (like "Please detail your issue") gets what the person wrote, so their words reach the card.
+      const detQ = zmDetQ(info, typeQ), det = String(x.Details || '').trim() || String(x.Title || '').trim();
+      if (detQ && det) answers[detQ.id] = det.slice(0, 4000);
       // Questions the form requires that Echelon has no answer for get a plain filler, so the card still goes through.
       (info.questions || []).filter(q => q.required && answers[q.id] === undefined).forEach(q => { const ops = q.options || [];
         const v = q.type === 'choice' ? ops[0] : q.type === 'checks' ? ops.slice(0, 1) : q.type === 'date' ? todayStr() : q.type === 'number' ? '0' : q.type === 'email' ? null : 'Sent from Echelon';
         if (v !== null && v !== undefined) answers[q.id] = v; });
-      const r = await fetch(f.base + '/json', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: x.FromName || 'Echelon user', what: String(x.Title || '').slice(0, 200), details: String(x.Details || '').slice(0, 4000), answers, source: 'echelon' }) });
+      const r = await fetch(f.base + '/json', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', signal: sig(), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: x.FromName || 'Echelon user', what: String(x.Title || '').slice(0, 200), details: String(x.Details || '').slice(0, 4000), answers, source: 'echelon' }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || ('Zomello said ' + r.status));
-      await spUpdate(L.feedback, x.Id, { Status: 'Seen' }); sent++;
+      if (mark) await spUpdate(L.feedback, x.Id, { Status: 'Seen' }); sent++;
     }
     return sent;
   };
@@ -47,8 +56,8 @@
           <div class="fg"><div class="f"><label for="fb-kind">Type</label><select id="fb-kind" class="sel">${FB_KINDS.map(k => `<option>${k}</option>`).join('')}</select></div>
           <div class="f"><label for="fb-title">In a few words</label><input id="fb-title" class="inp" maxlength="200" /></div></div>
           <div class="f"><label for="fb-det">Details</label><textarea id="fb-det" style="height:120px" placeholder="What happened or what you would like. Steps to repeat a problem help. No CUI or PII."></textarea></div>
-          <div class="row"><button type="button" class="btn pri" id="fb-send">Send</button>${fbUrl() ? `<a class="btn" href="${esc(fbUrl())}" target="_blank" rel="noopener">Or use the feedback form</a>` : ''}</div>
+          <div class="row"><button type="button" class="btn pri" id="fb-send">Send</button>${fbUrl() && !isZomello() ? `<a class="btn" href="${esc(fbUrl())}" target="_blank" rel="noopener">Or use the feedback form</a>` : ''}</div>
         </div></div>
-      <div class="stk">${isAdmin() && isZomello() ? `<div class="card"><div class="row"><button type="button" class="btn pri" id="fb-zm">Send ${fbNew()} new to Zomello</button><span class="muted">${zmForm() ? 'Sends the new feedback to your Zomello form as cards. If Zomello cannot be reached from this network, it copies them for you to paste instead.' : 'Copies the new feedback as Zomello cards and opens your board. Paste it there to add them.'} They are marked Seen here.</span></div></div>` : ''}<div class="row"><b>${isAdmin() ? 'Everyone\'s feedback' : 'What you sent'}</b><div class="seg">${[['open', 'Open'], ['New', 'New'], ['Done', 'Done'], ['all', 'All']].map(([k, l]) => `<button type="button" data-fbf="${k}" aria-selected="${f === k}">${l}</button>`).join('')}</div></div>
+      <div class="stk">${isAdmin() && isZomello() && (!zmForm() || fbNew()) ? `<div class="card"><div class="row"><button type="button" class="btn pri" id="fb-zm">Send ${fbNew()} new to Zomello</button><span class="muted">${zmForm() ? 'Suggestions go to your Zomello form by themselves when someone presses Send. These could not reach it then. This sends them now, or copies them for you to paste if Zomello still cannot be reached.' : 'Copies the new feedback as Zomello cards and opens your board. Paste it there to add them.'} They are marked Seen here.</span></div></div>` : ''}<div class="row"><b>${isAdmin() ? 'Everyone\'s feedback' : 'What you sent'}</b><div class="seg">${[['open', 'Open'], ['New', 'New'], ['Done', 'Done'], ['all', 'All']].map(([k, l]) => `<button type="button" data-fbf="${k}" aria-selected="${f === k}">${l}</button>`).join('')}</div></div>
         ${shown.map(item).join('') || '<div class="muted">Nothing here.</div>'}</div></div>`;
   };

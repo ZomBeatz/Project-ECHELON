@@ -53,6 +53,21 @@ module.exports = async (h) => {
   await as(people.morgan.Email); await pg.click('[data-nav=feedback]'); await pg.click('#fb-zm'); await idle(); await pg.waitForTimeout(500);
   const zg = (mock.zmGot || [])[0] || {};
   ok(zg.what === 'Dark mode please' && zg.answers && zg.answers.q1 === 'Feature' && zg.source === 'echelon' && mock.lists.Ech_Feedback.items.find(x => x.Id === 900).Status === 'Seen', 'feedback: sends new feedback to a Zomello form as cards, with its type');
+  ok(zg.answers && zg.answers.q2 === 'Night shift', 'feedback: the details someone wrote fill the form\'s details question, not a "Sent from Echelon" filler');
+  // Sending a suggestion puts it on the Zomello board right away, and nobody who sends one sees Zomello anywhere.
+  await as(people.ashby.Email); await pg.click('[data-nav=feedback]');
+  ok(!/zomello/i.test(await pg.textContent('#ech')) && !/feedback form/.test(await pg.textContent('main')) && (await pg.$eval('#fb-link', e => e.tagName)) === 'BUTTON', 'feedback: with a Zomello form, the sender sees no Zomello, no outside form, and Send a suggestion stays in Echelon');
+  const zn = (mock.zmGot || []).length;
+  await pg.fill('#fb-title', 'Bigger calendar text'); await pg.fill('#fb-det', 'Hard to read on the small laptops'); await pg.click('#fb-send'); await idle(); await pg.waitForTimeout(400);
+  const zs = (mock.zmGot || [])[zn] || {}, zi = mock.lists.Ech_Feedback.items.find(x => x.Title === 'Bigger calendar text');
+  ok(zs.what === 'Bigger calendar text' && zs.answers && zs.answers.q2 === 'Hard to read on the small laptops' && zi && zi.Status === 'Seen', 'feedback: Send puts the suggestion on the Zomello board by itself, with the words, and saves it as Seen');
+  mock.zmDown = true;
+  await pg.fill('#fb-title', 'Offline idea'); await pg.click('#fb-send'); await idle(); await pg.waitForTimeout(400); mock.zmDown = false;
+  const zo = mock.lists.Ech_Feedback.items.find(x => x.Title === 'Offline idea');
+  ok(zo && zo.Status === 'New' && /Sent\. Thank you/.test(await pg.textContent('body')), 'feedback: when the form cannot be reached the suggestion is still saved, as New, and the sender sees no error');
+  await as(people.morgan.Email); await pg.click('[data-nav=feedback]');
+  ok(!!(await pg.$('#fb-zm')) && /could not reach it/.test(await pg.textContent('main')), 'feedback: admins can still send the ones that did not get through');
+  mock.lists.Ech_Feedback.items = mock.lists.Ech_Feedback.items.filter(x => x !== zi && x !== zo);
   st.Config = keepCfg;
 
   // ----- Find box on long people lists -----

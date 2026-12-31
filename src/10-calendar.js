@@ -17,11 +17,12 @@
   const lvDuty = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const holdsDuty = (m, duty, day) => (S.duties || []).some(x => num(x.MemberId) === num(m.Id) && lvDuty(x.Duty) === lvDuty(duty) && (!x.StartDate || String(x.StartDate).slice(0, 10) <= day) && (!x.EndDate || String(x.EndDate).slice(0, 10) >= day));
   const lvPeople = (uid, day) => { const ids = subtreeIds(uid); return S.members.filter(m => ids.includes(num(m.UnitId)) && !(m.ArrivalDate && String(m.ArrivalDate).slice(0, 10) > day)); };
-  // What breaks on one day for one team. alt: { out: member id treated as out, skip: entry id left out (the one being changed) }.
+  // What breaks on one day for one team. alt: { out: member id (or ids, when one entry is added for several people) treated as out, skip: entry id left out (the one being changed) }.
   const lvBreaks = (uid, day, alt) => {
     const r = leaveRule(uid); if (!r || !isWorkDay(uid, day)) return [];
     const ppl = lvPeople(uid, day); if (!ppl.length) return [];
-    const isOut = (m) => (alt && num(alt.out) === num(m.Id)) || S.absences.some(a => num(a.MemberId) === num(m.Id) && !(alt && alt.skip && num(a.Id) === num(alt.skip)) && fullDay(a) && isAwayKind(a.Kind) && startOf(a) <= day && endOf(a) >= day);
+    const outIds = alt && alt.out !== undefined ? new Set([].concat(alt.out).map(num)) : null;
+    const isOut = (m) => (outIds && outIds.has(num(m.Id))) || S.absences.some(a => num(a.MemberId) === num(m.Id) && !(alt && alt.skip && num(a.Id) === num(alt.skip)) && fullDay(a) && isAwayKind(a.Kind) && startOf(a) <= day && endOf(a) >= day);
     const outs = ppl.filter(isOut), inn = ppl.filter(m => !isOut(m)), res = [], min = Math.min(num(r.min), ppl.length);
     if (min > 0 && inn.length < min) res.push({ k: 'min', t: `${inn.length} of ${ppl.length} at work, needs ${min}` });
     if (r.lead && ppl.some(lvLead) && !inn.some(lvLead)) res.push({ k: 'lead', t: 'no supervisor or team lead at work' });
@@ -32,14 +33,15 @@
     return res.length ? res.map(x => Object.assign(x, { out: outs })) : [];
   };
   // Days a new or changed full-day entry for who would break a rule they are part of. Each: { day, uid, t }.
-  const lvCheck = (who, from, to, kind, allDay, skip) => {
+  // also: ids of the other people the same entry is being added for, who are out at the same time.
+  const lvCheck = (who, from, to, kind, allDay, skip, also) => {
     if (!who || !allDay || !isAwayKind(kind) || !from) return [];
     const teams = lvTeams().filter(u => subtreeIds(u.Id).includes(num(who.UnitId))), out = [];
     if (!teams.length) return out;
     let day = from < todayStr() ? todayStr() : from; const end = to && to > from ? to : from;
     for (let i = 0; i < LV_MAX && day <= end; i++, day = shiftDay(day, 1)) {
       for (const u of teams) {
-        const mine = lvBreaks(u.Id, day, { out: who.Id, skip }).filter(x => x.k === 'min' || (x.k === 'lead' && lvLead(who)) || (x.k.startsWith('duty:') && holdsDuty(who, x.k.slice(5), day)));
+        const mine = lvBreaks(u.Id, day, { out: [num(who.Id), ...(also || []).map(num)], skip }).filter(x => x.k === 'min' || (x.k === 'lead' && lvLead(who)) || (x.k.startsWith('duty:') && holdsDuty(who, x.k.slice(5), day)));
         if (mine.length) out.push({ day, uid: num(u.Id), t: mine.map(x => x.t).join('; ') });
       }
     }
@@ -50,6 +52,15 @@
     const b = lvCheck(who, from, to, kind, allDay, skip); if (!b.length) return true;
     const lines = b.slice(0, 6).map(x => `${fmtDay(x.day)}, ${unitTitle(x.uid)}: ${x.t}`);
     return confirm(`This ${String(kind).toLowerCase()} breaks a leave rule on ${b.length === 1 ? '1 work day' : b.length + ' work days'}:\n\n${lines.join('\n')}${b.length > 6 ? `\nand ${b.length - 6} more` : ''}\n\nCheck with ${num(who.Id) === num(S.me.Id) ? 'your supervisor' : 'the team'} first. Save it anyway?`);
+  };
+  // The same warning when one new entry goes to several people at once: one question for all of them.
+  const lvOkMany = (whos, from, to, kind, allDay) => {
+    if (whos.length < 2) return lvOk(whos[0], from, to, kind, allDay, 0);
+    const ids = whos.map(w => num(w.Id)), seen = new Set(), b = [];
+    whos.forEach(w => lvCheck(w, from, to, kind, allDay, 0, ids.filter(i => i !== num(w.Id))).forEach(x => { const k = `${x.day}|${x.uid}|${x.t}`; if (!seen.has(k)) { seen.add(k); b.push(x); } }));
+    if (!b.length) return true;
+    const lines = b.slice(0, 6).map(x => `${fmtDay(x.day)}, ${unitTitle(x.uid)}: ${x.t}`);
+    return confirm(`This ${String(kind).toLowerCase()} for ${whos.length} people breaks a leave rule on ${b.length === 1 ? '1 work day' : b.length + ' work days'}:\n\n${lines.join('\n')}${b.length > 6 ? `\nand ${b.length - 6} more` : ''}\n\nCheck with the team first. Save it anyway?`);
   };
   // Short days in the next LV_DAYS days for the teams this person leads (admins see all). Grouped by day.
   const lvShort = () => {
@@ -178,10 +189,18 @@
   const allDayChips = (list, mine) => list.filter(a => !a.StartTime).map(a => `<button type="button" class="ad ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}">${esc(mine ? evLabel(a, true) : `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}`)}</button>`).join('');
   const dueChips = (tasks) => tasks.map(t => `<button type="button" class="ad due" data-act="openModal" data-id="${t.Id}" title="Due">${dot(t)} ${esc(t.Title)}</button>`).join('');
   const calPeople = () => isLead() ? [S.me, ...everyoneBelow()] : [S.me];
+  /* Team time away on your own calendar: a lead's Me view also shows when their people are out all day (leave, TDY, quarters...),
+     as "Name: Leave", never the note. On unless they turn it off for themselves (Prefs.calTeamAway false). Before v0.0.77 the
+     Me view showed only your own entries, so leave a lead put in for someone else seemed to disappear. */
+  const calAwayOn = () => isLead() && myPrefs().calTeamAway !== false;
+  const teamAwayOf = (a) => num(a.MemberId) !== num(S.me.Id) && fullDay(a) && isAwayKind(a.Kind);
+  const meCal = () => { const ids = calAwayOn() ? new Set(everyoneBelow().map(m => num(m.Id))) : null;
+    return S.absences.filter(a => num(a.MemberId) === num(S.me.Id) || (ids && ids.has(num(a.MemberId)) && teamAwayOf(a))); };
+  const meLabel = (a) => teamAwayOf(a) ? `${a.MemberName}: ${CAL_LBL[a.Kind] || a.Kind}` : evLabel(a, true);
   const renderCalDay = (day, team) => {
     if (!team) {
-      const ev = evsFor(S.me.Id, day);
-      return timeGrid([{ key: day, head: esc(parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), today: day === todayStr(), allDay: allDayChips(ev, true) + dueChips(dueOn(S.me, day)), events: ev.filter(a => a.StartTime) }]);
+      const ev = evsFor(S.me.Id, day), away = meCal().filter(a => teamAwayOf(a) && startOf(a) <= day && endOf(a) >= day);
+      return timeGrid([{ key: day, head: esc(parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })), today: day === todayStr(), allDay: allDayChips(ev, true) + allDayChips(away, false) + dueChips(dueOn(S.me, day)), events: ev.filter(a => a.StartTime) }]);
     }
     const ppl = calPeople(), all = ppl.flatMap(m => evsFor(m.Id, day)), out = all.filter(a => !a.StartTime && isAwayKind(a.Kind)), timed = all.filter(a => a.StartTime);
     const avail = ppl.filter(m => !awayFull(m.Id, day)).length;
@@ -190,7 +209,7 @@
   };
   const renderCalWeek = (day, team) => {
     const mon = mondayOf(day), days = [0, 1, 2, 3, 4].map(i => shiftDay(mon, i)), head = (d) => `<span>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'short' }))}</span> <b>${parseDay(d).getDate()}</b>`;
-    if (!team) { const sb = Object.assign(spanBars(S.absences.filter(a => num(a.MemberId) === num(S.me.Id)), days), { label: (a) => evLabel(a, true) });
+    if (!team) { const sb = Object.assign(spanBars(meCal(), days), { label: meLabel });
       return timeGrid(days.map(d => { const ev = evsFor(S.me.Id, d); return { key: d, head: head(d), today: d === todayStr(), allDay: dueChips(dueOn(S.me, d)), events: ev.filter(a => a.StartTime) }; }), sb); }
     const ppl = calPeople(), rows = ppl.filter(m => days.some(d => absOn(m.Id, d).length));
     return `<div class="wk-team"><div class="wk-row wk-h"><div></div>${days.map(d => `<div class="${d === todayStr() ? 'today' : ''}">${head(d)}</div>`).join('')}</div>
@@ -199,11 +218,11 @@
       <div class="wk-row wk-f"><div>Available</div>${days.map(d => { const n = ppl.filter(m => !awayFull(m.Id, d)).length; return `<div class="${n / ppl.length < 0.75 ? 'low' : ''}">${n}/${ppl.length}</div>`; }).join('')}</div></div>`;
   };
   const renderCalList = (team) => {
-    const ids = new Set((team ? calPeople() : [S.me]).map(m => num(m.Id))), until = addDays(45);
-    const list = S.absences.filter(a => ids.has(num(a.MemberId)) && endOf(a) >= todayStr() && startOf(a) <= until).sort(byStart);
+    const ids = new Set(calPeople().map(m => num(m.Id))), until = addDays(45);
+    const list = (team ? S.absences.filter(a => ids.has(num(a.MemberId))) : meCal()).filter(a => endOf(a) >= todayStr() && startOf(a) <= until).sort(byStart);
     const by = {}; list.forEach(a => { const k = startOf(a) < todayStr() ? todayStr() : startOf(a); (by[k] = by[k] || []).push(a); });
     return `<div class="clist">${Object.keys(by).sort().map(d => `<div class="cl-day"><div class="cl-date"><b>${parseDay(d).getDate()}</b><span>${esc(parseDay(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short' }))}</span></div><div class="cl-items">
-      ${by[d].map(a => `<button type="button" class="cl-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(team && num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
+      ${by[d].map(a => `<button type="button" class="cl-it ev-${evK(a.Kind)}" data-ev="${a.Id}" data-evday="${a._day || ''}"><span class="cl-t">${a.StartTime ? esc(time12(a.StartTime)) + (a.EndTime ? '-' + esc(time12(a.EndTime)) : '') : 'All day'}</span><b>${esc(num(a.MemberId) !== num(S.me.Id) ? a.MemberName + ': ' + (CAL_LBL[a.Kind] || a.Kind) : evLabel(a, true))}</b>${endOf(a) !== startOf(a) ? `<span class="muted">until ${esc(fmtDay(endOf(a)))}</span>` : ''}</button>`).join('')}</div></div>`).join('') || '<div class="muted">Nothing in the next 45 days.</div>'}</div>`;
   };
   const renderSchedule = () => {
     if (S.missingLists.has(L.absences)) return `<div class="solo"><div class="card"><h3>Calendar</h3><div class="focus" style="font-size:13px">The Ech_Absences list is not on this site yet. ${isAdmin() ? 'Open Admin, then the list checker, and press Add what\'s missing.' : 'Ask a site owner to add it with the list checker.'}</div></div></div>`;
@@ -212,13 +231,20 @@
     const label = view === 'day' ? parseDay(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : view === 'week' ? (() => { const m = mondayOf(day), f = shiftDay(m, 4); return `${parseDay(m).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} to ${parseDay(f).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`; })() : 'Coming up';
     return `<div class="calbar">
         <div class="row"><button type="button" class="btn" data-cal="today">Today</button><button type="button" class="btn icon" data-cal="prev" aria-label="Back" ${view === 'list' ? 'disabled' : ''}>‹</button><button type="button" class="btn icon" data-cal="next" aria-label="Forward" ${view === 'list' ? 'disabled' : ''}>›</button><h2 class="cal-lbl">${esc(label)}</h2></div>
-        <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}
+        <div class="row">${isLead() ? `<div class="seg"><button type="button" data-calteam="0" aria-selected="${!team}">Me</button><button type="button" data-calteam="1" aria-selected="${!!team}">My team</button></div>` : ''}${isLead() && !team && !testPerson() ? `<label class="row cal-away" style="font-size:13px;gap:4px" title="Show when your people are out all day on your own calendar. Only you see this choice."><input type="checkbox" id="cal-away" ${calAwayOn() ? 'checked' : ''} />Team time away</label>` : ''}
           <div class="seg">${[['day', 'Day'], ...(narrow ? [] : [['week', 'Work week']]), ['list', 'List']].map(([k, l]) => `<button type="button" data-calview="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>
           <button type="button" class="btn" data-act="awayNew">TDY or deployed</button><button type="button" class="btn" data-act="calOutlook">Outlook</button><button type="button" class="btn pri" data-act="evNew">Add</button></div></div>
       ${lvCard()}${cpCard()}
       <div class="card calcard">${view === 'day' ? renderCalDay(day, team) : view === 'week' ? renderCalWeek(day, team) : renderCalList(team)}
         <div class="legend">${CAL_KINDS.map(k => `<span><i class="lg ev-${evK(k)}"></i>${esc(CAL_LBL[k] || k)}</span>`).join('')}<span><i class="sd sd-todo"></i>Task due</span></div></div>`;
   };
+  /* More people on one new entry (a meeting, a class, a team day off): each person gets their own copy, so each one
+     can be changed or removed alone later. Only people you can already add entries for are listed. */
+  const evAlso = (ppl) => { const on = new Set((S.modal.also || []).map(num)), n = on.size;
+    return `<details class="ev-also"${n ? ' open' : ''}><summary>Add more people <span id="ev-also-n"${n ? '' : ' hidden'}>${n ? `(${n})` : ''}</span></summary>
+      <div class="muted" style="font-size:12px">Each person gets their own copy of this entry.</div>
+      <div class="row" style="gap:6px;margin:4px 0"><button type="button" class="lnk" id="ev-also-all">Tick everyone</button><button type="button" class="lnk" id="ev-also-none">Clear</button></div>
+      <div class="ev-also-l" role="group" aria-label="Also for">${ppl.slice().sort(byLast).map(m => `<label class="row" style="font-size:13px;gap:6px"><input type="checkbox" class="ev-also-c" value="${m.Id}" ${on.has(num(m.Id)) ? 'checked' : ''} />${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ''}${m.TeamName ? ` <span class="muted">${esc(m.TeamName)}</span>` : ''}</label>`).join('')}</div></details>`; };
   // Add or edit one entry.
   const renderEv = () => {
     const a = S.modal.id ? (S.absences.find(x => num(x.Id) === num(S.modal.id) && !x._occ) || S.absences.find(x => num(x.Id) === num(S.modal.id))) : null, can = !a || canEditAbs(a), mine = !a || num(a.MemberId) === num(S.me.Id);
@@ -231,6 +257,7 @@
         ${ppl.length > 1 && !a ? `<div class="f"><label for="ev-who">For</label><select id="ev-who" class="sel">${ppl.map(m => `<option value="${m.Id}" ${num(m.Id) === num(S.modal.who) ? 'selected' : ''}>${esc(m.Title)}${num(m.Id) === num(S.me.Id) ? ' (me)' : ''}</option>`).join('')}</select></div>` : ''}
         <div class="f"><label for="ev-kind">What</label><select id="ev-kind" class="sel" ${can ? '' : 'disabled'}>${(CAL_KINDS.includes(kind) ? CAL_KINDS : [...CAL_KINDS, kind]).map(k => `<option value="${esc(k)}" ${kind === k ? 'selected' : ''}>${esc(CAL_LBL[k] || k)}</option>`).join('')}</select></div>
       </div>
+      ${ppl.length > 1 && !a ? evAlso(ppl) : ''}
       <div class="f"><label for="ev-note">Title or note</label><input id="ev-note" class="inp" maxlength="200" value="${esc(a ? (mine || !a.Source ? a.Note || '' : '') : '')}" placeholder="Optional. Everyone in Echelon can read this, so leave out medical details." ${can ? '' : 'disabled'} /></div>
       <label class="row" style="font-size:13px"><input type="checkbox" id="ev-all" ${allDay ? 'checked' : ''} ${can ? '' : 'disabled'} /> All day</label>
       <div class="fg">

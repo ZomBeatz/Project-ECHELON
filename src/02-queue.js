@@ -187,7 +187,7 @@
     return `<div class="card lstrip" id="lead-strip"><div class="ch"><h3>Your people at a glance</h3><button type="button" class="lnk" data-lsgo="open">See who has what</button></div>
       <div class="tiles">${b(inc, 'Waiting on you to hand out', 'needs', 'warn')}${b(late, 'Overdue with your people', 'stuck', 'bad')}${b(much, 'Have too much', '', 'bad', 'wlAll')}</div></div>`;
   };
-  // Order: the one thing to do next, then your own list, then everything else (your people, news, accounts and the rest).
+  // Order: why the My dashboard number lit up (New for you), the one thing to do next, then your own list, then everything else (your people, news, accounts and the rest).
   // Who sent a task down to you, on your own dashboard rows. Nothing for a task you made yourself.
   const fromChip = (t) => { if (!t || num(t.OwnerMemberId) !== num(S.me.Id)) return ''; const f = num(t.DelegatedById) && num(t.DelegatedById) !== num(S.me.Id) ? t.DelegatedByName : num(t.ParentTaskId) && num((taskById(t.ParentTaskId) || {}).OwnerMemberId) !== num(S.me.Id) ? (taskById(t.ParentTaskId) || {}).OwnerName : '';
     return f ? `<span class="chip chip-from" title="Came down to you from ${esc(f)}">From ${esc(String(f).replace(/ \(testing as .*\)$/, ''))}</span>` : ''; };
@@ -232,10 +232,9 @@
     return `<div class="qwrap ${bg ? 'has' : ''}" ${bg ? `style="background:${esc(bg)}"` : ''}><div class="qlay">
       ${queueBanner(q, doneToday)}
       <div class="qgrid"><div class="qmain">
-      ${ownerCard()}${hero}${qs}${focus}${prioStrip()}${qs ? '' : ckCard()}${leadStrip()}
+      ${ownerCard()}${own ? newsCard() : ''}${hero}${qs}${focus}${prioStrip()}${qs ? '' : ckCard()}${leadStrip()}
       <div class="card" id="q-list-card"><div class="ch"><h3>Up next (${rest.length})</h3>${own ? atButton() : ''}</div>${num(S.me.Id) && own ? `<div class="row q-addrow" style="margin:4px 0 10px"><input id="q-add" class="inp grow" maxlength="250" placeholder="Add a to-do for yourself..." aria-label="Add a to-do for yourself" /><input id="q-add-due" type="date" class="inp" style="width:150px" value="${dueDefault(3)}" aria-label="Due" /><button type="button" class="btn" id="q-add-btn">Add</button></div>` : ''}${listHtml}${calm && rest.length > 4 ? `<div><button type="button" class="btn sm" id="q-more">${S.showAllQ ? 'Show fewer' : `Show ${rest.length - 4} more`}</button></div>` : ''}</div>
       ${leadSummary()}
-      ${own ? newsCard() : ''}
       ${S.showDoneToday && doneToday.length ? `<div class="card"><h4>✓ Done today</h4>${doneToday.map(d => `<div class="ch"><span>${esc(d.Title)}</span><button type="button" class="btn sm" data-act="reopen" data-id="${d.Id}">Reopen</button></div>`).join('')}</div>` : ''}
       ${dueBackCard()}${handDueCard()}${featOn('records') ? accLoginCard() + trainingCard() : ''}${featOn('acct') ? acctAlertCard() : ''}${bumpCard()}${awayAhead()}${kudosCard()}${recapCard()}
       ${accTeamCard()}

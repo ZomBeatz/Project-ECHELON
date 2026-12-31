@@ -3,6 +3,13 @@
 Every change to the live code bumps the last number (v0.0.2, v0.0.3, ... v0.0.10, v0.0.11).
 The version shows in the demo bar, on the setup page and in Echelon's Admin tab.
 
+## v0.0.77 (2026-12-30)
+- My dashboard: New for you now sits at the top of the dashboard, so the number beside My dashboard and the reason for it are in the same place. It says that the number counts these, and Got it still clears them.
+- Calendar: leads can put one entry in for several people at once. Under Add more people, tick everyone it is for (Tick everyone and Clear help with a big team). Each person gets their own copy, so one can be changed or removed later without touching the others. The leave rule check looks at everyone at once and asks one question, and supervisors still get a task to name a temp when someone with a lead seat is out.
+- Calendar: a lead's Me view now shows when their people are out all day (leave, TDY, quarters and the like), by name and kind, never the note. Before, Me showed only your own entries, so leave you put in for someone else seemed to vanish. Untick Team time away on the Calendar to go back to only your own; the choice is saved for you alone.
+- Suggestions sent to a Zomello form: what the person wrote now fills the form's details question (like "Please detail your issue"). Before, Echelon put "Sent from Echelon" there, so the words never reached the card.
+- Suggestions go onto the Zomello board by themselves the moment someone presses Send, and the person sending sees nothing about Zomello: no outside form button, and Send a suggestion at the bottom of the page opens the Suggestions tab. If the form cannot be reached, the suggestion is saved as New and admins see a button to send those later.
+
 ## v0.0.76 (2026-12-28)
 - Write statements on My log. It turns the items My log shows (its From, To and Category) into a prompt for GenAI.mil or another AI your unit approves, to draft performance statements: for an EPB, grouped under the four Major Performance Areas at 350 characters each, or for an award on AF Form 1206, under the award categories. The AI is told to use only what you logged, mark a missing number as [add number], and list what it did not use. Items hidden from My log stay out, CUI items stay out unless you tick them in, and no names go in (work you led says the rank of who did it). Copy the prompt, or Open it in Ask AI where that is set up. Echelon sends nothing itself. A new guide article explains it.
 - Screen readers: the picked button in every row of choices (Calendar views, Roll call, Team tabs, Customize and more) now reads as a picked tab. Before, most screen readers did not say which one was picked.
